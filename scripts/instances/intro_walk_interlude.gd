@@ -7,6 +7,9 @@ signal montage_started
 signal exit_requested(next_scene_path: String, target_spawn_id: StringName)
 
 const INTERLUDE_LOCK_REASON := &"intro_walk_interlude"
+const STREET_DIALOGUE := preload("res://data/dialogue/intro_street.tres")
+const ACCIDENT_WARNING := preload("res://data/dialogue/intro_accident_warning.tres")
+const ACCIDENT_DIALOGUE := preload("res://data/dialogue/intro_accident.tres")
 const GRAYSCALE_SHADER := preload("res://scripts/instances/intro_player_grayscale.gdshader")
 const FINAL_MEMORY_ZOOM_SHADER := preload(
 	"res://scripts/instances/intro_final_memory_zoom.gdshader"
@@ -17,11 +20,12 @@ const MEMORY_IMAGES: Array[Texture2D] = [
 	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (3).png"),
 	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (8).png"),
 ]
-const MEMORY_IMAGE_FIRST_BEATS: Array[int] = [1, 10, 19, 28]
+const MEMORY_IMAGE_FIRST_BEATS: Array[int] = [1, 28, 55]
 const BIRDS_FADE_IN_IMAGE_INDEX := 2
 
 enum Phase {
 	WALKING,
+	STREET_DIALOGUE,
 	SCRIPTED_APPROACH,
 	HEADLIGHTS,
 	IMPACT_ILLUSTRATION,
@@ -77,8 +81,10 @@ enum Phase {
 @export_category("Montage Dialogue")
 @export var montage_dialogue_definition: DialogueDefinition
 @export var montage_speaker_names: Dictionary = {
-	&"memory": "...",
+	&"memory": "Goddess",
 	&"player": "Player",
+	&"bakery_woman": "Bakery Woman",
+	&"unknown": "Unknown",
 }
 
 @export_category("Exit")
@@ -121,7 +127,6 @@ var _birds_started: bool = false
 var _current_memory_image_index: int = -1
 var _final_image_view_complete: bool = true
 var _dialogue_finished_waiting_for_final_view: bool = false
-var _final_view_locked_session_id: StringName = &""
 var _loud_target_volume_db: float = -3.0
 var _birds_target_volume_db: float = -7.0
 var _player_visuals: Array[Sprite2D] = []
@@ -323,7 +328,16 @@ func _on_exit_trigger_body_entered(body: Node2D) -> void:
 		or player.direction.x <= 0.0
 	):
 		return
-	_begin_scripted_approach()
+	current_phase = Phase.STREET_DIALOGUE
+	_hide_intro_mobile_controls()
+	exit_trigger.set_deferred("monitoring", false)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.velocity = Vector2.ZERO
+	var animation_player := player.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if animation_player != null and animation_player.has_animation(&"idle"):
+		animation_player.play(&"idle")
+	_start_sequence_dialogue(STREET_DIALOGUE)
 
 
 func _begin_scripted_approach() -> void:
@@ -368,8 +382,15 @@ func _start_headlights() -> void:
 			Vector2.ONE * headlight_final_scale,
 			headlight_growth_seconds
 		)
-	_headlight_tween.finished.connect(_show_impact_illustration, CONNECT_ONE_SHOT)
+	_headlight_tween.finished.connect(_start_accident_warning, CONNECT_ONE_SHOT)
 	headlights_started.emit()
+
+
+func _start_accident_warning() -> void:
+	if current_phase != Phase.HEADLIGHTS:
+		return
+	_scripted_walk_active = false
+	_start_sequence_dialogue(ACCIDENT_WARNING)
 
 
 func _show_impact_illustration() -> void:
@@ -401,7 +422,7 @@ func _show_impact_illustration() -> void:
 func _on_impact_crossfade_finished() -> void:
 	city_loud.stop()
 	headlight_stage.visible = false
-	impact_hold_timer.start(impact_hold_seconds)
+	_start_sequence_dialogue(ACCIDENT_DIALOGUE)
 
 
 func _fade_impact_to_black() -> void:
@@ -448,23 +469,27 @@ func _start_montage() -> void:
 
 
 func _start_montage_dialogue() -> void:
+	_start_sequence_dialogue(montage_dialogue_definition)
+
+
+func _start_sequence_dialogue(definition: DialogueDefinition) -> void:
 	var dialogue_controller := get_node_or_null("/root/DialogueController")
 	if (
 		dialogue_controller == null
 		or not dialogue_controller.has_method("begin_modal_dialogue")
-		or montage_dialogue_definition == null
+		or definition == null
 	):
-		push_warning("Intro montage could not start the shared modal dialogue.")
+		push_warning("Intro sequence could not start the shared modal dialogue.")
 		return
 	var result = dialogue_controller.call(
 		"begin_modal_dialogue",
 		self,
-		montage_dialogue_definition,
+		definition,
 		montage_speaker_names
 	)
 	if not (result is Dictionary) or not bool(result.get("accepted", false)):
 		var reason := String(result.get("reason", "rejected")) if result is Dictionary else "invalid_result"
-		push_warning("Intro montage dialogue was rejected: %s." % reason)
+		push_warning("Intro sequence dialogue was rejected: %s." % reason)
 		return
 	_dialogue_session_id = StringName(result.get("session_id", &""))
 
@@ -486,10 +511,6 @@ func _on_dialogue_node_started(
 		return
 	var image_index := _get_memory_image_index_for_beat(beat_number)
 	if image_index != _current_memory_image_index:
-		if image_index == MEMORY_IMAGES.size() - 1:
-			_final_view_locked_session_id = session_id
-			_set_montage_dialogue_input_enabled(session_id, false)
-			_set_montage_dialogue_visible(session_id, false)
 		_crossfade_memory_image(image_index)
 	if image_index >= BIRDS_FADE_IN_IMAGE_INDEX:
 		_start_birds_fade_in()
@@ -656,40 +677,9 @@ func _on_final_image_view_finished() -> void:
 	_reset_final_image_view()
 	memory_image.modulate.a = 1.0
 	_final_image_view_complete = true
-	var locked_session_id := _final_view_locked_session_id
-	_final_view_locked_session_id = &""
-	if locked_session_id != &"":
-		if not _complete_hidden_final_montage_node(locked_session_id):
-			_set_montage_dialogue_visible(locked_session_id, true)
-			_set_montage_dialogue_input_enabled(locked_session_id, true)
 	if _dialogue_finished_waiting_for_final_view:
 		_dialogue_finished_waiting_for_final_view = false
 		_begin_exit()
-
-
-func _set_montage_dialogue_input_enabled(session_id: StringName, enabled: bool) -> bool:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if dialogue_controller == null or not dialogue_controller.has_method("set_session_input_enabled"):
-		return false
-	return bool(dialogue_controller.call("set_session_input_enabled", session_id, enabled))
-
-
-func _set_montage_dialogue_visible(session_id: StringName, should_show: bool) -> bool:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if dialogue_controller == null or not dialogue_controller.has_method("set_session_ui_visible"):
-		return false
-	return bool(dialogue_controller.call("set_session_ui_visible", session_id, should_show))
-
-
-func _complete_hidden_final_montage_node(session_id: StringName) -> bool:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if (
-		dialogue_controller == null
-		or not dialogue_controller.has_method("advance")
-		or StringName(dialogue_controller.get("current_session_id")) != session_id
-	):
-		return false
-	return bool(dialogue_controller.call("advance"))
 
 
 func _start_birds_fade_in() -> void:
@@ -715,10 +705,17 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 	_dialogue_session_id = &""
 	last_dialogue_result = result.duplicate(true)
 	if bool(result.get("completed", false)):
-		if _final_image_view_complete:
-			_begin_exit()
-		else:
-			_dialogue_finished_waiting_for_final_view = true
+		match current_phase:
+			Phase.STREET_DIALOGUE:
+				_begin_scripted_approach()
+			Phase.HEADLIGHTS:
+				_show_impact_illustration()
+			Phase.IMPACT_ILLUSTRATION:
+				impact_hold_timer.start(impact_hold_seconds)
+			Phase.MONTAGE:
+				# Finish every spoken line before the silent transition to the new life.
+				_dialogue_finished_waiting_for_final_view = true
+				_crossfade_memory_image(MEMORY_IMAGES.size() - 1)
 
 
 func _begin_exit() -> void:

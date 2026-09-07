@@ -17,6 +17,7 @@ enum Phase {
 }
 
 const INTRO_LOCK_REASON := &"phone_call_intro"
+const OPENING_DIALOGUE := preload("res://data/dialogue/intro_phone_opening.tres")
 
 @export_file("*.tscn") var next_scene_path: String = "res://scenes/levels/intro_walk_interlude.tscn"
 @export_category("Opening Pace")
@@ -26,6 +27,7 @@ const INTRO_LOCK_REASON := &"phone_call_intro"
 @export_range(1.0, 16.0, 0.1, "suffix:s") var ambience_fade_in_seconds: float = 10.5
 @export_range(-80.0, -20.0, 1.0, "suffix:dB") var ambience_start_volume_db: float = -36.0
 @export_range(0.0, 5.0, 0.05, "suffix:s") var establishing_hold_seconds: float = 1.5
+@export_range(1, 6, 1) var rings_before_phone_screen: int = 3
 @export_category("Establishing Illustration")
 @export var establishing_frames: Array[Texture2D] = []
 @export_range(0.2, 3.0, 0.05, "suffix:s") var establishing_frame_seconds: float = 0.5
@@ -65,6 +67,9 @@ var _ambience_target_volume_db: float = -8.0
 var _visual_reveal_complete: bool = false
 var _ambience_fade_complete: bool = false
 var _establishing_frame_index: int = 0
+var _completed_phone_rings: int = 0
+var _opening_dialogue_complete: bool = false
+var _ringing_started: bool = false
 
 
 func _ready() -> void:
@@ -193,10 +198,22 @@ func _try_begin_pre_ring_hold() -> void:
 
 
 func _on_establishing_timer_timeout() -> void:
-	if current_phase != Phase.WAIT_FOR_PHONE:
+	if current_phase != Phase.WAIT_FOR_PHONE or _ringing_started:
 		return
+	_ringing_started = true
+	_completed_phone_rings = 0
 	phone_ringing.play()
-	_enable_phone_interaction()
+	var dialogue_controller := get_node_or_null("/root/DialogueController")
+	if dialogue_controller == null:
+		push_warning("Phone intro could not start the opening thoughts.")
+		return
+	var result: Dictionary = dialogue_controller.begin_modal_dialogue(
+		self, OPENING_DIALOGUE, dialogue_speaker_names
+	)
+	if bool(result.get("accepted", false)):
+		_dialogue_session_id = StringName(result.get("session_id", &""))
+	else:
+		push_warning("Phone intro opening thoughts were rejected: %s." % result.get("reason", ""))
 
 
 func _on_city_ambience_finished() -> void:
@@ -211,12 +228,20 @@ func _set_opening_blur_strength(value: float) -> void:
 
 
 func _on_phone_ringing_finished() -> void:
-	# The incoming-call screen starts with the first ring. Audio completion is
-	# only responsible for repeating the ring, never for unlocking the scene.
-	if current_phase == Phase.WAIT_FOR_PHONE:
-		_enable_phone_interaction()
+	if current_phase == Phase.WAIT_FOR_PHONE and _ringing_started:
+		_completed_phone_rings += 1
+		_try_reveal_phone_screen()
 	if current_phase == Phase.WAIT_FOR_PHONE or current_phase == Phase.PHONE_INTERACTION:
 		phone_ringing.play()
+
+
+func _try_reveal_phone_screen() -> void:
+	if (
+		current_phase == Phase.WAIT_FOR_PHONE
+		and _opening_dialogue_complete
+		and _completed_phone_rings >= rings_before_phone_screen
+	):
+		_enable_phone_interaction()
 
 
 func _enable_phone_interaction() -> void:
@@ -303,7 +328,11 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 	_dialogue_session_id = &""
 	last_dialogue_result = result.duplicate(true)
 	if bool(result.get("completed", false)):
-		complete_dialogue()
+		if current_phase == Phase.WAIT_FOR_PHONE:
+			_opening_dialogue_complete = true
+			_try_reveal_phone_screen()
+		else:
+			complete_dialogue()
 
 
 func _begin_exit() -> void:

@@ -6,201 +6,579 @@
 [sub_resource type="Resource" id="Node_memory_01"]
 script = ExtResource("2_node")
 node_id = &"memory_01"
-speaker_id = &"memory"
-speaker_text = "Can you hear me?"
+speaker_id = &"player"
+speaker_text = "Fuck."
 next_node_id = &"memory_02"
 
 [sub_resource type="Resource" id="Node_memory_02"]
 script = ExtResource("2_node")
 node_id = &"memory_02"
-speaker_id = &"player"
-speaker_text = "..."
+speaker_id = &"memory"
+speaker_text = "Hello!"
 next_node_id = &"memory_03"
 
 [sub_resource type="Resource" id="Node_memory_03"]
 script = ExtResource("2_node")
 node_id = &"memory_03"
-speaker_id = &"memory"
-speaker_text = "Don't fight the dark. Open your eyes."
+speaker_id = &"player"
+speaker_text = "Hi!"
 next_node_id = &"memory_04"
 
 [sub_resource type="Resource" id="Node_memory_04"]
 script = ExtResource("2_node")
 node_id = &"memory_04"
 speaker_id = &"player"
-speaker_text = "Where am I?"
+speaker_text = "Hello."
 next_node_id = &"memory_05"
 
 [sub_resource type="Resource" id="Node_memory_05"]
 script = ExtResource("2_node")
 node_id = &"memory_05"
-speaker_id = &"memory"
-speaker_text = "Between the life you knew and one that has not begun."
+speaker_id = &"player"
+speaker_text = "Hi, miss. I think I've been in an accident. Can you help me?"
 next_node_id = &"memory_06"
 
 [sub_resource type="Resource" id="Node_memory_06"]
 script = ExtResource("2_node")
 node_id = &"memory_06"
 speaker_id = &"player"
-speaker_text = "The car..."
+speaker_text = "What?"
 next_node_id = &"memory_07"
 
 [sub_resource type="Resource" id="Node_memory_07"]
 script = ExtResource("2_node")
 node_id = &"memory_07"
-speaker_id = &"memory"
-speaker_text = "It struck you."
+speaker_id = &"player"
+speaker_text = "Did the paramedics arrive? My vision's kinda blurry."
 next_node_id = &"memory_08"
 
 [sub_resource type="Resource" id="Node_memory_08"]
 script = ExtResource("2_node")
 node_id = &"memory_08"
-speaker_id = &"player"
-speaker_text = "Am I dead?"
+speaker_id = &"memory"
+speaker_text = "Do you even know what I am?"
 next_node_id = &"memory_09"
 
 [sub_resource type="Resource" id="Node_memory_09"]
 script = ExtResource("2_node")
 node_id = &"memory_09"
-speaker_id = &"memory"
-speaker_text = "Your old life is beyond my reach."
+speaker_id = &"player"
+speaker_text = "You're a..."
 next_node_id = &"memory_10"
 
 [sub_resource type="Resource" id="Node_memory_10"]
 script = ExtResource("2_node")
 node_id = &"memory_10"
 speaker_id = &"player"
-speaker_text = "Then why am I still here?"
+speaker_text = "...hooker?"
 next_node_id = &"memory_11"
 
 [sub_resource type="Resource" id="Node_memory_11"]
 script = ExtResource("2_node")
 node_id = &"memory_11"
-speaker_id = &"memory"
-speaker_text = "Because I caught you before you disappeared."
+speaker_id = &"player"
+speaker_text = "Sorry."
 next_node_id = &"memory_12"
 
 [sub_resource type="Resource" id="Node_memory_12"]
 script = ExtResource("2_node")
 node_id = &"memory_12"
 speaker_id = &"player"
-speaker_text = "What are you?"
+speaker_text = "Cosplayer?"
 next_node_id = &"memory_13"
 
 [sub_resource type="Resource" id="Node_memory_13"]
 script = ExtResource("2_node")
 node_id = &"memory_13"
-speaker_id = &"memory"
-speaker_text = "A keeper of a world far from yours."
+speaker_id = &"player"
+speaker_text = "But can you help me? It's unbelievable nobody called the medi—"
 next_node_id = &"memory_14"
 
 [sub_resource type="Resource" id="Node_memory_14"]
 script = ExtResource("2_node")
 node_id = &"memory_14"
 speaker_id = &"memory"
-speaker_text = "A world with room for one more life."
+speaker_text = "I'M THE GODDESS."
 next_node_id = &"memory_15"
 
 [sub_resource type="Resource" id="Node_memory_15"]
 script = ExtResource("2_node")
 node_id = &"memory_15"
 speaker_id = &"player"
-speaker_text = "You want me to save it?"
+speaker_text = "...Oh."
 next_node_id = &"memory_16"
 
 [sub_resource type="Resource" id="Node_memory_16"]
 script = ExtResource("2_node")
 node_id = &"memory_16"
 speaker_id = &"memory"
-speaker_text = "No."
+speaker_text = "And you've lived an honorable life."
 next_node_id = &"memory_17"
 
 [sub_resource type="Resource" id="Node_memory_17"]
 script = ExtResource("2_node")
 node_id = &"memory_17"
-speaker_id = &"memory"
-speaker_text = "I am offering you the chance to live."
+speaker_id = &"player"
+speaker_text = "No I didn't."
 next_node_id = &"memory_18"
 
 [sub_resource type="Resource" id="Node_memory_18"]
 script = ExtResource("2_node")
 node_id = &"memory_18"
 speaker_id = &"memory"
-speaker_text = "What you do with that chance will be your choice."
+speaker_text = "And had an honorable death."
 next_node_id = &"memory_19"
 
 [sub_resource type="Resource" id="Node_memory_19"]
 script = ExtResource("2_node")
 node_id = &"memory_19"
 speaker_id = &"player"
-speaker_text = "Why me?"
+speaker_text = "Right."
 next_node_id = &"memory_20"
 
 [sub_resource type="Resource" id="Node_memory_20"]
 script = ExtResource("2_node")
 node_id = &"memory_20"
-speaker_id = &"memory"
-speaker_text = "Because you were at its threshold."
+speaker_id = &"player"
+speaker_text = "Oh."
 next_node_id = &"memory_21"
 
 [sub_resource type="Resource" id="Node_memory_21"]
 script = ExtResource("2_node")
 node_id = &"memory_21"
-speaker_id = &"memory"
-speaker_text = "And because someone there is waiting for you."
+speaker_id = &"player"
+speaker_text = "I'm hallucinating while dying."
 next_node_id = &"memory_22"
 
 [sub_resource type="Resource" id="Node_memory_22"]
 script = ExtResource("2_node")
 node_id = &"memory_22"
-speaker_id = &"player"
-speaker_text = "Will I remember my home?"
+speaker_id = &"memory"
+speaker_text = "No. You're dead."
 next_node_id = &"memory_23"
 
 [sub_resource type="Resource" id="Node_memory_23"]
 script = ExtResource("2_node")
 node_id = &"memory_23"
-speaker_id = &"memory"
-speaker_text = "Yes."
+speaker_id = &"player"
+speaker_text = "Honestly, better than pain, I guess."
 next_node_id = &"memory_24"
 
 [sub_resource type="Resource" id="Node_memory_24"]
 script = ExtResource("2_node")
 node_id = &"memory_24"
 speaker_id = &"memory"
-speaker_text = "The love, the regret, every unfinished word."
+speaker_text = "You aren't hallucinating."
 next_node_id = &"memory_25"
 
 [sub_resource type="Resource" id="Node_memory_25"]
 script = ExtResource("2_node")
 node_id = &"memory_25"
 speaker_id = &"player"
-speaker_text = "Then let me live."
+speaker_text = "Sure."
 next_node_id = &"memory_26"
 
 [sub_resource type="Resource" id="Node_memory_26"]
 script = ExtResource("2_node")
 node_id = &"memory_26"
 speaker_id = &"memory"
-speaker_text = "Close your eyes."
+speaker_text = "You died, Kid."
 next_node_id = &"memory_27"
 
 [sub_resource type="Resource" id="Node_memory_27"]
 script = ExtResource("2_node")
 node_id = &"memory_27"
-speaker_id = &"memory"
-speaker_text = "Someone is waiting to wake you."
+speaker_id = &"player"
+speaker_text = "Okay."
 next_node_id = &"memory_28"
 
 [sub_resource type="Resource" id="Node_memory_28"]
 script = ExtResource("2_node")
 node_id = &"memory_28"
 speaker_id = &"memory"
-speaker_text = "A distant voice calls you awake."
+speaker_text = "And because of the life you lived, you've been given a second chance."
+next_node_id = &"memory_29"
+
+[sub_resource type="Resource" id="Node_memory_29"]
+script = ExtResource("2_node")
+node_id = &"memory_29"
+speaker_id = &"memory"
+speaker_text = "A second chance at life."
+next_node_id = &"memory_30"
+
+[sub_resource type="Resource" id="Node_memory_30"]
+script = ExtResource("2_node")
+node_id = &"memory_30"
+speaker_id = &"player"
+speaker_text = "So reincarnation was right."
+next_node_id = &"memory_31"
+
+[sub_resource type="Resource" id="Node_memory_31"]
+script = ExtResource("2_node")
+node_id = &"memory_31"
+speaker_id = &"memory"
+speaker_text = "Yes!"
+next_node_id = &"memory_32"
+
+[sub_resource type="Resource" id="Node_memory_32"]
+script = ExtResource("2_node")
+node_id = &"memory_32"
+speaker_id = &"player"
+speaker_text = "Cool."
+next_node_id = &"memory_33"
+
+[sub_resource type="Resource" id="Node_memory_33"]
+script = ExtResource("2_node")
+node_id = &"memory_33"
+speaker_id = &"player"
+speaker_text = "But statistically..."
+next_node_id = &"memory_34"
+
+[sub_resource type="Resource" id="Node_memory_34"]
+script = ExtResource("2_node")
+node_id = &"memory_34"
+speaker_id = &"player"
+speaker_text = "Like, am I Chinese or Indian?"
+next_node_id = &"memory_35"
+
+[sub_resource type="Resource" id="Node_memory_35"]
+script = ExtResource("2_node")
+node_id = &"memory_35"
+speaker_id = &"memory"
+speaker_text = "...What?"
+next_node_id = &"memory_36"
+
+[sub_resource type="Resource" id="Node_memory_36"]
+script = ExtResource("2_node")
+node_id = &"memory_36"
+speaker_id = &"player"
+speaker_text = "Those are pretty good odds, right? Population-wise?"
+next_node_id = &"memory_37"
+
+[sub_resource type="Resource" id="Node_memory_37"]
+script = ExtResource("2_node")
+node_id = &"memory_37"
+speaker_id = &"player"
+speaker_text = "I really don't wanna be Indian."
+next_node_id = &"memory_38"
+
+[sub_resource type="Resource" id="Node_memory_38"]
+script = ExtResource("2_node")
+node_id = &"memory_38"
+speaker_id = &"player"
+speaker_text = "Wait."
+next_node_id = &"memory_39"
+
+[sub_resource type="Resource" id="Node_memory_39"]
+script = ExtResource("2_node")
+node_id = &"memory_39"
+speaker_id = &"player"
+speaker_text = "What is this?"
+next_node_id = &"memory_40"
+
+[sub_resource type="Resource" id="Node_memory_40"]
+script = ExtResource("2_node")
+node_id = &"memory_40"
+speaker_id = &"player"
+speaker_text = "Is this real?"
+next_node_id = &"memory_41"
+
+[sub_resource type="Resource" id="Node_memory_41"]
+script = ExtResource("2_node")
+node_id = &"memory_41"
+speaker_id = &"memory"
+speaker_text = "Yes."
+next_node_id = &"memory_42"
+
+[sub_resource type="Resource" id="Node_memory_42"]
+script = ExtResource("2_node")
+node_id = &"memory_42"
+speaker_id = &"player"
+speaker_text = "No."
+next_node_id = &"memory_43"
+
+[sub_resource type="Resource" id="Node_memory_43"]
+script = ExtResource("2_node")
+node_id = &"memory_43"
+speaker_id = &"memory"
+speaker_text = "Yes."
+next_node_id = &"memory_44"
+
+[sub_resource type="Resource" id="Node_memory_44"]
+script = ExtResource("2_node")
+node_id = &"memory_44"
+speaker_id = &"player"
+speaker_text = "No, no, no."
+next_node_id = &"memory_45"
+
+[sub_resource type="Resource" id="Node_memory_45"]
+script = ExtResource("2_node")
+node_id = &"memory_45"
+speaker_id = &"player"
+speaker_text = "This can't be real."
+next_node_id = &"memory_46"
+
+[sub_resource type="Resource" id="Node_memory_46"]
+script = ExtResource("2_node")
+node_id = &"memory_46"
+speaker_id = &"memory"
+speaker_text = "It is."
+next_node_id = &"memory_47"
+
+[sub_resource type="Resource" id="Node_memory_47"]
+script = ExtResource("2_node")
+node_id = &"memory_47"
+speaker_id = &"player"
+speaker_text = "This is a worst-case scenario."
+next_node_id = &"memory_48"
+
+[sub_resource type="Resource" id="Node_memory_48"]
+script = ExtResource("2_node")
+node_id = &"memory_48"
+speaker_id = &"memory"
+speaker_text = "A worst—"
+next_node_id = &"memory_49"
+
+[sub_resource type="Resource" id="Node_memory_49"]
+script = ExtResource("2_node")
+node_id = &"memory_49"
+speaker_id = &"player"
+speaker_text = "I lived the shittiest life."
+next_node_id = &"memory_50"
+
+[sub_resource type="Resource" id="Node_memory_50"]
+script = ExtResource("2_node")
+node_id = &"memory_50"
+speaker_id = &"memory"
+speaker_text = "That's not—"
+next_node_id = &"memory_51"
+
+[sub_resource type="Resource" id="Node_memory_51"]
+script = ExtResource("2_node")
+node_id = &"memory_51"
+speaker_id = &"player"
+speaker_text = "I lived the shittiest fucking life, then I died in the middle of trying to do something horrible, except nobody knows that, so now everyone thinks I'm some kind of heroic cake-delivering saint."
+next_node_id = &"memory_52"
+
+[sub_resource type="Resource" id="Node_memory_52"]
+script = ExtResource("2_node")
+node_id = &"memory_52"
+speaker_id = &"player"
+speaker_text = "And GOD—"
+next_node_id = &"memory_53"
+
+[sub_resource type="Resource" id="Node_memory_53"]
+script = ExtResource("2_node")
+node_id = &"memory_53"
+speaker_id = &"memory"
+speaker_text = "Goddess."
+next_node_id = &"memory_54"
+
+[sub_resource type="Resource" id="Node_memory_54"]
+script = ExtResource("2_node")
+node_id = &"memory_54"
+speaker_id = &"player"
+speaker_text = "Whatever."
+next_node_id = &"memory_55"
+
+[sub_resource type="Resource" id="Node_memory_55"]
+script = ExtResource("2_node")
+node_id = &"memory_55"
+speaker_id = &"player"
+speaker_text = "Who apparently was a tramp this entire time—"
+next_node_id = &"memory_56"
+
+[sub_resource type="Resource" id="Node_memory_56"]
+script = ExtResource("2_node")
+node_id = &"memory_56"
+speaker_id = &"player"
+speaker_text = "—decides to reward me for being a loser?"
+next_node_id = &"memory_57"
+
+[sub_resource type="Resource" id="Node_memory_57"]
+script = ExtResource("2_node")
+node_id = &"memory_57"
+speaker_id = &"memory"
+speaker_text = "You were chosen because—"
+next_node_id = &"memory_58"
+
+[sub_resource type="Resource" id="Node_memory_58"]
+script = ExtResource("2_node")
+node_id = &"memory_58"
+speaker_id = &"player"
+speaker_text = "No."
+next_node_id = &"memory_59"
+
+[sub_resource type="Resource" id="Node_memory_59"]
+script = ExtResource("2_node")
+node_id = &"memory_59"
+speaker_id = &"player"
+speaker_text = "No."
+next_node_id = &"memory_60"
+
+[sub_resource type="Resource" id="Node_memory_60"]
+script = ExtResource("2_node")
+node_id = &"memory_60"
+speaker_id = &"memory"
+speaker_text = "Player—"
+next_node_id = &"memory_61"
+
+[sub_resource type="Resource" id="Node_memory_61"]
+script = ExtResource("2_node")
+node_id = &"memory_61"
+speaker_id = &"player"
+speaker_text = "This is all Hell."
+next_node_id = &"memory_62"
+
+[sub_resource type="Resource" id="Node_memory_62"]
+script = ExtResource("2_node")
+node_id = &"memory_62"
+speaker_id = &"memory"
+speaker_text = "What?"
+next_node_id = &"memory_63"
+
+[sub_resource type="Resource" id="Node_memory_63"]
+script = ExtResource("2_node")
+node_id = &"memory_63"
+speaker_id = &"player"
+speaker_text = "I am in Hell."
+next_node_id = &"memory_64"
+
+[sub_resource type="Resource" id="Node_memory_64"]
+script = ExtResource("2_node")
+node_id = &"memory_64"
+speaker_id = &"memory"
+speaker_text = "No, you're not."
+next_node_id = &"memory_65"
+
+[sub_resource type="Resource" id="Node_memory_65"]
+script = ExtResource("2_node")
+node_id = &"memory_65"
+speaker_id = &"player"
+speaker_text = "This is Hell."
+next_node_id = &"memory_66"
+
+[sub_resource type="Resource" id="Node_memory_66"]
+script = ExtResource("2_node")
+node_id = &"memory_66"
+speaker_id = &"memory"
+speaker_text = "It objectively isn't."
+next_node_id = &"memory_67"
+
+[sub_resource type="Resource" id="Node_memory_67"]
+script = ExtResource("2_node")
+node_id = &"memory_67"
+speaker_id = &"player"
+speaker_text = "Exactly what Hell would say."
+next_node_id = &"memory_68"
+
+[sub_resource type="Resource" id="Node_memory_68"]
+script = ExtResource("2_node")
+node_id = &"memory_68"
+speaker_id = &"memory"
+speaker_text = "What does that even mean?!"
+next_node_id = &"memory_69"
+
+[sub_resource type="Resource" id="Node_memory_69"]
+script = ExtResource("2_node")
+node_id = &"memory_69"
+speaker_id = &"player"
+speaker_text = "I knew it."
+next_node_id = &"memory_70"
+
+[sub_resource type="Resource" id="Node_memory_70"]
+script = ExtResource("2_node")
+node_id = &"memory_70"
+speaker_id = &"memory"
+speaker_text = "You knew WHAT?"
+next_node_id = &"memory_71"
+
+[sub_resource type="Resource" id="Node_memory_71"]
+script = ExtResource("2_node")
+node_id = &"memory_71"
+speaker_id = &"player"
+speaker_text = "I fucking knew it."
+next_node_id = &"memory_72"
+
+[sub_resource type="Resource" id="Node_memory_72"]
+script = ExtResource("2_node")
+node_id = &"memory_72"
+speaker_id = &"player"
+speaker_text = "Dead."
+next_node_id = &"memory_73"
+
+[sub_resource type="Resource" id="Node_memory_73"]
+script = ExtResource("2_node")
+node_id = &"memory_73"
+speaker_id = &"player"
+speaker_text = "Fake goddess."
+next_node_id = &"memory_74"
+
+[sub_resource type="Resource" id="Node_memory_74"]
+script = ExtResource("2_node")
+node_id = &"memory_74"
+speaker_id = &"memory"
+speaker_text = "Real goddess."
+next_node_id = &"memory_75"
+
+[sub_resource type="Resource" id="Node_memory_75"]
+script = ExtResource("2_node")
+node_id = &"memory_75"
+speaker_id = &"player"
+speaker_text = "Weird white room."
+next_node_id = &"memory_76"
+
+[sub_resource type="Resource" id="Node_memory_76"]
+script = ExtResource("2_node")
+node_id = &"memory_76"
+speaker_id = &"memory"
+speaker_text = "Divine realm."
+next_node_id = &"memory_77"
+
+[sub_resource type="Resource" id="Node_memory_77"]
+script = ExtResource("2_node")
+node_id = &"memory_77"
+speaker_id = &"player"
+speaker_text = "Punished for my mistakes."
+next_node_id = &"memory_78"
+
+[sub_resource type="Resource" id="Node_memory_78"]
+script = ExtResource("2_node")
+node_id = &"memory_78"
+speaker_id = &"memory"
+speaker_text = "REWARDED FOR YOUR VIRTUES."
+next_node_id = &"memory_79"
+
+[sub_resource type="Resource" id="Node_memory_79"]
+script = ExtResource("2_node")
+node_id = &"memory_79"
+speaker_id = &"player"
+speaker_text = "Forced to live again."
+next_node_id = &"memory_80"
+
+[sub_resource type="Resource" id="Node_memory_80"]
+script = ExtResource("2_node")
+node_id = &"memory_80"
+speaker_id = &"player"
+speaker_text = "...Oh my God."
+next_node_id = &"memory_81"
+
+[sub_resource type="Resource" id="Node_memory_81"]
+script = ExtResource("2_node")
+node_id = &"memory_81"
+speaker_id = &"memory"
+speaker_text = "I'M RIGHT HERE."
+next_node_id = &"memory_82"
+
+[sub_resource type="Resource" id="Node_memory_82"]
+script = ExtResource("2_node")
+node_id = &"memory_82"
+speaker_id = &"player"
+speaker_text = "This is worse than Hell."
 terminal = true
 
 [resource]
 script = ExtResource("1_definition")
 dialogue_id = &"intro_memory_montage"
 entry_node_id = &"memory_01"
-nodes = Array[ExtResource("2_node")]([SubResource("Node_memory_01"), SubResource("Node_memory_02"), SubResource("Node_memory_03"), SubResource("Node_memory_04"), SubResource("Node_memory_05"), SubResource("Node_memory_06"), SubResource("Node_memory_07"), SubResource("Node_memory_08"), SubResource("Node_memory_09"), SubResource("Node_memory_10"), SubResource("Node_memory_11"), SubResource("Node_memory_12"), SubResource("Node_memory_13"), SubResource("Node_memory_14"), SubResource("Node_memory_15"), SubResource("Node_memory_16"), SubResource("Node_memory_17"), SubResource("Node_memory_18"), SubResource("Node_memory_19"), SubResource("Node_memory_20"), SubResource("Node_memory_21"), SubResource("Node_memory_22"), SubResource("Node_memory_23"), SubResource("Node_memory_24"), SubResource("Node_memory_25"), SubResource("Node_memory_26"), SubResource("Node_memory_27"), SubResource("Node_memory_28")])
+nodes = Array[ExtResource("2_node")]([SubResource("Node_memory_01"), SubResource("Node_memory_02"), SubResource("Node_memory_03"), SubResource("Node_memory_04"), SubResource("Node_memory_05"), SubResource("Node_memory_06"), SubResource("Node_memory_07"), SubResource("Node_memory_08"), SubResource("Node_memory_09"), SubResource("Node_memory_10"), SubResource("Node_memory_11"), SubResource("Node_memory_12"), SubResource("Node_memory_13"), SubResource("Node_memory_14"), SubResource("Node_memory_15"), SubResource("Node_memory_16"), SubResource("Node_memory_17"), SubResource("Node_memory_18"), SubResource("Node_memory_19"), SubResource("Node_memory_20"), SubResource("Node_memory_21"), SubResource("Node_memory_22"), SubResource("Node_memory_23"), SubResource("Node_memory_24"), SubResource("Node_memory_25"), SubResource("Node_memory_26"), SubResource("Node_memory_27"), SubResource("Node_memory_28"), SubResource("Node_memory_29"), SubResource("Node_memory_30"), SubResource("Node_memory_31"), SubResource("Node_memory_32"), SubResource("Node_memory_33"), SubResource("Node_memory_34"), SubResource("Node_memory_35"), SubResource("Node_memory_36"), SubResource("Node_memory_37"), SubResource("Node_memory_38"), SubResource("Node_memory_39"), SubResource("Node_memory_40"), SubResource("Node_memory_41"), SubResource("Node_memory_42"), SubResource("Node_memory_43"), SubResource("Node_memory_44"), SubResource("Node_memory_45"), SubResource("Node_memory_46"), SubResource("Node_memory_47"), SubResource("Node_memory_48"), SubResource("Node_memory_49"), SubResource("Node_memory_50"), SubResource("Node_memory_51"), SubResource("Node_memory_52"), SubResource("Node_memory_53"), SubResource("Node_memory_54"), SubResource("Node_memory_55"), SubResource("Node_memory_56"), SubResource("Node_memory_57"), SubResource("Node_memory_58"), SubResource("Node_memory_59"), SubResource("Node_memory_60"), SubResource("Node_memory_61"), SubResource("Node_memory_62"), SubResource("Node_memory_63"), SubResource("Node_memory_64"), SubResource("Node_memory_65"), SubResource("Node_memory_66"), SubResource("Node_memory_67"), SubResource("Node_memory_68"), SubResource("Node_memory_69"), SubResource("Node_memory_70"), SubResource("Node_memory_71"), SubResource("Node_memory_72"), SubResource("Node_memory_73"), SubResource("Node_memory_74"), SubResource("Node_memory_75"), SubResource("Node_memory_76"), SubResource("Node_memory_77"), SubResource("Node_memory_78"), SubResource("Node_memory_79"), SubResource("Node_memory_80"), SubResource("Node_memory_81"), SubResource("Node_memory_82")])

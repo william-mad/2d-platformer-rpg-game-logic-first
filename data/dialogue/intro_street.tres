@@ -1,0 +1,129 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Node_line_01"]
+script = ExtResource("2_node")
+node_id = &"line_01"
+speaker_id = &"player"
+speaker_text = "I don't want to go."
+next_node_id = &"line_02"
+
+[sub_resource type="Resource" id="Node_line_02"]
+script = ExtResource("2_node")
+node_id = &"line_02"
+speaker_id = &"player"
+speaker_text = "She doesn't think I'm gonna go."
+next_node_id = &"line_03"
+
+[sub_resource type="Resource" id="Node_line_03"]
+script = ExtResource("2_node")
+node_id = &"line_03"
+speaker_id = &"player"
+speaker_text = "I'm going."
+next_node_id = &"line_04"
+
+[sub_resource type="Resource" id="Node_line_04"]
+script = ExtResource("2_node")
+node_id = &"line_04"
+speaker_id = &"player"
+speaker_text = "Holy shit."
+next_node_id = &"line_05"
+
+[sub_resource type="Resource" id="Node_line_05"]
+script = ExtResource("2_node")
+node_id = &"line_05"
+speaker_id = &"bakery_woman"
+speaker_text = "Good afternoon! Can I help you?"
+next_node_id = &"line_06"
+
+[sub_resource type="Resource" id="Node_line_06"]
+script = ExtResource("2_node")
+node_id = &"line_06"
+speaker_id = &"player"
+speaker_text = "Yes."
+next_node_id = &"line_07"
+
+[sub_resource type="Resource" id="Node_line_07"]
+script = ExtResource("2_node")
+node_id = &"line_07"
+speaker_id = &"player"
+speaker_text = "No. Those aren't gonna work."
+next_node_id = &"line_08"
+
+[sub_resource type="Resource" id="Node_line_08"]
+script = ExtResource("2_node")
+node_id = &"line_08"
+speaker_id = &"bakery_woman"
+speaker_text = "...Okay."
+next_node_id = &"line_09"
+
+[sub_resource type="Resource" id="Node_line_09"]
+script = ExtResource("2_node")
+node_id = &"line_09"
+speaker_id = &"player"
+speaker_text = "I'm gonna need a big cake."
+next_node_id = &"line_10"
+
+[sub_resource type="Resource" id="Node_line_10"]
+script = ExtResource("2_node")
+node_id = &"line_10"
+speaker_id = &"bakery_woman"
+speaker_text = "How big?"
+next_node_id = &"line_11"
+
+[sub_resource type="Resource" id="Node_line_11"]
+script = ExtResource("2_node")
+node_id = &"line_11"
+speaker_id = &"player"
+speaker_text = "The biggest one I can reasonably carry."
+next_node_id = &"line_12"
+
+[sub_resource type="Resource" id="Node_line_12"]
+script = ExtResource("2_node")
+node_id = &"line_12"
+speaker_id = &"player"
+speaker_text = "Family thing."
+next_node_id = &"line_13"
+
+[sub_resource type="Resource" id="Node_line_13"]
+script = ExtResource("2_node")
+node_id = &"line_13"
+speaker_id = &"player"
+speaker_text = "Yes. Big cake."
+next_node_id = &"line_14"
+
+[sub_resource type="Resource" id="Node_line_14"]
+script = ExtResource("2_node")
+node_id = &"line_14"
+speaker_id = &"player"
+speaker_text = "Can't forget the cake."
+next_node_id = &"line_15"
+
+[sub_resource type="Resource" id="Node_line_15"]
+script = ExtResource("2_node")
+node_id = &"line_15"
+speaker_id = &"player"
+speaker_text = "I'm gonna kill her."
+next_node_id = &"line_16"
+
+[sub_resource type="Resource" id="Node_line_16"]
+script = ExtResource("2_node")
+node_id = &"line_16"
+speaker_id = &"player"
+speaker_text = "I'm gonna go there, I'm gonna smile at everybody, I'm gonna pretend I'm sorry about that bitch and her shitty, completely deserved relationship disaster, and then..."
+next_node_id = &"line_17"
+
+[sub_resource type="Resource" id="Node_line_17"]
+script = ExtResource("2_node")
+node_id = &"line_17"
+speaker_id = &"player"
+speaker_text = "I'm gonna grab a knife and stab her about eighty-seven ti—"
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"intro_street"
+entry_node_id = &"line_01"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_line_01"), SubResource("Node_line_02"), SubResource("Node_line_03"), SubResource("Node_line_04"), SubResource("Node_line_05"), SubResource("Node_line_06"), SubResource("Node_line_07"), SubResource("Node_line_08"), SubResource("Node_line_09"), SubResource("Node_line_10"), SubResource("Node_line_11"), SubResource("Node_line_12"), SubResource("Node_line_13"), SubResource("Node_line_14"), SubResource("Node_line_15"), SubResource("Node_line_16"), SubResource("Node_line_17")])

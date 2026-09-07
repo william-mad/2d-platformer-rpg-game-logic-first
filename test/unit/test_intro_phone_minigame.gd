@@ -153,7 +153,7 @@ func test_connected_call_uses_compact_indicator_without_perpendicular_portrait()
 	)
 
 
-func test_incoming_call_starts_with_first_ring_without_waiting_for_audio_to_finish() -> void:
+func test_incoming_call_waits_for_three_rings_and_completed_opening_thoughts() -> void:
 	var intro := INTRO_SCENE.instantiate()
 	var controller := intro.get_node("IntroSequenceController") as IntroSequenceController
 	controller.next_scene_path = ""
@@ -168,10 +168,37 @@ func test_incoming_call_starts_with_first_ring_without_waiting_for_audio_to_fini
 	controller.current_phase = IntroSequenceController.Phase.WAIT_FOR_PHONE
 	controller.call("_on_establishing_timer_timeout")
 
-	assert_eq(
-		controller.get_phase_name(),
-		&"PHONE_INTERACTION",
-		"the call must unlock on the first ring instead of an audio-finished callback"
-	)
-	assert_true(host.visible, "the incoming-call screen should appear with the first ring")
-	assert_true(ringing.playing, "the phone should keep ringing behind the answer screen")
+	assert_eq(controller.get_phase_name(), &"WAIT_FOR_PHONE")
+	assert_false(host.visible, "the phone screen stays hidden during the opening thoughts")
+	assert_true(ringing.playing, "ringing begins before showing the call")
+
+	var dialogue := root.get_node("DialogueController")
+	while dialogue.is_dialogue_active():
+		dialogue.advance()
+	assert_false(host.visible, "finishing the thoughts cannot skip the minimum ring count")
+	for index in range(2):
+		controller.call("_on_phone_ringing_finished")
+		assert_false(host.visible, "one or two completed rings cannot reveal the call")
+	controller.call("_on_phone_ringing_finished")
+	assert_eq(controller.get_phase_name(), &"PHONE_INTERACTION")
+	assert_true(host.visible, "the call appears after three rings and all opening thoughts")
+	assert_true(ringing.playing, "ringing continues until the phone is answered")
+
+
+func test_rings_cannot_interrupt_unfinished_opening_dialogue() -> void:
+	var intro := INTRO_SCENE.instantiate()
+	var controller := intro.get_node("IntroSequenceController") as IntroSequenceController
+	controller.next_scene_path = ""
+	controller.visual_start_delay_seconds = 2.0
+	controller.ambience_fade_in_seconds = 16.0
+	add_child_autofree(intro)
+	controller.current_phase = IntroSequenceController.Phase.WAIT_FOR_PHONE
+	controller.call("_on_establishing_timer_timeout")
+	for index in range(3):
+		controller.call("_on_phone_ringing_finished")
+	assert_eq(controller.get_phase_name(), &"WAIT_FOR_PHONE")
+	var dialogue := root.get_node("DialogueController")
+	assert_true(dialogue.is_dialogue_active(), "the opening thoughts remain readable")
+	while dialogue.is_dialogue_active():
+		dialogue.advance()
+	assert_eq(controller.get_phase_name(), &"PHONE_INTERACTION")
