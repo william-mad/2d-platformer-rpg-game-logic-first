@@ -445,6 +445,12 @@ func _show_menu(title: String, options: PackedStringArray, feedback: String) -> 
 		if index < option_count:
 			label.text = "%d  %s" % [index + 1, options[index]]
 
+	# All menu variants share this presentation path, including NPC prompts and
+	# gossip page changes. Refresh mobile layout only after the content is ready.
+	var mobile_controls := get_node_or_null("/root/PlayerHud/MobileGameplayControls")
+	if mobile_controls != null:
+		mobile_controls.call("refresh_interaction_menu_mobile_ui", self)
+
 
 func _ensure_menu_ui() -> void:
 	if menu_layer != null and is_instance_valid(menu_layer):

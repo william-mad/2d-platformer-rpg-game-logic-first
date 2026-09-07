@@ -47,14 +47,6 @@ func _ready() -> void:
 	_refresh_visibility()
 
 
-func _process(_delta: float) -> void:
-	if not is_visible_in_tree() or not (force_enabled or OS.has_feature("mobile")):
-		return
-	if _intro_movement_only:
-		return
-	_refresh_interaction_menu_mobile_ui()
-
-
 func _exit_tree() -> void:
 	_release_all_actions()
 
@@ -107,6 +99,7 @@ func _input(event: InputEvent) -> void:
 func refresh_for_platform() -> void:
 	_configure_mobile_window_scaling()
 	_refresh_visibility()
+	refresh_interaction_menu_mobile_ui()
 	queue_redraw()
 
 
@@ -115,6 +108,8 @@ func set_intro_movement_only(enabled: bool) -> void:
 		return
 	_release_all_actions()
 	_intro_movement_only = enabled
+	if not enabled:
+		refresh_interaction_menu_mobile_ui()
 	queue_redraw()
 
 
@@ -124,8 +119,7 @@ func is_intro_movement_only() -> bool:
 
 func _on_surface_changed() -> void:
 	queue_redraw()
-	if visible:
-		_refresh_interaction_menu_mobile_ui()
+	refresh_interaction_menu_mobile_ui()
 
 
 func _get_control_scale() -> float:
@@ -225,9 +219,19 @@ func _find_npc_talk_interactor(node: Node) -> PlayerNpcTalkInteractor:
 	return null
 
 
-func _refresh_interaction_menu_mobile_ui() -> void:
-	var interactor := _get_npc_talk_interactor()
+## Called when menu content is shown or the viewport changes, never every frame.
+func refresh_interaction_menu_mobile_ui(interactor: PlayerNpcTalkInteractor = null) -> void:
+	if _intro_movement_only or not (force_enabled or OS.has_feature("mobile")):
+		return
 	if interactor == null:
+		interactor = _get_npc_talk_interactor()
+	if interactor == null or not is_instance_valid(interactor) or not interactor.is_inside_tree():
+		return
+	_interaction_interactor_ref = weakref(interactor)
+	if interactor.active_menu == &"":
+		return
+	var panel := interactor.menu_panel
+	if panel == null or not is_instance_valid(panel) or not panel.visible:
 		return
 
 	# Unlike portraits, menus must remain completely visible. Fit the interaction
@@ -263,9 +267,6 @@ func _refresh_interaction_menu_mobile_ui() -> void:
 	interactor.menu_position = target_position
 	interactor.menu_minimum_size = target_size
 
-	var panel := interactor.menu_panel
-	if panel == null or not is_instance_valid(panel):
-		return
 	panel.position = target_position
 	panel.custom_minimum_size = target_size
 	panel.size = target_size
@@ -306,7 +307,6 @@ func _handle_interaction_menu_touch(position: Vector2) -> bool:
 	var interactor := _get_npc_talk_interactor()
 	if interactor == null or interactor.active_menu == &"":
 		return false
-	_refresh_interaction_menu_mobile_ui()
 
 	var panel := interactor.menu_panel
 	if panel == null or not is_instance_valid(panel) or not panel.visible:
@@ -459,6 +459,8 @@ func _release_all_actions() -> void:
 func _on_visibility_changed() -> void:
 	if not is_visible_in_tree():
 		_release_all_actions()
+	else:
+		refresh_interaction_menu_mobile_ui()
 
 
 func _draw() -> void:
