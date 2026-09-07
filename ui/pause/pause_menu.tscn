@@ -41,6 +41,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="MenuShell" type="PanelContainer" parent="PauseRoot/Center"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(730, 470)
 layout_mode = 2
 theme_type_variation = &"MenuShell"
@@ -91,6 +92,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 8
 
 [node name="NavPanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(138, 0)
 layout_mode = 2
 
@@ -168,6 +170,7 @@ focus_neighbor_bottom = NodePath("../ResumeButton")
 text = "RETURN TO TITLE"
 
 [node name="ContentPanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -179,6 +182,7 @@ theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 8
 
 [node name="Views" type="Control" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(530, 360)
 layout_mode = 2
 
@@ -194,6 +198,7 @@ alignment = 1
 theme_override_constants/separation = 14
 
 [node name="LandingTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LandingView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SectionTitle"
 text = "THE WORLD IS PAUSED"
@@ -224,6 +229,7 @@ grow_vertical = 2
 theme_override_constants/separation = 8
 
 [node name="OwnerPanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(118, 0)
 layout_mode = 2
 
@@ -245,6 +251,7 @@ text = "KNOWN"
 horizontal_alignment = 1
 
 [node name="OwnerScroll" type="ScrollContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/OwnerPanel/OwnerMargin/OwnerColumn"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
@@ -265,6 +272,7 @@ horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="CharacterDetail" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
@@ -318,6 +326,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="ProfilePanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(138, 0)
 layout_mode = 2
 
@@ -329,6 +338,7 @@ theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
 [node name="ProfileColumn" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody/ProfilePanel/ProfileMargin"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 5
 
@@ -374,6 +384,7 @@ text = "Character information will appear here."
 autowrap_mode = 2
 
 [node name="SocialScroll" type="ScrollContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -385,6 +396,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 5
 
 [node name="OpinionTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody/SocialScroll/SocialColumn"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SectionTitle"
 text = "DIRECTED OPINION"
@@ -404,11 +416,13 @@ theme_override_constants/separation = 4
 layout_mode = 2
 
 [node name="CharacteristicsTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody/SocialScroll/SocialColumn"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SectionTitle"
 text = "OWNER CHARACTERISTICS"
 
 [node name="CharacteristicsHint" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody/SocialScroll/SocialColumn"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Personal needs, physical condition, and broad mood — not opinions."
@@ -436,6 +450,7 @@ theme_type_variation = &"SectionTitle"
 text = "SAVE GAME"
 
 [node name="SaveCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/SaveView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Choose a file. Existing files are overwritten immediately."
@@ -468,6 +483,7 @@ theme_type_variation = &"SectionTitle"
 text = "LOAD GAME"
 
 [node name="LoadCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LoadView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Loading replaces the current world with the selected file."
@@ -495,11 +511,13 @@ grow_vertical = 2
 theme_override_constants/separation = 7
 
 [node name="OptionsTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SectionTitle"
 text = "OPTIONS"
 
 [node name="OptionsCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Changes are applied and saved automatically."
@@ -545,6 +563,7 @@ theme_type_variation = &"SectionTitle"
 text = "CONTROLS"
 
 [node name="ControlsGrid" type="GridContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("3_hints")
 theme_override_constants/h_separation = 10

@@ -6,6 +6,7 @@ signal load_slot_requested(slot: String)
 signal return_to_title_requested
 
 const ViewModel = preload("res://scripts/ui/character_social_view_model.gd")
+const MobileUi = preload("res://scripts/ui/mobile_ui.gd")
 const METRIC_BAR_SCENE: PackedScene = preload(
 	"res://ui/pause/character_metric_bar.tscn"
 )
@@ -83,6 +84,13 @@ var _save_system: Object
 var _game_settings: Object
 var _syncing_options := false
 var _services_overridden := false
+var _mobile_ui_enabled := false
+var _mobile_layout_queued := false
+var _compact_layout := false
+var _character_detail_open := false
+var _mobile_page_scrolls: Dictionary = {}
+var _mobile_nav_scroll: ScrollContainer
+var _mobile_profile_scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -90,11 +98,11 @@ func _ready() -> void:
 	visible = false
 	_bind_default_services()
 	_connect_controls()
+	if OS.has_feature("mobile"):
+		_apply_mobile_navigation()
 	_configure_static_focus_navigation()
 	_configure_focus_cues()
 	_show_page(PAGE_LANDING, false)
-	if OS.has_feature("mobile"):
-		_apply_mobile_navigation()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -121,7 +129,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _focus_page_content():
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"ui_left") and _should_return_to_navigation(focused):
-		_defer_focus(_get_page_navigation_button())
+		_defer_focus(back_button if _mobile_ui_enabled and _compact_layout else _get_page_navigation_button())
 		get_viewport().set_input_as_handled()
 
 
@@ -136,11 +144,15 @@ func _move_owner_focus(button: Button, event: InputEvent) -> bool:
 		_defer_focus(owner_buttons[wrapi(index + 1, 0, owner_buttons.size())])
 		return true
 	if event.is_action_pressed(&"ui_left"):
-		_defer_focus(characters_button)
+		_defer_focus(back_button if _mobile_ui_enabled and _compact_layout else characters_button)
 		return true
-	if event.is_action_pressed(&"ui_right") and not previous_subject_button.disabled:
-		_defer_focus(previous_subject_button)
-		return true
+	if event.is_action_pressed(&"ui_right"):
+		if _mobile_ui_enabled and _compact_layout:
+			select_owner(String(button.get_meta("actor_id")))
+			return true
+		if not previous_subject_button.disabled:
+			_defer_focus(previous_subject_button)
+			return true
 	return false
 
 
@@ -151,6 +163,7 @@ func show_menu(inventory_available: bool = false) -> void:
 	title_confirmation.visible = false
 	_show_page(PAGE_LANDING, false)
 	_sync_options_controls()
+	_queue_mobile_layout()
 	_defer_focus(resume_button)
 
 
@@ -166,6 +179,11 @@ func is_open() -> bool:
 func go_back() -> void:
 	if title_confirmation.visible:
 		_hide_title_confirmation()
+	elif _mobile_ui_enabled and _compact_layout and current_page == PAGE_CHARACTERS and _character_detail_open:
+		_character_detail_open = false
+		_refresh_mobile_page_visibility()
+		if not owner_buttons.is_empty():
+			_defer_focus(owner_buttons[maxi(0, get_known_owner_ids().find(selected_owner_id))])
 	elif current_page != PAGE_LANDING:
 		var previous_navigation := _get_page_navigation_button()
 		_show_page(PAGE_LANDING, false)
@@ -175,16 +193,89 @@ func go_back() -> void:
 
 
 func _apply_mobile_navigation() -> void:
-	for button in [resume_button, inventory_button, characters_button, save_button,
-			load_button, options_button, title_button, back_button,
-			cancel_title_button, confirm_title_button]:
-		button.custom_minimum_size.y = 44.0
+	if _mobile_ui_enabled:
+		return
+	_mobile_ui_enabled = true
+	MobileUi.apply_theme(%PauseRoot)
+	%Views.custom_minimum_size = Vector2.ZERO
+	%NavPanel.custom_minimum_size.x = 178.0
+	_mobile_nav_scroll = MobileUi.wrap_in_scroll(resume_button.get_parent(), "NavScroll")
+	for page in [PAGE_SAVE, PAGE_LOAD, PAGE_OPTIONS]:
+		var content: Control = {PAGE_SAVE: save_view, PAGE_LOAD: load_view, PAGE_OPTIONS: options_view}[page]
+		var scroll := MobileUi.wrap_in_scroll(content, String(page) + "Scroll")
+		scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_mobile_page_scrolls[page] = scroll
+	_mobile_profile_scroll = MobileUi.wrap_in_scroll(%ProfileColumn, "ProfileScroll")
+	%ProfilePanel.custom_minimum_size.x = 174.0
+	%OwnerPanel.custom_minimum_size.x = 176.0
+	%OwnerScroll.follow_focus = true
+	owner_runtime.visible = false
+	portrait_placeholder.text = "—"
+	portrait_placeholder.theme_type_variation = &"MenuTitle"
+	for label in [owner_name, direction_label, %OpinionTitle, %CharacteristicsTitle,
+			%SaveCopy, %LoadCopy, %OptionsCopy, %LandingTitle, %LandingHint, %OptionsHint]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	%OpinionTitle.text = "RELATIONSHIPS"
+	%CharacteristicsTitle.text = "CONDITION & MOOD"
+	%CharacteristicsHint.text = "Personal needs and well-being."
+	previous_subject_button.custom_minimum_size.x = MobileUi.TOUCH_TARGET
+	next_subject_button.custom_minimum_size.x = MobileUi.TOUCH_TARGET
+	master_volume_slider.custom_minimum_size.x = 0.0
+	fullscreen_toggle.visible = false
+	%OptionsTitle.visible = false
+	%ControlsGrid.call("_apply_touch_hints")
+	%Footer.visible = false
+	title_button.text = "TITLE SCREEN"
 	%LandingHint.text = "Tap an option  •  Resume to continue"
-	%Footer.text = "Back returns one step  •  Resume continues the game"
 	%OptionsHint.text = "Drag to adjust volume  •  Changes save automatically"
+	get_viewport().size_changed.connect(_queue_mobile_layout)
+	_configure_static_focus_navigation()
+	_refresh_mobile_layout()
+
+
+func _queue_mobile_layout() -> void:
+	if not _mobile_ui_enabled or _mobile_layout_queued:
+		return
+	_mobile_layout_queued = true
+	call_deferred("_refresh_mobile_layout")
+
+
+func _refresh_mobile_layout() -> void:
+	_mobile_layout_queued = false
+	if not _mobile_ui_enabled:
+		return
+	var safe := MobileUi.get_safe_rect(get_viewport())
+	_compact_layout = safe.size.x < MobileUi.COMPACT_WIDTH
+	_refresh_mobile_page_visibility()
+	_configure_owner_focus_navigation()
+	_configure_vertical_button_navigation(save_slot_buttons, save_button)
+	_configure_vertical_button_navigation(load_slot_buttons, load_button)
+	%ControlsGrid.columns = 2 if safe.size.x < 760.0 else 4
+	%MenuShell.custom_minimum_size = Vector2(minf(safe.size.x, 1120.0), minf(safe.size.y, 680.0))
+	$PauseRoot/TitleConfirmation/Center/Panel.custom_minimum_size.x = minf(440.0, safe.size.x)
+	# Lower child minimums before the centering containers are resized.
+	MobileUi.set_bounds($PauseRoot/Center, safe)
+	MobileUi.set_bounds($PauseRoot/TitleConfirmation/Center, safe)
+
+
+func _refresh_mobile_page_visibility() -> void:
+	if not _mobile_ui_enabled:
+		return
+	for page in _mobile_page_scrolls:
+		_mobile_page_scrolls[page].visible = current_page == page
+	%NavPanel.visible = not _compact_layout or current_page == PAGE_LANDING
+	%ContentPanel.visible = not _compact_layout or current_page != PAGE_LANDING
+	page_title.visible = not _compact_layout or current_page != PAGE_LANDING
+	%NavPanel.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _compact_layout else Control.SIZE_FILL
+	%OwnerPanel.visible = not _compact_layout or not _character_detail_open
+	%CharacterDetail.visible = not _compact_layout or _character_detail_open
+	%OwnerPanel.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _compact_layout else Control.SIZE_FILL
+	if current_page == PAGE_CHARACTERS:
+		page_title.text = "Character" if _compact_layout and _character_detail_open else "Characters"
 
 
 func show_characters_page() -> void:
+	_character_detail_open = false
 	_show_page(PAGE_CHARACTERS)
 	_refresh_characters()
 
@@ -257,7 +348,7 @@ func get_current_page() -> StringName:
 	return current_page
 
 
-func select_owner(owner_id: String) -> void:
+func select_owner(owner_id: String, reveal_detail: bool = true) -> void:
 	if not social_view_model.get_known_owner_ids().has(owner_id):
 		return
 	selected_owner_id = owner_id
@@ -265,6 +356,13 @@ func select_owner(owner_id: String) -> void:
 	subject_index = 0
 	_update_owner_button_states()
 	_refresh_character_detail()
+	if _mobile_ui_enabled and reveal_detail:
+		_character_detail_open = true
+		_mobile_profile_scroll.scroll_vertical = 0
+		%SocialScroll.scroll_vertical = 0
+		_refresh_mobile_page_visibility()
+		if _compact_layout:
+			_defer_focus(back_button)
 
 
 func browse_subject(offset: int) -> void:
@@ -272,6 +370,8 @@ func browse_subject(offset: int) -> void:
 		return
 	subject_index = wrapi(subject_index + offset, 0, subject_ids.size())
 	_refresh_character_detail()
+	if _mobile_ui_enabled:
+		%SocialScroll.scroll_vertical = 0
 
 
 func _bind_default_services() -> void:
@@ -322,6 +422,7 @@ func _show_page(page: StringName, focus_navigation: bool = true) -> void:
 			page_title.text = "Pause Menu"
 	if focus_navigation:
 		_focus_page_navigation(page)
+	_refresh_mobile_page_visibility()
 
 
 func _show_title_confirmation() -> void:
@@ -370,6 +471,9 @@ func _refresh_characters() -> void:
 		button.tooltip_text = "View this character's opinions"
 		button.set_meta("actor_id", owner_id)
 		button.pressed.connect(select_owner.bind(owner_id))
+		if _mobile_ui_enabled:
+			MobileUi.style_controls(button)
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		owner_list.add_child(button)
 		owner_buttons.append(button)
 	_configure_owner_focus_navigation()
@@ -383,7 +487,7 @@ func _refresh_characters() -> void:
 		return
 	if not known_ids.has(selected_owner_id):
 		selected_owner_id = known_ids[0]
-	select_owner(selected_owner_id)
+	select_owner(selected_owner_id, false)
 	_defer_focus(owner_buttons[known_ids.find(selected_owner_id)])
 
 
@@ -436,6 +540,8 @@ func _apply_portrait(profile: Dictionary) -> void:
 	if not portrait_path.is_empty() and ResourceLoader.exists(portrait_path, "Texture2D"):
 		portrait.texture = load(portrait_path) as Texture2D
 	portrait_placeholder.visible = portrait.texture == null
+	if _mobile_ui_enabled:
+		portrait_placeholder.text = String(profile.get("display_name", "?")).left(1).to_upper()
 	var accent = profile.get("accent_color", POSITIVE_METRIC_COLOR)
 	portrait_placeholder.add_theme_color_override(
 		"font_color", accent if accent is Color else POSITIVE_METRIC_COLOR
@@ -528,6 +634,8 @@ func _refresh_save_slots() -> void:
 		var button := Button.new()
 		button.name = "Save_%s" % _safe_node_name(slot)
 		button.custom_minimum_size = Vector2(0, 48)
+		if _mobile_ui_enabled:
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.text = _format_save_summary(summary, "Empty - select to save")
 		button.pressed.connect(_on_save_slot_pressed.bind(slot))
 		save_slots.add_child(button)
@@ -550,6 +658,8 @@ func _refresh_load_slots() -> void:
 		var button := Button.new()
 		button.name = "Load_%s" % _safe_node_name(slot)
 		button.custom_minimum_size = Vector2(0, 48)
+		if _mobile_ui_enabled:
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.text = _format_save_summary(summary, "Empty")
 		button.disabled = not (
 			bool(summary.get("exists", false))
@@ -666,6 +776,9 @@ func _configure_static_focus_navigation() -> void:
 	fullscreen_toggle.focus_neighbor_top = fullscreen_toggle.get_path_to(master_volume_slider)
 	fullscreen_toggle.focus_neighbor_left = fullscreen_toggle.get_path_to(options_button)
 	fullscreen_toggle.focus_neighbor_bottom = fullscreen_toggle.get_path_to(options_button)
+	if _mobile_ui_enabled:
+		master_volume_slider.focus_neighbor_top = master_volume_slider.get_path_to(back_button)
+		master_volume_slider.focus_neighbor_bottom = master_volume_slider.get_path_to(back_button)
 
 
 func _configure_focus_cues() -> void:
@@ -743,21 +856,24 @@ func _configure_owner_focus_navigation() -> void:
 		var next := owner_buttons[wrapi(index + 1, 0, owner_buttons.size())]
 		button.focus_neighbor_top = button.get_path_to(previous)
 		button.focus_neighbor_bottom = button.get_path_to(next)
-		button.focus_neighbor_left = button.get_path_to(characters_button)
-		button.focus_neighbor_right = button.get_path_to(previous_subject_button)
+		button.focus_neighbor_left = button.get_path_to(
+			back_button if _mobile_ui_enabled and _compact_layout else characters_button)
+		button.focus_neighbor_right = button.get_path_to(
+			button if _mobile_ui_enabled and _compact_layout else previous_subject_button)
 	previous_subject_button.focus_neighbor_left = previous_subject_button.get_path_to(
-		owner_buttons[0]
+		back_button if _mobile_ui_enabled and _compact_layout else owner_buttons[0]
 	)
 
 
 func _configure_vertical_button_navigation(buttons: Array[Button], nav_button: Button) -> void:
+	var navigation := back_button if _mobile_ui_enabled and _compact_layout else nav_button
 	for index in buttons.size():
 		var button := buttons[index]
-		var previous: Control = nav_button if index == 0 else buttons[index - 1]
-		var next: Control = nav_button if index == buttons.size() - 1 else buttons[index + 1]
+		var previous: Control = navigation if index == 0 else buttons[index - 1]
+		var next: Control = navigation if index == buttons.size() - 1 else buttons[index + 1]
 		button.focus_neighbor_top = button.get_path_to(previous)
 		button.focus_neighbor_bottom = button.get_path_to(next)
-		button.focus_neighbor_left = button.get_path_to(nav_button)
+		button.focus_neighbor_left = button.get_path_to(navigation)
 
 
 func _focus_page_content() -> bool:
@@ -830,7 +946,7 @@ func _grab_focus_if_valid(control_ref: WeakRef) -> void:
 		control != null
 		and is_instance_valid(control)
 		and control.is_inside_tree()
-		and control.visible
+		and control.is_visible_in_tree()
 		and control.focus_mode != Control.FOCUS_NONE
 	):
 		control.grab_focus()

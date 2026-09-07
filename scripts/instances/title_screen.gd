@@ -1,5 +1,6 @@
 class_name TitleScreen extends Control
 
+const MobileUi = preload("res://scripts/ui/mobile_ui.gd")
 const FOCUS_COLOR := Color(0.721569, 0.368627, 0.262745, 1.0)
 const OPTION_LABEL_COLOR := Color(0.14902, 0.192157, 0.180392, 1.0)
 const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
@@ -22,6 +23,8 @@ const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
 
 var save_slot_buttons: Array[Button] = []
 var _syncing_options := false
+var _mobile_ui_enabled := false
+var _mobile_layout_queued := false
 
 
 func _ready() -> void:
@@ -47,13 +50,57 @@ func _ready() -> void:
 
 
 func _apply_mobile_navigation() -> void:
+	if _mobile_ui_enabled:
+		return
+	_mobile_ui_enabled = true
+	MobileUi.apply_theme(self)
 	%ControlsHint.text = "Tap an option to begin"
 	%OptionsHint.text = "Drag to adjust volume  •  Tap Back to return"
 	if close_load_menu_button != null:
 		close_load_menu_button.text = "‹ BACK"
-		close_load_menu_button.custom_minimum_size.y = 44.0
 	back_options_button.text = "‹ BACK"
-	back_options_button.custom_minimum_size.y = 44.0
+	fullscreen_toggle.visible = false
+	master_volume_slider.custom_minimum_size.x = 140.0
+	var options_stack := back_options_button.get_parent() as VBoxContainer
+	options_stack.custom_minimum_size = Vector2.ZERO
+	var content := VBoxContainer.new()
+	content.name = "MobileOptionsContent"
+	options_stack.add_child(content)
+	options_stack.move_child(content, 1)
+	for child in options_stack.get_children():
+		if child == content or child == back_options_button or child.name == &"OptionsTitle":
+			continue
+		child.reparent(content, false)
+	content.get_node("OptionsOrnament").visible = false
+	content.get_node("ControlsGrid").call("_apply_touch_hints")
+	MobileUi.wrap_in_scroll(content, "OptionsScroll")
+	master_volume_slider.focus_neighbor_top = master_volume_slider.get_path_to(back_options_button)
+	master_volume_slider.focus_neighbor_bottom = master_volume_slider.get_path_to(back_options_button)
+	back_options_button.focus_neighbor_top = back_options_button.get_path_to(master_volume_slider)
+	back_options_button.focus_neighbor_bottom = back_options_button.get_path_to(master_volume_slider)
+	for button in save_slot_buttons:
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	get_viewport().size_changed.connect(_queue_mobile_layout)
+	_refresh_mobile_layout()
+
+
+func _queue_mobile_layout() -> void:
+	if not _mobile_ui_enabled or _mobile_layout_queued:
+		return
+	_mobile_layout_queued = true
+	call_deferred("_refresh_mobile_layout")
+
+
+func _refresh_mobile_layout() -> void:
+	_mobile_layout_queued = false
+	if not _mobile_ui_enabled:
+		return
+	var safe := MobileUi.get_safe_rect(get_viewport())
+	$OptionsMenu/OptionsCenter/OptionsPanel.custom_minimum_size = Vector2(
+		minf(660.0, safe.size.x), minf(448.0, safe.size.y))
+	MobileUi.set_bounds($TitleCenter, safe)
+	MobileUi.set_bounds($OptionsMenu/OptionsCenter, safe)
+	MobileUi.set_bounds($SaveFileMenu/LoadMenuCenter, safe)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -190,6 +237,7 @@ func _refresh_load_button() -> void:
 
 
 func _show_save_file_menu() -> void:
+	_queue_mobile_layout()
 	_refresh_save_file_menu()
 	if save_file_menu == null:
 		return
@@ -212,6 +260,7 @@ func _hide_save_file_menu() -> void:
 
 
 func _show_options_menu() -> void:
+	_queue_mobile_layout()
 	if save_file_menu != null:
 		save_file_menu.visible = false
 	_sync_options_controls()

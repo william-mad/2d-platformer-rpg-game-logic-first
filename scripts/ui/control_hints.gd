@@ -1,5 +1,6 @@
 extends GridContainer
 
+const MobileUi = preload("res://scripts/ui/mobile_ui.gd")
 # Both Options screens use the same names and the same touch-control help.
 const TOUCH_HINTS := {
 	"MoveKey": "Right stick",
@@ -33,6 +34,6 @@ func _apply_touch_hints() -> void:
 			continue
 		# Let each column fit its touch hint instead of reserving keyboard widths.
 		label.custom_minimum_size.x = 0.0
-		label.add_theme_font_size_override("font_size", 14)
+		label.add_theme_font_size_override("font_size", MobileUi.SECONDARY_FONT_SIZE)
 		if TOUCH_HINTS.has(String(label.name)):
 			label.text = TOUCH_HINTS[String(label.name)]
