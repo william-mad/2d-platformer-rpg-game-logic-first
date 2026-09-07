@@ -50,6 +50,24 @@ class FightHealthLookupProbe:
 		return fallback
 
 
+class CombatBudgetProbe:
+	extends NpcStateFight
+
+	var decisions: int = 0
+
+	func action_session_is_current() -> bool:
+		return true
+
+	func _get_effective_anger_for(_candidate: Node2D) -> float:
+		return 100.0
+
+	func _prepare_combat_update() -> void:
+		decisions += 1
+
+	func _should_look_for_monster_after_fight() -> bool:
+		return true
+
+
 func test_player_directed_anger_starts_sustains_and_calms_fight() -> void:
 	var fixture := _create_combat_fixture("PlayerDirectedAngerProbe")
 	var npc := fixture.get("npc") as SocialNpc
@@ -73,8 +91,8 @@ func test_player_directed_anger_starts_sustains_and_calms_fight() -> void:
 
 	relationships.call("set_anger", npc, attacker, 60.0, "player_directed_calm")
 	assert_true(
-		_state_tick_requests(machine, &"Idle"),
-		"Fight ends when player-directed anger reaches the calm threshold"
+		_state_tick_requests(machine, &"Idle", 0.5),
+		"Fight ends on its next decision when player-directed anger reaches the calm threshold"
 	)
 
 
@@ -450,6 +468,80 @@ func test_low_health_fight_does_not_reenter_every_physics_step() -> void:
 	)
 
 
+func test_combat_decisions_are_bounded_and_committed_chase_stops_accurately() -> void:
+	var fixture := _create_combat_fixture("CombatBudgetProbe")
+	var npc := fixture.npc as SocialNpc
+	var machine := fixture.machine as NpcStateMachine
+	var target := fixture.attacker as CharacterBody2D
+	var fight := CombatBudgetProbe.new()
+	npc.add_child(fight)
+	fight.npc = npc
+	fight.machine = machine
+	fight.fight_target = target
+	fight.attack_cooldown_timer = 100.0
+	target.position = Vector2(400.0, 0.0)
+	for _frame in 60:
+		fight.physics_process(1.0 / 60.0)
+	assert_true(fight.decisions >= 2 and fight.decisions <= 4, "one second of combat makes a few decisions, not sixty")
+	fight.move_toward_position(Vector2(12.0, 0.0), 400.0, 2.0)
+	for _frame in 8:
+		fight._continue_committed_chase(1.0 / 60.0)
+		npc.position += npc.velocity / 60.0
+	assert_true(is_equal_approx(npc.position.x, 10.0), "committed movement reaches its stop margin without overshooting between decisions")
+	assert_true(is_zero_approx(npc.velocity.x), "arriving stops movement without another target decision")
+
+
+func test_freed_combat_target_stops_motion_and_preserves_monster_search() -> void:
+	var fixture := _create_combat_fixture("FreedCombatTargetProbe")
+	var npc := fixture.npc as SocialNpc
+	var machine := fixture.machine as NpcStateMachine
+	var target := fixture.attacker as CharacterBody2D
+	var fight := CombatBudgetProbe.new()
+	npc.add_child(fight)
+	fight.npc = npc
+	fight.machine = machine
+	fight.fight_target = target
+	fight.fight_target_ready = true
+	fight.fight_target_was_monster = true
+	fight.combat_update_timer = 10.0
+	npc.velocity.x = 100.0
+	target.free()
+	var requested := fight.physics_process(1.0 / 60.0)
+	assert_same(requested, machine.get_state(&"LookForMonster"), "a freed monster hands off to the existing search state without waiting for a decision")
+	assert_true(is_zero_approx(npc.velocity.x), "losing the target stops committed movement immediately")
+
+
+func test_knockout_recovery_batches_notifications_but_keeps_state_current() -> void:
+	var fixture := _create_combat_fixture("KnockoutRecoveryBudgetProbe")
+	var npc := fixture.npc as SocialNpc
+	var machine := fixture.machine as NpcStateMachine
+	npc.downed_decay_per_second = 10.0
+	npc.apply_knockout(100.0)
+	assert_true(machine.is_primary_state(&"Downed"), "knockout still enters Downed immediately")
+	machine.values["recovery_sentinel"] = 123.0
+	var signals := {"changed": 0, "replaced": 0, "social": 0}
+	machine.values_changed.connect(func(_values: Dictionary, _actor: Node2D) -> void: signals.changed += 1)
+	machine.values_replaced.connect(func(_values: Dictionary, _actor: Node2D) -> void: signals.replaced += 1)
+	npc.social_stats_changed.connect(func(_stats: Dictionary) -> void: signals.social += 1)
+	npc._process_knockout_recovery(0.05)
+	assert_eq(npc.get_knockout(), 99.5, "numeric recovery advances before a notification is due")
+	assert_eq(machine.get_value(&"knockout"), npc.get_knockout(), "machine and save-facing NPC values stay synchronized")
+	assert_eq(signals.changed, 0, "small recovery steps do not publish state changes")
+	for _step in 3:
+		npc._process_knockout_recovery(0.05)
+	assert_eq(signals.changed, 1, "routine recovery publishes one batch")
+	assert_eq(signals.social, 1, "social observers also receive one batch")
+	assert_eq(signals.replaced, 0, "recovery never replaces the entire value dictionary")
+	assert_eq(machine.values.get("recovery_sentinel"), 123.0, "unrelated machine values survive recovery")
+	npc._set_knockout(0.1, null, false)
+	signals.changed = 0
+	npc._process_knockout_recovery(0.02)
+	assert_eq(machine.get_value(&"knockout"), 0.0, "recovery reaches exact zero")
+	assert_eq(signals.changed, 1, "zero publishes immediately before the next batch")
+	assert_false(npc.is_downed, "local downed status clears immediately")
+	assert_same(machine.current_state.physics_process(0.0), machine.get_state(&"Idle"), "Downed can recover immediately from the live value")
+
+
 func _create_combat_fixture(label: String) -> Dictionary:
 	var packed := load(
 		"res://scenes/creatures/npc/stateful_social_npc.tscn"
@@ -483,10 +575,10 @@ func _create_combat_fixture(label: String) -> Dictionary:
 	}
 
 
-func _state_tick_requests(machine: NpcStateMachine, state_name: StringName) -> bool:
+func _state_tick_requests(machine: NpcStateMachine, state_name: StringName, delta: float = 1.0 / 60.0) -> bool:
 	if machine == null or machine.current_state == null:
 		return false
-	var requested := machine.current_state.physics_process(1.0 / 60.0)
+	var requested := machine.current_state.physics_process(delta)
 	return requested != null and StringName(requested.name) == state_name
 
 

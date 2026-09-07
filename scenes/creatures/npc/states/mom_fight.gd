@@ -29,7 +29,7 @@ enum ProjectileHitFollowup {
 @export var melee_windup_seconds: float = 0.18
 @export var melee_cooldown_seconds: float = 0.85
 @export var melee_collision_mask: int = 130
-@export var melee_swing_interval_seconds: float = 0.12
+@export var melee_swing_interval_seconds: float = 0.18
 @export var melee_swing_angles_degrees: PackedFloat32Array = PackedFloat32Array([-30.0, 30.0, 0.0])
 @export var melee_swing_visual_seconds: float = 0.18
 @export var melee_swing_visual_width: float = 7.0
@@ -48,8 +48,8 @@ enum ProjectileHitFollowup {
 @export_range(0.05, 3.0, 0.05, "suffix:s") var melee_dash_cooldown_seconds: float = 0.95
 
 @export_group("Mom Fight Stability")
-@export_range(0.05, 0.5, 0.01, "suffix:s") var combat_decision_commitment_seconds: float = 0.15
-@export_range(0.0, 0.5, 0.01, "suffix:s") var combat_facing_commitment_seconds: float = 0.12
+@export_range(0.05, 0.5, 0.01, "suffix:s") var combat_decision_commitment_seconds: float = 0.4
+@export_range(0.0, 0.5, 0.01, "suffix:s") var combat_facing_commitment_seconds: float = 0.25
 @export_range(0.0, 64.0, 1.0, "suffix:px") var combat_facing_flip_deadzone: float = 12.0
 
 @export_group("Mom Bystander Safety")
@@ -118,7 +118,10 @@ var melee_dash_direction: float = 0.0
 var melee_dash_cooldown_timer: float = 0.0
 var current_aim_position: Vector2 = Vector2.ZERO
 var aim_indicator: Line2D
+var aim_indicator_refresh_timer: float = 0.0
 var combat_decision := FightDecisionCommitment.new()
+var melee_query := PhysicsShapeQueryParameters2D.new()
+var melee_query_shape := RectangleShape2D.new()
 
 
 func enter() -> void:
@@ -151,6 +154,20 @@ func exit() -> void:
 	super.exit()
 
 
+func _get_combat_update_interval() -> float:
+	return maxf(super._get_combat_update_interval(), combat_decision_commitment_seconds)
+
+
+func _prepare_combat_update() -> void:
+	if not _is_winding_up_attack():
+		_refresh_combat_decision()
+
+
+func _continue_attack_movement() -> void:
+	if _is_winding_up_attack():
+		_update_chase()
+
+
 func _update_chase() -> void:
 	if _is_winding_up_attack():
 		if active_attack_mode == MomAttackMode.MELEE_DASH:
@@ -166,7 +183,6 @@ func _update_chase() -> void:
 			return
 
 		if active_attack_mode == MomAttackMode.RANGED_JUMP_PROJECTILE:
-			_face_fight_target()
 			_tilt_jump_toward_target()
 			return
 
@@ -174,7 +190,6 @@ func _update_chase() -> void:
 			_walk_toward_straight_hit_melee()
 			return
 
-		_face_fight_target()
 		stop_horizontal()
 		return
 
@@ -211,6 +226,8 @@ func _update_attack(delta: float) -> void:
 
 	melee_dash_cooldown_timer = maxf(melee_dash_cooldown_timer - delta, 0.0)
 	attack_cooldown_timer -= delta
+	if not combat_update_due:
+		return
 	if fight_target == null or not is_instance_valid(fight_target):
 		return
 	if (
@@ -357,37 +374,27 @@ func _start_straight_hit_melee_followup() -> void:
 
 
 func _update_attack_windup(delta: float) -> void:
-	if (
-		not melee_sequence_active
-		and active_attack_mode != MomAttackMode.NONE
-		and active_attack_mode != MomAttackMode.SCREAM
-		and active_attack_mode != MomAttackMode.MELEE_DASH
-		and active_attack_mode != MomAttackMode.MELEE_STAGGER_PROJECTILE
-		and active_attack_mode != MomAttackMode.RANGED_JUMP_PROJECTILE
-		and active_attack_mode != MomAttackMode.STRAIGHT_HIT_MELEE
-		and _get_attack_blocking_bystander_for_mode(active_attack_mode) != null
-	):
-		_cancel_attack_for_bystander()
-		return
-
+	if aim_indicator != null and aim_indicator.visible:
+		aim_indicator_refresh_timer -= delta
+		if aim_indicator_refresh_timer <= 0.0:
+			_update_aim_indicator()
 	if active_attack_mode == MomAttackMode.MELEE and melee_sequence_active:
 		_update_melee_sequence(delta)
 		return
 
-	if (
-		active_attack_mode == MomAttackMode.PROJECTILE
-		or active_attack_mode == MomAttackMode.MELEE_STAGGER_PROJECTILE
-		or active_attack_mode == MomAttackMode.RANGED_JUMP_PROJECTILE
-	):
-		_update_projectile_aim()
-
-	if active_attack_mode == MomAttackMode.RANGED_JUMP_PROJECTILE:
-		_tilt_jump_toward_target()
-	elif active_attack_mode == MomAttackMode.STRAIGHT_HIT_MELEE:
-		_walk_toward_straight_hit_melee()
-
 	attack_windup_timer -= delta
 	if attack_windup_timer > 0.0:
+		return
+	# Aim is committed at windup start. Recheck eligibility and bystanders only
+	# at release; the decision pass already checked the lane before committing.
+	if not _can_target_for_fight(fight_target):
+		_cancel_pending_attack()
+		return
+	if (
+		active_attack_mode in [MomAttackMode.MELEE, MomAttackMode.PROJECTILE]
+		and _get_attack_blocking_bystander_for_mode(active_attack_mode) != null
+	):
+		_cancel_pending_attack()
 		return
 
 	match active_attack_mode:
@@ -492,30 +499,29 @@ func _get_melee_swing_angle_degrees(index: int) -> float:
 func _do_melee_attack(swing_angle_degrees: float, can_queue_hit_followup: bool = true) -> void:
 	if npc == null or not npc.is_inside_tree():
 		return
+	if not _can_target_for_fight(fight_target):
+		return
 
 	var body_shape := _get_body_collision_shape()
 	var hitbox_size := _get_body_hitbox_size(body_shape)
 	var direction_x := _get_direction_to_target()
 	var swing_direction := _get_melee_swing_direction(direction_x, swing_angle_degrees)
-	var melee_range := _get_melee_range()
+	var melee_range := maxf(hitbox_size.x * melee_range_hitbox_multiplier, 1.0)
 	var melee_height := maxf(hitbox_size.y * melee_height_hitbox_multiplier, hitbox_size.y)
 	var body_center := body_shape.global_position if body_shape != null else npc.global_position - Vector2(0.0, hitbox_size.y * 0.5)
 	var attack_center := body_center + swing_direction * ((hitbox_size.x * 0.5) + (melee_range * 0.5))
 
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = Vector2(melee_range, melee_height)
-
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = rectangle
-	query.transform = Transform2D(swing_direction.angle(), attack_center)
-	query.collision_mask = melee_collision_mask
-	query.collide_with_areas = true
-	query.collide_with_bodies = true
+	melee_query_shape.size = Vector2(melee_range, melee_height)
+	melee_query.shape = melee_query_shape
+	melee_query.transform = Transform2D(swing_direction.angle(), attack_center)
+	melee_query.collision_mask = melee_collision_mask
+	melee_query.collide_with_areas = true
+	melee_query.collide_with_bodies = true
 
 	_spawn_melee_swing_visual(body_center, swing_direction, hitbox_size.x * 0.5, melee_range)
 
 	var damaged_victims: Array[Node] = []
-	var results := npc.get_world_2d().direct_space_state.intersect_shape(query, 32)
+	var results := npc.get_world_2d().direct_space_state.intersect_shape(melee_query, 32)
 	for result in results:
 		var collider := result.get("collider") as Node
 		var victim := _get_attack_victim(collider)
@@ -695,9 +701,10 @@ func _update_aim_indicator() -> void:
 		return
 
 	var spawn_position := _get_projectile_spawn_position(current_aim_position)
-	aim_indicator.clear_points()
-	aim_indicator.add_point(npc.to_local(spawn_position))
-	aim_indicator.add_point(npc.to_local(current_aim_position))
+	aim_indicator_refresh_timer = 0.2
+	aim_indicator.points = PackedVector2Array([
+		npc.to_local(spawn_position), npc.to_local(current_aim_position)
+	])
 
 
 func _ensure_aim_indicator() -> void:
@@ -734,8 +741,6 @@ func _configure_combat_decision_commitment() -> void:
 
 func _advance_combat_decision_commitment(delta: float) -> void:
 	combat_decision.advance(delta)
-	if active_attack_mode == MomAttackMode.NONE:
-		_ensure_combat_decision()
 
 
 func _ensure_combat_decision() -> void:
@@ -892,23 +897,40 @@ func _get_attack_blocking_bystander_for_mode(attack_mode: int) -> Node2D:
 	if bystander_group == &"":
 		return null
 
-	var closest_bystander: Node2D = null
-	var closest_distance_squared := INF
+	# The caller needs any blocker, not the nearest one. Build shared geometry
+	# once, and reject distant candidates before doing the lane calculation.
+	var origin := npc.global_position
+	var melee_safe_distance := _get_bystander_melee_safe_distance()
+	var shot_vector := Vector2.ZERO
+	var shot_length_squared := 0.0
+	if attack_mode == MomAttackMode.PROJECTILE:
+		if bystander_projectile_lane_width <= 0.0:
+			return null
+		var aim_position := (
+			current_aim_position
+			if active_attack_mode == MomAttackMode.PROJECTILE
+			else _get_attack_aim_position(fight_target)
+		)
+		shot_vector = aim_position - origin
+		shot_length_squared = shot_vector.length_squared()
+		if shot_length_squared <= 0.001:
+			return null
 	for candidate in npc.get_tree().get_nodes_in_group(bystander_group):
 		var candidate_node := candidate as Node2D
 		if not _is_valid_bystander(candidate_node):
 			continue
-		if not _bystander_blocks_attack_mode(candidate_node, attack_mode):
-			continue
+		if attack_mode == MomAttackMode.MELEE:
+			if origin.distance_squared_to(candidate_node.global_position) <= melee_safe_distance * melee_safe_distance:
+				return candidate_node
+		elif attack_mode == MomAttackMode.PROJECTILE:
+			var offset := candidate_node.global_position - origin
+			var progress := offset.dot(shot_vector) / shot_length_squared
+			if progress <= 0.0 or progress >= 1.0:
+				continue
+			if offset.distance_squared_to(shot_vector * progress) <= bystander_projectile_lane_width * bystander_projectile_lane_width:
+				return candidate_node
 
-		var distance_squared := npc.global_position.distance_squared_to(candidate_node.global_position)
-		if distance_squared >= closest_distance_squared:
-			continue
-
-		closest_distance_squared = distance_squared
-		closest_bystander = candidate_node
-
-	return closest_bystander
+	return null
 
 
 func _get_bystander_group_for_target() -> StringName:
@@ -933,17 +955,6 @@ func _is_valid_bystander(candidate: Node2D) -> bool:
 	return true
 
 
-func _bystander_blocks_attack_mode(candidate: Node2D, attack_mode: int) -> bool:
-	if candidate == null:
-		return false
-	if attack_mode == MomAttackMode.MELEE:
-		return npc.global_position.distance_to(candidate.global_position) <= _get_bystander_melee_safe_distance()
-	if attack_mode == MomAttackMode.PROJECTILE:
-		return _bystander_blocks_projectile_lane(candidate)
-
-	return false
-
-
 func _get_bystander_melee_safe_distance() -> float:
 	var melee_reach := combat_decision.melee_reach
 	if melee_reach <= 0.0:
@@ -963,28 +974,6 @@ func _target_is_projectile_reachable() -> bool:
 	return distance >= attack_min_range and distance <= attack_range
 
 
-func _bystander_blocks_projectile_lane(candidate: Node2D) -> bool:
-	if bystander_projectile_lane_width <= 0.0:
-		return false
-	if candidate == null or fight_target == null or not is_instance_valid(fight_target):
-		return false
-
-	var from_position := npc.global_position
-	var to_position := _get_attack_aim_position(fight_target)
-	var shot_vector := to_position - from_position
-	var shot_length_squared := shot_vector.length_squared()
-	if shot_length_squared <= 0.001:
-		return false
-
-	var candidate_offset := candidate.global_position - from_position
-	var progress := candidate_offset.dot(shot_vector) / shot_length_squared
-	if progress <= 0.0 or progress >= 1.0:
-		return false
-
-	var closest_point := from_position + (shot_vector * progress)
-	return candidate.global_position.distance_to(closest_point) <= bystander_projectile_lane_width
-
-
 func _move_toward_scream_target() -> void:
 	if npc == null or fight_target == null or not is_instance_valid(fight_target):
 		return
@@ -998,6 +987,7 @@ func _move_toward_scream_target() -> void:
 
 
 func _move_back_during_melee_followup() -> void:
+	chase_destination_active = false
 	if npc == null or fight_target == null or not is_instance_valid(fight_target):
 		stop_horizontal()
 		return
@@ -1014,6 +1004,7 @@ func _move_back_during_melee_followup() -> void:
 
 
 func _tilt_jump_toward_target() -> void:
+	chase_destination_active = false
 	if npc == null or fight_target == null or not is_instance_valid(fight_target):
 		stop_horizontal()
 		return
@@ -1025,6 +1016,9 @@ func _tilt_jump_toward_target() -> void:
 func _continue_ranged_followup_air_lunge(delta: float) -> void:
 	ranged_followup_air_lunge_timer = maxf(ranged_followup_air_lunge_timer - delta, 0.0)
 	if ranged_followup_air_lunge_timer <= 0.0:
+		# Chase decisions are slower now, so end lunge motion explicitly.
+		stop_horizontal()
+		combat_update_timer = 0.0
 		return
 
 	_tilt_jump_toward_target()
@@ -1168,11 +1162,15 @@ func _spawn_scream_move_text() -> void:
 	tween.tween_callback(label.queue_free)
 
 
-func _cancel_attack_for_bystander() -> void:
+func _cancel_pending_attack() -> void:
 	active_attack_mode = MomAttackMode.NONE
 	melee_sequence_active = false
+	melee_hit_followup_queued = false
+	ranged_followup_air_lunge_timer = 0.0
+	melee_dash_direction = 0.0
 	attack_windup_timer = 0.0
-	attack_cooldown_timer = minf(attack_cooldown_timer, 0.1)
+	attack_cooldown_timer = maxf(attack_cooldown_timer, combat_update_seconds)
+	stop_horizontal()
 	_set_aim_indicator_visible(false)
 
 
@@ -1204,13 +1202,7 @@ func _get_float_property(node: Node, property_name: StringName, fallback: float)
 func _get_melee_reach_distance() -> float:
 	var body_shape := _get_body_collision_shape()
 	var hitbox_size := _get_body_hitbox_size(body_shape)
-	return (hitbox_size.x * 0.5) + _get_melee_range()
-
-
-func _get_melee_range() -> float:
-	var body_shape := _get_body_collision_shape()
-	var hitbox_size := _get_body_hitbox_size(body_shape)
-	return maxf(hitbox_size.x * melee_range_hitbox_multiplier, 1.0)
+	return (hitbox_size.x * 0.5) + maxf(hitbox_size.x * melee_range_hitbox_multiplier, 1.0)
 
 
 func _get_body_collision_shape() -> CollisionShape2D:

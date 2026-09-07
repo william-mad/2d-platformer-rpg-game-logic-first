@@ -5160,6 +5160,18 @@ func replace_values(
 		evaluate_value_reactions(actor, last_changed_values)
 
 
+func sync_knockout_recovery(value: float, published_delta: float = 0.0) -> void:
+	# SocialNpc owns continuous recovery. Mirror only this canonical value so
+	# Downed and persistence always see it, without replacing the entire state.
+	values["knockout"] = maxf(value, 0.0)
+	if is_zero_approx(published_delta):
+		return
+	last_event_actor = null
+	last_changed_values = {"knockout": published_delta}
+	values_changed.emit({"knockout": values["knockout"]}, null)
+	_notify_current_state_values_changed(null)
+
+
 func apply_value_delta(
 	value_delta: Dictionary,
 	actor: Node2D = null,

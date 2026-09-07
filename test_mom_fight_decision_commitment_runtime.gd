@@ -14,6 +14,23 @@ class PlayerSpeedProbe:
 	extends CharacterBody2D
 
 	var move_speed: float = 520.0
+	var dead: bool = false
+
+
+class WindupProbe:
+	extends MomNpcFightState
+
+	var safety_queries: int = 0
+	var shots: int = 0
+	var released_aim: Vector2
+
+	func _get_attack_blocking_bystander_for_mode(mode: int) -> Node2D:
+		safety_queries += 1
+		return super._get_attack_blocking_bystander_for_mode(mode)
+
+	func _throw_aimed_projectile(_straight: bool = false, _followup: int = 0) -> void:
+		shots += 1
+		released_aim = current_aim_position
 
 
 class DecisionCostProbe:
@@ -88,7 +105,7 @@ func test_small_range_jitter_does_not_toggle_chase_every_frame() -> void:
 		_count_bool_transitions(movement_states) <= 1,
 		"tiny range jitter keeps one short chase/hold decision instead of stop-starting every frame"
 	)
-	_advance_commitment_if_supported(fight, 2.0 / 60.0)
+	_advance_commitment_if_supported(fight, fight.combat_decision_commitment_seconds)
 	target.global_position = npc.global_position + Vector2(261.0, 0.0)
 	fight.call("_update_chase")
 	assert_true(
@@ -115,6 +132,7 @@ func test_small_target_crossing_does_not_flip_facing_every_frame() -> void:
 		_count_float_transitions(machine.faced_directions) <= 1,
 		"tiny target crossings retain facing briefly instead of flipping every frame"
 	)
+	_advance_commitment_if_supported(fight, fight.combat_facing_commitment_seconds)
 	target.global_position = npc.global_position + Vector2(-40.0, 0.0)
 	fight.call("_face_fight_target")
 	assert_eq(
@@ -230,6 +248,61 @@ func test_melee_dash_has_windup_fixed_direction_and_one_end_strike() -> void:
 	assert_true(is_zero_approx(npc.velocity.x), "the committed dash stops after striking")
 
 
+func test_projectile_commits_aim_and_checks_a_late_bystander_at_release() -> void:
+	var fight := WindupProbe.new()
+	var fixture := _create_fight_probe(fight)
+	var target := fixture.target as CharacterBody2D
+	fight.attack_range = 500.0
+	fight.projectile_aim_windup_seconds = 0.55
+	target.position = Vector2(300.0, 0.0)
+	fight._start_projectile_attack()
+	var committed_aim := fight.current_aim_position
+	target.position = Vector2(300.0, 160.0)
+	for _frame in 20:
+		fight._update_attack_windup(1.0 / 60.0)
+	assert_eq(fight.safety_queries, 0, "windup frames do not scan bystanders")
+	assert_eq(fight.current_aim_position, committed_aim, "moving targets do not redirect a committed throw")
+	var bystander := CharacterBody2D.new()
+	bystander.add_to_group("npc")
+	bystander.position = Vector2(150.0, 0.0)
+	add_child_autofree(bystander)
+	fight._update_attack_windup(0.3)
+	assert_eq(fight.safety_queries, 1, "release checks the original committed lane once")
+	assert_eq(fight.shots, 0, "a bystander entering the committed lane prevents release")
+	assert_eq(fight.active_attack_mode, MomNpcFightState.MomAttackMode.NONE, "blocked windup cancels cleanly")
+	bystander.position = Vector2(-150.0, 0.0)
+	fight._start_projectile_attack()
+	committed_aim = fight.current_aim_position
+	target.position = Vector2(400.0, 0.0)
+	fight._update_attack_windup(0.6)
+	assert_eq(fight.shots, 1, "clear release fires once")
+	assert_eq(fight.released_aim, committed_aim, "release keeps the telegraphed aim")
+
+
+func test_air_lunge_stops_when_its_timer_ends_between_decisions() -> void:
+	var fixture := _create_fight_probe()
+	var fight := fixture.fight as MomNpcFightState
+	var npc := fixture.npc as CharacterBody2D
+	fight.ranged_followup_air_lunge_timer = 0.04
+	fight.combat_update_timer = 0.4
+	npc.velocity.x = 800.0
+	fight._continue_ranged_followup_air_lunge(0.05)
+	assert_true(is_zero_approx(npc.velocity.x), "lunge motion cannot continue until the next slow decision")
+	assert_eq(fight.combat_update_timer, 0.0, "completed lunge allows normal movement to resume next step")
+
+
+func test_defeated_target_cancels_an_already_committed_attack() -> void:
+	var fight := WindupProbe.new()
+	var fixture := _create_fight_probe(fight)
+	var target := fixture.target as PlayerSpeedProbe
+	target.position = Vector2(270.0, 0.0)
+	fight._start_projectile_attack()
+	target.dead = true
+	fight._update_attack_windup(1.0)
+	assert_eq(fight.shots, 0, "a target dying during windup is never attacked")
+	assert_eq(fight.active_attack_mode, MomNpcFightState.MomAttackMode.NONE, "invalid target clears the pending attack")
+
+
 func _create_fight_probe(fight_override: MomNpcFightState = null) -> Dictionary:
 	var npc := CharacterBody2D.new()
 	npc.name = "MomFightDecisionProbe"
@@ -242,9 +315,10 @@ func _create_fight_probe(fight_override: MomNpcFightState = null) -> Dictionary:
 	npc.add_child(machine)
 	add_child_autofree(npc)
 
-	var target := CharacterBody2D.new()
+	var target := PlayerSpeedProbe.new()
 	target.name = "MomFightDecisionTarget"
 	target.add_to_group("player")
+	target.set_collision_layer_value(2, true)
 	add_child_autofree(target)
 
 	fight.npc = npc

@@ -106,6 +106,7 @@ const STAT_KEY_ALIASES := {
 @export var max_knockout: float = 100.0
 @export var knockout_decay_per_second: float = 55.0
 @export var downed_decay_per_second: float = 32.0
+@export_range(0.05, 0.5, 0.05, "suffix:s") var knockout_recovery_notify_seconds: float = 0.2
 
 @export_group("Damage Hop")
 @export var damage_hop_enabled: bool = true
@@ -180,6 +181,8 @@ var perception_enabled: bool = true
 var sight_pivot_visible_before_sleep: bool = true
 var sight_area_monitoring_before_sleep: bool = true
 var knockout_bar_active: bool = false
+var knockout_recovery_elapsed: float = 0.0
+var knockout_recovery_pending_delta: float = 0.0
 var is_downed: bool = false
 # Cached player reference so _update_favor_bar_visibility() does not scan the player
 # group on every NPC every physics frame. Refreshed lazily when it becomes invalid.
@@ -1421,21 +1424,48 @@ func apply_knockout(amount: float, actor: Node2D = null, evaluate_reactions: boo
 
 func _process_knockout_recovery(delta: float) -> void:
 	if not knockout_bar_active:
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
 		return
 
 	var current_knockout := get_knockout()
 	if current_knockout <= 0.0:
 		knockout_bar_active = false
 		is_downed = false
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
 		update_knockout_bar()
 		return
 
 	var decay_rate := downed_decay_per_second if _is_in_downed_recovery() else knockout_decay_per_second
-	_set_knockout(
-		move_toward(current_knockout, 0.0, maxf(decay_rate, 0.0) * maxf(delta, 0.0)),
-		null,
-		false
+	var next_knockout := move_toward(
+		current_knockout, 0.0, maxf(decay_rate, 0.0) * maxf(delta, 0.0)
 	)
+	if is_equal_approx(current_knockout, next_knockout):
+		return
+
+	# Keep authoritative numbers exact for damage, saves and Downed. Only the
+	# routine notification/presentation work is batched; zero is published now.
+	social_stats["knockout"] = next_knockout
+	_update_knockout_state()
+	knockout_recovery_elapsed += maxf(delta, 0.0)
+	knockout_recovery_pending_delta += next_knockout - current_knockout
+	var publish_recovery := (
+		next_knockout <= 0.0
+		or knockout_recovery_elapsed >= maxf(knockout_recovery_notify_seconds, 0.05)
+	)
+	var published_delta := knockout_recovery_pending_delta if publish_recovery else 0.0
+	if publish_recovery:
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
+		knockout_bar_active = next_knockout > 0.0
+		update_knockout_bar()
+	if _state_machine_active():
+		syncing_state_machine_values = true
+		npc_state_machine.sync_knockout_recovery(next_knockout, published_delta)
+		syncing_state_machine_values = false
+	if publish_recovery:
+		social_stats_changed.emit(social_stats.duplicate())
 
 
 func _set_knockout(next_value: float, actor: Node2D = null, evaluate_reactions: bool = true) -> void:
@@ -1446,6 +1476,8 @@ func _set_knockout(next_value: float, actor: Node2D = null, evaluate_reactions: 
 		return
 
 	social_stats["knockout"] = clamped_value
+	knockout_recovery_elapsed = 0.0
+	knockout_recovery_pending_delta = 0.0
 	var changed_stats := {"knockout": clamped_value - previous_value}
 	_update_knockout_state()
 	update_knockout_bar()
@@ -2413,6 +2445,8 @@ func _update_synchronized_social_stat_presentation(synchronized_keys: Dictionary
 	if synchronized_keys.has("hp"):
 		update_hp_bar()
 	if synchronized_keys.has("knockout"):
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
 		if social_stats.has("knockout"):
 			knockout_bar_active = knockout_bar_active or get_knockout() > 0.0
 		_update_knockout_state()
