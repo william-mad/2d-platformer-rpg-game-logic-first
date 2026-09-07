@@ -14,6 +14,23 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process_unhandled_input(true)
 	get_tree().paused = false
+	get_tree().quit_on_go_back = false
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	# Android Back follows the same input route as Escape, so the active modal
+	# gets first refusal and narrative dialogue keeps its existing behavior.
+	var back_event := InputEventKey.new()
+	back_event.keycode = KEY_ESCAPE
+	back_event.physical_keycode = KEY_ESCAPE
+	back_event.pressed = true
+	Input.parse_input_event(back_event)
+	var release_event := InputEventKey.new()
+	release_event.keycode = KEY_ESCAPE
+	release_event.physical_keycode = KEY_ESCAPE
+	Input.parse_input_event(release_event)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -28,7 +45,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if is_pause_menu_open():
 		get_viewport().set_input_as_handled()
-		close_pause_menu()
+		pause_menu.go_back()
 		return
 	# A paused tree without this menu belongs to inventory, cooking, dialogue,
 	# or another modal owner. Escape must never unpause behind that UI.
@@ -50,7 +67,10 @@ func set_paused(should_pause: bool, show_ui: bool = true) -> void:
 		_clear_legacy_pause_presentation()
 		_ensure_pause_menu()
 		if pause_menu != null:
-			pause_menu.show_menu()
+			var hud := get_node_or_null("/root/PlayerHud")
+			pause_menu.show_menu(
+				hud != null and bool(hud.call("is_inventory_available"))
+			)
 	else:
 		_hide_pause_menu()
 
@@ -89,6 +109,7 @@ func _ensure_pause_menu() -> void:
 	pause_menu.name = "PauseMenu"
 	get_tree().root.add_child(pause_menu)
 	pause_menu.resume_requested.connect(close_pause_menu)
+	pause_menu.inventory_requested.connect(_on_inventory_requested)
 	pause_menu.load_slot_requested.connect(_on_load_slot_requested)
 	pause_menu.return_to_title_requested.connect(_on_return_to_title_requested)
 
@@ -96,6 +117,14 @@ func _ensure_pause_menu() -> void:
 func _hide_pause_menu() -> void:
 	if pause_menu != null and is_instance_valid(pause_menu):
 		pause_menu.hide_menu()
+
+
+func _on_inventory_requested() -> void:
+	if not is_pause_menu_open():
+		return
+	var hud := get_node_or_null("/root/PlayerHud")
+	if hud != null:
+		hud.call("open_inventory", true)
 
 
 func _on_load_slot_requested(slot: String) -> void:

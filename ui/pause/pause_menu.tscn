@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_script"]
 [ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://scripts/ui/control_hints.gd" id="3_hints"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
@@ -74,6 +75,13 @@ theme_type_variation = &"SectionTitle"
 text = "Pause Menu"
 vertical_alignment = 1
 
+[node name="BackButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Header"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(88, 34)
+layout_mode = 2
+text = "‹ BACK"
+
 [node name="HeaderSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout"]
 layout_mode = 2
 
@@ -102,14 +110,23 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 focus_neighbor_top = NodePath("../TitleButton")
-focus_neighbor_bottom = NodePath("../CharactersButton")
+focus_neighbor_bottom = NodePath("../InventoryButton")
 text = "RESUME"
+
+[node name="InventoryButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_bottom = NodePath("../CharactersButton")
+disabled = true
+text = "INVENTORY"
 
 [node name="CharactersButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_top = NodePath("../InventoryButton")
 focus_neighbor_bottom = NodePath("../SaveButton")
 text = "CHARACTERS"
 
@@ -184,11 +201,12 @@ horizontal_alignment = 1
 
 [node name="LandingCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LandingView"]
 layout_mode = 2
-text = "Review known characters, manage save files, or change options.\nRelationship pages always show who holds an opinion and who it is about."
+text = "Check your inventory, review known characters,\nmanage save files, or change options."
 horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="LandingHint" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LandingView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "↑ / ↓ navigate  •  Z select  •  Esc resume"
@@ -528,6 +546,7 @@ text = "CONTROLS"
 
 [node name="ControlsGrid" type="GridContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 layout_mode = 2
+script = ExtResource("3_hints")
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 3
 columns = 4
@@ -574,13 +593,13 @@ text = "ATTACK / SELECT"
 layout_mode = 2
 text = "Z"
 
-[node name="RopeAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
+[node name="DashAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
 custom_minimum_size = Vector2(112, 0)
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "ROPE"
+text = "DASH"
 
-[node name="RopeKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
+[node name="DashKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
 custom_minimum_size = Vector2(58, 0)
 layout_mode = 2
 text = "X"
@@ -638,14 +657,16 @@ layout_mode = 2
 text = "1–5"
 
 [node name="OptionsHint" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "↑ / ↓ choose  •  ← / → adjust volume  •  Z select  •  changes save automatically"
 
 [node name="Footer" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "↑ / ↓: navigate   •   ← / →: move between panels   •   Z: select   •   Esc: resume"
+text = "↑ / ↓: navigate   •   ← / →: move between panels   •   Z: select   •   Esc: back"
 horizontal_alignment = 1
 
 [node name="TitleConfirmation" type="Control" parent="PauseRoot"]

@@ -32,6 +32,7 @@ var level_xp_back: ColorRect
 var level_xp_fill: ColorRect
 var current_mana_attack_tier := -1
 var inventory_previous_pause_state: bool = false
+var inventory_return_to_pause_menu: bool = false
 var bound_player_inventory: InventoryModel
 
 
@@ -76,26 +77,49 @@ func unbind_player_inventory(inventory: InventoryModel) -> void:
 	if not inventory_screen.is_bound_to(inventory):
 		return
 	if inventory_screen.is_open():
-		close_inventory()
+		close_inventory(false)
 	if trade_screen.is_open():
 		close_trade_screen()
 	inventory_screen.unbind_inventory(inventory)
 	bound_player_inventory = null
 
 
-func open_inventory() -> void:
-	if get_tree().paused or inventory_screen.is_open() or not inventory_screen.has_bound_inventory():
+func is_inventory_available() -> bool:
+	return (
+		inventory_screen.has_bound_inventory()
+		and not inventory_screen.is_open()
+		and not trade_screen.is_open()
+		and not _is_game_over_active()
+	)
+
+
+func open_inventory(from_pause_menu: bool = false) -> void:
+	if not is_inventory_available():
+		return
+	var pause_system := get_node_or_null("/root/PauseSystem")
+	if from_pause_menu:
+		if pause_system == null or not bool(pause_system.call("is_pause_menu_open")):
+			return
+	elif get_tree().paused:
 		return
 	inventory_previous_pause_state = get_tree().paused
-	inventory_screen.open_screen()
+	inventory_return_to_pause_menu = from_pause_menu
+	inventory_screen.open_screen(from_pause_menu)
+	# Keep the existing pause lock while replacing the menu with inventory.
 	_set_inventory_pause(true)
 
 
-func close_inventory() -> void:
+func close_inventory(return_to_menu: bool = true) -> void:
 	if not inventory_screen.is_open():
 		return
 	inventory_screen.close_screen()
-	_set_inventory_pause(inventory_previous_pause_state)
+	var show_menu := inventory_return_to_pause_menu and return_to_menu
+	var restore_pause := inventory_previous_pause_state
+	if inventory_return_to_pause_menu and not return_to_menu:
+		# Player teardown must not restore a menu for the departing scene.
+		restore_pause = false
+	inventory_return_to_pause_menu = false
+	_set_inventory_pause(restore_pause, show_menu)
 
 
 func open_trade_screen(merchant: MerchantComponent) -> bool:
@@ -116,10 +140,10 @@ func close_trade_screen() -> void:
 	_set_inventory_pause(inventory_previous_pause_state)
 
 
-func _set_inventory_pause(should_pause: bool) -> void:
+func _set_inventory_pause(should_pause: bool, show_menu: bool = false) -> void:
 	var pause_system := get_node_or_null("/root/PauseSystem")
 	if pause_system != null and pause_system.has_method("set_paused"):
-		pause_system.call("set_paused", should_pause, false)
+		pause_system.call("set_paused", should_pause, show_menu)
 	else:
 		get_tree().paused = should_pause
 

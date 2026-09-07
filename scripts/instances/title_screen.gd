@@ -41,7 +41,19 @@ func _ready() -> void:
 	back_options_button.pressed.connect(_hide_options_menu)
 	_sync_options_controls()
 	_configure_focus_cues()
+	if OS.has_feature("mobile"):
+		_apply_mobile_navigation()
 	start_button.grab_focus.call_deferred()
+
+
+func _apply_mobile_navigation() -> void:
+	%ControlsHint.text = "Tap an option to begin"
+	%OptionsHint.text = "Drag to adjust volume  •  Tap Back to return"
+	if close_load_menu_button != null:
+		close_load_menu_button.text = "‹ BACK"
+		close_load_menu_button.custom_minimum_size.y = 44.0
+	back_options_button.text = "‹ BACK"
+	back_options_button.custom_minimum_size.y = 44.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

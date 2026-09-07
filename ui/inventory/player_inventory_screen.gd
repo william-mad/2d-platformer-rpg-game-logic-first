@@ -77,9 +77,14 @@ func is_bound_to(inventory: InventoryModel) -> bool:
 	return _inventory == inventory
 
 
-func open_screen() -> void:
+func open_screen(return_to_menu: bool = false) -> void:
 	if _inventory == null:
 		return
+	close_button.text = "‹ BACK TO MENU" if return_to_menu else "CLOSE  •  Z / I"
+	if OS.has_feature("mobile"):
+		close_button.custom_minimum_size.y = 44.0
+		if not return_to_menu:
+			close_button.text = "‹ BACK"
 	visible = true
 	feedback_label.text = ""
 	if _display_dirty:
@@ -100,6 +105,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
+		return
+	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		close_requested.emit()
 		return
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused is InventoryItemSlot and focused in _slots:

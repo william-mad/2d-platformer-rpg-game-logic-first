@@ -178,6 +178,90 @@ func test_escape_toggles_real_menu_and_respects_other_modal_pause() -> void:
 	assert_false(bool(pause_system.call("is_pause_menu_open")), "manual menu stays hidden behind another modal")
 
 
+func test_inventory_menu_round_trip_keeps_the_same_pause_lock() -> void:
+	var player := Node2D.new()
+	player.add_to_group("player")
+	add_child_autofree(player)
+	var inventory := InventoryModel.new()
+	var hud := root.get_node("PlayerHud")
+	hud.call("bind_player_inventory", inventory, player)
+	var pause_system := root.get_node("PauseSystem")
+	pause_system.call("open_pause_menu")
+	var menu := pause_system.call("get_pause_menu") as PauseMenu
+	var lock_token := int(pause_system.get("world_progression_lock_token"))
+	assert_false(menu.inventory_button.disabled, "bound inventory is available from the menu")
+	menu.inventory_button.pressed.emit()
+	var screen := hud.get("inventory_screen") as PlayerInventoryScreen
+	assert_true(screen.is_open(), "Inventory option opens the bound player inventory")
+	assert_true(paused, "the world stays paused when inventory replaces the menu")
+	assert_false(menu.is_open(), "only inventory is shown")
+	assert_eq(int(pause_system.get("world_progression_lock_token")), lock_token,
+		"opening inventory retains the world progression lock")
+	screen.close_button.pressed.emit()
+	assert_false(screen.is_open(), "Back closes inventory")
+	assert_true(menu.is_open(), "Back returns to the menu")
+	assert_true(paused, "returning to the menu does not resume the world")
+	assert_eq(int(pause_system.get("world_progression_lock_token")), lock_token,
+		"returning to the menu retains the same lock")
+	menu.resume_button.pressed.emit()
+	assert_false(paused, "Resume releases the menu pause")
+	assert_eq(int(pause_system.get("world_progression_lock_token")), 0,
+		"Resume releases the world progression lock")
+	# The existing I-key entry still returns directly to gameplay.
+	hud.call("open_inventory")
+	screen.close_button.pressed.emit()
+	assert_false(paused, "direct inventory entry restores gameplay")
+	assert_false(menu.is_open(), "direct inventory entry does not create a pause menu")
+	hud.call("unbind_player_inventory", inventory)
+
+
+func test_inventory_entry_respects_other_modal_owners_and_player_teardown() -> void:
+	var player := Node2D.new()
+	player.add_to_group("player")
+	add_child_autofree(player)
+	var inventory := InventoryModel.new()
+	var hud := root.get_node("PlayerHud")
+	hud.call("bind_player_inventory", inventory, player)
+	var pause_system := root.get_node("PauseSystem")
+	var screen := hud.get("inventory_screen") as PlayerInventoryScreen
+	pause_system.call("set_paused", true, false)
+	hud.call("open_inventory", true)
+	assert_false(screen.is_open(), "menu handoff requires an actual open pause menu")
+	hud.call("open_inventory")
+	assert_false(screen.is_open(), "direct entry cannot take another modal's pause")
+	assert_true(paused, "rejected inventory requests keep the existing pause")
+	pause_system.call("set_paused", false, false)
+	pause_system.call("open_pause_menu")
+	hud.call("open_inventory", true)
+	hud.call("unbind_player_inventory", inventory)
+	assert_false(screen.is_open(), "departing player closes inventory")
+	assert_false(bool(pause_system.call("is_pause_menu_open")),
+		"departing player does not restore a stale menu")
+	assert_false(paused, "departing player does not leave a stranded pause")
+	pause_system.call("open_pause_menu")
+	var menu := pause_system.call("get_pause_menu") as PauseMenu
+	assert_true(menu.inventory_button.disabled, "Inventory is disabled without a bound inventory")
+
+
+func test_back_returns_one_menu_level_at_a_time() -> void:
+	var player := Node.new()
+	player.add_to_group("player")
+	add_child_autofree(player)
+	var pause_system := root.get_node("PauseSystem")
+	pause_system.call("open_pause_menu")
+	var menu := pause_system.call("get_pause_menu") as PauseMenu
+	menu.show_options_page()
+	menu.title_button.pressed.emit()
+	menu.go_back()
+	assert_false(menu.title_confirmation.visible, "Back dismisses the title confirmation first")
+	assert_eq(menu.current_page, PauseMenu.PAGE_OPTIONS, "confirmation Back preserves the page")
+	menu.back_button.pressed.emit()
+	assert_eq(menu.current_page, PauseMenu.PAGE_LANDING, "page Back returns to the menu landing")
+	assert_true(paused, "page Back keeps the game paused")
+	menu.go_back()
+	assert_false(paused, "Back from the landing resumes gameplay")
+
+
 func test_character_page_has_player_first_explicit_direction_and_no_opinion_state() -> void:
 	var relationships := RelationshipStub.new()
 	var mom_player := _row("mom", "__player__")

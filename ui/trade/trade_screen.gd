@@ -72,6 +72,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
 		return
+	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		close_requested.emit()
+		return
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused is InventoryItemSlot:
 		var no_slots: Array[InventoryItemSlot] = []

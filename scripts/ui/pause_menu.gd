@@ -1,6 +1,7 @@
 class_name PauseMenu extends CanvasLayer
 
 signal resume_requested
+signal inventory_requested
 signal load_slot_requested(slot: String)
 signal return_to_title_requested
 
@@ -25,6 +26,8 @@ const NEED_METRIC_COLOR := Color(0.93, 0.66, 0.24, 1.0)
 const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 
 @onready var resume_button: Button = %ResumeButton
+@onready var inventory_button: Button = %InventoryButton
+@onready var back_button: Button = %BackButton
 @onready var characters_button: Button = %CharactersButton
 @onready var save_button: Button = %SaveButton
 @onready var load_button: Button = %LoadButton
@@ -90,6 +93,8 @@ func _ready() -> void:
 	_configure_static_focus_navigation()
 	_configure_focus_cues()
 	_show_page(PAGE_LANDING, false)
+	if OS.has_feature("mobile"):
+		_apply_mobile_navigation()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -98,13 +103,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
 		return
+	var wants_to_cancel := event.is_action_pressed(&"ui_cancel")
+	if InputMap.has_action(&"pause"):
+		wants_to_cancel = wants_to_cancel or event.is_action_pressed(&"pause")
+	if wants_to_cancel:
+		go_back()
+		get_viewport().set_input_as_handled()
+		return
 	if title_confirmation.visible:
-		var wants_to_cancel := event.is_action_pressed(&"ui_cancel")
-		if InputMap.has_action(&"pause"):
-			wants_to_cancel = wants_to_cancel or event.is_action_pressed(&"pause")
-		if wants_to_cancel:
-			_hide_title_confirmation()
-			get_viewport().set_input_as_handled()
 		return
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused in owner_buttons:
@@ -138,8 +144,9 @@ func _move_owner_focus(button: Button, event: InputEvent) -> bool:
 	return false
 
 
-func show_menu() -> void:
+func show_menu(inventory_available: bool = false) -> void:
 	_bind_default_services()
+	inventory_button.disabled = not inventory_available
 	visible = true
 	title_confirmation.visible = false
 	_show_page(PAGE_LANDING, false)
@@ -154,6 +161,27 @@ func hide_menu() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+func go_back() -> void:
+	if title_confirmation.visible:
+		_hide_title_confirmation()
+	elif current_page != PAGE_LANDING:
+		var previous_navigation := _get_page_navigation_button()
+		_show_page(PAGE_LANDING, false)
+		_defer_focus(previous_navigation)
+	else:
+		resume_requested.emit()
+
+
+func _apply_mobile_navigation() -> void:
+	for button in [resume_button, inventory_button, characters_button, save_button,
+			load_button, options_button, title_button, back_button,
+			cancel_title_button, confirm_title_button]:
+		button.custom_minimum_size.y = 44.0
+	%LandingHint.text = "Tap an option  •  Resume to continue"
+	%Footer.text = "Back returns one step  •  Resume continues the game"
+	%OptionsHint.text = "Drag to adjust volume  •  Changes save automatically"
 
 
 func show_characters_page() -> void:
@@ -258,6 +286,8 @@ func _bind_default_services() -> void:
 
 func _connect_controls() -> void:
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())
+	inventory_button.pressed.connect(func() -> void: inventory_requested.emit())
+	back_button.pressed.connect(go_back)
 	characters_button.pressed.connect(show_characters_page)
 	save_button.pressed.connect(show_save_page)
 	load_button.pressed.connect(show_load_page)
@@ -273,6 +303,7 @@ func _connect_controls() -> void:
 
 func _show_page(page: StringName, focus_navigation: bool = true) -> void:
 	current_page = page
+	back_button.visible = page != PAGE_LANDING
 	landing_view.visible = page == PAGE_LANDING
 	characters_view.visible = page == PAGE_CHARACTERS
 	save_view.visible = page == PAGE_SAVE
@@ -640,6 +671,8 @@ func _configure_static_focus_navigation() -> void:
 func _configure_focus_cues() -> void:
 	for button in [
 		resume_button,
+		inventory_button,
+		back_button,
 		characters_button,
 		save_button,
 		load_button,
@@ -765,6 +798,7 @@ func _get_page_navigation_button() -> Button:
 func _is_navigation_control(control: Control) -> bool:
 	return control in [
 		resume_button,
+		inventory_button,
 		characters_button,
 		save_button,
 		load_button,
