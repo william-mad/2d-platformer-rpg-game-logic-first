@@ -8,6 +8,7 @@ signal intention_rejected(candidate: NpcBehaviorIntent, reason: StringName)
 signal commitment_changed(remaining_seconds: float)
 signal feedback_refresh_requested
 signal rejection_feedback_cleared
+signal suspended_work_intention_changed(goal: Dictionary, reason: String)
 
 @export_range(0.0, 30.0, 0.1, "suffix:s") var minimum_autonomous_commitment_seconds: float = 2.0
 @export_range(0, 1000, 1) var autonomous_interruption_margin: int = 15
@@ -15,6 +16,8 @@ signal rejection_feedback_cleared
 @export_range(0.1, 2.0, 0.05, "suffix:s") var feedback_refresh_seconds: float = 0.25
 
 var current_intent: NpcBehaviorIntent
+# Read-only presentation mirror. NpcLocations owns persistence and WorldSimulation resumes it.
+var suspended_work_intention: Dictionary = {}
 var accepted_at_usec: int = 0
 var last_rejected_candidate: NpcBehaviorIntent
 var last_rejection_reason: StringName = &""
@@ -194,9 +197,16 @@ func get_current_intent_descriptor() -> Dictionary:
 	return current_intent.to_descriptor() if current_intent != null else {}
 
 
+func observe_suspended_work_intention(goal: Dictionary, reason: String) -> void:
+	suspended_work_intention = goal.duplicate(true)
+	suspended_work_intention_changed.emit(suspended_work_intention.duplicate(true), reason)
+	feedback_refresh_requested.emit()
+
+
 func get_feedback_descriptor(now_usec: int = -1) -> Dictionary:
 	return {
 		"intent": get_current_intent_descriptor(),
+		"suspended_work_intention": suspended_work_intention.duplicate(true),
 		"remaining_commitment_seconds": get_remaining_commitment_seconds(now_usec),
 		"rejected_intent": (
 			last_rejected_candidate.to_descriptor()

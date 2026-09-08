@@ -31,13 +31,25 @@ var _session_serial: int = 0
 var _social_memory_policy := SocialMemoryPolicy.new()
 var _social_candidate_scorer := SocialCandidateScorer.new()
 var _last_selection_descriptor: Dictionary = {}
+var _candidate_ids_by_scene: Dictionary = {}
+var _scene_index_active: bool = false
 
 
-func begin_simulation_pass() -> void:
+func begin_simulation_pass(records: Dictionary = {}, used_participants: Dictionary = {}) -> void:
 	_favor_cache.clear()
 	_participant_reservations.clear()
 	_sessions.clear()
-	_used_participants.clear()
+	_used_participants = used_participants.duplicate()
+	_candidate_ids_by_scene.clear()
+	_scene_index_active = not records.is_empty()
+	for npc_id in records:
+		var record = records[npc_id]
+		if not (record is Dictionary):
+			continue
+		var scene_path := String(record.get("scene_path", ""))
+		if not _candidate_ids_by_scene.has(scene_path):
+			_candidate_ids_by_scene[scene_path] = []
+		_candidate_ids_by_scene[scene_path].append(npc_id)
 
 
 func end_simulation_pass() -> void:
@@ -45,6 +57,12 @@ func end_simulation_pass() -> void:
 	_participant_reservations.clear()
 	_sessions.clear()
 	_used_participants.clear()
+	_candidate_ids_by_scene.clear()
+	_scene_index_active = false
+
+
+func get_used_participants_snapshot() -> Dictionary:
+	return _used_participants.duplicate()
 
 
 func was_participant_used_this_pass(participant_id: String) -> bool:
@@ -277,12 +295,20 @@ func choose_candidate(
 		})
 
 	var minimum_favor := float(settings.get("minimum_npc_favor", 10.0))
-	for target_id_key in records.keys():
+	var candidate_ids: Array = (
+		_candidate_ids_by_scene.get(seeker_scene_path, [])
+		if _scene_index_active else records.keys()
+	)
+	for target_id_key in candidate_ids:
 		var target_id := String(target_id_key)
 		if target_id == String(npc_id):
 			continue
 		var target_record = records[target_id_key]
 		if not (target_record is Dictionary):
+			continue
+		# Cross-scene candidates were already rejected in _consider_candidate.
+		# Reject them before live-node gates, relationship reads and memory/scoring.
+		if String(target_record.get("scene_path", "")) != seeker_scene_path:
 			continue
 		var target_gate := get_participant_availability(
 			target_id,

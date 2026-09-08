@@ -37,6 +37,8 @@ const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
 )
+const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
+const DecisionQueue = preload("res://scripts/systems/npc_decision_queue.gd")
 const NpcActivitySocialAffinityPolicy = preload(
 	"res://scripts/systems/npc_behavior/npc_activity_social_affinity_policy.gd"
 )
@@ -71,9 +73,14 @@ const SCHEDULE_METADATA_KEYS := [
 @export_range(0.0, 24.0, 0.01, "suffix:h") var recent_harm_social_delay_game_hours: float = 0.5
 @export_range(0.0, 24.0, 0.001, "suffix:h") var recent_conversation_repeat_delay_game_hours: float = 0.125
 @export var performance_profiling_enabled: bool = false
+@export_range(1, 16, 1) var decision_npcs_per_frame: int = 2
+@export_range(0.1, 10.0, 0.1, "suffix:ms") var decision_budget_milliseconds: float = 2.0
 
 const PERFORMANCE_PROFILE_REPORT_WINDOW_CALLS := 30
 var spot_definitions: Dictionary = {}
+var _activity_index_active: bool = false
+var _public_activity_definitions: Dictionary = {}
+var _owned_activity_definitions: Dictionary = {}
 var simulated_location_definitions: Dictionary = {}
 var live_spots: Dictionary = {}
 # Authoritative reservation_id -> owned reservation record ledger.
@@ -85,6 +92,14 @@ var _pending_live_meal_food_by_controller: Dictionary = {}
 var _live_meal_food_batch_timer: float = 0.0
 var simulation_timer: float = 0.0
 var simulation_queued: bool = false
+var _decision_queue := DecisionQueue.new()
+var _social_decision_queue := DecisionQueue.new()
+var _decision_generation: int = -1
+var _decision_cycle_used_participants: Dictionary = {}
+var _processing_scheduled_decision: bool = false
+var _processing_deferred_social_decision: bool = false
+var _last_decision_batch_usec: int = 0
+var _last_maintenance_usec: int = 0
 var simulation_dirty_while_locked: bool = false
 var social_rng := RandomNumberGenerator.new()
 var _social_planner := NpcSocialPlanner.new()
@@ -173,6 +188,9 @@ func get_save_data() -> Dictionary:
 
 
 func apply_save_data(data: Dictionary) -> void:
+	_decision_queue.clear()
+	_social_decision_queue.clear()
+	_decision_cycle_used_participants.clear()
 	# Loaded data is authoritative; never carry a live-scene batch across a load.
 	_pending_live_meal_food_by_controller.clear()
 	_live_meal_food_batch_timer = 0.0
@@ -520,21 +538,24 @@ func _on_world_hour_changed(_hour: int, snapshot: Dictionary) -> void:
 	_queue_simulation()
 
 
-func _on_npc_registered(_npc_id: String, npc: Node, _scene_path: String) -> void:
+func _on_npc_registered(npc_id: String, npc: Node, _scene_path: String) -> void:
 	var machine := npc.get_node_or_null("NpcStateMachine") if npc != null else null
 	if machine == null or not machine.has_signal(&"state_changed"):
 		return
 
-	var callback := Callable(self, "_on_npc_state_changed")
+	var callback := Callable(self, "_on_npc_state_changed").bind(npc_id)
 	if not machine.is_connected(&"state_changed", callback):
 		machine.connect(&"state_changed", callback)
-	_queue_simulation()
+	_decision_queue.request(npc_id)
 
 
-func _on_npc_state_changed(state_name: StringName, _previous_state_name: StringName) -> void:
+func _on_npc_state_changed(state_name: StringName, _previous_state_name: StringName, npc_id: String = "") -> void:
 	# A routine that ended inside an active window should not wait for the fallback poll.
 	if state_name == &"Idle":
-		_queue_simulation()
+		if npc_id.is_empty():
+			_queue_simulation()
+		else:
+			_decision_queue.request(npc_id)
 
 
 func _on_world_progression_unlocked() -> void:
@@ -578,7 +599,20 @@ func _run_queued_simulation() -> void:
 		simulation_queued = false
 		return
 	simulation_queued = false
-	simulate_now()
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null:
+		return
+	# Keep reservation repair and the global clock boundary atomic. Actor planning
+	# is queued afterwards instead of running every NPC's searches in this frame.
+	var maintenance_started := Time.get_ticks_usec()
+	locations.call("synchronize_live_records")
+	var records: Dictionary = locations.call("get_records_snapshot")
+	_rebuild_spot_claims(records)
+	_prune_social_world_profile_validation(records)
+	_prune_social_selection_descriptors(records, locations)
+	for npc_id in locations.call("get_record_ids_snapshot"):
+		_decision_queue.request(String(npc_id))
+	_last_maintenance_usec = Time.get_ticks_usec() - maintenance_started
 
 
 func _process(delta: float) -> void:
@@ -588,16 +622,56 @@ func _process(delta: float) -> void:
 	if _world_simulation_debug_disabled():
 		_log_world_simulation_disabled("process")
 		return
+	_process_queued_decisions()
 
 	simulation_timer -= delta
 	if simulation_timer > 0.0:
 		return
 
 	simulation_timer = maxf(simulation_interval_seconds, 0.1)
-	simulate_now()
+	_queue_simulation()
 
 
-func simulate_now() -> void:
+func _process_queued_decisions() -> void:
+	var started := Time.get_ticks_usec()
+	for _index in maxi(decision_npcs_per_frame, 1):
+		# Finish the cycle's obligations before committing optional social pairs.
+		# New dirty events wait behind this social phase, preserving global allocation.
+		var social_phase := (
+			_decision_queue.current_cycle_remaining() == 0
+			and _social_decision_queue.size() > 0
+		)
+		var npc_id := _social_decision_queue.take_next() if social_phase else _decision_queue.take_next()
+		if npc_id.is_empty():
+			break
+		if not social_phase and _decision_generation != _decision_queue.generation:
+			_decision_generation = _decision_queue.generation
+			_decision_cycle_used_participants.clear()
+		_processing_scheduled_decision = true
+		_processing_deferred_social_decision = social_phase
+		simulate_now(PackedStringArray([npc_id]))
+		_processing_scheduled_decision = false
+		_processing_deferred_social_decision = false
+		# A state request or paired reservation is never split to meet the budget.
+		if Time.get_ticks_usec() - started >= int(decision_budget_milliseconds * 1000.0):
+			break
+		if _defer_simulation_while_world_progression_locked():
+			break
+	_last_decision_batch_usec = Time.get_ticks_usec() - started
+
+
+func get_decision_queue_debug_descriptor() -> Dictionary:
+	return {
+		"queued_npcs": _decision_queue.size(),
+		"queued_social_seekers": _social_decision_queue.size(),
+		"npcs_per_frame": decision_npcs_per_frame,
+		"budget_milliseconds": decision_budget_milliseconds,
+		"last_decision_batch_usec": _last_decision_batch_usec,
+		"last_maintenance_usec": _last_maintenance_usec,
+	}
+
+
+func simulate_now(selected_npc_ids: PackedStringArray = PackedStringArray()) -> void:
 	_flush_all_pending_live_meal_food()
 	# Only saved records are simulated; unloaded NPC scenes never need a running state machine.
 	if _defer_simulation_while_world_progression_locked():
@@ -617,6 +691,12 @@ func simulate_now() -> void:
 		or not world_time.has_method("get_snapshot")
 	):
 		return
+	var targeted := not selected_npc_ids.is_empty()
+	if not targeted:
+		# Explicit simulation (including clock skips) stays synchronous and complete.
+		_decision_queue.clear()
+		_social_decision_queue.clear()
+		_decision_cycle_used_participants.clear()
 
 	var profiling_enabled := performance_profiling_enabled
 	var profile_total_start_usec := Time.get_ticks_usec() if profiling_enabled else 0
@@ -641,25 +721,38 @@ func simulate_now() -> void:
 	var hour := float(snapshot.get("time_of_day_hours", snapshot.get("hour", 0.0)))
 	_process_meal_cycle_schedule_until_snapshot(snapshot)
 	var profile_stage_start_usec := Time.get_ticks_usec() if profiling_enabled else 0
-	locations.call("synchronize_live_records")
+	if not targeted:
+		locations.call("synchronize_live_records")
 	if profiling_enabled:
 		profile_synchronize_usec = Time.get_ticks_usec() - profile_stage_start_usec
 		profile_stage_start_usec = Time.get_ticks_usec()
-	var records: Dictionary = locations.call("get_records_snapshot")
-	_prune_social_world_profile_validation(records)
+	var records: Dictionary = (
+		_get_targeted_decision_records(locations, selected_npc_ids)
+		if targeted else locations.call("get_records_snapshot")
+	)
+	if not targeted:
+		_prune_social_world_profile_validation(records)
 	_social_planning_pass_id += 1
-	_social_planner.begin_simulation_pass()
-	_prune_social_selection_descriptors(records, locations)
+	_social_planner.begin_simulation_pass(
+		records, _decision_cycle_used_participants if _processing_scheduled_decision else {}
+	)
+	_build_activity_candidate_index()
+	if not targeted:
+		_prune_social_selection_descriptors(records, locations)
 	if profiling_enabled:
 		profile_snapshot_usec = Time.get_ticks_usec() - profile_stage_start_usec
 		profile_stage_start_usec = Time.get_ticks_usec()
 	_breadcrumb("npc_world:simulate_start", "hour=%.3f records=%d" % [hour, records.size()])
-	_rebuild_spot_claims(records)
+	if not targeted:
+		_rebuild_spot_claims(records)
 	if profiling_enabled:
 		profile_preparation_usec = Time.get_ticks_usec() - profile_stage_start_usec
 
 	var deferred_social_seekers: Array[Dictionary] = []
-	for npc_id_key in records.keys():
+	var actor_ids: Array = Array(selected_npc_ids) if targeted else records.keys()
+	for npc_id_key in actor_ids:
+		if not records.has(npc_id_key):
+			continue
 		var npc_id := StringName(String(npc_id_key))
 		var player_runtime := get_node_or_null("/root/PlayerRuntime")
 		if player_runtime != null and player_runtime.has_method("is_active_companion") and bool(player_runtime.call("is_active_companion", String(npc_id))):
@@ -674,6 +767,15 @@ func simulate_now() -> void:
 			if _record_is_disabled(record):
 				profile_disabled_records += 1
 		var record_dictionary: Dictionary = record
+		if _processing_deferred_social_decision:
+			# Fresh snapshot and gates: the preview did not reserve or commit anything.
+			if (
+				not _social_participant_was_used_this_pass(npc_id)
+				and (record_dictionary.get("activity", {}) as Dictionary).is_empty()
+				and (record_dictionary.get("pending_travel", {}) as Dictionary).is_empty()
+			):
+				_try_start_activity(npc_id, record_dictionary, total_hours, hour, locations, records)
+			continue
 		if profiling_enabled:
 			profile_stage_start_usec = Time.get_ticks_usec()
 		_validate_social_world_profile(npc_id, record_dictionary)
@@ -744,6 +846,10 @@ func simulate_now() -> void:
 			if _consume_sleep_skip_wake_pause(npc_id, record, locations):
 				_clear_social_selection_descriptor(npc_id, locations)
 				continue
+			if _try_resume_suspended_work(npc_id, record, total_hours, hour, locations):
+				_clear_social_selection_descriptor(npc_id, locations)
+				_refresh_working_record(npc_id, record, locations, records)
+				continue
 			if profiling_enabled:
 				profile_stage_start_usec = Time.get_ticks_usec()
 			var inline_social_usec_before := (
@@ -774,13 +880,13 @@ func simulate_now() -> void:
 	if profiling_enabled:
 		profile_stage_start_usec = Time.get_ticks_usec()
 	var deferred_social_usec_before := _performance_profile_social_usec_in_pass
-	_process_deferred_social_seekers(
-		deferred_social_seekers,
-		total_hours,
-		hour,
-		locations,
-		records
-	)
+	if _processing_scheduled_decision:
+		for entry in deferred_social_seekers:
+			_social_decision_queue.request(String(entry["npc_id"]))
+	else:
+		_process_deferred_social_seekers(
+			deferred_social_seekers, total_hours, hour, locations, records
+		)
 	if profiling_enabled:
 		var deferred_elapsed_usec := Time.get_ticks_usec() - profile_stage_start_usec
 		var deferred_social_usec := maxi(
@@ -808,7 +914,23 @@ func simulate_now() -> void:
 			profile_live_records,
 			profile_disabled_records
 		)
+	if _processing_scheduled_decision:
+		_decision_cycle_used_participants = _social_planner.get_used_participants_snapshot()
 	_social_planner.end_simulation_pass()
+	_activity_index_active = false
+	_public_activity_definitions.clear()
+	_owned_activity_definitions.clear()
+
+
+func _get_targeted_decision_records(locations: Node, npc_ids: PackedStringArray) -> Dictionary:
+	var records: Dictionary = locations.call("get_decision_records_snapshot", npc_ids, false)
+	for record in records.values():
+		if (
+			(record.get("activity", {}) as Dictionary).is_empty()
+			and _record_enters_social_arbitration(record)
+		):
+			return locations.call("get_decision_records_snapshot", npc_ids, true)
+	return records
 
 
 func _apply_simulated_record_update(locations: Node, npc_id: String, record: Dictionary) -> void:
@@ -3744,6 +3866,8 @@ func _try_start_activity(
 	locations: Node,
 	records: Dictionary
 ) -> void:
+	if _try_resume_suspended_work(npc_id, record, total_hours, hour, locations):
+		return
 	var plan := _prepare_idle_activity_plan(npc_id, record, total_hours, locations)
 	if plan.is_empty():
 		return
@@ -3768,6 +3892,71 @@ func _try_start_activity(
 		locations,
 		plan
 	)
+
+
+func _try_resume_suspended_work(
+	npc_id: StringName, record: Dictionary, total_hours: float, hour: float, locations: Node
+) -> bool:
+	var goal := WorkIntention.normalize(record.get(WorkIntention.RECORD_KEY, {}), String(npc_id))
+	if goal.is_empty():
+		return false
+	var definition := get_spot_definition(StringName(String(goal["spot_id"])))
+	if DebugToolsConfig.TROUBLESHOOTING_MODE and (
+		DebugToolsConfig.DEBUG_DISABLE_NPC_SCHEDULED_ACTIVITY_STARTS
+		or _debug_definition_disabled(definition)
+	):
+		return true
+	var invalid := WorkIntention.invalid_reason(goal, definition, total_hours)
+	if _record_is_disabled(record):
+		invalid = "npc_disabled"
+	if invalid.is_empty() and not NpcActivitySelector.spot_runtime_is_available(definition, self):
+		invalid = "work_no_longer_needed"
+	if not invalid.is_empty():
+		locations.call("clear_suspended_work_intention", String(npc_id), String(goal["intent_id"]), invalid)
+		record[WorkIntention.RECORD_KEY] = {}
+		return false
+	# Resumption cannot interrupt another action, Talk overlay, scripted claim or threat search.
+	var npc: Node = locations.call("get_live_npc", String(npc_id))
+	if npc != null:
+		var machine := npc.get_node_or_null("NpcStateMachine")
+		if machine != null:
+			var state: Node = machine.get("current_state")
+			if state != null and String(state.name) != "Idle":
+				return true
+		if _live_schedule_start_has_protected_ownership(npc_id, locations):
+			return true
+	if not NpcActivitySelector.spot_has_capacity(definition, self):
+		return true
+	var candidate := NpcActivitySelector.find_best_candidate(
+		{definition.spot_id: definition}, npc_id, record, total_hours, self
+	)
+	if candidate.is_empty():
+		locations.call("clear_suspended_work_intention", String(npc_id), String(goal["intent_id"]), "work_no_longer_eligible")
+		record[WorkIntention.RECORD_KEY] = {}
+		return false
+	_start_planned_scheduled_activity(npc_id, record, total_hours, hour, locations, {
+		"candidate": candidate,
+		"definition": definition,
+		"schedule_decision": candidate["schedule_decision"],
+		"effective_priority": candidate["effective_priority"],
+		"resumed_intention_id": goal["intent_id"],
+	})
+	# Read back the committed result; request/state/door callbacks can change ownership.
+	var latest: Dictionary = locations.call("get_record_snapshot", String(npc_id))
+	var installed: Dictionary = latest.get("activity", {})
+	if installed.is_empty():
+		installed = (latest.get("pending_travel", {}) as Dictionary).get("activity", {})
+	if String(installed.get("schedule_intention_id", "")) == String(goal["intent_id"]):
+		locations.call("clear_suspended_work_intention", String(npc_id), String(goal["intent_id"]), "work_resumed")
+	else:
+		var latest_action: Dictionary = latest.get("action", {})
+		if not (
+			String(latest_action.get("status", "")) == "active"
+			and String(latest_action.get("action_kind", "")) in WorkIntention.THREAT_ACTIONS
+		):
+			locations.call("clear_suspended_work_intention", String(npc_id), String(goal["intent_id"]), "work_resume_unavailable")
+
+	return true
 
 
 func _route_idle_activity_for_social_arbitration(
@@ -4089,6 +4278,12 @@ func _start_planned_scheduled_activity(
 		schedule_decision,
 		effective_priority
 	)
+	if definition.state_name == &"Work" and not _definition_is_meal_cycle_managed(definition):
+		var intention_id := String(plan.get("resumed_intention_id", WorkIntention.make_id(
+			String(npc_id), String(schedule_decision.get("occurrence_key", ""))
+		)))
+		activity["schedule_intention_id"] = intention_id
+		activity["metadata"]["schedule_intention_id"] = intention_id
 	var social_affinity = candidate.get("social_affinity", {})
 	if social_affinity is Dictionary:
 		var social_metadata := (
@@ -5403,12 +5598,41 @@ func _find_best_candidate(
 	total_game_hours: float
 ) -> Dictionary:
 	return NpcActivitySelector.find_best_candidate(
-		spot_definitions,
+		_get_indexed_activity_definitions(npc_id),
 		npc_id,
 		record,
 		total_game_hours,
 		self
 	)
+
+
+func _build_activity_candidate_index() -> void:
+	_public_activity_definitions.clear()
+	_owned_activity_definitions.clear()
+	for definition_value in spot_definitions.values():
+		var definition := definition_value as NpcSpotDefinition
+		if definition == null:
+			continue
+		var owners := definition.get_called_npc_ids()
+		if owners.is_empty():
+			owners = definition.get_owner_ids()
+		if owners.is_empty() or _definition_is_meal_cycle_managed(definition):
+			_public_activity_definitions[definition.spot_id] = definition
+			continue
+		for owner in owners:
+			var key := String(owner)
+			if not _owned_activity_definitions.has(key):
+				_owned_activity_definitions[key] = {}
+			_owned_activity_definitions[key][definition.spot_id] = definition
+	_activity_index_active = true
+
+
+func _get_indexed_activity_definitions(npc_id: StringName) -> Dictionary:
+	if not _activity_index_active:
+		return spot_definitions
+	var candidates := _public_activity_definitions.duplicate()
+	candidates.merge(_owned_activity_definitions.get(String(npc_id), {}), true)
+	return candidates
 
 
 func _apply_schedule_metadata_to_activity(

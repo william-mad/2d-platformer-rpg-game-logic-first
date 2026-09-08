@@ -1098,6 +1098,11 @@ func get_scheduled_activity_ownership_gate() -> Dictionary:
 	if (
 		active_action != null
 		and active_action.source in [&"emergency", &"scripted", &"scripted_event"]
+		and active_action.status in [
+			NpcActionSession.Status.PROPOSED,
+			NpcActionSession.Status.ACTIVE,
+			NpcActionSession.Status.CANCELLING,
+		]
 	):
 		result["protected"] = true
 		result["reason_code"] = &"protected_action"

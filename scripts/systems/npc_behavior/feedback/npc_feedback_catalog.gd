@@ -195,6 +195,16 @@ const ENTRIES := {
 		"category": Cue.CATEGORY_INTENTION,
 		"replace_policy": Cue.QUEUE,
 	},
+	"work_resumed": {
+		"fallback_text": "Back to work",
+		"icon_key": &"schedule",
+		"priority": 50,
+		"duration_seconds": 1.75,
+		"maximum_lifetime_seconds": 5.0,
+		"cooldown_seconds": 8.0,
+		"category": Cue.CATEGORY_INTENTION,
+		"replace_policy": Cue.QUEUE,
+	},
 	"target_unavailable": {
 		"fallback_text": "That place is unavailable",
 		"icon_key": &"target_problem",

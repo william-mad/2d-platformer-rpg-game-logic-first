@@ -65,6 +65,16 @@ func _bind_controller_signals() -> void:
 		_controller.intention_accepted.connect(_on_intention_accepted)
 	if not _controller.intention_replaced.is_connected(_on_intention_replaced):
 		_controller.intention_replaced.connect(_on_intention_replaced)
+	if not _controller.suspended_work_intention_changed.is_connected(_on_suspended_work_changed):
+		_controller.suspended_work_intention_changed.connect(_on_suspended_work_changed)
+
+
+func _on_suspended_work_changed(_goal: Dictionary, reason: String) -> void:
+	if reason != "work_resumed" or _presenter == null or _machine == null:
+		return
+	_presenter.submit_cue(Catalog.create_cue(&"work_resumed", {
+		"source_session_id": _machine.get_active_action_session_id(),
+	}))
 
 
 func _bind_memory_signals() -> void:
