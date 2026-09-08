@@ -37,6 +37,8 @@ const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
 )
+const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
+const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
 const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
 const DecisionQueue = preload("res://scripts/systems/npc_decision_queue.gd")
 const NpcActivitySocialAffinityPolicy = preload(
@@ -108,6 +110,7 @@ var _social_seek_preview_only: bool = false
 var _social_selection_debug_by_npc: Dictionary = {}
 var _social_planning_pass_id: int = 0
 var _schedule_decision_debug_by_npc: Dictionary = {}
+var _goal_utility_debug_by_npc: Dictionary = {}
 var _schedule_overtime_last_observed_by_session: Dictionary = {}
 var _schedule_overtime_last_observed_live_by_session: Dictionary = {}
 var _schedule_overtime_sessions_emitted: Dictionary = {}
@@ -2368,6 +2371,8 @@ func _activity_can_continue(
 ) -> bool:
 	if definition == null:
 		return false
+	if RoutineStages.supports(definition) and RoutineStages.completed(definition, RoutineStages.for_activity(definition, activity)):
+		return false
 	if not _spot_runtime_is_available(definition):
 		return false
 	if _definition_is_meal_cycle_managed(definition):
@@ -4198,8 +4203,43 @@ func _prepare_idle_activity_plan(
 		"definition": definition,
 		"schedule_decision": schedule_decision,
 		"effective_priority": effective_priority,
-		"blocking_priority": effective_priority if definition != null else -1,
+		"blocking_priority": _idle_goal_social_blocker(npc_id, record, candidate, effective_priority if definition != null else -1),
 	}
+
+
+func _idle_goal_social_blocker(npc_id: StringName, record: Dictionary, candidate: Dictionary, legacy_priority: int) -> int:
+	_goal_utility_debug_by_npc.erase(String(npc_id))
+	var settings := GoalUtility.settings_from_record(record)
+	if GoalUtility.mode(settings) == GoalUtility.Mode.OFF:
+		return legacy_priority
+	var definition := candidate.get("definition", null) as NpcSpotDefinition
+	if not NpcActivitySelector.is_ordinary_need(definition):
+		return legacy_priority # Authored schedules and meal coordination retain authority.
+	var comparison: Dictionary = candidate.get("utility_decision", {}).duplicate(true)
+	_goal_utility_debug_by_npc[String(npc_id)] = comparison
+	if not _record_enters_social_arbitration(record):
+		return legacy_priority
+	var social := _get_social_seek_settings(record)
+	var social_priority := int(social.get("priority", 60))
+	var goals: Array[Dictionary] = [
+		GoalUtility.candidate(String(definition.state_name), String(definition.state_name),
+			_get_saved_stat(record, String(definition.value_name)),
+			NpcActivitySelector.get_effective_need_threshold(definition, _get_current_time_of_day_hours(), self), definition.priority),
+		GoalUtility.candidate("LookForTalkTarget", "LookForTalkTarget", _get_saved_stat(record, "talk_need"),
+			float(social.get("talk_need_threshold", 70.0)), social_priority),
+	]
+	var legacy_id := String(definition.state_name) if legacy_priority > social_priority else "LookForTalkTarget"
+	comparison["social_comparison"] = GoalUtility.compare(goals, legacy_id, settings)
+	_goal_utility_debug_by_npc[String(npc_id)] = comparison
+	if GoalUtility.mode(settings) != GoalUtility.Mode.ENABLED:
+		return legacy_priority
+	# This is only an admission gate. It never changes an action's priority;
+	# the social planner still validates partners, ownership, memory and capacity.
+	return -1 if comparison.social_comparison.utility_id == "LookForTalkTarget" else maxi(legacy_priority, social_priority + 1)
+
+
+func get_goal_utility_debug_descriptor(npc_id: StringName) -> Dictionary:
+	return (_goal_utility_debug_by_npc.get(String(npc_id), {}) as Dictionary).duplicate(true)
 
 
 func _start_planned_scheduled_activity(
@@ -4278,6 +4318,10 @@ func _start_planned_scheduled_activity(
 		schedule_decision,
 		effective_priority
 	)
+	if RoutineStages.supports(definition):
+		activity["metadata"][RoutineStages.CHECKPOINT_KEY] = RoutineStages.for_record(
+			definition, String(schedule_decision.get("occurrence_key", "")), record
+		)
 	if definition.state_name == &"Work" and not _definition_is_meal_cycle_managed(definition):
 		var intention_id := String(plan.get("resumed_intention_id", WorkIntention.make_id(
 			String(npc_id), String(schedule_decision.get("occurrence_key", ""))
@@ -4956,7 +5000,8 @@ func _update_activity(
 	)
 	if npc_value_sated:
 		_mark_meal_owner_sated_if_needed(definition, npc_id, StringName(value_name))
-	if npc_value_sated or not _spot_runtime_is_available(definition):
+	var routine_done := RoutineStages.supports(definition) and RoutineStages.completed(definition, RoutineStages.for_activity(definition, activity))
+	if npc_value_sated or routine_done or not _spot_runtime_is_available(definition):
 		_finish_activity(npc_id, record, activity, spot_id, locations)
 
 
@@ -4968,7 +5013,13 @@ func _apply_offscreen_progress_until_overtime_deadline(
 	continuation: Dictionary,
 	locations: Node
 ) -> void:
-	if StringName(String(continuation.get("reason_code", ""))) != &"overtime_expired":
+	var reason := StringName(String(continuation.get("reason_code", "")))
+	if reason == &"window_closed" and RoutineStages.supports(definition):
+		var deadline := float(continuation.get("window_end_total_hours", activity.get("last_total_hours", 0.0)))
+		if deadline > float(activity.get("last_total_hours", deadline)):
+			_apply_offscreen_activity_progress(npc_id, record, activity, definition, deadline, locations)
+		return
+	if reason != &"overtime_expired":
 		return
 	if definition == null or not _spot_runtime_is_available(definition):
 		return
@@ -5012,6 +5063,25 @@ func _apply_offscreen_activity_progress(
 		0.0
 	)
 	activity["last_total_hours"] = progress_end_total_hours
+	if RoutineStages.supports(definition):
+		var result := RoutineStages.advance(definition, RoutineStages.for_activity(definition, activity), elapsed_game_hours * 60.0)
+		var metadata: Dictionary = activity.get("metadata", {}).duplicate(true)
+		metadata[RoutineStages.CHECKPOINT_KEY] = result.checkpoint
+		activity["metadata"] = metadata
+		for key in result.value_deltas:
+			_set_saved_stat(record, String(key), _get_saved_stat(record, String(key)) + float(result.value_deltas[key]))
+		RoutineStages.store_in_record(record, definition, result.checkpoint)
+		record["activity"] = activity
+		var action: Dictionary = record.get("action", {})
+		if NpcActionSessionModel._descriptor_session_id(action) == NpcActionSessionModel._descriptor_session_id(activity):
+			var action_metadata: Dictionary = action.get("metadata", {}).duplicate(true)
+			action_metadata[RoutineStages.CHECKPOINT_KEY] = result.checkpoint.duplicate(true)
+			action["metadata"] = action_metadata
+			record["action"] = action
+		record["last_position"] = _get_activity_simulated_position(activity, definition)
+		_apply_simulated_record_update(locations, String(npc_id), record)
+		return
+
 	var value_name := String(definition.value_name)
 	if elapsed_game_hours > 0.0 and not value_name.is_empty():
 		if _definition_consumes_food_for_hunger(definition, value_name):

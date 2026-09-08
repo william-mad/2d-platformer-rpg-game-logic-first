@@ -1,5 +1,7 @@
 class_name NpcStateMachine extends Node
 
+const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
+
 const NpcActivityIdentity = preload("res://scripts/systems/npc_activity_identity.gd")
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
 const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
@@ -249,6 +251,12 @@ enum MonsterSightReaction {
 @export_group("Feedback Presentation")
 @export var player_feedback_enabled: bool = true
 @export var developer_state_label_enabled: bool = true
+
+@export_group("Idle Goal Utility")
+@export_enum("Off", "Shadow", "Enabled") var goal_utility_mode: int = GoalUtility.Mode.OFF
+## Optional Eat/Rest/Recreation/LookForTalkTarget weights; absent entries are neutral.
+@export var goal_utility_weights: Dictionary = {}
+var _goal_utility_debug: Dictionary = {}
 
 @export_group("Values")
 @export var clamp_percent_values: bool = true
@@ -6152,6 +6160,14 @@ func _notify_current_state_values_changed(actor: Node2D) -> void:
 		change_state(requested_state, "state_values_changed")
 
 
+func get_goal_utility_settings() -> Dictionary:
+	return {"mode": goal_utility_mode, "weights": goal_utility_weights.duplicate(true)}
+
+
+func get_goal_utility_debug_descriptor() -> Dictionary:
+	return _goal_utility_debug.duplicate(true)
+
+
 func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) -> Dictionary:
 	# Picks the highest-priority rule that can actually run right now.
 	if not _value_reactions_enabled():
@@ -6159,6 +6175,11 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 
 	var best_rule: Dictionary = {}
 	var best_priority := -999999
+	var protected_rule: Dictionary = {}
+	var protected_priority := -999999
+	var ordinary_rules: Dictionary = {}
+	var utility_candidates: Array[Dictionary] = []
+	_goal_utility_debug = {}
 
 	for rule_name in value_state_rules.keys():
 		var rule = value_state_rules[rule_name]
@@ -6215,6 +6236,25 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 				continue
 
 		var priority := int(rule_dictionary.get("priority", 0))
+		# Only idle primary needs compete. Direct Talk is an interaction overlay;
+		# event reactions, schedules and emergencies keep their original lane.
+		if goal_utility_mode != GoalUtility.Mode.OFF and _current_state_is(&"Idle") and (
+			bool(rule_dictionary.get("requires_idle", false))
+			and String(rule_dictionary.get("behavior_source", "")) in ["need", "social_ai"]
+			and GoalUtility.NEEDS.has(String(state_name))
+			and value_key == String(GoalUtility.NEEDS[String(state_name)])
+		):
+			var ordinary := rule_dictionary.duplicate(true)
+			ordinary["reason"] = String(rule_name)
+			ordinary_rules[String(rule_name)] = ordinary
+			utility_candidates.append(GoalUtility.candidate(
+				String(rule_name), String(state_name), _variant_to_float(value),
+				_variant_to_float(rule_dictionary.get("at_least", 0.0)), priority
+			))
+		if goal_utility_mode != GoalUtility.Mode.OFF and not ordinary_rules.has(String(rule_name)) and priority > protected_priority:
+			protected_priority = priority
+			protected_rule = rule_dictionary.duplicate(true)
+			protected_rule["reason"] = String(rule_name)
 		if priority <= best_priority:
 			continue
 
@@ -6222,6 +6262,16 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 		best_rule = rule_dictionary.duplicate(true)
 		best_rule["reason"] = String(rule_name)
 
+	var legacy_id := String(best_rule.get("reason", ""))
+	if ordinary_rules.has(legacy_id):
+		_goal_utility_debug = GoalUtility.compare(utility_candidates, legacy_id, get_goal_utility_settings())
+		if goal_utility_mode == GoalUtility.Mode.ENABLED:
+			var selected: Dictionary = ordinary_rules.get(String(_goal_utility_debug.utility_id), best_rule)
+			# Rescoring a need cannot move it above a pending event's authority.
+			if protected_priority > int(selected.get("priority", 0)):
+				selected = protected_rule
+			_goal_utility_debug["selected_id"] = String(selected.get("reason", ""))
+			return selected
 	return best_rule
 
 

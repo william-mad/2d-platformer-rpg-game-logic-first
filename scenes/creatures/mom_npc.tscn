@@ -899,6 +899,7 @@ run_min_speed_scale = 0.9
 run_max_speed_scale = 1.15
 
 [node name="NpcStateMachine" parent="." unique_id=733584758 instance=ExtResource("4_state_machine")]
+goal_utility_mode = 2
 walk_speed = 120.0
 run_speed = 161.0
 default_reaction_time = 0.8

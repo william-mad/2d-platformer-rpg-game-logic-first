@@ -1,5 +1,7 @@
 class_name NpcStateRoutineTask extends NpcState
 
+const Stages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
+
 @export var routine_target_path: NodePath
 @export var routine_value_name: StringName = &""
 @export var default_animation_name: StringName = &"routine_task"
@@ -17,6 +19,9 @@ var active_value_name: StringName = &""
 var active_value_delta_per_game_hour: float = 0.0
 var active_finish_when_value_sated: bool = true
 var warned_resolution_failures: Dictionary = {}
+var staged_definition: NpcSpotDefinition
+var stage_checkpoint: Dictionary = {}
+var stage_animation_id: StringName = &""
 
 
 func on_action_session_refreshed() -> void:
@@ -28,6 +33,9 @@ func enter() -> void:
 	var exact_target_bound := _active_routine_is_exact_target_bound()
 	active_routine_target = _resolve_routine_target()
 	progress_elapsed = 0.0
+	staged_definition = null
+	stage_checkpoint = {}
+	stage_animation_id = &""
 
 	if active_routine_target == null:
 		routine_timer = 0.0
@@ -72,8 +80,13 @@ func physics_process(delta: float) -> NpcState:
 		machine.begin_active_action_approach(action_session_id)
 		return get_state(&"MoveToTarget")
 
+	if staged_definition != null:
+		return _process_staged_routine(delta)
+
 	if routine_timer <= 0.0:
 		_begin_routine_task(active_routine_target)
+		if staged_definition != null:
+			return _process_staged_routine(delta)
 
 	routine_timer -= delta
 	_apply_routine_progress(delta)
@@ -87,12 +100,63 @@ func physics_process(delta: float) -> NpcState:
 
 func _begin_routine_task(routine_target: Node2D) -> void:
 	stop_horizontal()
+	if routine_target.has_method("get_routine_task_definition"):
+		var definition := routine_target.call("get_routine_task_definition") as NpcSpotDefinition
+		if Stages.supports(definition):
+			staged_definition = definition
+			stage_checkpoint = Stages.for_activity(definition, machine.get_active_action_descriptor())
+			total_routine_seconds = machine.get_real_seconds_for_game_minutes(Stages.total_minutes(definition), default_duration_seconds)
+			_update_stage_presentation()
+			return
 	active_value_name = _get_task_value_name(routine_target)
 	active_value_delta_per_game_hour = _get_task_value_delta_per_game_hour(routine_target)
 	active_finish_when_value_sated = _get_task_finish_when_value_sated(routine_target)
 	routine_timer = _get_task_duration_seconds(routine_target)
 	total_routine_seconds = maxf(routine_timer, 0.001)
 	_play_routine_animation(routine_target)
+
+
+func _process_staged_routine(delta: float) -> NpcState:
+	if Stages.completed(staged_definition, stage_checkpoint):
+		_clear_routine_target()
+		return get_state(&"Idle")
+	progress_elapsed += maxf(delta, 0.0)
+	if progress_elapsed < maxf(progress_tick_seconds, 0.1):
+		return next_state
+	var minutes := machine.get_game_hours_for_real_seconds(progress_elapsed) * 60.0
+	var result := Stages.advance(staged_definition, stage_checkpoint, minutes)
+	if not machine.update_active_action_metadata(action_session_id, {Stages.CHECKPOINT_KEY: result.checkpoint}, "", false):
+		return reconcile_invalid_action_session()
+	progress_elapsed = 0.0
+	stage_checkpoint = result.checkpoint
+	# Metadata is committed before value signals can cause an interruption. The
+	# terminal session descriptor therefore retains exactly the applied interval.
+	if not (result.value_deltas as Dictionary).is_empty():
+		machine.apply_value_delta(result.value_deltas, null, false)
+	machine.update_active_action_metadata(action_session_id, {Stages.CHECKPOINT_KEY: stage_checkpoint})
+	if not action_session_is_current():
+		return reconcile_invalid_action_session()
+	_update_stage_presentation()
+	if Stages.completed(staged_definition, stage_checkpoint):
+		_clear_routine_target()
+		return get_state(&"Idle")
+	return next_state
+
+
+func _update_stage_presentation() -> void:
+	routine_timer = machine.get_real_seconds_for_game_minutes(
+		maxf(Stages.total_minutes(staged_definition) - float(stage_checkpoint.elapsed_game_minutes), 0.0), 0.0
+	)
+	var stage := Stages.stage_at(staged_definition, stage_checkpoint)
+	if stage != null and stage.stage_id != stage_animation_id:
+		stage_animation_id = stage.stage_id
+		var animation := stage.animation_name if stage.animation_name != &"" else staged_definition.routine_animation_name
+		if animation != &"":
+			play_animation(animation)
+
+
+func get_stage_debug_descriptor() -> Dictionary:
+	return {"stage_id": String(stage_animation_id), "checkpoint": stage_checkpoint.duplicate(true)} if staged_definition != null else {}
 
 
 func _resolve_routine_target() -> Node2D:

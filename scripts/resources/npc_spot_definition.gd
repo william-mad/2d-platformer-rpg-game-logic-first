@@ -21,10 +21,17 @@ const ScheduleWindowPolicy = preload(
 @export var finish_when_npc_value_sated: bool = true
 @export var timed_need_thresholds: Array[Dictionary] = []
 
+@export_group("Capabilities")
+## Authoring/discovery tags only; these grant no access and never replace capacity.
+@export var capability_tags: Array[StringName] = []
+
 @export_group("Routine Task")
 @export var routine_animation_name: StringName = &""
 @export_range(0.0, 1440.0, 1.0, "suffix:min") var routine_game_minutes: float = 30.0
 @export var routine_finish_when_value_sated: bool = true
+## Change the template ID when changing stage order, timing or effects.
+@export var routine_template_id: StringName = &""
+@export var routine_stages: Array[NpcActivityStage] = []
 
 @export_group("Mutable Spot Value")
 @export var spot_value_name: StringName = &""
@@ -79,7 +86,7 @@ func is_valid_definition() -> bool:
 
 
 func get_validation_errors() -> Array[String]:
-	var errors: Array[String] = []
+	var errors: Array[String] = get_routine_stage_errors()
 	if spot_id == &"":
 		errors.append("spot_id is empty")
 	if state_name == &"":
@@ -300,3 +307,27 @@ func _window_contains_hour(window: Dictionary, hour: float) -> bool:
 		return normalized_hour >= start_hour and normalized_hour < end_hour
 
 	return normalized_hour >= start_hour or normalized_hour < end_hour
+
+
+func get_routine_stage_errors() -> Array[String]:
+	var errors: Array[String] = []
+	if routine_stages.is_empty():
+		return errors
+	if state_name != &"RoutineTask" or spot_value_name != &"" or meal_cycle_id != &"" or next_spot_id_when_done != &"":
+		errors.append("routine stages cannot execute work, consumables, meals or spot cycles")
+	if routine_template_id == &"":
+		errors.append("routine stages require a versioned routine_template_id")
+	if routine_stages.size() > 8:
+		errors.append("routine templates support at most eight stages")
+	if value_name != &"" or not is_zero_approx(value_delta_per_game_hour):
+		errors.append("staged routine effects belong to stages, not the legacy activity value")
+	var ids: Dictionary = {}
+	for stage in routine_stages:
+		if stage == null:
+			errors.append("routine stage is null")
+			continue
+		errors.append_array(stage.get_validation_errors())
+		if ids.has(stage.stage_id):
+			errors.append("routine stage IDs must be unique")
+		ids[stage.stage_id] = true
+	return errors

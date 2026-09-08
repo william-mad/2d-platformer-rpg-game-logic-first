@@ -1,6 +1,9 @@
 class_name NpcActivitySelector
 extends RefCounted
 
+const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
+const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
+
 const ScheduleWindowPolicy = preload(
 	"res://scripts/systems/npc_schedule_window_policy.gd"
 )
@@ -31,6 +34,11 @@ static func find_best_candidate(
 	runtime
 ) -> Dictionary:
 	var best_candidate: Dictionary = {}
+	var protected_candidate: Dictionary = {}
+	var ordinary_candidates: Dictionary = {}
+	var utility_candidates: Array[Dictionary] = []
+	var utility_settings := GoalUtility.settings_from_record(record)
+	var utility_mode := GoalUtility.mode(utility_settings)
 	var hour := fposmod(total_game_hours, 24.0)
 	for definition_value in spot_definitions.values():
 		var definition := definition_value as NpcSpotDefinition
@@ -59,6 +67,9 @@ static func find_best_candidate(
 			)
 			if not bool(schedule_decision.get("eligible", false)):
 				continue
+		if RoutineStages.supports(definition) and RoutineStages.completed(definition,
+			RoutineStages.for_record(definition, String(schedule_decision.get("occurrence_key", "")), record)):
+			continue
 		if not spot_has_capacity(definition, runtime):
 			continue
 		if not spot_runtime_is_available(definition, runtime):
@@ -103,9 +114,38 @@ static func find_best_candidate(
 				0.0
 			)),
 		}
+		if utility_mode != GoalUtility.Mode.OFF and is_ordinary_need(definition):
+			var goal_id := String(definition.state_name)
+			if _candidate_comes_before(candidate, ordinary_candidates.get(goal_id, {})):
+				ordinary_candidates[goal_id] = candidate
+		if utility_mode != GoalUtility.Mode.OFF and not is_ordinary_need(definition) and _candidate_comes_before(candidate, protected_candidate):
+			protected_candidate = candidate
 		if _candidate_comes_before(candidate, best_candidate):
 			best_candidate = candidate
+	if not ordinary_candidates.is_empty() and is_ordinary_need(best_candidate.get("definition", null)):
+		for goal_id in ordinary_candidates:
+			var definition: NpcSpotDefinition = ordinary_candidates[goal_id].definition
+			utility_candidates.append(GoalUtility.candidate(
+				goal_id, goal_id, float(runtime._get_saved_stat(record, String(definition.value_name))),
+				get_effective_need_threshold(definition, hour, runtime), definition.priority
+			))
+		var comparison := GoalUtility.compare(utility_candidates, String(best_candidate.definition.state_name), utility_settings)
+		if utility_mode == GoalUtility.Mode.ENABLED:
+			best_candidate = ordinary_candidates.get(String(comparison.utility_id), best_candidate)
+			if not protected_candidate.is_empty() and _candidate_comes_before(protected_candidate, best_candidate):
+				best_candidate = protected_candidate
+			comparison["selected_id"] = String(best_candidate.definition.state_name)
+		best_candidate["utility_decision"] = comparison
 	return best_candidate
+
+
+static func is_ordinary_need(definition: NpcSpotDefinition) -> bool:
+	return (
+		definition != null and definition.state_name in [&"Eat", &"Rest", &"Recreation"]
+		and definition.active_time_windows.is_empty() and definition.meal_cycle_id == &""
+		and definition.require_npc_value_threshold
+		and String(definition.value_name) == String(GoalUtility.NEEDS.get(String(definition.state_name), ""))
+	)
 
 
 static func _candidate_comes_before(
