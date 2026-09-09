@@ -152,12 +152,12 @@ func test_connected_call_uses_real_mom_sprite_and_compact_indicator() -> void:
 	assert_true(presenter.visible, "Mom appears when the phone conversation starts")
 	assert_eq(presenter.portrait_frames.size(), 5)
 	var safe_rect: Rect2 = presenter.MobileUi.get_safe_rect(presenter.get_viewport())
-	assert_true(presenter.portrait_sprite.size.y > safe_rect.size.y,
-		"Mom uses a large face/chest crop instead of fitting a small full-body portrait")
-	assert_true(presenter.portrait_slot.size.x >= minf(360.0, safe_rect.size.x - 24.0),
-		"Mom has a readable portrait width on the game surface")
+	assert_true(is_equal_approx(presenter.portrait_sprite.size.y, minf(496.0, safe_rect.size.y)),
+		"real Mom matches fantasy Mom's authored dialogue height within the game surface")
+	assert_true(is_equal_approx(presenter.portrait_sprite.size.x * 2.0, presenter.portrait_sprite.size.y),
+		"Mom keeps her 248-by-496 portrait proportions")
 	assert_true(presenter.portrait_slot.clip_contents,
-		"the enlarged torso stays clipped below the face/chest presentation")
+		"the lower torso stays behind the dialogue presentation")
 	var original_size := presenter.portrait_sprite.size
 	presenter.call("_apply_portrait_layout")
 	assert_eq(presenter.portrait_sprite.size, original_size,

@@ -2,6 +2,8 @@ class_name IntroCallerPortraitPresenter
 extends Control
 
 const MobileUi := preload("res://scripts/ui/mobile_ui.gd")
+# Fantasy Mom's authored dialogue slot is 248 x 496. Match that visual scale.
+const REFERENCE_PORTRAIT_HEIGHT := 496.0
 
 @export var dialogue_id: StringName = &"intro_phone_call"
 @export var caller_speaker_id: StringName = &"caller"
@@ -147,18 +149,35 @@ func _apply_portrait_layout() -> void:
 	var texture: Texture2D = portrait_frames.back().texture
 	if texture == null:
 		return
-	# Match the larger face/chest framing used by regular phone dialogue. All
-	# five reveal frames share the same rect, preserving the original animation.
+	# Keep the shared phone placement, but use the authored fantasy-Mom size
+	# instead of the zoomed crop. All five reveal frames keep one common rect.
+	var safe_rect: Rect2 = MobileUi.get_safe_rect(get_viewport())
 	var layout := ModalDialogueUI.calculate_mobile_portrait_layout(
-		texture.get_size(), MobileUi.get_safe_rect(get_viewport())
+		texture.get_size(), safe_rect
 	)
 	if layout.is_empty():
 		return
 	if _motion_tween != null and _motion_tween.is_valid():
 		_motion_tween.kill()
 	_entering = false
-	MobileUi.set_bounds(portrait_slot, layout["slot_rect"])
-	var portrait_rect: Rect2 = layout["portrait_rect"]
+	var slot_rect: Rect2 = layout["slot_rect"]
+	var texture_size := texture.get_size()
+	var target_height := minf(REFERENCE_PORTRAIT_HEIGHT, safe_rect.size.y)
+	var target_width := target_height * texture_size.x / texture_size.y
+	if target_width > slot_rect.size.x:
+		target_height *= slot_rect.size.x / target_width
+		target_width = slot_rect.size.x
+	# Retain her horizontal center and place the lower torso behind the dialogue,
+	# as in fantasy Mom's bottom-anchored presentation.
+	slot_rect.position.x += (slot_rect.size.x - target_width) * 0.5
+	slot_rect.size.x = target_width
+	MobileUi.set_bounds(portrait_slot, slot_rect)
+	# On tall viewports, keep her upper half in the visible slot.
+	var portrait_top := minf(safe_rect.size.y - target_height, slot_rect.size.y - target_height * 0.5)
+	var portrait_rect := Rect2(
+		Vector2(0.0, portrait_top),
+		Vector2(target_width, target_height)
+	)
 	portrait_sprite.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	portrait_sprite.position = portrait_rect.position
 	portrait_sprite.size = portrait_rect.size
