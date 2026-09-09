@@ -17,7 +17,6 @@ enum Phase {
 }
 
 const INTRO_LOCK_REASON := &"phone_call_intro"
-const OPENING_DIALOGUE := preload("res://data/dialogue/intro_phone_opening.tres")
 
 @export_file("*.tscn") var next_scene_path: String = "res://scenes/levels/intro_walk_interlude.tscn"
 @export_category("Opening Pace")
@@ -68,7 +67,6 @@ var _visual_reveal_complete: bool = false
 var _ambience_fade_complete: bool = false
 var _establishing_frame_index: int = 0
 var _completed_phone_rings: int = 0
-var _opening_dialogue_complete: bool = false
 var _ringing_started: bool = false
 
 
@@ -203,17 +201,6 @@ func _on_establishing_timer_timeout() -> void:
 	_ringing_started = true
 	_completed_phone_rings = 0
 	phone_ringing.play()
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if dialogue_controller == null:
-		push_warning("Phone intro could not start the opening thoughts.")
-		return
-	var result: Dictionary = dialogue_controller.begin_modal_dialogue(
-		self, OPENING_DIALOGUE, dialogue_speaker_names
-	)
-	if bool(result.get("accepted", false)):
-		_dialogue_session_id = StringName(result.get("session_id", &""))
-	else:
-		push_warning("Phone intro opening thoughts were rejected: %s." % result.get("reason", ""))
 
 
 func _on_city_ambience_finished() -> void:
@@ -238,7 +225,6 @@ func _on_phone_ringing_finished() -> void:
 func _try_reveal_phone_screen() -> void:
 	if (
 		current_phase == Phase.WAIT_FOR_PHONE
-		and _opening_dialogue_complete
 		and _completed_phone_rings >= rings_before_phone_screen
 	):
 		_enable_phone_interaction()
@@ -328,11 +314,7 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 	_dialogue_session_id = &""
 	last_dialogue_result = result.duplicate(true)
 	if bool(result.get("completed", false)):
-		if current_phase == Phase.WAIT_FOR_PHONE:
-			_opening_dialogue_complete = true
-			_try_reveal_phone_screen()
-		else:
-			complete_dialogue()
+		complete_dialogue()
 
 
 func _begin_exit() -> void:

@@ -7,9 +7,6 @@ signal montage_started
 signal exit_requested(next_scene_path: String, target_spawn_id: StringName)
 
 const INTERLUDE_LOCK_REASON := &"intro_walk_interlude"
-const STREET_DIALOGUE := preload("res://data/dialogue/intro_street.tres")
-const ACCIDENT_WARNING := preload("res://data/dialogue/intro_accident_warning.tres")
-const ACCIDENT_DIALOGUE := preload("res://data/dialogue/intro_accident.tres")
 const GRAYSCALE_SHADER := preload("res://scripts/instances/intro_player_grayscale.gdshader")
 const FINAL_MEMORY_ZOOM_SHADER := preload(
 	"res://scripts/instances/intro_final_memory_zoom.gdshader"
@@ -25,7 +22,6 @@ const BIRDS_FADE_IN_IMAGE_INDEX := 2
 
 enum Phase {
 	WALKING,
-	STREET_DIALOGUE,
 	SCRIPTED_APPROACH,
 	HEADLIGHTS,
 	IMPACT_ILLUSTRATION,
@@ -328,16 +324,7 @@ func _on_exit_trigger_body_entered(body: Node2D) -> void:
 		or player.direction.x <= 0.0
 	):
 		return
-	current_phase = Phase.STREET_DIALOGUE
-	_hide_intro_mobile_controls()
-	exit_trigger.set_deferred("monitoring", false)
-	player.set_process(false)
-	player.set_physics_process(false)
-	player.velocity = Vector2.ZERO
-	var animation_player := player.get_node_or_null("AnimationPlayer") as AnimationPlayer
-	if animation_player != null and animation_player.has_animation(&"idle"):
-		animation_player.play(&"idle")
-	_start_sequence_dialogue(STREET_DIALOGUE)
+	_begin_scripted_approach()
 
 
 func _begin_scripted_approach() -> void:
@@ -382,15 +369,8 @@ func _start_headlights() -> void:
 			Vector2.ONE * headlight_final_scale,
 			headlight_growth_seconds
 		)
-	_headlight_tween.finished.connect(_start_accident_warning, CONNECT_ONE_SHOT)
+	_headlight_tween.finished.connect(_show_impact_illustration, CONNECT_ONE_SHOT)
 	headlights_started.emit()
-
-
-func _start_accident_warning() -> void:
-	if current_phase != Phase.HEADLIGHTS:
-		return
-	_scripted_walk_active = false
-	_start_sequence_dialogue(ACCIDENT_WARNING)
 
 
 func _show_impact_illustration() -> void:
@@ -422,7 +402,7 @@ func _show_impact_illustration() -> void:
 func _on_impact_crossfade_finished() -> void:
 	city_loud.stop()
 	headlight_stage.visible = false
-	_start_sequence_dialogue(ACCIDENT_DIALOGUE)
+	impact_hold_timer.start(impact_hold_seconds)
 
 
 func _fade_impact_to_black() -> void:
@@ -706,12 +686,6 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 	last_dialogue_result = result.duplicate(true)
 	if bool(result.get("completed", false)):
 		match current_phase:
-			Phase.STREET_DIALOGUE:
-				_begin_scripted_approach()
-			Phase.HEADLIGHTS:
-				_show_impact_illustration()
-			Phase.IMPACT_ILLUSTRATION:
-				impact_hold_timer.start(impact_hold_seconds)
 			Phase.MONTAGE:
 				# Finish every spoken line before the silent transition to the new life.
 				_dialogue_finished_waiting_for_final_view = true

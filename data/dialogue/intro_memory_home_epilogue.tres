@@ -8,14 +8,14 @@
 script = ExtResource("2_node")
 node_id = &"home_memory_01"
 speaker_id = &"mom"
-speaker_text = "Morning, sweetheart. Wake up."
+speaker_text = "There you are. I was starting to think you meant to sleep through the whole morning."
 next_node_id = &"home_memory_02"
 
 [sub_resource type="Resource" id="Node_home_memory_02"]
 script = ExtResource("2_node")
 node_id = &"home_memory_02"
 speaker_id = &"mom"
-speaker_text = "Breakfast is ready. Everyone is waiting for you."
+speaker_text = "Breakfast is downstairs. And sit up before you tell me you're awake."
 next_node_id = &"home_memory_03"
 
 [sub_resource type="Resource" id="Node_home_memory_03"]
@@ -29,7 +29,7 @@ next_node_id = &"home_memory_04"
 script = ExtResource("2_node")
 node_id = &"home_memory_04"
 speaker_id = &"mom"
-speaker_text = "Still half asleep? I'm your mother."
+speaker_text = "Your mother. ...Are you feeling all right? You look pale."
 next_node_id = &"home_memory_choice"
 
 [sub_resource type="Resource" id="Choice_memory_reach_out"]
@@ -41,28 +41,28 @@ next_node_id = &"home_memory_reach"
 [sub_resource type="Resource" id="Choice_memory_stay_silent"]
 script = ExtResource("3_choice")
 choice_id = &"memory_stay_silent"
-text = "Stay silent."
+text = "I need a minute."
 next_node_id = &"home_memory_silent"
 
 [sub_resource type="Resource" id="Node_home_memory_choice"]
 script = ExtResource("2_node")
 node_id = &"home_memory_choice"
-speaker_id = &"player"
-speaker_text = "She wasn't the woman from the phone."
+speaker_id = &"mom"
+speaker_text = "Did you have a bad dream?"
 choices = Array[ExtResource("3_choice")]([SubResource("Choice_memory_reach_out"), SubResource("Choice_memory_stay_silent")])
 
 [sub_resource type="Resource" id="Node_home_memory_reach"]
 script = ExtResource("2_node")
 node_id = &"home_memory_reach"
 speaker_id = &"mom"
-speaker_text = "Yes. I'm right here. Come downstairs when you're ready."
+speaker_text = "Yes, love. I'm here. Take a breath. You can tell me over breakfast, if you want."
 terminal = true
 
 [sub_resource type="Resource" id="Node_home_memory_silent"]
 script = ExtResource("2_node")
 node_id = &"home_memory_silent"
 speaker_id = &"mom"
-speaker_text = "It's all right. Take your time. Come downstairs when you're ready."
+speaker_text = "All right. A minute, then. I'll save you a plate. Call me if you feel worse."
 terminal = true
 
 [resource]

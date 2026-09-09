@@ -123,7 +123,7 @@ func test_live_minigame_applies_transform_to_non_container_content_root() -> voi
 	)
 
 
-func test_connected_call_uses_compact_indicator_without_perpendicular_portrait() -> void:
+func test_connected_call_uses_real_mom_sprite_and_compact_indicator() -> void:
 	var intro := INTRO_SCENE.instantiate()
 	var controller := intro.get_node("IntroSequenceController")
 	intro.remove_child(controller)
@@ -146,14 +146,18 @@ func test_connected_call_uses_compact_indicator_without_perpendicular_portrait()
 	assert_true(indicator.visible, "dialogue should retain a compact connected-call cue")
 	assert_eq(indicator_label.text, "MOM  ·  CALL CONNECTED")
 	assert_not_null(phone_icon.texture, "connected-call cue should retain a phone element")
-	assert_eq(
-		portrait_placeholder.get_child_count(),
-		0,
-		"the rejected separate caller portrait should not be instantiated"
-	)
+	var presenter := portrait_placeholder as IntroCallerPortraitPresenter
+	assert_not_null(presenter)
+	presenter.call("_on_dialogue_session_started", &"test_call", &"intro_phone_call")
+	assert_true(presenter.visible, "Mom appears when the phone conversation starts")
+	assert_eq(presenter.portrait_frames.size(), 5)
+	for index in range(5):
+		assert_true(presenter.portrait_frames[index].texture.resource_path.contains("dialog/real_mom/"))
+	presenter.call("_on_dialogue_session_finished", {"session_id": &"test_call"})
+	assert_false(presenter.visible, "Mom leaves when the call ends")
 
 
-func test_incoming_call_waits_for_three_rings_and_completed_opening_thoughts() -> void:
+func test_incoming_call_waits_for_three_rings_without_opening_dialogue() -> void:
 	var intro := INTRO_SCENE.instantiate()
 	var controller := intro.get_node("IntroSequenceController") as IntroSequenceController
 	controller.next_scene_path = ""
@@ -169,36 +173,15 @@ func test_incoming_call_waits_for_three_rings_and_completed_opening_thoughts() -
 	controller.call("_on_establishing_timer_timeout")
 
 	assert_eq(controller.get_phase_name(), &"WAIT_FOR_PHONE")
-	assert_false(host.visible, "the phone screen stays hidden during the opening thoughts")
+	assert_false(host.visible, "the phone screen stays hidden during the rings")
 	assert_true(ringing.playing, "ringing begins before showing the call")
 
 	var dialogue := root.get_node("DialogueController")
-	while dialogue.is_dialogue_active():
-		dialogue.advance()
-	assert_false(host.visible, "finishing the thoughts cannot skip the minimum ring count")
+	assert_false(dialogue.is_dialogue_active(), "ringing needs no monologue advances")
 	for index in range(2):
 		controller.call("_on_phone_ringing_finished")
 		assert_false(host.visible, "one or two completed rings cannot reveal the call")
 	controller.call("_on_phone_ringing_finished")
 	assert_eq(controller.get_phase_name(), &"PHONE_INTERACTION")
-	assert_true(host.visible, "the call appears after three rings and all opening thoughts")
+	assert_true(host.visible, "the call appears after three rings")
 	assert_true(ringing.playing, "ringing continues until the phone is answered")
-
-
-func test_rings_cannot_interrupt_unfinished_opening_dialogue() -> void:
-	var intro := INTRO_SCENE.instantiate()
-	var controller := intro.get_node("IntroSequenceController") as IntroSequenceController
-	controller.next_scene_path = ""
-	controller.visual_start_delay_seconds = 2.0
-	controller.ambience_fade_in_seconds = 16.0
-	add_child_autofree(intro)
-	controller.current_phase = IntroSequenceController.Phase.WAIT_FOR_PHONE
-	controller.call("_on_establishing_timer_timeout")
-	for index in range(3):
-		controller.call("_on_phone_ringing_finished")
-	assert_eq(controller.get_phase_name(), &"WAIT_FOR_PHONE")
-	var dialogue := root.get_node("DialogueController")
-	assert_true(dialogue.is_dialogue_active(), "the opening thoughts remain readable")
-	while dialogue.is_dialogue_active():
-		dialogue.advance()
-	assert_eq(controller.get_phase_name(), &"PHONE_INTERACTION")

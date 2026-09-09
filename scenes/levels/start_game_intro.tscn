@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3 uid="uid://b6uelg5wsy8in"]
+[gd_scene load_steps=32 format=3 uid="uid://b6uelg5wsy8in"]
 
 [ext_resource type="Script" path="res://scripts/instances/start_game_intro.gd" id="1_intro"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro1.png" id="2_intro_frame_1"]
@@ -16,6 +16,13 @@
 [ext_resource type="Texture2D" uid="uid://3580uh7rt0di" path="res://images/interactables/hand.png" id="15_hand"]
 [ext_resource type="AudioStream" uid="uid://c4066gjx0e3qs" path="res://sounds/answer_phone.mp3" id="16_answer_feedback"]
 [ext_resource type="Resource" path="res://data/dialogue/intro_phone_call.tres" id="18_intro_dialogue"]
+
+[ext_resource type="Script" path="res://scripts/instances/intro_caller_portrait_presenter.gd" id="23_caller_presenter"]
+[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real1.png" id="caller_frame_1"]
+[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real2.png" id="caller_frame_2"]
+[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real3.png" id="caller_frame_3"]
+[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real4.png" id="caller_frame_4"]
+[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real5.png" id="caller_frame_5"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_answer_handle"]
 atlas = ExtResource("3_phone_ready")
@@ -316,7 +323,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.035, 0.045, 0.06, 0.22)
+color = Color(0.62, 0.65, 0.68, 0.94)
 
 [node name="PortraitPresentation" type="Control" parent="DialoguePortraitLayer"]
 unique_name_in_owner = true
@@ -328,6 +335,78 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+script = ExtResource("23_caller_presenter")
+
+[node name="PortraitSlot" type="Control" parent="DialoguePortraitLayer/PortraitPresentation"]
+layout_mode = 1
+anchor_left = 0.72
+anchor_top = 0.08
+anchor_right = 0.98
+anchor_bottom = 0.78
+mouse_filter = 2
+clip_contents = true
+
+[node name="DialogueSlideSprite" type="Control" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="DialogueSlideFrame1" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("caller_frame_1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueSlideFrame2" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("caller_frame_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueSlideFrame3" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("caller_frame_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueSlideFrame4" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("caller_frame_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueSlideFrame5" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("caller_frame_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueSlideTimer" type="Timer" parent="DialoguePortraitLayer/PortraitPresentation"]
+unique_name_in_owner = true
+wait_time = 0.11
 
 [node name="ConnectedCallIndicator" type="PanelContainer" parent="DialoguePortraitLayer"]
 unique_name_in_owner = true

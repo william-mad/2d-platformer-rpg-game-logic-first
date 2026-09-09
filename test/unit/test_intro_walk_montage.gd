@@ -4,10 +4,6 @@ const INTRO_WALK_SCENE := preload("res://scenes/levels/intro_walk_interlude.tscn
 const PHONE_DIALOGUE := preload("res://data/dialogue/intro_phone_call.tres")
 const MONTAGE_DIALOGUE := preload("res://data/dialogue/intro_memory_montage.tres")
 const HOME_EPILOGUE := preload("res://data/dialogue/intro_memory_home_epilogue.tres")
-const OPENING_DIALOGUE := preload("res://data/dialogue/intro_phone_opening.tres")
-const STREET_DIALOGUE := preload("res://data/dialogue/intro_street.tres")
-const ACCIDENT_WARNING := preload("res://data/dialogue/intro_accident_warning.tres")
-const ACCIDENT_DIALOGUE := preload("res://data/dialogue/intro_accident.tres")
 
 
 func test_sequence_dialogue_handoffs_and_final_line_remain_in_order() -> void:
@@ -18,19 +14,15 @@ func test_sequence_dialogue_handoffs_and_final_line_remain_in_order() -> void:
 	intro.set("_door_sequence_started", true)
 	intro.player.direction = Vector2.RIGHT
 	intro.call("_on_exit_trigger_body_entered", intro.player)
-	assert_eq(dialogue.current_definition, STREET_DIALOGUE)
-	_finish_dialogue(dialogue, STREET_DIALOGUE)
+	assert_false(dialogue.is_dialogue_active(), "the street needs no dialogue input")
 	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.SCRIPTED_APPROACH)
 
 	intro.current_phase = IntroWalkInterlude.Phase.HEADLIGHTS
-	intro.call("_start_accident_warning")
-	assert_eq(dialogue.current_definition, ACCIDENT_WARNING)
-	_finish_dialogue(dialogue, ACCIDENT_WARNING)
+	intro.call("_show_impact_illustration")
 	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.IMPACT_ILLUSTRATION)
 	intro.call("_on_impact_crossfade_finished")
-	assert_eq(dialogue.current_definition, ACCIDENT_DIALOGUE)
-	_finish_dialogue(dialogue, ACCIDENT_DIALOGUE)
-	assert_false(intro.impact_hold_timer.is_stopped(), "the accident waits for all thoughts")
+	assert_false(dialogue.is_dialogue_active(), "the accident needs no monologue input")
+	assert_false(intro.impact_hold_timer.is_stopped(), "impact continues on its cinematic timer")
 
 	intro.current_phase = IntroWalkInterlude.Phase.MONTAGE
 	intro.call("_set_memory_image_immediate", 0)
@@ -48,15 +40,8 @@ func test_sequence_dialogue_handoffs_and_final_line_remain_in_order() -> void:
 	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.EXIT)
 
 
-func _finish_dialogue(dialogue: Node, definition: DialogueDefinition) -> void:
-	for index in range(definition.nodes.size()):
-		assert_true(dialogue.advance(), "all authored lines should be reachable")
-	assert_false(dialogue.is_dialogue_active())
-
-
 func test_intro_dialogue_is_complete_and_connects_the_call_to_the_new_morning() -> void:
-	for definition in [OPENING_DIALOGUE, PHONE_DIALOGUE, STREET_DIALOGUE, ACCIDENT_WARNING,
-		ACCIDENT_DIALOGUE, MONTAGE_DIALOGUE, HOME_EPILOGUE]:
+	for definition in [PHONE_DIALOGUE, MONTAGE_DIALOGUE, HOME_EPILOGUE]:
 		assert_eq(
 			definition.get_validation_error(),
 			"",
