@@ -3,6 +3,23 @@ extends SceneTree
 const MobileUi = preload("res://scripts/ui/mobile_ui.gd")
 const Fixtures = preload("res://test_pause_menu_runtime.gd")
 
+class HistoryRelationships:
+	extends Fixtures.RelationshipStub
+
+	func get_recent_changes_by_id(_owner: String, subject: String, _limit: int) -> Array:
+		if subject != "__player__":
+			return []
+		var entries: Array = []
+		for index in 12:
+			entries.append({
+				"actor_id": "__player__", "reason": "damaged_by_player",
+				"metrics": [
+					{"id": "favor", "delta": -2.0, "before": 50.0, "after": 48.0},
+					{"id": "anger", "delta": 4.0, "before": 0.0, "after": 4.0},
+				],
+			})
+		return entries
+
 var failures: Array[String] = []
 
 
@@ -19,7 +36,7 @@ func _initialize() -> void:
 	root.add_child(player)
 	var inventory := InventoryModel.new()
 	hud.bind_player_inventory(inventory, player)
-	var relationships := Fixtures.RelationshipStub.new()
+	var relationships := HistoryRelationships.new()
 	var locations := Fixtures.LocationStub.new()
 	for index in 12:
 		var actor_id := "character_%02d" % index
@@ -58,6 +75,16 @@ func _initialize() -> void:
 			"compact detail replaces the list")
 		_check_bounds(menu.get_node("%MenuShell"), "Character menu")
 		_check_bounds(menu.get_node("%CharacterDetail"), "Character detail")
+		menu.recent_changes_toggle.button_pressed = true
+		await _layout_frame()
+		_expect(menu.recent_changes_panel.is_visible_in_tree(), "optional history opens on mobile")
+		_expect(menu.recent_changes_toggle.size.y >= MobileUi.TOUCH_TARGET, "history keeps a full touch target")
+		var social_scroll: ScrollContainer = menu.get_node("%SocialScroll")
+		_expect(social_scroll.get_child(0).size.x <= social_scroll.size.x + 1.0,
+			"expanded history fits without horizontal overflow")
+		_expect(social_scroll.get_v_scroll_bar().max_value > social_scroll.size.y,
+			"long relationship history scrolls inside character details")
+		menu.recent_changes_toggle.button_pressed = false
 		var profile_scroll: ScrollContainer = menu.get("_mobile_profile_scroll")
 		_expect(profile_scroll.get_v_scroll_bar().max_value > profile_scroll.size.y,
 			"long character descriptions can scroll")

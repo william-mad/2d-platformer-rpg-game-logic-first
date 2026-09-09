@@ -10,6 +10,9 @@ const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
 const ReprimandCoordinator := preload(
 	"res://scripts/creatures/npc_reprimand_coordinator.gd"
 )
+const CombatSocialPolicy := preload(
+	"res://scripts/systems/npc_behavior/npc_combat_social_policy.gd"
+)
 
 const STORED_ONLY_STAT_KEYS := {
 	"curiosity": true,
@@ -1967,6 +1970,18 @@ func _on_event_bus_event(event_name: StringName, payload: Dictionary) -> void:
 		reaction_rule, "directed_opinion_delta"
 	)
 	var state_name := _get_rule_state_name(reaction_rule)
+	var apply_witness_consequences := (
+		event_name != &"damage_dealt"
+		or CombatSocialPolicy.allows_witness_consequences(
+			_get_payload_node(payload, "target"), monster_damage_groups
+		)
+	)
+	if not apply_witness_consequences:
+		# Hearing combat may still request attention. It must not spend opinions
+		# or spread broad anger merely because someone hurt a monster.
+		stat_delta = {}
+		local_stat_delta = {}
+		directed_opinion_delta = {}
 
 	# Event reactions are one-shot value changes, so they stay responsive without frame polling.
 	if not local_stat_delta.is_empty() or not directed_opinion_delta.is_empty():
@@ -1999,6 +2014,7 @@ func _on_event_bus_event(event_name: StringName, payload: Dictionary) -> void:
 		)
 	if (
 		event_name == &"damage_dealt"
+		and apply_witness_consequences
 		and _reprimand_coordinator != null
 	):
 		_reprimand_coordinator.consider_witnessed_damage(payload)
@@ -2180,14 +2196,7 @@ func get_reprimand_context() -> Dictionary:
 
 
 func _is_monster_damage_source(source: Node) -> bool:
-	if source == null or not is_instance_valid(source):
-		return false
-
-	for group_name in monster_damage_groups:
-		if source.is_in_group(String(group_name)):
-			return true
-
-	return false
+	return CombatSocialPolicy.is_monster(source, monster_damage_groups)
 
 
 func _get_event_reaction_rule(event_name: StringName) -> Dictionary:

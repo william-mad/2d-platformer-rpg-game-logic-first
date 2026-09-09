@@ -56,6 +56,9 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var direction_label: Label = %DirectionLabel
 @onready var opinion_status: Label = %OpinionStatus
 @onready var opinion_metrics: VBoxContainer = %OpinionMetrics
+@onready var recent_changes_toggle: Button = %RecentChangesToggle
+@onready var recent_changes_panel: VBoxContainer = %RecentChangesPanel
+@onready var recent_changes_list: VBoxContainer = %RecentChangesList
 @onready var characteristic_metrics: VBoxContainer = %CharacteristicMetrics
 
 @onready var save_slots: VBoxContainer = %SaveSlots
@@ -397,6 +400,7 @@ func _connect_controls() -> void:
 	confirm_title_button.pressed.connect(_confirm_return_to_title)
 	previous_subject_button.pressed.connect(browse_subject.bind(-1))
 	next_subject_button.pressed.connect(browse_subject.bind(1))
+	recent_changes_toggle.toggled.connect(_on_recent_changes_toggled)
 	master_volume_slider.value_changed.connect(_on_master_volume_changed)
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 
@@ -505,6 +509,8 @@ func _show_empty_character_state() -> void:
 	next_subject_button.disabled = true
 	_clear_container(opinion_metrics)
 	_clear_container(characteristic_metrics)
+	recent_changes_toggle.disabled = true
+	recent_changes_panel.visible = false
 
 
 func _refresh_character_detail() -> void:
@@ -529,9 +535,44 @@ func _refresh_character_detail() -> void:
 	previous_subject_button.disabled = subject_ids.size() <= 1
 	next_subject_button.disabled = subject_ids.size() <= 1
 	_refresh_opinion_metrics(opinion, owner_profile)
+	recent_changes_toggle.disabled = false
+	_refresh_recent_changes()
 	_refresh_characteristic_metrics(
 		social_view_model.get_owner_characteristics(selected_owner_id)
 	)
+
+
+func _on_recent_changes_toggled(_expanded: bool) -> void:
+	_refresh_recent_changes()
+
+
+func _refresh_recent_changes() -> void:
+	var expanded := recent_changes_toggle.button_pressed
+	recent_changes_toggle.text = "Recent changes ▾" if expanded else "Recent changes ▸"
+	recent_changes_panel.visible = expanded and not selected_owner_id.is_empty()
+	_clear_container(recent_changes_list)
+	if not recent_changes_panel.visible:
+		return
+	var entries := social_view_model.get_recent_changes(
+		selected_owner_id, get_selected_subject_id()
+	)
+	if entries.is_empty():
+		_add_change_label("No recent event changes for this relationship.", true)
+	for entry in entries:
+		if recent_changes_list.get_child_count() > 0:
+			recent_changes_list.add_child(HSeparator.new())
+		_add_change_label(String(entry.get("title", "")))
+		_add_change_label(String(entry.get("detail", "")), true)
+
+
+func _add_change_label(text: String, muted: bool = false) -> void:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if muted:
+		label.theme_type_variation = &"MutedLabel"
+	recent_changes_list.add_child(label)
 
 
 func _apply_portrait(profile: Dictionary) -> void:
@@ -771,6 +812,9 @@ func _configure_static_focus_navigation() -> void:
 	next_subject_button.focus_neighbor_left = next_subject_button.get_path_to(
 		previous_subject_button
 	)
+	previous_subject_button.focus_neighbor_bottom = previous_subject_button.get_path_to(recent_changes_toggle)
+	next_subject_button.focus_neighbor_bottom = next_subject_button.get_path_to(recent_changes_toggle)
+	recent_changes_toggle.focus_neighbor_top = recent_changes_toggle.get_path_to(previous_subject_button)
 	master_volume_slider.focus_neighbor_top = master_volume_slider.get_path_to(options_button)
 	master_volume_slider.focus_neighbor_bottom = master_volume_slider.get_path_to(fullscreen_toggle)
 	fullscreen_toggle.focus_neighbor_top = fullscreen_toggle.get_path_to(master_volume_slider)
@@ -792,6 +836,7 @@ func _configure_focus_cues() -> void:
 		options_button,
 		title_button,
 		fullscreen_toggle,
+		recent_changes_toggle,
 		cancel_title_button,
 		confirm_title_button,
 	]:

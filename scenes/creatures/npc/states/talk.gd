@@ -747,6 +747,8 @@ func _apply_gossip_favor_spillover(candidate: Dictionary, value_delta: float) ->
 			"other_name": String(candidate.get("target_name", "")),
 			"other_path": String(candidate.get("target_path", "")),
 			"source": "talk_gossip",
+			"actor_id": _get_relationship_id_for_node(npc),
+			"actor_name": String(npc.name),
 		}
 		if gossip_target != null and is_instance_valid(gossip_target):
 			context["other"] = gossip_target
