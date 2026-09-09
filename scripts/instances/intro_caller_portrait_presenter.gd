@@ -1,6 +1,8 @@
 class_name IntroCallerPortraitPresenter
 extends Control
 
+const MobileUi := preload("res://scripts/ui/mobile_ui.gd")
+
 @export var dialogue_id: StringName = &"intro_phone_call"
 @export var caller_speaker_id: StringName = &"caller"
 @export var player_speaker_id: StringName = &"player"
@@ -10,6 +12,7 @@ extends Control
 @export_range(0.0, 64.0, 1.0, "suffix:px") var offscreen_margin: float = 16.0
 
 @onready var portrait_sprite: Control = %DialogueSlideSprite
+@onready var portrait_slot: Control = $PortraitSlot
 @onready var frame_timer: Timer = %DialogueSlideTimer
 @onready var portrait_frames: Array[TextureRect] = [
 	%DialogueSlideFrame1,
@@ -29,7 +32,8 @@ var _motion_tween: Tween
 
 func _ready() -> void:
 	visible = false
-	_active_x = portrait_sprite.position.x
+	_apply_portrait_layout()
+	get_viewport().size_changed.connect(_apply_portrait_layout)
 	_show_frame(0)
 	frame_timer.timeout.connect(_on_frame_timer_timeout)
 	var dialogue_controller := get_node_or_null("/root/DialogueController")
@@ -41,6 +45,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_apply_portrait_layout):
+		get_viewport().size_changed.disconnect(_apply_portrait_layout)
 	frame_timer.stop()
 	if _motion_tween != null and _motion_tween.is_valid():
 		_motion_tween.kill()
@@ -52,6 +58,7 @@ func _on_dialogue_session_started(
 ) -> void:
 	if started_dialogue_id != dialogue_id:
 		return
+	_apply_portrait_layout()
 	active_session_id = session_id
 	current_speaker_id = &""
 	visible = true
@@ -132,3 +139,29 @@ func _start_motion(
 func _show_frame(frame_index: int) -> void:
 	for index in range(portrait_frames.size()):
 		portrait_frames[index].visible = index == frame_index
+
+
+func _apply_portrait_layout() -> void:
+	if not is_inside_tree() or portrait_frames.is_empty():
+		return
+	var texture: Texture2D = portrait_frames.back().texture
+	if texture == null:
+		return
+	# Match the larger face/chest framing used by regular phone dialogue. All
+	# five reveal frames share the same rect, preserving the original animation.
+	var layout := ModalDialogueUI.calculate_mobile_portrait_layout(
+		texture.get_size(), MobileUi.get_safe_rect(get_viewport())
+	)
+	if layout.is_empty():
+		return
+	if _motion_tween != null and _motion_tween.is_valid():
+		_motion_tween.kill()
+	_entering = false
+	MobileUi.set_bounds(portrait_slot, layout["slot_rect"])
+	var portrait_rect: Rect2 = layout["portrait_rect"]
+	portrait_sprite.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	portrait_sprite.position = portrait_rect.position
+	portrait_sprite.size = portrait_rect.size
+	_active_x = portrait_rect.position.x
+	if current_speaker_id != &"" and current_speaker_id != caller_speaker_id:
+		portrait_sprite.position.x += player_speaking_retreat

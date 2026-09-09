@@ -32,6 +32,9 @@ func _run() -> void:
 	_expect(not flow.is_world_progression_locked(), "walking is not blocked by a modal world lock")
 	_expect(player.is_physics_processing(), "arrival restores player control")
 	_expect(opening._banner.visible, "objective survives the arrival fade")
+	_expect(opening._banner.size.y <= 80.0, "objective remains a compact strip after text wrapping")
+	_expect(opening._label.size.y <= 60.0, "objective text does not inherit a tall minimum height")
+	_expect(opening._label.get_rect().end.y <= opening._banner.size.y, "objective text fits inside the banner")
 	_expect(bool(world.get_meal_cycle_state(&"mom_eat_prep").get("food_available", false)), "real breakfast food is prepared")
 	_expect(not home.get_node("OutsideDoor").load_target_scene(), "outside exit is gated")
 	for npc_id in opening.FAMILY:
@@ -59,7 +62,15 @@ func _run() -> void:
 	_expect(not clock.is_clock_advancing() and opening._banner.visible, "unpausing preserves the story hold")
 	# Exercise the same saved data encoders and restorers as a load, without touching user slots.
 	var saved: Dictionary = bytes_to_var(var_to_bytes(saves._build_save_data()))
-	home.queue_free()
+	# Keep the removed scene alive to reproduce stale autoload callbacks during transitions.
+	root.remove_child(home)
+	_expect(not opening.is_active(), "detached tutorial is inactive without accessing autoload paths")
+	_expect(not flow.world_progression_lock_changed.is_connected(opening._on_world_lock_changed), "detached tutorial disconnects world callbacks")
+	_expect(not saves.load_finished.is_connected(opening._on_load_finished), "detached tutorial disconnects save callbacks")
+	var transition_lock: int = flow.acquire_world_progression_lock(self, &"test_scene_transition")
+	flow.release_world_progression_lock(transition_lock, self)
+	_expect(StringName(saves.get_value(opening.SAVE_KEY)) == opening.ACTIVE, "scene removal preserves tutorial progress")
+	home.free()
 	await process_frame
 	saves.global_values = saves._decode_value(saved.global_values)
 	saves._apply_system_save_data(saves.WORLD_TIME_PATH, saved.world_time)

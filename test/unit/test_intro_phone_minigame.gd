@@ -151,6 +151,17 @@ func test_connected_call_uses_real_mom_sprite_and_compact_indicator() -> void:
 	presenter.call("_on_dialogue_session_started", &"test_call", &"intro_phone_call")
 	assert_true(presenter.visible, "Mom appears when the phone conversation starts")
 	assert_eq(presenter.portrait_frames.size(), 5)
+	var safe_rect: Rect2 = presenter.MobileUi.get_safe_rect(presenter.get_viewport())
+	assert_true(presenter.portrait_sprite.size.y > safe_rect.size.y,
+		"Mom uses a large face/chest crop instead of fitting a small full-body portrait")
+	assert_true(presenter.portrait_slot.size.x >= minf(360.0, safe_rect.size.x - 24.0),
+		"Mom has a readable portrait width on the game surface")
+	assert_true(presenter.portrait_slot.clip_contents,
+		"the enlarged torso stays clipped below the face/chest presentation")
+	var original_size := presenter.portrait_sprite.size
+	presenter.call("_apply_portrait_layout")
+	assert_eq(presenter.portrait_sprite.size, original_size,
+		"layout refresh does not repeatedly enlarge the portrait")
 	for index in range(5):
 		assert_true(presenter.portrait_frames[index].texture.resource_path.contains("dialog/real_mom/"))
 	presenter.call("_on_dialogue_session_finished", {"session_id": &"test_call"})

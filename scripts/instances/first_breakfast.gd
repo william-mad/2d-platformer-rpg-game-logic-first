@@ -15,8 +15,9 @@ var _npc_tokens: Dictionary = {}
 var _session_id: StringName = &""
 var _player: Player
 var _objective_revealed := false
-var _banner: PanelContainer
+var _banner: Panel
 var _label: Label
+var _exiting := false
 
 
 func _ready() -> void:
@@ -33,7 +34,10 @@ func _ready() -> void:
 
 
 func is_active() -> bool:
-	return StringName(get_node("/root/SaveSystem").get_value(SAVE_KEY, &"")) == ACTIVE
+	if _exiting or not is_inside_tree():
+		return false
+	var saves := get_node_or_null("/root/SaveSystem")
+	return saves != null and StringName(saves.get_value(SAVE_KEY, &"")) == ACTIVE
 
 
 func begin_from_intro() -> void:
@@ -155,6 +159,8 @@ func interact(actor: Node) -> bool:
 
 
 func _on_dialogue_finished(result: Dictionary) -> void:
+	if _exiting or not is_inside_tree():
+		return
 	if _session_id == &"" or StringName(result.get("session_id", &"")) != _session_id:
 		return
 	_session_id = &""
@@ -170,7 +176,7 @@ func _on_dialogue_finished(result: Dictionary) -> void:
 
 
 func _on_load_finished(success: bool, _path: String) -> void:
-	if not success:
+	if not success or _exiting or not is_inside_tree():
 		return
 	_release_opening()
 	_session_id = &""
@@ -198,6 +204,20 @@ func _release_opening() -> void:
 
 
 func _exit_tree() -> void:
+	# Autoload signals outlive this scene. Disconnect before releasing claims,
+	# which can synchronously emit more signals during a scene transition.
+	_exiting = true
+	for binding in [
+		["/root/SaveSystem", &"load_finished", _on_load_finished],
+		["/root/NpcLocations", &"npc_spawned", _on_npc_spawned],
+		["/root/DialogueController", &"dialogue_session_finished", _on_dialogue_finished],
+		["/root/GameplayFlow", &"world_progression_lock_changed", _on_world_lock_changed],
+	]:
+		var source := get_node_or_null(binding[0])
+		if source != null and source.is_connected(binding[1], binding[2]):
+			source.disconnect(binding[1], binding[2])
+	if get_viewport().size_changed.is_connected(_layout_banner):
+		get_viewport().size_changed.disconnect(_layout_banner)
 	var dialogue := get_node_or_null("/root/DialogueController")
 	if dialogue != null and _session_id != &"" and dialogue.current_session_id == _session_id:
 		dialogue.cancel_dialogue("first_breakfast_scene_exit")
@@ -208,7 +228,9 @@ func _create_banner() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	add_child(layer)
-	_banner = PanelContainer.new()
+	# A wrapped Label inside a zero-height Container can cache a very tall
+	# minimum size before receiving its width. Own these two small rects directly.
+	_banner = Panel.new()
 	_banner.name = "BreakfastObjective"
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.theme = MobileUi.get_theme()
@@ -225,8 +247,10 @@ func _create_banner() -> void:
 	_banner.add_theme_stylebox_override("panel", style)
 	_label = Label.new()
 	_label.text = "Leave the room. Let's get some breakfast."
-	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.clip_text = true
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_label.add_theme_font_size_override("font_size", MobileUi.BODY_FONT_SIZE)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.add_theme_color_override("font_color", Color(0.96, 0.90, 0.77))
 	_banner.add_child(_label)
@@ -235,10 +259,24 @@ func _create_banner() -> void:
 
 
 func _layout_banner() -> void:
+	if _exiting or not is_inside_tree() or not is_instance_valid(_banner) or not is_instance_valid(_label):
+		return
 	var safe: Rect2 = MobileUi.get_safe_rect(get_viewport())
 	var width := minf(480.0, safe.size.x)
+	var text_width := maxf(width - 32.0, 1.0)
+	var font := _label.get_theme_font("font")
+	var font_size := _label.get_theme_font_size("font_size")
+	var text_height := font.get_multiline_string_size(
+		_label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size
+	).y
+	# Establish the width before wrapping: a width of zero shapes one character
+	# per line and its cached minimum height otherwise survives later resizing.
+	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_label.position = Vector2(16.0, 10.0)
+	_label.size = Vector2(text_width, ceilf(text_height))
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner.position = Vector2(safe.get_center().x - width * 0.5, safe.position.y + 56.0)
-	_banner.size = Vector2(width, 0.0)
+	_banner.size = Vector2(width, ceilf(text_height) + 20.0)
 
 
 func _on_world_lock_changed(_locked: bool) -> void:
@@ -246,7 +284,7 @@ func _on_world_lock_changed(_locked: bool) -> void:
 
 
 func _refresh_banner() -> void:
-	if _banner == null:
+	if _exiting or not is_inside_tree() or not is_instance_valid(_banner):
 		return
 	_banner.visible = (
 		is_active() and _objective_revealed and _session_id == &""
