@@ -99,3 +99,10 @@ completion, window deadlines and invalid activity families. Existing transaction
 social allocation, work resumption and food-consumption suites cover adjacent
 contracts. Headless shutdown can report the project's existing resource warnings;
 these checks do not measure Android frame time.
+
+## Step 5 extension
+
+Saved memory now informs coarse social and ordinary target policies. The existing
+utility ranking also accepts bounded personality modifiers, initially authored on
+Mom. See [memory, personality and system review](npc_memory_personality_and_system_review.md)
+for precise trait effects, persistence behavior and the remaining rollout scope.

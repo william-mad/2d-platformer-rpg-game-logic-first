@@ -37,6 +37,7 @@ const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
 )
+const TargetMemoryPolicy = preload("res://scripts/systems/npc_behavior/npc_target_memory_policy.gd")
 const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
 const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
 const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
@@ -3297,34 +3298,16 @@ func _try_start_social_seek(
 	var candidate_evaluated := Callable()
 	if performance_profiling_enabled:
 		candidate_evaluated = Callable(self, "_record_social_candidate_evaluation")
+	var memory_context := NpcSocialPlanner.memory_context_from_record(record, clean_npc_id, {
+		"recent_refusal_retry_delay_game_hours": recent_refusal_retry_delay_game_hours,
+		"recent_harm_social_delay_game_hours": recent_harm_social_delay_game_hours,
+		"recent_conversation_repeat_delay_game_hours": recent_conversation_repeat_delay_game_hours,
+	})
+	memory_context["memory_snapshot"] = get_npc_memory_policy_snapshot(clean_npc_id, now_game_hours)
+	memory_context["memory_snapshot_provider"] = Callable(self, "get_npc_memory_policy_snapshot")
 	var candidate := _social_planner.choose_candidate(
-		npc_id,
-		record,
-		records,
-		locations,
-		settings,
-		relationships,
-		player,
-		social_rng,
-		candidate_evaluated,
-		short_term_memory,
-		now_game_hours,
-		{
-			"remembering_npc_id": (
-				NpcActionSessionModel.get_persistent_id(live_npc)
-				if live_npc != null
-				else clean_npc_id
-			),
-			"recent_refusal_retry_delay_game_hours": (
-				recent_refusal_retry_delay_game_hours
-			),
-			"recent_harm_social_delay_game_hours": (
-				recent_harm_social_delay_game_hours
-			),
-			"recent_conversation_repeat_delay_game_hours": (
-				recent_conversation_repeat_delay_game_hours
-			),
-		}
+		npc_id, record, records, locations, settings, relationships, player, social_rng,
+		candidate_evaluated, short_term_memory, now_game_hours, memory_context
 	)
 	# A successful preview needs only the planner-owned candidate. Avoid copying
 	# the diagnostic array until the sorted arbitration actually evaluates it.
@@ -3805,6 +3788,9 @@ func _complete_simulated_conversation(
 		# applying the social reward a second time to one participant.
 		return seeker_last_session == session_id and target_last_session == session_id
 
+	if not _simulated_conversation_memory_allows(npc_id, target_id, record, target_record):
+		return false
+
 	seeker_update["social_session_id"] = session_id
 	seeker_update["social_session_partner_id"] = target_id
 	target_update["social_session_id"] = session_id
@@ -3840,7 +3826,43 @@ func _complete_simulated_conversation(
 	target_record.merge(target_update, true)
 	records[String(npc_id)] = record
 	records[target_id] = target_record
+	var repository := get_node_or_null("/root/NpcMemoryRuntimeRepository") if is_inside_tree() else null
+	if repository != null:
+		var now := _get_current_total_hours()
+		repository.call("record_simulated_conversation", String(npc_id), target_id, session_id, now)
+		repository.call("record_simulated_conversation", target_id, String(npc_id), session_id, now)
 	return true
+
+
+func get_npc_memory_policy_snapshot(npc_id: String, now_game_hours: float = -1.0) -> Array[Dictionary]:
+	var repository := get_node_or_null("/root/NpcMemoryRuntimeRepository") if is_inside_tree() else null
+	if repository == null:
+		return []
+	return repository.call("get_policy_snapshot_for_npc", npc_id, now_game_hours)
+
+
+func _simulated_conversation_memory_allows(npc_id: StringName, target_id: String, record: Dictionary, target_record: Dictionary) -> bool:
+	var now := _get_current_total_hours() if is_inside_tree() else 0.0
+	var own_snapshot := get_npc_memory_policy_snapshot(String(npc_id), now)
+	var own_context := NpcSocialPlanner.memory_context_from_record(record, String(npc_id), {
+		"recent_refusal_retry_delay_game_hours": recent_refusal_retry_delay_game_hours,
+		"recent_harm_social_delay_game_hours": recent_harm_social_delay_game_hours,
+		"recent_conversation_repeat_delay_game_hours": recent_conversation_repeat_delay_game_hours,
+	})
+	if not bool(NpcSocialMemoryPolicy.new().evaluate_snapshot(own_snapshot, StringName(target_id), now, own_context).allowed):
+		return false
+	var relationships := get_node_or_null("/root/Relationships") if is_inside_tree() else null
+	var owner_id := _social_planner._get_record_relationship_id(npc_id, record, relationships)
+	var recipient_id := _social_planner._get_record_relationship_id(StringName(target_id), target_record, relationships)
+	var relationship := _social_planner._get_relationship_snapshot(relationships, recipient_id, owner_id)
+	return bool(_social_planner.evaluate_simulated_recipient(String(npc_id), target_id, target_record,
+		relationship, get_npc_memory_policy_snapshot(target_id, now), now).accepted)
+
+
+func evaluate_ordinary_target_memory(npc_id: StringName, record: Dictionary, definition: NpcSpotDefinition,
+	snapshot: Array, now_game_hours: float) -> Dictionary:
+	return TargetMemoryPolicy.new().evaluate_snapshot(snapshot, definition.state_name, definition.spot_id,
+		StringName(definition.scene_path), now_game_hours, NpcSocialPlanner.memory_context_from_record(record, String(npc_id)))
 
 
 func _log_social_plan_result(
@@ -6189,7 +6211,8 @@ func score_activity_spot_social_affinity(
 		get_node_or_null("/root/NpcLocations"),
 		get_node_or_null("/root/Relationships"),
 		memory,
-		evaluated_at
+		evaluated_at,
+		get_npc_memory_policy_snapshot(String(npc_id), evaluated_at) if memory == null else []
 	)
 
 

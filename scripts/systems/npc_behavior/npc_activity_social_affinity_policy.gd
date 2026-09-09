@@ -20,7 +20,8 @@ static func score_reserved_participants(
 	locations: Node,
 	relationships: Node,
 	memory: NpcShortTermMemory = null,
-	now_game_hours: float = 0.0
+	now_game_hours: float = 0.0,
+	memory_snapshot: Array = []
 ) -> Dictionary:
 	var maximum_bonus := get_maximum_bonus(activity_kind)
 	var requester_text := String(requester_id).strip_edges()
@@ -51,6 +52,8 @@ static func score_reserved_participants(
 		relationships
 	)
 	var memory_policy := SocialMemoryPolicy.new()
+	if memory != null:
+		memory_snapshot = memory.get_policy_snapshot(now_game_hours)
 	var seen_participants: Dictionary = {}
 	for reservation in reservations:
 		if String(reservation.get("purpose", "activity")) != "activity":
@@ -70,8 +73,8 @@ static func score_reserved_participants(
 			continue
 		seen_participants[participant_id] = true
 
-		var memory_decision := memory_policy.evaluate_candidate(
-			memory,
+		var memory_decision := memory_policy.evaluate_snapshot(
+			memory_snapshot,
 			StringName(participant_id),
 			now_game_hours,
 			{"remembering_npc_id": requester_text}

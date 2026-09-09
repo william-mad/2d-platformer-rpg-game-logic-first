@@ -40,6 +40,9 @@ static func find_best_candidate(
 	var utility_settings := GoalUtility.settings_from_record(record)
 	var utility_mode := GoalUtility.mode(utility_settings)
 	var hour := fposmod(total_game_hours, 24.0)
+	var memory_snapshot: Array = []
+	if runtime.has_method("get_npc_memory_policy_snapshot"):
+		memory_snapshot = runtime.get_npc_memory_policy_snapshot(String(npc_id), total_game_hours)
 	for definition_value in spot_definitions.values():
 		var definition := definition_value as NpcSpotDefinition
 		if definition == null:
@@ -93,6 +96,10 @@ static func find_best_candidate(
 				if definition.need_maximum >= 0.0 and current_value > definition.need_maximum:
 					continue
 				urgency = current_value - effective_threshold
+		if is_ordinary_need(definition) and runtime.has_method("evaluate_ordinary_target_memory"):
+			var memory_decision: Dictionary = runtime.evaluate_ordinary_target_memory(npc_id, record, definition, memory_snapshot, total_game_hours)
+			if not bool(memory_decision.get("allowed", true)):
+				continue
 		var social_affinity := get_social_affinity_score(
 			definition,
 			npc_id,

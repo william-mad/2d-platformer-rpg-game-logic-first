@@ -740,6 +740,7 @@ _data = {
 collision_layer = 4
 collision_mask = 161
 script = ExtResource("1_social_npc")
+personality_traits = {"sociability": 0.35, "diligence": 0.25, "risk_tolerance": -0.25}
 patrol_range = 0.0
 rope_weight = 2.0
 social_stats = {

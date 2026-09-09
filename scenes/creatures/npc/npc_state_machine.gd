@@ -6160,8 +6160,12 @@ func _notify_current_state_values_changed(actor: Node2D) -> void:
 		change_state(requested_state, "state_values_changed")
 
 
+func get_personality_traits() -> Dictionary:
+	return npc.call("get_personality_traits") if npc != null and npc.has_method("get_personality_traits") else {}
+
+
 func get_goal_utility_settings() -> Dictionary:
-	return {"mode": goal_utility_mode, "weights": goal_utility_weights.duplicate(true)}
+	return {"mode": goal_utility_mode, "weights": goal_utility_weights.duplicate(true), "personality": get_personality_traits()}
 
 
 func get_goal_utility_debug_descriptor() -> Dictionary:
@@ -6639,10 +6643,11 @@ func _append_activity_candidate(
 		candidate,
 		logical_action
 	)
+	var scene_place := NpcActivityIdentity.get_node_scene_path(candidate)
 	ordered.append({
 		"target_node": candidate,
 		"target_id": target_id,
-		"place_id": target_id,
+		"place_id": scene_place if not scene_place.is_empty() else target_id,
 	})
 
 
@@ -7171,6 +7176,7 @@ func select_ranked_autonomous_social_target(candidates: Array[Node2D]) -> Dictio
 			StringName(candidate_id),
 			{
 				"relationship": relationship,
+				"personality": get_personality_traits(),
 				"is_authored_preference": (
 					preferred_target_id == candidate_id
 				),

@@ -2,6 +2,8 @@ extends RefCounted
 ## Ranks eligible idle goals only. Producers retain target selection and authority.
 ## No nodes, clock reads, RNG, reservations, or mutable world state.
 
+const Personality = preload("res://scripts/systems/npc_behavior/npc_personality_policy.gd")
+
 enum Mode { OFF, SHADOW, ENABLED }
 const NEEDS := {"Eat": "hunger", "Rest": "tired", "Recreation": "boredom", "LookForTalkTarget": "talk_need"}
 
@@ -10,7 +12,9 @@ static func settings_from_record(record: Dictionary) -> Dictionary:
 	var state = record.get("node_state", {})
 	var profile = state.get("world_simulation_profile", {}) if state is Dictionary else {}
 	var settings = profile.get("goal_utility", {}) if profile is Dictionary else {}
-	return settings if settings is Dictionary else {}
+	var result: Dictionary = settings.duplicate(true) if settings is Dictionary else {}
+	result["personality"] = Personality.from_record(record)
+	return result
 
 
 static func mode(settings: Dictionary) -> int:
@@ -36,7 +40,11 @@ static func rank(candidates: Array[Dictionary], settings: Dictionary = {}) -> Ar
 		if pressure < threshold:
 			continue
 		var weight := _number(weights.get(action, 1.0) if weights is Dictionary else 1.0, 1.0, 0.5, 1.5)
+		var traits = settings.get("personality", {})
+		var personality_multiplier := Personality.goal_multiplier(action, traits if traits is Dictionary else {})
+		weight = clampf(weight * personality_multiplier, 0.5, 1.5)
 		var scored := entry.duplicate(true)
+		scored["personality_multiplier"] = personality_multiplier
 		# Serious physical needs outrank optional amusement/socializing regardless
 		# of personality. Everything else compares normalized need pressure.
 		scored["band"] = 1 if action in ["Eat", "Rest"] and pressure >= 90.0 else 0

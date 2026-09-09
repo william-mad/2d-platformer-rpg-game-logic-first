@@ -285,7 +285,7 @@ Ordinary schedule and non-social fallback behavior can continue.
 
 The same policy also filters NPC and player candidates in the live
 `talk_to_seen_target` value-rule loop before its request is submitted. Offscreen
-simulation has no memory and is unchanged. The policy is evaluated only during new candidate selection; accepted
+selection reads detached repository snapshots through the same policy. The policy is evaluated only during new candidate selection; accepted
 approaches, Talk overlays, pair ownership, completion, emergency handling,
 schedules, travel, and player interaction are not continuously reevaluated.
 
@@ -506,23 +506,34 @@ directly; the cache is fallback state only. Registrations hold `WeakRef`s, so
 destroyed nodes cannot be retained accidentally. Dead registrations are cleaned
 without inventing a new snapshot. Cached expiry is applied only when the cache
 is read, restored, or exported, using authoritative total game hours. There is
-no repository process loop and no offscreen memory reasoning.
+no repository process loop. Offscreen policies interpret detached snapshots only
+when selecting a new goal or partner.
 
 `clear_all_runtime_memory()` clears both existing live components and cached
 fallbacks. The title screen's authoritative Start action invokes it for a new
 game. Stale generations still cannot repopulate the cleared cache.
 
 `export_runtime_state()` and `import_runtime_state()` expose a defensive,
-versioned runtime transfer format for future ownership integration. Import
+versioned runtime transfer format for scene ownership integration. Import
 replaces each supplied cached fallback and merges into a matching live owner.
-These APIs are intentionally not included in `SaveSystem` save files.
+`get_save_data()` exports the same versioned observations into `SaveSystem`.
+`apply_save_data()` replaces the session and invalidates outgoing owner tokens;
+it deliberately has different semantics from a merging runtime handoff.
 
 ## Persistence boundary
 
-Memory snapshots are not fields in `NpcLocations` records and are not interpreted
-by `NpcWorldSimulation`. Scene travel and companion restoration retain their
-existing responsibilities; continuity follows stable NPC identity through the
-binding/repository lifecycle. Disk persistence remains a future explicit
-decision. Keep the same separation: storage imports/exports observations,
-policies interpret live candidates, and producers retain selection and mutation
-ownership. Do not turn memory importance into utility scoring.
+Memory snapshots remain separate from `NpcLocations` records. `SaveSystem` version
+6 saves them under `npc_memory`, restoring world time first. Missing memory data
+in an older save or a new game clears the previous session. Loading invalidates
+outgoing ownership tokens, preventing old scene teardown from overwriting the
+restored cache. Surviving live bindings reconnect after node restoration.
+
+Offscreen social and ordinary target policies read detached snapshots without
+creating NPC or memory Nodes. Committed coarse conversations add completion
+observations for both participants after their atomic record update succeeds.
+Candidate previews and rejected transactions never create memories.
+
+See [step 5 and the system review](npc_memory_personality_and_system_review.md)
+for personality authoring, live/coarse boundaries, verification and remaining
+priorities. Storage owns observations; policies interpret them; producers and
+session authorities retain selection, reservation and execution ownership.

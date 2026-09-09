@@ -1,5 +1,7 @@
 class_name NpcSocialCandidateScorer extends RefCounted
 
+const Personality = preload("res://scripts/systems/npc_behavior/npc_personality_policy.gd")
+
 const NEUTRAL_FAVOR: float = 50.0
 const MIN_RELATIONSHIP_VALUE: float = 0.0
 const MAX_RELATIONSHIP_VALUE: float = 100.0
@@ -39,8 +41,10 @@ func score_candidate(
 	var love_contribution := (
 		(love / MAX_RELATIONSHIP_VALUE) * LOVE_MAX_CONTRIBUTION
 	)
+	var traits = context.get("personality", {})
+	var risk_multiplier := Personality.fear_penalty_multiplier(traits if traits is Dictionary else {})
 	var fear_contribution := -(
-		(fear / MAX_RELATIONSHIP_VALUE) * FEAR_MAX_PENALTY
+		(fear / MAX_RELATIONSHIP_VALUE) * FEAR_MAX_PENALTY * risk_multiplier
 	)
 	var anger_contribution := -(
 		(anger / MAX_RELATIONSHIP_VALUE) * ANGER_MAX_PENALTY
@@ -79,6 +83,7 @@ func score_candidate(
 			MAX_TOTAL_SCORE
 		),
 		"relationship_score": relationship_score,
+		"fear_penalty_multiplier": risk_multiplier,
 		"authored_preference_bonus": preference_bonus,
 		"preference_bonus": preference_bonus,
 		"distance_penalty": distance_penalty,

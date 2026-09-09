@@ -13,6 +13,7 @@ var _repository: Node
 
 
 func _ready() -> void:
+	add_to_group(&"npc_memory_runtime_bindings")
 	call_deferred("_register_if_possible")
 
 
@@ -40,6 +41,17 @@ func bind(
 	_machine = machine
 	_memory = memory
 	return _register_if_possible()
+
+
+func restore_after_save_load() -> void:
+	# An outgoing instance may briefly coexist with the restored scene. Only an
+	# unowned ID or our own registration can be rebound by this completion hook.
+	var repository := get_node_or_null(REPOSITORY_PATH)
+	if repository != null and not _npc_id.is_empty():
+		var owner: Dictionary = repository.call("get_live_owner_descriptor", _npc_id)
+		if not owner.is_empty() and String(owner.get("ownership_token", "")) != ownership_token:
+			return
+	_register_if_possible()
 
 
 func get_registration_descriptor() -> Dictionary:

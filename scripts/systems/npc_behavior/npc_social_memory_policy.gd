@@ -33,13 +33,23 @@ func evaluate_candidate(
 	now_game_hours: float,
 	context: Dictionary = {}
 ) -> Dictionary:
+	return evaluate_snapshot(memory.get_policy_snapshot(now_game_hours) if memory != null else [],
+		candidate_persistent_id, now_game_hours, context)
+
+
+func evaluate_snapshot(
+	snapshot: Array,
+	candidate_persistent_id: StringName,
+	now_game_hours: float,
+	context: Dictionary = {}
+) -> Dictionary:
 	var candidate_id := String(candidate_persistent_id).strip_edges()
 	var decision := _allowed_decision(StringName(candidate_id))
 	if candidate_id.is_empty():
 		decision["reason_code"] = &"invalid_candidate_id"
 		decision["details"] = {"candidate_identity_valid": false}
 		return decision
-	if memory == null:
+	if snapshot.is_empty():
 		return decision
 
 	var remembering_npc_id := String(
@@ -64,7 +74,7 @@ func evaluate_candidate(
 	var blockers: Array[Dictionary] = []
 	_append_memory_blockers(
 		blockers,
-		memory,
+		snapshot,
 		MemoryPolicy.EVENT_CONVERSATION_REFUSED,
 		RECENT_REFUSAL_REASON,
 		StringName(candidate_id),
@@ -75,7 +85,7 @@ func evaluate_candidate(
 	)
 	_append_memory_blockers(
 		blockers,
-		memory,
+		snapshot,
 		MemoryPolicy.EVENT_HARMED_BY_ACTOR,
 		RECENT_HARM_REASON,
 		StringName(candidate_id),
@@ -86,7 +96,7 @@ func evaluate_candidate(
 	)
 	_append_memory_blockers(
 		blockers,
-		memory,
+		snapshot,
 		MemoryPolicy.EVENT_CONVERSATION_COMPLETED,
 		RECENT_CONVERSATION_REASON,
 		StringName(candidate_id),
@@ -103,7 +113,7 @@ func evaluate_candidate(
 
 func _append_memory_blockers(
 	blockers: Array[Dictionary],
-	memory: NpcShortTermMemory,
+	snapshot: Array,
 	event_type: StringName,
 	reason_code: StringName,
 	candidate_id: StringName,
@@ -114,18 +124,19 @@ func _append_memory_blockers(
 ) -> void:
 	if retry_delay_game_hours <= 0.0:
 		return
-	var matches := memory.find_recent_at(
-		event_type,
-		now_game_hours,
-		candidate_id,
-		remembering_npc_id,
-		logical_action
-	)
-	for matching_memory in matches:
-		if matching_memory == null or matching_memory.resolved:
+	for matching_memory in snapshot:
+		if not (matching_memory is Dictionary) or bool(matching_memory.get("resolved", false)):
+			continue
+		if StringName(String(matching_memory.get("event_type", ""))) != event_type or float(matching_memory.get("expires_game_hours", 0.0)) <= now_game_hours:
+			continue
+		if String(matching_memory.get("subject_id", "")) != String(candidate_id):
+			continue
+		if remembering_npc_id != &"" and String(matching_memory.get("target_id", "")) != String(remembering_npc_id):
+			continue
+		if String(matching_memory.get("logical_action", "")) != String(logical_action):
 			continue
 		var retry_game_hours := (
-			matching_memory.last_updated_game_hours
+			float(matching_memory.last_updated_game_hours)
 			+ retry_delay_game_hours
 		)
 		var remaining_retry_hours := maxf(
@@ -142,7 +153,7 @@ func _append_memory_blockers(
 			"candidate_id": candidate_id,
 			"remaining_retry_hours": remaining_retry_hours,
 			"retry_game_hours": retry_game_hours,
-			"subject_id": matching_memory.subject_id,
+			"subject_id": StringName(String(matching_memory.subject_id)),
 			"details": {
 				"occurrence_count": matching_memory.occurrence_count,
 				"memory_age_hours": maxf(

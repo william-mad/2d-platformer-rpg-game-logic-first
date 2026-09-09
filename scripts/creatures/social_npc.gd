@@ -1,5 +1,7 @@
 class_name SocialNpc extends CharacterBody2D
 
+const Personality = preload("res://scripts/systems/npc_behavior/npc_personality_policy.gd")
+
 const SocialWriteRouter = preload(
 	"res://scripts/systems/npc_social_write_router.gd"
 )
@@ -47,6 +49,10 @@ const STAT_KEY_ALIASES := {
 @export_range(0.01, 1000.0, 0.01) var rope_weight: float = 2.0
 ## A future roped/struggle state can call try_break_free_from_rope().
 @export var can_break_free_from_rope: bool = false
+
+@export_group("Personality")
+## sociability, diligence and risk_tolerance range from -1 to 1; missing is neutral.
+@export var personality_traits: Dictionary = {}
 
 @export_group("Social Stats")
 @export var favor_min: float = 0.0
@@ -1057,6 +1063,10 @@ func try_toggle_travel_with_player(player: Node) -> Dictionary:
 	return runtime.call("start_travel", self, player, component.travel_policy)
 
 
+func get_personality_traits() -> Dictionary:
+	return Personality.normalize(personality_traits)
+
+
 func get_npc_location_save_data() -> Dictionary:
 	return {
 		"social_stats": social_stats.duplicate(true),
@@ -1089,6 +1099,7 @@ func _get_world_simulation_profile() -> Dictionary:
 		0.001
 	)
 	return {
+		"personality": get_personality_traits(),
 		"goal_utility": npc_state_machine.get_goal_utility_settings(),
 		"passive_needs_enabled": npc_state_machine.passive_needs_enabled,
 		"passive_healing_per_game_day": npc_state_machine.passive_healing_per_game_day,
@@ -1119,6 +1130,19 @@ func _get_world_simulation_profile() -> Dictionary:
 			"talk_need_below": npc_state_machine.loneliness_recovery_talk_need_below,
 			"full_recovery_game_hours": npc_state_machine.loneliness_full_recovery_game_hours,
 		},
+		"social_acceptance": {
+			"minimum_favor": npc_state_machine.npc_social_acceptance_minimum_favor,
+			"maximum_anger": npc_state_machine.npc_social_acceptance_maximum_anger,
+			"maximum_fear": npc_state_machine.npc_social_acceptance_maximum_fear,
+		},
+		"memory": {
+			"recent_refusal_retry_delay_game_hours": npc_state_machine.recent_refusal_retry_delay_game_hours,
+			"recent_harm_social_delay_game_hours": npc_state_machine.recent_harm_social_delay_game_hours,
+			"recent_conversation_repeat_delay_game_hours": npc_state_machine.recent_conversation_repeat_delay_game_hours,
+			"target_unavailable_retry_hours": npc_state_machine.target_unavailable_retry_game_hours,
+			"movement_failed_retry_hours": npc_state_machine.movement_failed_retry_game_hours,
+			"intention_target_lost_retry_hours": npc_state_machine.intention_target_lost_retry_game_hours,
+		},
 		"social_seeking": {
 			"enabled": npc_state_machine.world_social_seeking_enabled,
 			"talk_need_threshold": npc_state_machine.cross_scene_talk_need_threshold,
@@ -1147,6 +1171,9 @@ func _get_world_simulation_profile() -> Dictionary:
 
 
 func apply_npc_location_save_data(data: Dictionary) -> void:
+	var saved_profile = data.get("world_simulation_profile", {})
+	if saved_profile is Dictionary and saved_profile.has("personality"):
+		personality_traits = Personality.normalize(saved_profile.personality)
 	var identity_changed := false
 	if data.has("social_stats") and data["social_stats"] is Dictionary:
 		social_stats = _normalize_stat_values(data["social_stats"])

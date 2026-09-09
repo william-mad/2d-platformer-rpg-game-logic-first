@@ -221,11 +221,16 @@ func get_debug_descriptor(now_game_hours: float) -> Dictionary:
 
 func export_snapshot(now_game_hours: float) -> Array[Dictionary]:
 	prune_expired(now_game_hours)
+	return get_policy_snapshot(now_game_hours)
+
+
+func get_policy_snapshot(now_game_hours: float) -> Array[Dictionary]:
+	# A detached read: no expiry signals or live-memory mutation during planning.
 	var ordered := _memories.duplicate()
 	ordered.sort_custom(_snapshot_memory_before)
 	var snapshot: Array[Dictionary] = []
 	for memory in ordered:
-		if _event_has_unstable_persistent_identity(memory):
+		if memory.is_expired(now_game_hours) or _event_has_unstable_persistent_identity(memory):
 			continue
 		snapshot.append(memory.to_dict())
 	return snapshot
@@ -236,32 +241,8 @@ func import_snapshot(
 	now_game_hours: float,
 	merge_existing: bool = false
 ) -> Dictionary:
-	var imported: Array[NpcMemoryEvent] = []
-	var seen_ids: Dictionary = {}
-	var malformed_count := 0
-	var unstable_identity_count := 0
-	var expired_count := 0
-	var duplicate_id_count := 0
-	for value in snapshot:
-		if not (value is Dictionary):
-			malformed_count += 1
-			continue
-		var memory := MemoryEvent.from_dict(value)
-		if not MemoryPolicy.is_supported(memory.event_type):
-			malformed_count += 1
-			continue
-		if _event_has_unstable_persistent_identity(memory):
-			unstable_identity_count += 1
-			continue
-		_normalize_event(memory, now_game_hours)
-		if memory.is_expired(now_game_hours):
-			expired_count += 1
-			continue
-		if seen_ids.has(memory.memory_id):
-			duplicate_id_count += 1
-			continue
-		seen_ids[memory.memory_id] = true
-		imported.append(memory)
+	var decoded := _decode_snapshot(snapshot, now_game_hours)
+	var imported: Array[NpcMemoryEvent] = decoded.events
 	var merged_count := 0
 	if merge_existing:
 		var combined_by_id: Dictionary = {}
@@ -299,13 +280,58 @@ func import_snapshot(
 	memory_changed.emit()
 	return {
 		"imported_count": _memories.size(),
-		"malformed_count": malformed_count,
-		"unstable_identity_count": unstable_identity_count,
-		"expired_count": expired_count,
-		"duplicate_id_count": duplicate_id_count,
+		"malformed_count": decoded.malformed_count,
+		"unstable_identity_count": decoded.unstable_identity_count,
+		"expired_count": decoded.expired_count,
+		"duplicate_id_count": decoded.duplicate_id_count,
 		"merged_count": merged_count,
 		"evicted_count": evicted_count,
 	}
+
+
+static func _decode_snapshot(snapshot: Array, now_game_hours: float) -> Dictionary:
+	var imported: Array[NpcMemoryEvent] = []
+	var seen_ids: Dictionary = {}
+	var malformed_count := 0
+	var unstable_identity_count := 0
+	var expired_count := 0
+	var duplicate_id_count := 0
+	for value in snapshot:
+		if not (value is Dictionary):
+			malformed_count += 1
+			continue
+		var memory := MemoryEvent.from_dict(value)
+		if not MemoryPolicy.is_supported(memory.event_type):
+			malformed_count += 1
+			continue
+		if _event_has_unstable_persistent_identity(memory):
+			unstable_identity_count += 1
+			continue
+		_normalize_event(memory, now_game_hours)
+		if memory.is_expired(now_game_hours):
+			expired_count += 1
+			continue
+		if seen_ids.has(memory.memory_id):
+			duplicate_id_count += 1
+			continue
+		seen_ids[memory.memory_id] = true
+		imported.append(memory)
+	return {"events": imported, "malformed_count": malformed_count,
+		"unstable_identity_count": unstable_identity_count, "expired_count": expired_count,
+		"duplicate_id_count": duplicate_id_count}
+
+
+static func sanitize_snapshot(snapshot: Array, now_game_hours: float, capacity: int = 24) -> Array[Dictionary]:
+	var decoded := _decode_snapshot(snapshot, now_game_hours)
+	var events: Array[NpcMemoryEvent] = decoded.events
+	events.sort_custom(_eviction_memory_before)
+	if events.size() > maxi(capacity, 0):
+		events = events.slice(events.size() - maxi(capacity, 0))
+	events.sort_custom(_snapshot_memory_before)
+	var result: Array[Dictionary] = []
+	for event in events:
+		result.append(event.to_dict())
+	return result
 
 
 static func _event_has_unstable_persistent_identity(
@@ -320,7 +346,7 @@ static func _event_has_unstable_persistent_identity(
 	return false
 
 
-func _normalize_event(memory: NpcMemoryEvent, now_game_hours: float) -> void:
+static func _normalize_event(memory: NpcMemoryEvent, now_game_hours: float) -> void:
 	memory.ensure_memory_id()
 	var policy := MemoryPolicy.get_policy(memory.event_type)
 	if not is_finite(memory.created_game_hours):
@@ -356,8 +382,6 @@ func _normalize_event(memory: NpcMemoryEvent, now_game_hours: float) -> void:
 		maxi(int(policy.get("maximum_occurrences", 1)), 1)
 	)
 	memory.metadata = memory.metadata.duplicate(true)
-	if memory.last_updated_game_hours <= 0.0 and now_game_hours > 0.0:
-		memory.last_updated_game_hours = maxf(now_game_hours, memory.created_game_hours)
 
 
 func _find_merge_candidate(
