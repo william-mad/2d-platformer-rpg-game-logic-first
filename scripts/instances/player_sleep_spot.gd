@@ -48,6 +48,9 @@ func _process(delta: float) -> void:
 
 
 func can_interact(actor: Node) -> bool:
+	var clock := get_node_or_null("/root/WorldTime")
+	if clock != null and not clock.is_clock_advancing():
+		return false
 	var player := actor as Node2D
 	if player == null or not nearby_players.has(player) or active_player != null:
 		return false
@@ -88,6 +91,9 @@ func _update_sleep_action(delta: float) -> void:
 		return
 
 	_stop_player_horizontal(active_player)
+	var clock := get_node_or_null("/root/WorldTime")
+	if clock != null and not clock.is_clock_advancing():
+		return
 	sleep_timer -= delta
 	if sleep_timer > 0.0:
 		_update_label()

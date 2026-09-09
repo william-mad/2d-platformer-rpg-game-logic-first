@@ -307,6 +307,9 @@ func can_player_work(player: Node2D) -> bool:
 
 
 func can_interact(actor: Node) -> bool:
+	var clock := get_node_or_null("/root/WorldTime")
+	if clock != null and not clock.is_clock_advancing():
+		return false
 	var player := actor as Node2D
 	if (
 		player == null
@@ -658,6 +661,9 @@ func _update_active_player_action(delta: float) -> bool:
 		return false
 
 	_stop_player_horizontal(active_player)
+	var clock := get_node_or_null("/root/WorldTime")
+	if clock != null and not clock.is_clock_advancing():
+		return true
 	if active_player_action == &"work":
 		return _update_active_player_work(delta)
 

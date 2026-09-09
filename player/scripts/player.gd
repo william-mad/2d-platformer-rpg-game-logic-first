@@ -1326,6 +1326,8 @@ func _get_game_hours_for_real_seconds(real_seconds: float) -> float:
 	var world_time := get_tree().root.get_node_or_null("WorldTime")
 	if world_time == null:
 		return 0.0
+	if not world_time.is_clock_advancing():
+		return 0.0
 
 	var real_seconds_per_day := float(world_time.get("real_seconds_per_day"))
 	if real_seconds_per_day <= 0.0:

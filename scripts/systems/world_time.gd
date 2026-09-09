@@ -37,6 +37,8 @@ var last_day: int = -1
 var last_period: StringName = &""
 var last_time_event_bucket: int = -1
 var time_changed_emit_elapsed_seconds: float = 0.0
+var _clock_holds: Dictionary = {}
+var _next_clock_hold: int = 1
 
 
 func _ready() -> void:
@@ -44,8 +46,36 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if auto_advance and not _is_world_progression_locked():
+	if is_clock_advancing():
 		advance_real_seconds(delta)
+
+
+func acquire_clock_hold(holder: Object) -> int:
+	if not is_instance_valid(holder):
+		return 0
+	var token := _next_clock_hold
+	_next_clock_hold += 1
+	_clock_holds[token] = weakref(holder)
+	return token
+
+
+func release_clock_hold(token: int, holder: Object) -> void:
+	var reference := _clock_holds.get(token) as WeakRef
+	if reference != null and reference.get_ref() == holder:
+		_clock_holds.erase(token)
+
+
+func is_clock_advancing() -> bool:
+	# Runtime ownership is deliberately not saved. Story phases recreate their holds.
+	for token in _clock_holds.keys():
+		var reference: WeakRef = _clock_holds[token]
+		if reference.get_ref() == null:
+			_clock_holds.erase(token)
+	return (
+		auto_advance and _clock_holds.is_empty()
+		and not _is_world_progression_locked()
+		and (not is_inside_tree() or not get_tree().paused)
+	)
 
 
 func reset_time(emit_changes: bool = true) -> void:

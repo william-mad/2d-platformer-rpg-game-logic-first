@@ -42,6 +42,8 @@
 [ext_resource type="Resource" path="res://data/npc_spots/player_meal_eat.tres" id="39_player_meal_eat"]
 [ext_resource type="Resource" path="res://data/npc_spots/mom_meal_table_cleanup.tres" id="40_table_cleanup"]
 
+[ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
+
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
 length = 0.001
@@ -1240,6 +1242,9 @@ position = Vector2(96, 0)
 
 [node name="CharacterStatsOverlay" parent="." unique_id=1403932194 instance=ExtResource("5_stats_overlay")]
 visible = true
+
+[node name="FirstBreakfast" type="Node2D" parent="."]
+script = ExtResource("45_first_breakfast")
 
 [node name="IntroBedArrival" type="CanvasLayer" parent="." unique_id=503228460]
 layer = 110

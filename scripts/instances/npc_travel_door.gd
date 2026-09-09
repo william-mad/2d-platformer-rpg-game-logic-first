@@ -27,6 +27,23 @@ var player_inside: bool = false
 var active_player: Node2D
 var player_transition_accepted: bool = false
 var _route_configuration_valid: bool = true
+var _player_story_owner: WeakRef
+var _player_story_message: String = ""
+
+
+func set_player_story_lock(holder: Object, message: String) -> void:
+	_player_story_owner = weakref(holder)
+	_player_story_message = message
+
+
+func clear_player_story_lock(holder: Object) -> void:
+	if _player_story_owner != null and _player_story_owner.get_ref() == holder:
+		_player_story_owner = null
+		_player_story_message = ""
+
+
+func _has_player_story_lock() -> bool:
+	return _player_story_owner != null and _player_story_owner.get_ref() != null
 
 
 func _ready() -> void:
@@ -46,6 +63,9 @@ func _process(delta: float) -> void:
 
 
 func load_target_scene() -> bool:
+	if _has_player_story_lock():
+		LockedDoorCue.show(_get_active_player(), _player_story_message)
+		return false
 	if player_transition_accepted:
 		return false
 	if target_scene_path.is_empty():
@@ -111,6 +131,8 @@ func get_interaction_priority(_actor: Node) -> int:
 
 
 func get_interaction_prompt(_actor: Node) -> String:
+	if _has_player_story_lock():
+		return _player_story_message
 	return interaction_prompt
 
 

@@ -687,13 +687,24 @@ func _physics_process(delta: float) -> void:
 		_invalidate_player_interaction_hold(String(hold_gate.get("reason", "interaction_unavailable")))
 
 	if interaction_overlay != null:
-		_process_interaction_overlay(delta)
+		if _is_need_clock_advancing():
+			_process_interaction_overlay(delta)
+		else:
+			npc.velocity.x = 0.0
 		_update_passive_needs(delta)
 		if auto_move_and_slide:
 			_move_npc_with_rope(delta, velocity_after_gravity)
 		return
 
 	# Only the primary state runs per-frame behavior; value-rule decisions stay event-driven.
+	# Activities consume game time; motion, combat and scripted poses remain responsive.
+	if not _is_need_clock_advancing() and _current_state_matches_any(
+		[&"Eat", &"Work", &"Rest", &"Recreation", &"Sleep", &"Collapse", &"Talk", &"RoutineTask"]
+	):
+		npc.velocity.x = 0.0
+		if auto_move_and_slide:
+			_move_npc_with_rope(delta, velocity_after_gravity)
+		return
 	var state_at_start := current_state
 	var requested_state := state_at_start.physics_process(delta)
 
@@ -897,7 +908,8 @@ func _bind_npc_control_claim_notifications() -> void:
 
 
 func _on_npc_control_claim_changed(claimed_npc: Node, claimed: bool, token_id: int) -> void:
-	if claimed_npc != npc:
+	# A sibling story owner can release its claims later in the same scene teardown.
+	if not is_inside_tree() or claimed_npc != npc:
 		return
 	if claimed:
 		var gameplay_flow := get_node_or_null("/root/GameplayFlow")
@@ -5595,8 +5607,17 @@ func get_game_hours_for_real_seconds(real_seconds: float, fallback_game_hours: f
 	return (real_seconds / real_seconds_per_day) * 24.0
 
 
+func _is_need_clock_advancing() -> bool:
+	if not is_inside_tree():
+		return true
+	var clock := get_node_or_null("/root/WorldTime")
+	return clock == null or bool(clock.is_clock_advancing())
+
+
 func _update_passive_needs(delta: float) -> void:
 	# Raises background needs in game-time chunks instead of every physics frame.
+	if not _is_need_clock_advancing():
+		return
 	if _has_scripted_control_claim():
 		return
 	if _is_world_progression_locked():

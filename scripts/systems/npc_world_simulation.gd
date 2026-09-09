@@ -2793,6 +2793,22 @@ func _initialize_definition_runtime_states() -> void:
 	_repair_stalled_linked_spot_cycles()
 
 
+func prepare_first_breakfast() -> bool:
+	# The opening begins after preparation. Complete the real recipe transaction,
+	# so inventory, shared food, meal calls and later cleanup keep their normal owners.
+	var controller := spot_definitions.get(&"mom_eat_prep") as NpcSpotDefinition
+	if controller == null:
+		return false
+	var state := get_meal_cycle_state(controller.spot_id)
+	if String(state.get("meal", "")) != "breakfast":
+		_start_meal_cycle_prep(controller, "breakfast", floorf(_get_current_total_hours() / 24.0) * 24.0 + 6.0)
+		state = get_meal_cycle_state(controller.spot_id)
+	if String(state.get("stage", "")) == MEAL_STAGE_PREP_WORK:
+		set_spot_value(controller.spot_id, controller.spot_value_done_threshold)
+	_call_meal_cycle_food(controller, "breakfast", floorf(_get_current_total_hours() / 24.0) * 24.0 + 7.0)
+	return bool(get_meal_cycle_state(controller.spot_id).get("food_available", false))
+
+
 func get_meal_cycle_state(spot_id: StringName) -> Dictionary:
 	var state := NpcMealCycleRuntime.get_meal_cycle_state(self, spot_id)
 	if state.is_empty() or String(state.get("stage", "")) != MEAL_STAGE_FOOD:
