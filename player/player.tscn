@@ -29,6 +29,8 @@
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_idle.png" id="28_idle"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_attacks.png" id="29_combat"]
 
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_casts.png" id="30_casts"]
+
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_wodsf"]
 radius = 35.0
 height = 70.0
@@ -244,12 +246,54 @@ tracks/0/keys = {
 "values": [0, 1, 2, 3, 4, 5]
 }
 
+[sub_resource type="Animation" id="Animation_cast_rock"]
+resource_name = "cast_rock"
+length = 0.45
+tracks/0/type = "value"
+tracks/0/path = NodePath("CastSprite:frame")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.09, 0.18, 0.24, 0.32, 0.39),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5]
+}
+
+[sub_resource type="Animation" id="Animation_cast_wall"]
+resource_name = "cast_wall"
+length = 0.45
+tracks/0/type = "value"
+tracks/0/path = NodePath("CastSprite:frame")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.2, 0.27, 0.35, 0.41),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [6, 7, 8, 9, 10, 11]
+}
+
+[sub_resource type="Animation" id="Animation_cast_quake"]
+resource_name = "cast_quake"
+length = 0.62
+tracks/0/type = "value"
+tracks/0/path = NodePath("CastSprite:frame")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.24, 0.3, 0.42, 0.54),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [12, 13, 14, 15, 16, 17]
+}
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_ebec5"]
 _data = {
 &"RESET": SubResource("Animation_boad6"),
 &"attack_1": SubResource("Animation_ebec5"),
 &"attack_2": SubResource("Animation_yllr7"),
 &"attack_3": SubResource("Animation_kb6p2"),
+&"cast_rock": SubResource("Animation_cast_rock"),
+&"cast_wall": SubResource("Animation_cast_wall"),
+&"cast_quake": SubResource("Animation_cast_quake"),
 &"crouch": SubResource("Animation_rgyib"),
 &"crouch_attack": SubResource("Animation_low_punch"),
 &"idle": SubResource("Animation_hg6s5"),
@@ -476,3 +520,11 @@ position = Vector2(0, -50)
 texture = ExtResource("29_combat")
 hframes = 6
 vframes = 4
+
+[node name="CastSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = ExtResource("30_casts")
+hframes = 6
+vframes = 3

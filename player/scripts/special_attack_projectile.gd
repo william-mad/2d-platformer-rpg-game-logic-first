@@ -1,5 +1,8 @@
 class_name PlayerSpecialAttackProjectile extends Area2D
 
+const ROCK_SHEET := preload("res://images/sprites/effects/earth/rock.png")
+const Impact := preload("res://player/scripts/earth_spell_impact.gd")
+
 const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 
 @export var damage: float = 15.0
@@ -8,25 +11,23 @@ const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 @export var lifetime: float = 1.1
 @export var collision_radius: float = 17.0
 @export var collision_mask_value: int = 129
-@export var outer_color: Color = Color(0.25, 0.72, 1.0, 0.85)
-@export var inner_color: Color = Color(0.82, 1.0, 1.0, 0.95)
-@export var rim_color: Color = Color(0.05, 0.25, 1.0, 0.9)
 
 var source_player: Node
 var direction: Vector2 = Vector2.RIGHT
 var elapsed: float = 0.0
 var launched: bool = false
 var has_hit: bool = false
+var visual_frame: int = 0
+var sweep: ShapeCast2D
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	z_index = 10
 	CombatLayers.mark_attack_spell(self)
 	collision_mask = collision_mask_value
-	monitoring = true
+	monitoring = false
 	monitorable = false
-
-	body_entered.connect(_on_body_entered)
-	area_entered.connect(_on_area_entered)
 
 	_ensure_collision_shape()
 	queue_redraw()
@@ -60,13 +61,26 @@ func launch(
 	elapsed = 0.0
 	launched = true
 	has_hit = false
+	visual_frame = 0
 
 	_ensure_collision_shape()
+	if sweep == null:
+		sweep = ShapeCast2D.new()
+		sweep.enabled = false # Only the explicit sweep below runs; no second automatic query.
+		sweep.collide_with_areas = true
+		sweep.collide_with_bodies = true
+		sweep.max_results = 8
+		add_child(sweep)
+	sweep.shape = _get_collision_shape().shape
+	sweep.collision_mask = collision_mask_value
+	sweep.clear_exceptions()
+	sweep.add_exception(self)
+	_exclude_source_shapes(source_player)
 	queue_redraw()
 
 
 func get_damage_source() -> Node:
-	return source_player if source_player != null else self
+	return source_player if is_instance_valid(source_player) else self
 
 
 func get_knockout_damage() -> float:
@@ -74,7 +88,7 @@ func get_knockout_damage() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	if not launched:
+	if not launched or has_hit:
 		return
 
 	elapsed += delta
@@ -82,45 +96,59 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 
-	global_position += direction * speed * delta
+	var motion := direction * speed * delta
+	sweep.target_position = to_local(global_position + motion)
+	sweep.force_shapecast_update()
+	if sweep.is_colliding():
+		global_position += motion * sweep.get_closest_collision_safe_fraction()
+		for index in range(sweep.get_collision_count()):
+			_try_hit(sweep.get_collider(index) as Node, sweep.get_collision_point(index))
+			if has_hit:
+				return
+		global_position += motion * (1.0 - sweep.get_closest_collision_safe_fraction())
+	else:
+		global_position += motion
+	var next_frame := int(elapsed / 0.07) % 4
+	if next_frame != visual_frame:
+		visual_frame = next_frame
+		queue_redraw()
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, collision_radius, outer_color)
-	draw_circle(Vector2.ZERO, collision_radius * 0.58, inner_color)
-	draw_arc(Vector2.ZERO, collision_radius * 0.76, 0.0, TAU, 28, rim_color, 2.0)
+	var visual_scale := Vector2.ONE * collision_radius / 17.0
+	if is_zero_approx(direction.y):
+		visual_scale.x *= signf(direction.x)
+		draw_set_transform(Vector2.ZERO, 0.0, visual_scale)
+	else:
+		draw_set_transform(Vector2.ZERO, direction.angle(), visual_scale)
+	draw_texture_rect_region(ROCK_SHEET, Rect2(-40, -24, 64, 48), Rect2(visual_frame * 64, 0, 64, 48))
 
 
-func _on_body_entered(body: Node2D) -> void:
-	_try_hit(body)
-
-
-func _on_area_entered(area: Area2D) -> void:
-	_try_hit(area)
-
-
-func _try_hit(hit_node: Node) -> void:
-	if has_hit or hit_node == null or not is_instance_valid(hit_node):
+func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
+	if not launched or has_hit or not is_instance_valid(hit_node) or _is_source_or_child(hit_node):
 		return
-
-	if _is_source_or_child(hit_node):
+	var damageable := hit_node is Damage_Area or hit_node.has_method("take_damage")
+	if not damageable and not hit_node is PhysicsBody2D and not hit_node is TileMapLayer:
 		return
-
+	has_hit = true
+	var point := contact if contact.is_finite() else Impact.contact_point(hit_node, global_position)
 	if hit_node is Damage_Area:
-		has_hit = true
 		hit_node.take_damage(self)
-		queue_free()
-		return
-
-	if hit_node.has_method("take_damage"):
-		has_hit = true
+	elif damageable:
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
-		queue_free()
-		return
+	Impact.spawn(get_parent(), point, direction)
+	if damageable and damage > 0.0:
+		Impact.request_stop(self, source_player, 0.025)
+	queue_free()
 
-	if hit_node is PhysicsBody2D:
-		has_hit = true
-		queue_free()
+
+func _exclude_source_shapes(node: Node) -> void:
+	if not is_instance_valid(node):
+		return
+	if node is CollisionObject2D:
+		sweep.add_exception(node)
+	for child in node.get_children():
+		_exclude_source_shapes(child)
 
 
 func _is_source_or_child(node: Node) -> bool:
@@ -146,6 +174,8 @@ func _ensure_collision_shape() -> void:
 		collision_shape.shape = circle
 
 	circle.radius = collision_radius
+	# ShapeCast uses the resource; an additional monitoring Area would duplicate work.
+	collision_shape.disabled = true
 
 
 func _get_collision_shape() -> CollisionShape2D:

@@ -22,6 +22,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var movement_sprite: Sprite2D = $MovementSprite
 @onready var idle_sprite: Sprite2D = $IdleSprite
 @onready var combat_sprite: Sprite2D = $CombatSprite
+@onready var cast_sprite: Sprite2D = $CastSprite
 @onready var colider_stand: CollisionShape2D = $colider_stand
 @onready var colider_crouch: CollisionShape2D = $colider_crouch
 @onready var ongrounddetection: ShapeCast2D = $ongrounddetection
@@ -632,7 +633,7 @@ func update_direction()->void:
 	var x_axis= Input.get_axis("left", "right")
 	var y_axis= Input.get_axis("jump", "crouch")
 	direction = Vector2(x_axis, y_axis)
-	if current_state is PlayerComboAttackState:
+	if current_state is PlayerComboAttackState or current_state is PlayerSpecialAttack:
 		return
 	
 	if previous_direction.x != direction.x or (direction.x != 0.0 and sprite_2d.flip_h != (direction.x < 0.0)):
@@ -651,12 +652,15 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	movement_sprite.flip_h = is_facing_left
 	idle_sprite.flip_h = is_facing_left
 	combat_sprite.flip_h = is_facing_left
+	cast_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if cast_sprite != null and cast_sprite.visible:
+		return cast_sprite
 	if combat_sprite != null and combat_sprite.visible:
 		return combat_sprite
 	if idle_sprite != null and idle_sprite.visible:
@@ -708,10 +712,12 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
 	var uses_idle_sprite := animation_name == &"idle"
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
+	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
+	cast_sprite.visible = uses_cast_sprite and not _player_visual_is_hidden()
 	movement_sprite.visible = uses_movement_sprite
 	idle_sprite.visible = uses_idle_sprite and not _player_visual_is_hidden()
 	combat_sprite.visible = uses_combat_sprite and not _player_visual_is_hidden()
-	sprite_2d.visible = not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite and not _player_visual_is_hidden()
+	sprite_2d.visible = not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite and not uses_cast_sprite and not _player_visual_is_hidden()
 
 
 func _player_visual_is_hidden() -> bool:
@@ -843,7 +849,7 @@ func take_damage(
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

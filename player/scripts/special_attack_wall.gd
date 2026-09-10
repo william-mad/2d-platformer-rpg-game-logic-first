@@ -1,5 +1,9 @@
 class_name PlayerSpecialAttackWall extends Area2D
 
+const WALL_SHEET := preload("res://images/sprites/effects/earth/wall.png")
+const DUST_SHEET := preload("res://images/sprites/effects/earth/dust.png")
+const Impact := preload("res://player/scripts/earth_spell_impact.gd")
+
 const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 
 @export var damage: float = 25.0
@@ -11,9 +15,6 @@ const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 @export var final_size: Vector2 = Vector2(68.0, 140.0)
 @export var push_speed: float = 460.0
 @export var collision_mask_value: int = 129
-@export var fill_color: Color = Color(0.25, 0.9, 0.72, 0.45)
-@export var core_color: Color = Color(0.75, 1.0, 0.92, 0.32)
-@export var edge_color: Color = Color(0.03, 0.45, 0.32, 0.9)
 
 var source_player: Node
 var direction: Vector2 = Vector2.RIGHT
@@ -21,9 +22,15 @@ var elapsed: float = 0.0
 var launched: bool = false
 var current_size: Vector2 = start_size
 var damaged_victims: Array[Node] = []
+var stopped: bool = false
+var hit_stop_requested: bool = false
+var visual_frame: int = 0
+var world_sweep: ShapeCast2D
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	z_index = 10
 	CombatLayers.mark_attack_spell(self)
 	collision_mask = collision_mask_value
 	monitoring = true
@@ -33,6 +40,14 @@ func _ready() -> void:
 	area_entered.connect(_on_area_entered)
 
 	_update_wall_shape()
+	if world_sweep == null:
+		world_sweep = ShapeCast2D.new()
+		world_sweep.enabled = false
+		world_sweep.collide_with_areas = false
+		world_sweep.collide_with_bodies = true
+		world_sweep.max_results = 8
+		world_sweep.shape = RectangleShape2D.new()
+		add_child(world_sweep)
 	queue_redraw()
 
 
@@ -73,13 +88,19 @@ func launch(
 	launched = true
 	current_size = start_size
 	damaged_victims.clear()
+	stopped = false
+	hit_stop_requested = false
+	visual_frame = 0
+	world_sweep.collision_mask = collision_mask_value
+	world_sweep.clear_exceptions()
+	_exclude_source_shapes(source_player)
 
 	_update_wall_shape()
 	queue_redraw()
 
 
 func get_damage_source() -> Node:
-	return source_player if source_player != null else self
+	return source_player if is_instance_valid(source_player) else self
 
 
 func get_knockout_damage() -> float:
@@ -87,24 +108,47 @@ func get_knockout_damage() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	if not launched:
+	if not launched or stopped:
 		return
 
 	elapsed += delta
 	if elapsed >= lifetime:
-		queue_free()
+		_finish_wall(false)
 		return
 
+	var next_frame := int(elapsed / 0.08) % 4
+	if next_frame != visual_frame:
+		visual_frame = next_frame
+		queue_redraw()
 	_update_growth()
-	global_position += direction * speed * delta
+	var motion := direction * speed * delta
+	# Sweep solids as well as monitoring hurtboxes. A half-pixel clearance keeps
+	# a grounded cast from treating the floor it rests on as a forward obstacle.
+	world_sweep.shape.size = Vector2(current_size.x, maxf(current_size.y - 0.5, 0.5))
+	world_sweep.position = Vector2(current_size.x * 0.5 * direction.x, -current_size.y * 0.5 - 0.25)
+	world_sweep.target_position = to_local(global_position + motion)
+	world_sweep.force_shapecast_update()
+	if world_sweep.is_colliding():
+		var fraction := world_sweep.get_closest_collision_safe_fraction()
+		global_position += motion * fraction
+		for index in range(world_sweep.get_collision_count()):
+			_try_hit(world_sweep.get_collider(index) as Node, world_sweep.get_collision_point(index))
+			if stopped:
+				return
+		global_position += motion * (1.0 - fraction)
+	else:
+		global_position += motion
 	_push_overlapping_victims()
 
 
 func _draw() -> void:
-	var rect := _get_wall_rect()
-	draw_rect(rect, fill_color, true)
-	draw_rect(_get_inner_rect(rect), core_color, true)
-	draw_rect(rect, edge_color, false, 2.0)
+	# Reveal the stone from the ground instead of stretching its pixels as it grows.
+	var revealed := Vector2(68, 140) * (current_size / final_size)
+	revealed = revealed.clamp(Vector2.ONE, Vector2(68, 140)).round()
+	var region := Rect2(Vector2(visual_frame * 80 + 6 + (68 - revealed.x) * 0.5, 0).round(), revealed)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(direction.x, 1.0))
+	draw_texture_rect_region(WALL_SHEET, Rect2(Vector2(0, -current_size.y).round(), current_size.round()), region)
+	draw_texture_rect_region(DUST_SHEET, Rect2(-28, -24, 80, 32), Rect2(visual_frame * 80, 0, 80, 32))
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -115,8 +159,8 @@ func _on_area_entered(area: Area2D) -> void:
 	_try_hit(area)
 
 
-func _try_hit(hit_node: Node) -> void:
-	if hit_node == null or not is_instance_valid(hit_node):
+func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
+	if not launched or stopped or not is_instance_valid(hit_node):
 		return
 
 	if _is_source_or_child(hit_node):
@@ -124,7 +168,7 @@ func _try_hit(hit_node: Node) -> void:
 
 	var victim := _get_hit_victim(hit_node)
 	if victim == null:
-		_stop_on_world_hit(hit_node)
+		_stop_on_world_hit(hit_node, contact)
 		return
 
 	_push_victim(victim)
@@ -132,10 +176,16 @@ func _try_hit(hit_node: Node) -> void:
 		return
 
 	damaged_victims.append(victim)
+	var point := contact if contact.is_finite() else Impact.contact_point(hit_node, global_position + Vector2(current_size.x * direction.x, -current_size.y * 0.5))
 	if hit_node is Damage_Area:
 		hit_node.take_damage(self)
 	elif hit_node.has_method("take_damage"):
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
+	if damaged_victims.size() <= 8:
+		Impact.spawn(get_parent(), point, direction)
+	if damage > 0.0 and not hit_stop_requested:
+		hit_stop_requested = true
+		Impact.request_stop(self, source_player, 0.04)
 
 
 func _get_hit_victim(hit_node: Node) -> Node:
@@ -178,9 +228,31 @@ func _push_victim(victim: Node) -> void:
 	character.velocity = pushed_velocity
 
 
-func _stop_on_world_hit(hit_node: Node) -> void:
-	if hit_node is PhysicsBody2D:
-		queue_free()
+func _stop_on_world_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
+	if hit_node is PhysicsBody2D or hit_node is TileMapLayer:
+		_finish_wall(true, contact)
+
+
+func _finish_wall(collided: bool, contact: Vector2 = Vector2.INF) -> void:
+	if stopped:
+		return
+	stopped = true
+	if collided:
+		var point := contact if contact.is_finite() else global_position + Vector2(current_size.x * direction.x, -current_size.y * 0.5)
+		Impact.spawn(get_parent(), point, direction)
+	for fraction in [0.2, 0.55, 0.85]:
+		var point := global_position + Vector2(current_size.x * direction.x * 0.5, -current_size.y * fraction)
+		Impact.spawn(get_parent(), point, direction, 1.0, true)
+	queue_free()
+
+
+func _exclude_source_shapes(node: Node) -> void:
+	if not is_instance_valid(node):
+		return
+	if node is CollisionObject2D:
+		world_sweep.add_exception(node)
+	for child in node.get_children():
+		_exclude_source_shapes(child)
 
 
 func _is_source_or_child(node: Node) -> bool:
@@ -199,7 +271,10 @@ func _update_growth() -> void:
 	if grow_time > 0.0:
 		growth_progress = clampf(elapsed / grow_time, 0.0, 1.0)
 
-	current_size = start_size.lerp(final_size, growth_progress)
+	var grown_size := start_size.lerp(final_size, growth_progress)
+	if current_size.is_equal_approx(grown_size):
+		return
+	current_size = grown_size
 	_update_wall_shape()
 	queue_redraw()
 
@@ -234,14 +309,6 @@ func _get_wall_rect() -> Rect2:
 		return Rect2(Vector2(-current_size.x, -current_size.y), current_size)
 
 	return Rect2(Vector2(0.0, -current_size.y), current_size)
-
-
-func _get_inner_rect(rect: Rect2) -> Rect2:
-	var inset := Vector2(
-		minf(rect.size.x * 0.2, 10.0),
-		minf(rect.size.y * 0.12, 14.0)
-	)
-	return Rect2(rect.position + inset, rect.size - (inset * 2.0))
 
 
 func _sanitize_size(size: Vector2) -> Vector2:
