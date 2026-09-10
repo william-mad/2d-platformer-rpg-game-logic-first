@@ -20,6 +20,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 #region //onready variables:
 @onready var sprite_2d: Sprite2D = $Sprite2D
 @onready var movement_sprite: Sprite2D = $MovementSprite
+@onready var idle_sprite: Sprite2D = $IdleSprite
 @onready var colider_stand: CollisionShape2D = $colider_stand
 @onready var colider_crouch: CollisionShape2D = $colider_crouch
 @onready var ongrounddetection: ShapeCast2D = $ongrounddetection
@@ -645,12 +646,15 @@ func apply_facing_left(is_facing_left: bool) -> void:
 
 	sprite_2d.flip_h = is_facing_left
 	movement_sprite.flip_h = is_facing_left
+	idle_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if idle_sprite != null and idle_sprite.visible:
+		return idle_sprite
 	if movement_sprite != null and movement_sprite.visible:
 		return movement_sprite
 	return sprite_2d
@@ -696,8 +700,10 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
 	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
+	var uses_idle_sprite := animation_name == &"idle"
 	movement_sprite.visible = uses_movement_sprite
-	sprite_2d.visible = not uses_movement_sprite and not _player_visual_is_hidden()
+	idle_sprite.visible = uses_idle_sprite and not _player_visual_is_hidden()
+	sprite_2d.visible = not uses_movement_sprite and not uses_idle_sprite and not _player_visual_is_hidden()
 
 
 func _player_visual_is_hidden() -> bool:
@@ -829,7 +835,7 @@ func take_damage(
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

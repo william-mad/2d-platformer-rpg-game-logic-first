@@ -39,6 +39,37 @@ func _initialize() -> void:
 		is_equal_approx(animation_player.speed_scale, 1.0),
 		"leaving Run resets shared AnimationPlayer speed"
 	)
+	_expect(
+		player.idle_sprite.visible and not player.movement_sprite.visible and not player.sprite_2d.visible,
+		"stopping replaces movement with only the new idle sprite"
+	)
+	_expect(player.get_active_visual_sprite() == player.idle_sprite, "effects resolve the idle sprite")
+	_expect(player.idle_sprite.texture.get_size() == Vector2(600, 100), "idle texture imports at native size")
+	animation_player.seek(2.7, true)
+	_expect(player.idle_sprite.frame == 4, "the brief closed-eye frame plays at its authored time")
+	player.apply_facing_left(true)
+	_expect(player.idle_sprite.flip_h, "idle follows the player's left-facing direction")
+	animation_player.play(&"walk")
+	_expect(
+		player.movement_sprite.visible and not player.idle_sprite.visible and player.movement_sprite.flip_h,
+		"walking resumes in the same direction without a second visible sprite"
+	)
+	animation_player.play(&"attack_1")
+	_expect(
+		player.sprite_2d.visible and not player.idle_sprite.visible and not player.movement_sprite.visible,
+		"attacks still use their existing animation sheet"
+	)
+	player.change_state(player.get_node("States/Hidden") as PlayerState)
+	_expect(
+		not player.sprite_2d.visible and not player.idle_sprite.visible and not player.movement_sprite.visible,
+		"hiding suppresses all player visuals"
+	)
+	player.change_state(player.get_node("States/Idle") as PlayerState)
+	_expect(player.idle_sprite.visible and not player.sprite_2d.visible, "exiting hiding restores idle cleanly")
+	player._play_damage_feedback()
+	_expect(player.idle_sprite.material is ShaderMaterial, "damage feedback reaches the idle sprite")
+	player._stop_damage_flash()
+	_expect(player.idle_sprite.material == null, "damage feedback restores the idle sprite material")
 
 	player.queue_free()
 	await process_frame
