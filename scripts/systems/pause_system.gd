@@ -1,20 +1,138 @@
 extends Node
 
+signal hit_stop_started(seconds: float)
+signal hit_stop_finished()
+
 @export var pause_action: StringName = &"pause"
 @export var pause_menu_scene: PackedScene = preload("res://ui/pause/pause_menu.tscn")
 @export var stats_overlay_scene: PackedScene = preload("res://scenes/ui/character_stats_overlay.tscn")
 @export_file("*.tscn") var title_scene_path: String = "res://scenes/levels/title_screen.tscn"
+@export var hit_stop_enabled: bool = true
+@export_range(0.0, 0.08, 0.001) var maximum_hit_stop_seconds: float = 0.06
 
 var pause_menu: PauseMenu
 var stats_overlay: CharacterStatsOverlay
 var world_progression_lock_token: int = 0
+var _manual_pause_requested: bool = false
+var _hit_stop_until_usec: int = 0
+var _hit_stop_started_usec: int = 0
+var _hit_stop_started_frame: int = 0
+var _hit_stop_source: WeakRef
+var _hit_stop_scene_id: int = 0
+var _hit_stop_epoch: int = 0
+var _buffered_combat_inputs: Array[InputEvent] = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process_unhandled_input(true)
+	set_process(false)
 	get_tree().paused = false
 	get_tree().quit_on_go_back = false
+	var loader := get_node_or_null("/root/SceneLoader")
+	if loader != null:
+		loader.scene_load_started.connect(_on_hit_stop_scene_change)
+
+
+func request_hit_stop(seconds: float, source: Node) -> bool:
+	if not hit_stop_enabled or not is_finite(seconds) or seconds <= 0.0:
+		return false
+	if source == null or not is_instance_valid(source) or not source.is_inside_tree() or source.is_queued_for_deletion():
+		return false
+	if _manual_pause_requested or _is_game_over_active():
+		return false
+	if get_tree().paused and not is_hit_stop_active():
+		return false
+	var loader := get_node_or_null("/root/SceneLoader")
+	if loader != null and bool(loader.call("is_scene_transition_in_progress")):
+		return false
+	var duration := clampf(seconds, 0.0, maximum_hit_stop_seconds)
+	if duration <= 0.0:
+		return false
+	var now := Time.get_ticks_usec()
+	var requested_end := now + int(duration * 1000000.0)
+	if is_hit_stop_active():
+		# Simultaneous hits can use the longer stop, never add their durations.
+		var limit := _hit_stop_started_usec + int(maximum_hit_stop_seconds * 1000000.0)
+		_hit_stop_until_usec = mini(maxi(_hit_stop_until_usec, requested_end), limit)
+		return true
+	_hit_stop_epoch += 1
+	_hit_stop_started_usec = now
+	_hit_stop_until_usec = requested_end
+	_hit_stop_started_frame = Engine.get_process_frames()
+	_hit_stop_source = weakref(source)
+	_hit_stop_scene_id = _current_scene_id()
+	_buffered_combat_inputs.clear()
+	_apply_pause_state()
+	set_process(true)
+	hit_stop_started.emit(duration)
+	return true
+
+
+func is_hit_stop_active() -> bool:
+	return _hit_stop_until_usec != 0
+
+
+func is_hit_stop_only() -> bool:
+	return is_hit_stop_active() and not _manual_pause_requested
+
+
+func cancel_hit_stop() -> void:
+	_hit_stop_epoch += 1
+	_finish_hit_stop(false)
+
+
+func _process(_delta: float) -> void:
+	var source := _hit_stop_source.get_ref() as Node if _hit_stop_source != null else null
+	if source == null or source.is_queued_for_deletion() or _current_scene_id() != _hit_stop_scene_id:
+		cancel_hit_stop()
+	elif Time.get_ticks_usec() >= _hit_stop_until_usec and Engine.get_process_frames() > _hit_stop_started_frame:
+		_finish_hit_stop(true)
+
+
+func _finish_hit_stop(replay_inputs: bool) -> void:
+	if not is_hit_stop_active():
+		return
+	var pending := _buffered_combat_inputs.duplicate()
+	var source_ref := _hit_stop_source
+	var scene_id := _hit_stop_scene_id
+	_buffered_combat_inputs.clear()
+	_hit_stop_until_usec = 0
+	_hit_stop_source = null
+	set_process(false)
+	_apply_pause_state()
+	hit_stop_finished.emit()
+	if replay_inputs and not get_tree().paused and not pending.is_empty():
+		call_deferred("_replay_hit_stop_inputs", pending, source_ref, scene_id, _hit_stop_epoch)
+
+
+func _replay_hit_stop_inputs(events: Array, source_ref: WeakRef, scene_id: int, epoch: int) -> void:
+	if epoch != _hit_stop_epoch or get_tree().paused or scene_id != _current_scene_id():
+		return
+	var source := source_ref.get_ref() as Node if source_ref != null else null
+	if source == null or not source.is_inside_tree() or source.is_queued_for_deletion():
+		return
+	for event: InputEvent in events:
+		if get_tree().paused or not is_instance_valid(source) or source.is_queued_for_deletion():
+			break
+		if source.has_method("_unhandled_input"):
+			# Replay intent to the same player; do not mutate Input's held-key state.
+			source.call("_unhandled_input", event)
+
+
+func _current_scene_id() -> int:
+	var scene := get_tree().current_scene
+	return scene.get_instance_id() if scene != null else 0
+
+
+func _on_hit_stop_scene_change(_scene_path: String) -> void:
+	cancel_hit_stop()
+
+
+func _apply_pause_state() -> void:
+	var should_pause := _manual_pause_requested or is_hit_stop_active()
+	_set_world_progression_paused(should_pause)
+	get_tree().paused = should_pause
 
 
 func _notification(what: int) -> void:
@@ -34,6 +152,13 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_hit_stop_only():
+		for action in [&"attack", &"dash", &"jump", &"crouch"]:
+			if event.is_action(action) and not event.is_echo():
+				if _buffered_combat_inputs.size() < 8:
+					_buffered_combat_inputs.append(event.duplicate() as InputEvent)
+				get_viewport().set_input_as_handled()
+				return
 	if pause_action == &"" or not event.is_action_pressed(pause_action):
 		return
 	if _is_game_over_active():
@@ -49,7 +174,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# A paused tree without this menu belongs to inventory, cooking, dialogue,
 	# or another modal owner. Escape must never unpause behind that UI.
-	if get_tree().paused or not _is_gameplay_available():
+	if (get_tree().paused and not is_hit_stop_only()) or not _is_gameplay_available():
 		return
 
 	get_viewport().set_input_as_handled()
@@ -57,8 +182,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func set_paused(should_pause: bool, show_ui: bool = true) -> void:
-	_set_world_progression_paused(should_pause)
-	get_tree().paused = should_pause
+	_manual_pause_requested = should_pause
+	if should_pause:
+		# A menu, cooking panel or game-over screen takes over the pause. Ending
+		# the transient effect must not unpause behind it or replay combat input.
+		cancel_hit_stop()
+	_apply_pause_state()
 	_clear_legacy_pause_presentation()
 	if should_pause and show_ui and not _is_game_over_active():
 		# Keep the independent P-key inspector lazily available without using it

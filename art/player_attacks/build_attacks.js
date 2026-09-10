@@ -152,24 +152,4 @@ for(var f=0;f<frames.length;++f) for(var y=0;y<100;++y) for(var x=0;x<100;++x)
     image.putPixel((f%6)*100+x,Math.floor(f/6)*100+y,frames[f][y*100+x]);
 sprite.commit();
 sprite.saveAs('images/sprites/characters/player/player_attacks.png');
-// Separate contact-only effect. It is never baked into a swinging fist.
-sprite.resize(48,16);
-image=sprite.layer(0).cel(0).image;
-image.clear();
-for(var f=0;f<3;++f) {
-    pixels=new Array(10000).fill(P.clear);
-    if(f===0) {
-        poly([[8,3],[9,6],[12,5],[10,8],[13,10],[9,10],[8,13],[7,10],[3,11],[6,8],[4,5],[7,6]],P.white,false);
-    } else {
-        var r=f===1?4:6;
-        line([8-r,8-r],[6-r,6-r],P.gold);
-        line([8+r,8-r],[10+r,6-r],P.white);
-        line([8-r,8+r],[6-r,10+r],P.white);
-        line([8+r,8+r],[10+r,10+r],P.gold);
-        if(f===1) {dot(8,7,P.white);dot(8,8,P.white);dot(9,8,P.white);}
-    }
-    for(var y=0;y<16;++y) for(var x=0;x<16;++x) image.putPixel(f*16+x,y,pixels[y*100+x]);
-}
-sprite.commit();
-sprite.saveAs('images/sprites/characters/player/punch_impact.png');
-console.log('LibreSprite: four six-pose punches and a separate three-frame contact spark.');
+console.log('LibreSprite: four six-pose punches. Run build_impact.js to build contact effects.');

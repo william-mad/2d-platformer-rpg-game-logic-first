@@ -54,7 +54,9 @@ func _exit_tree() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	if get_tree().paused:
+	var pause_system := get_node_or_null("/root/PauseSystem")
+	var hit_stop_only := pause_system != null and bool(pause_system.call("is_hit_stop_only"))
+	if get_tree().paused and not hit_stop_only:
 		_release_all_actions()
 		return
 

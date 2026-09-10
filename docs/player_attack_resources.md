@@ -67,6 +67,7 @@ Open an `AttackDefinition` Resource and edit:
 - `collision_mask`
 - `tags`
 - `show_contact_effect`
+- `hit_stop_seconds`
 
 `PlayerComboAttackState` owns the attack clock. It seeks the animation from that
 clock, opens the hitbox after startup, and closes it at recovery. One immediate
@@ -84,8 +85,18 @@ honors its existing `allow_ground_jump_cancel` flag during recovery.
 The hitbox still owns damage, equipment multipliers, source attribution and
 per-victim hit deduplication. Its default `activate()` API retains timed expiry
 for independent callers; the combo passes `auto_expire = false` and closes it
-from its shared animation clock. Contact sparks are separate from swing art and
-only spawn for valid damageable contacts with positive attack damage.
+from its shared animation clock. Directional contact bursts are separate from
+swing art and only spawn for valid damageable contacts with positive attack
+damage. They use the captured attack facing, not the player's later facing or
+the target root's position.
+
+`hit_stop_seconds` requests a short shared world pause through `PauseSystem`,
+once per swing. It defaults to zero for unrelated attack definitions. The four
+hand attacks use 25–45 ms. The pause freezes physics, the attack clock, world
+time and the first impact frame together. The pause owner uses real time to
+resume, preserves other clock locks, and hands ownership to menus without
+automatically closing them. Mobile directions remain held and combat taps made
+during hit-stop are replayed after resume. No global time-scale changes are used.
 
 ## Crouch Attack
 

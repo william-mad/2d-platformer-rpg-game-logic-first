@@ -17,3 +17,4 @@ extends Resource
 @export var allow_ground_jump_cancel: bool = false
 @export var return_to_crouch_if_held: bool = false
 @export var show_contact_effect: bool = false
+@export_range(0.0, 0.06, 0.001) var hit_stop_seconds: float = 0.0

@@ -19,3 +19,4 @@ collision_mask = 128
 tags = Array[StringName]([&"melee", &"crouch", &"low"])
 return_to_crouch_if_held = true
 show_contact_effect = true
+hit_stop_seconds = 0.025

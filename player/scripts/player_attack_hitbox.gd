@@ -13,6 +13,8 @@ var active_definition: AttackDefinition
 var damaged_victims: Array[Node] = []
 var activation_serial: int = 0
 var _active: bool = false
+var _strike_facing_x: float = 1.0
+var _hit_stop_requested: bool = false
 
 
 func _ready() -> void:
@@ -34,6 +36,8 @@ func activate(definition: AttackDefinition, attack_source: Node, facing_x: float
 	var current_serial := activation_serial
 	active_definition = definition
 	source_player = attack_source
+	_strike_facing_x = -1.0 if facing_x < 0.0 else 1.0
+	_hit_stop_requested = false
 	var equipment_modifiers: Dictionary = {}
 	if attack_source != null and attack_source.has_method("get_attack_equipment_modifiers"):
 		var returned_modifiers = attack_source.call("get_attack_equipment_modifiers", definition)
@@ -115,6 +119,12 @@ func _try_hit(hit_node: Node) -> void:
 	damaged_victims.append(victim)
 	var contact_position := _get_contact_position(hit_node)
 	var show_impact := active_definition.show_contact_effect and damage > 0.0
+	var impact_facing := _strike_facing_x
+	var hit_stop_seconds := active_definition.hit_stop_seconds if damage > 0.0 else 0.0
+	var request_stop := hit_stop_seconds > 0.0 and not _hit_stop_requested
+	var stop_source := source_player
+	if request_stop:
+		_hit_stop_requested = true
 
 	if hit_node is Damage_Area:
 		hit_node.take_damage(self)
@@ -124,8 +134,13 @@ func _try_hit(hit_node: Node) -> void:
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 	if show_impact:
 		var impact := PunchImpact.new()
+		impact.configure(impact_facing)
 		get_tree().root.add_child(impact)
 		impact.global_position = contact_position.round()
+	if request_stop and is_instance_valid(stop_source):
+		var pause_system := get_node_or_null("/root/PauseSystem")
+		if pause_system != null:
+			pause_system.call("request_hit_stop", hit_stop_seconds, stop_source)
 	contact_registered.emit(victim if is_instance_valid(victim) else null, contact_position)
 
 

@@ -18,3 +18,4 @@ move_speed_multiplier = 0.18
 collision_mask = 128
 tags = Array[StringName]([&"melee", &"standing", &"light", &"combo_1"])
 show_contact_effect = true
+hit_stop_seconds = 0.025

@@ -24,6 +24,11 @@ class DamageProbe:
 
 func _initialize() -> void:
 	await process_frame
+	# This suite advances the attack clock by hand. Real-time pause/input behavior
+	# is exercised separately in test_player_hit_stop_runtime.gd.
+	var pause_system := root.get_node("PauseSystem")
+	var previous_hit_stop_enabled: bool = pause_system.hit_stop_enabled
+	pause_system.hit_stop_enabled = false
 	player = PlayerScene.instantiate() as Player
 	root.add_child(player)
 	player.set_process(false)
@@ -138,7 +143,8 @@ func _initialize() -> void:
 	player.queue_free()
 	target.queue_free()
 	await create_timer(0.15).timeout
-	_expect(_impact_count() == 0, "contact effects clean up after their three frames")
+	_expect(_impact_count() == 0, "contact effects clean up after their four frames")
+	pause_system.hit_stop_enabled = previous_hit_stop_enabled
 	if failures.is_empty():
 		print("PLAYER_HAND_ATTACKS_RUNTIME_OK")
 		quit(0)

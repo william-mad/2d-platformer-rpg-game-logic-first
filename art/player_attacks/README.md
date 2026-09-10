@@ -26,10 +26,11 @@ and idle sprites, the feet remain on row 99 and the node sits at `(0, -50)`.
 `combo_preview.gif` shows the standing combo with buffered follow-ups and a
 longer final rest for viewing. `low_preview.gif` shows the crouched attack.
 
-To rebuild the game sheet and the separate contact spark from the project root:
+To rebuild the game sheet and the separate contact burst from the project root:
 
 ```sh
 libresprite --batch --script art/player_attacks/build_attacks.js
+libresprite --batch --script art/player_attacks/build_impact.js
 ```
 
 To export edits from the native animation:
@@ -44,9 +45,38 @@ When changing timing, update the corresponding `AttackDefinition` resource and
 the frame keys in `player/player.tscn`. The attack state explicitly seeks the
 animation from its own elapsed time, so the pose and hit window share a clock.
 
-The three-frame `punch_impact.png` is a separate 48 × 16 texture. The hitbox spawns
-it at a registered damageable contact, once per victim per strike. Misses have
-no spark. The effect lasts 120 ms and does not change camera or world time.
+The four-frame `punch_impact.png` is a separate 96 × 24 texture. Its 24 × 24 cells
+show compressed contact, expansion, outward streaks and dissipation. The bright
+core is at `(12, 12)` and the burst travels right. The hitbox captures facing at
+attack activation and mirrors the burst for left strikes, with no filtered
+rotation. It places the core at the contacted hurtbox, rather than at the
+target's feet. Each victim gets one burst; misses get none.
+
+`punch_impact.aseprite` is the editable four-frame source, with durations of
+30, 40, 40 and 30 ms. `impact_preview.gif` shows both directions with the contact
+frame held longer to illustrate hit-stop. Export native edits with:
+
+```sh
+libresprite --batch art/player_attacks/punch_impact.aseprite \
+  --sheet-type horizontal --sheet images/sprites/characters/player/punch_impact.png
+```
+
+Positive-damage contacts also request a brief shared world stop: jab/low punch
+25 ms, cross 33 ms, finisher 45 ms. At lower frame rates this rounds up to the
+next displayed frame. The contact pose and first burst frame hold together;
+then the burst runs for 140 ms. The effect does not move the camera.
+
+`PauseSystem` owns hit-stop separately from manual/menu pauses and releases it
+using real time. Each swing requests it once, even when it hits several victims.
+Concurrent requests use the longer stop instead of adding durations, with a
+60 ms cap. Scene transitions and deleting the attacker cancel the temporary
+pause. Clock locks owned by other systems remain intact.
+
+Mobile controls retain held directions during hit-stop. Combat taps are buffered
+and delivered to the same player after resume, without changing held-key state.
+Opening a modal discards these buffered taps and takes over the pause. The
+`hit_stop_enabled` and `maximum_hit_stop_seconds` exports on `PauseSystem`, plus
+each attack's `hit_stop_seconds`, control its strength without altering damage.
 
 ## In-game check
 

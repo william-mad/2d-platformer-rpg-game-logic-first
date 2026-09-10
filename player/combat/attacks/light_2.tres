@@ -19,3 +19,4 @@ collision_mask = 128
 tags = Array[StringName]([&"melee", &"standing", &"light", &"combo_2"])
 allow_ground_jump_cancel = true
 show_contact_effect = true
+hit_stop_seconds = 0.033
