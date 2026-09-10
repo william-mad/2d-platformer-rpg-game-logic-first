@@ -56,12 +56,12 @@ func _initialize() -> void:
 	)
 	animation_player.play(&"attack_1")
 	_expect(
-		player.sprite_2d.visible and not player.idle_sprite.visible and not player.movement_sprite.visible,
-		"attacks still use their existing animation sheet"
+		player.combat_sprite.visible and not player.sprite_2d.visible and not player.idle_sprite.visible and not player.movement_sprite.visible,
+		"attacks use only the matching combat sprite"
 	)
 	player.change_state(player.get_node("States/Hidden") as PlayerState)
 	_expect(
-		not player.sprite_2d.visible and not player.idle_sprite.visible and not player.movement_sprite.visible,
+		not player.sprite_2d.visible and not player.idle_sprite.visible and not player.movement_sprite.visible and not player.combat_sprite.visible,
 		"hiding suppresses all player visuals"
 	)
 	player.change_state(player.get_node("States/Idle") as PlayerState)

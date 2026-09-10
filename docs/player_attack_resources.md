@@ -45,11 +45,10 @@ Combo definitions live in `player/combat/combos/`:
 - Step 2: `light_2.tres`
 - Step 3: `light_3.tres`
 
-The values were copied from the old scene/script setup:
-
-- damage and knockout values come from the old `Attack_1`, `Attack_2`, and `Attack_3` scripts
-- hitbox size and offset come from the old `Attack_1`, `Attack_2`, and `Attack_3` scene nodes
-- state duration and combo windows come from the old attack state scripts
+Damage, knockout, collision masks and progression tags retain the existing
+balance. Hand attacks now have six-pose pixel animations. Their startup, active
+window, recovery and reach are authored around the moving fists. See
+`art/player_attacks/README.md` for the frame and timing table.
 
 ## Editing An Attack
 
@@ -59,6 +58,7 @@ Open an `AttackDefinition` Resource and edit:
 - `knockout_damage`
 - `hitbox_size`
 - `hitbox_offset`
+- `startup_seconds`
 - `active_seconds`
 - `state_duration`
 - `combo_window_seconds`
@@ -66,12 +66,32 @@ Open an `AttackDefinition` Resource and edit:
 - `move_speed_multiplier`
 - `collision_mask`
 - `tags`
+- `show_contact_effect`
 
-The hitbox script only applies the selected Resource values. It does not decide combo damage or which combo step is active.
+`PlayerComboAttackState` owns the attack clock. It seeks the animation from that
+clock, opens the hitbox after startup, and closes it at recovery. One immediate
+bounded overlap query catches targets already touching the fist; subsequent
+overlap signals share the same per-victim deduplication. Canceling the state
+cancels its hitbox and leaves no delayed startup callback.
+
+A released attack tap buffers one follow-up. The next step can begin during
+`combo_window_seconds` at the end of the state, after the active hit window has
+finished. Each tap queues at most one step. Facing is committed for the current
+strike; held reverse input is applied after it or at the start of the next step.
+The feet stop on recovery, when dash cancellation is available. The cross also
+honors its existing `allow_ground_jump_cancel` flag during recovery.
+
+The hitbox still owns damage, equipment multipliers, source attribution and
+per-victim hit deduplication. Its default `activate()` API retains timed expiry
+for independent callers; the combo passes `auto_expire = false` and closes it
+from its shared animation clock. Contact sparks are separate from swing art and
+only spawn for valid damageable contacts with positive attack damage.
 
 ## Crouch Attack
 
-`crouch_attack.tres` is a low melee attack with no knockout damage. It uses the same generic hitbox and combo state as the standing combo.
+`crouch_attack.tres` is a low melee attack with no knockout damage. It uses the
+same generic hitbox and combo state as the standing combo, with a dedicated
+`crouch_attack` animation and the crouched collision stance throughout the move.
 
 When the crouch attack finishes:
 
