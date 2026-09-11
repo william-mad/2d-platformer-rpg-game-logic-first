@@ -158,9 +158,14 @@ func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
 
 
 func _resolve_dash_direction() -> float:
-	if player.direction.x < 0.0 or Input.is_action_pressed("left"):
+	# Touch drags and a dash tap can arrive before Player._process updates
+	# direction. Prefer the current input over last frame's cached direction.
+	var input_x := Input.get_axis(&"left", &"right")
+	if not is_zero_approx(input_x):
+		return signf(input_x)
+	if player.direction.x < 0.0:
 		return -1.0
-	if player.direction.x > 0.0 or Input.is_action_pressed("right"):
+	if player.direction.x > 0.0:
 		return 1.0
 	return -1.0 if player.sprite_2d.flip_h else 1.0
 

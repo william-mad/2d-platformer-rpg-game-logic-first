@@ -8,6 +8,9 @@ class_name PlayerStateFall extends PlayerState
 var coyote_timer: float = 0
 var air_movement_speed: float = 220.0
 var using_running_profile: bool = false
+const MOBILE_JUMP_BUFFER_SECONDS := 0.14
+var jump_buffer_timer: float = 0.0
+var buffered_jump_released: bool = false
 
 
 func init() -> void:
@@ -16,6 +19,7 @@ func init() -> void:
 
 
 func enter() -> void:
+	_clear_jump_buffer()
 	_capture_air_profile()
 	if player.previous_state != crouch:
 		player.ledgedetec.enabled = true
@@ -38,6 +42,7 @@ func enter() -> void:
 
 
 func exit() -> void:
+	_clear_jump_buffer()
 	player.ledgedetec.enabled = false
 	player.gravity_multiplier = 1.0
 	pass
@@ -52,8 +57,14 @@ func handle_input(_event : InputEvent) -> PlayerState:
 	if _event.is_action_released("attack"):
 		return get_attack_release_state()
 	
-	if _event.is_action_pressed( "jump" ) and coyote_timer > 0:
-		return jump
+	if _event.is_action_pressed("jump"):
+		if coyote_timer > 0:
+			return jump
+		if player.uses_mobile_run_profile():
+			jump_buffer_timer = MOBILE_JUMP_BUFFER_SECONDS
+			buffered_jump_released = false
+	elif _event.is_action_released("jump") and jump_buffer_timer > 0.0:
+		buffered_jump_released = true
 	
 	#if press down, go down 5x faster
 	if _event.is_action_pressed("crouch"):
@@ -71,6 +82,7 @@ func handle_input(_event : InputEvent) -> PlayerState:
 
 func process(_delta: float) -> PlayerState:
 	coyote_timer -= _delta 
+	jump_buffer_timer = maxf(jump_buffer_timer - _delta, 0.0)
 	if player.ledgedetec.is_colliding() == true:
 		player.ledgegrabcolider.disabled = false
 	else:
@@ -91,11 +103,20 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 	):
 		return crouch
 	elif player.is_on_floor():
+		if jump_buffer_timer > 0.0 and player.uses_mobile_run_profile():
+			jump.cut_buffered_jump = buffered_jump_released
+			_clear_jump_buffer()
+			return jump
 		if not player.ongrounddetection.is_colliding():
 			return ledge_grab
 		else:
 			return get_ground_movement_state_for_profile(using_running_profile)
 	return next_state
+
+
+func _clear_jump_buffer() -> void:
+	jump_buffer_timer = 0.0
+	buffered_jump_released = false
 
 
 

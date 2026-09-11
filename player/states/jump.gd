@@ -8,6 +8,7 @@ class_name PlayerStateJump extends PlayerState
 var active_jump_velocity: float = 300.0
 var air_movement_speed: float = 120.0
 var using_running_profile: bool = false
+var cut_buffered_jump: bool = false
 
 func init() -> void:
 	
@@ -25,6 +26,10 @@ func enter() -> void:
 		player.velocity.y = -active_jump_velocity
 	else:
 		player.velocity.y = -active_jump_velocity
+	if cut_buffered_jump:
+		# A quick swipe released before landing remains a short jump.
+		player.velocity.y *= 0.5
+	cut_buffered_jump = false
 	set_jump_frame()
 	pass
 

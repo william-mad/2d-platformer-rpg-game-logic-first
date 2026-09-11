@@ -3,7 +3,12 @@ extends Control
 
 const REFERENCE_PHONE_SURFACE := Vector2(754.0, 496.0)
 const JOYSTICK_RADIUS := 76.0
-const JOYSTICK_DEADZONE := 0.28
+const JOYSTICK_DEADZONE := 0.20
+const JOYSTICK_RELEASE_DEADZONE := 0.12
+const JUMP_PRESS_THRESHOLD := 0.50
+const JUMP_RELEASE_THRESHOLD := 0.25
+const CROUCH_PRESS_THRESHOLD := 0.62
+const CROUCH_RELEASE_THRESHOLD := 0.38
 const BUTTON_RADIUS := 42.0
 const MENU_TOUCH_SIZE := Vector2(104.0, 48.0)
 const MOBILE_INTERACTION_MENU_POSITION := Vector2(18.0, 100.0)
@@ -14,14 +19,16 @@ const MOBILE_INTERACTION_OPTION_FONT_SIZE := 18
 const MOBILE_INTERACTION_FEEDBACK_FONT_SIZE := 14
 const MOBILE_MENU_EDGE_MARGIN := 12.0
 const ACTION_LABELS := {
-	&"attack": "Z",
-	&"dash": "X",
-	&"charm": "C",
-}
-const ACTION_CAPTIONS := {
 	&"attack": "ATTACK",
 	&"dash": "DASH",
-	&"charm": "ACT",
+	&"charm": "USE",
+	&"up": "DOOR",
+}
+const ACTION_CAPTIONS := {
+	&"attack": "HOLD: MAGIC",
+	&"dash": "",
+	&"charm": "",
+	&"up": "",
 }
 
 @export var force_enabled := false
@@ -33,6 +40,10 @@ var _touch_actions: Dictionary = {}
 var _action_touch_counts: Dictionary = {}
 var _interaction_interactor_ref: WeakRef
 var _intro_movement_only: bool = false
+var _input_generation: int = 0
+var _world_input_blocked: bool = false
+var _player_input_claimed: bool = false
+var _player_claim_token: int = 0
 
 
 func _ready() -> void:
@@ -40,9 +51,25 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process_input(true)
 	visibility_changed.connect(_on_visibility_changed)
-	resized.connect(queue_redraw)
+	resized.connect(_on_surface_changed)
 	if not get_viewport().size_changed.is_connected(_on_surface_changed):
 		get_viewport().size_changed.connect(_on_surface_changed)
+	var flow := get_node_or_null("/root/GameplayFlow")
+	if flow != null:
+		flow.world_progression_lock_changed.connect(_on_world_input_lock_changed)
+		flow.player_control_claim_changed.connect(_on_player_control_claim_changed)
+		_on_world_input_lock_changed(flow.is_world_progression_locked())
+		var player := get_tree().get_first_node_in_group("player")
+		if player != null:
+			var claim: Dictionary = flow.get_player_control_claim(player)
+			if not claim.is_empty():
+				_on_player_control_claim_changed(player, true, int(claim.get("token_id", 0)))
+	var loader := get_node_or_null("/root/SceneLoader")
+	if loader != null:
+		loader.scene_load_started.connect(_on_scene_load_started)
+	var pause_system := get_node_or_null("/root/PauseSystem")
+	if pause_system != null:
+		pause_system.hit_stop_finished.connect(_on_hit_stop_finished)
 	_configure_mobile_window_scaling()
 	_refresh_visibility()
 
@@ -59,6 +86,8 @@ func _input(event: InputEvent) -> void:
 	if get_tree().paused and not hit_stop_only:
 		_release_all_actions()
 		return
+	if _world_input_blocked or _player_input_claimed:
+		return
 
 	var touch := event as InputEventScreenTouch
 	if touch != null:
@@ -66,6 +95,7 @@ func _input(event: InputEvent) -> void:
 		# chance at the touch before gameplay controls.
 		if (
 			touch.pressed
+			and not touch.canceled
 			and not _intro_movement_only
 			and _handle_interaction_menu_touch(touch.position)
 		):
@@ -74,6 +104,7 @@ func _input(event: InputEvent) -> void:
 
 		if (
 			touch.pressed
+			and not touch.canceled
 			and not _intro_movement_only
 			and _is_menu_touch(touch.position)
 		):
@@ -82,10 +113,10 @@ func _input(event: InputEvent) -> void:
 			return
 
 		var consumed := false
-		if touch.pressed:
+		if touch.pressed and not touch.canceled:
 			consumed = _begin_touch(touch.index, touch.position)
 		else:
-			consumed = _end_touch(touch.index)
+			consumed = _end_touch(touch.index, touch.canceled)
 		# Leave unowned touches available to dialogue, inventory, intro minigames,
 		# pause UI and other touchscreen interfaces.
 		if consumed:
@@ -93,8 +124,11 @@ func _input(event: InputEvent) -> void:
 		return
 
 	var drag := event as InputEventScreenDrag
-	if drag != null and drag.index == _joystick_touch_id:
-		_update_joystick(drag.position)
+	if drag != null and _touch_actions.has(drag.index):
+		if drag.index == _joystick_touch_id:
+			_update_joystick(drag.position)
+		# Action fingers keep their original button until lifted. Drifting while
+		# charging magic must not release an attack or slide onto another action.
 		get_viewport().set_input_as_handled()
 
 
@@ -120,8 +154,44 @@ func is_intro_movement_only() -> bool:
 
 
 func _on_surface_changed() -> void:
+	_release_all_actions()
 	queue_redraw()
 	refresh_interaction_menu_mobile_ui()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_release_all_actions()
+
+
+func _on_world_input_lock_changed(locked: bool) -> void:
+	var pause_system := get_node_or_null("/root/PauseSystem")
+	var hit_stop_only: bool = pause_system != null and pause_system.is_hit_stop_only()
+	_world_input_blocked = locked and not hit_stop_only
+	if _world_input_blocked:
+		_release_all_actions()
+
+
+func _on_hit_stop_finished() -> void:
+	var flow := get_node_or_null("/root/GameplayFlow")
+	if flow != null:
+		_on_world_input_lock_changed(flow.is_world_progression_locked())
+
+
+func _on_player_control_claim_changed(_player: Node, claimed: bool, token: int) -> void:
+	if not claimed and token != _player_claim_token:
+		return
+	_player_claim_token = token if claimed else 0
+	_player_input_claimed = claimed
+	if claimed:
+		_release_all_actions()
+
+
+func _on_scene_load_started(_path: String) -> void:
+	_player_input_claimed = false
+	_player_claim_token = 0
+	_interaction_interactor_ref = null
+	_release_all_actions()
 
 
 func _get_control_scale() -> float:
@@ -142,11 +212,13 @@ func get_action_button_center(action: StringName) -> Vector2:
 	var ui_scale := _get_control_scale()
 	match action:
 		&"attack":
-			return Vector2(56.0 * ui_scale, size.y - 66.0 * ui_scale)
+			return Vector2(58.0 * ui_scale, size.y - 66.0 * ui_scale)
 		&"dash":
-			return Vector2(142.0 * ui_scale, size.y - 66.0 * ui_scale)
+			return Vector2(152.0 * ui_scale, size.y - 66.0 * ui_scale)
 		&"charm":
-			return Vector2(99.0 * ui_scale, size.y - 152.0 * ui_scale)
+			return Vector2(58.0 * ui_scale, size.y - 154.0 * ui_scale)
+		&"up":
+			return Vector2(152.0 * ui_scale, size.y - 154.0 * ui_scale)
 		_:
 			return Vector2.ZERO
 
@@ -154,6 +226,10 @@ func get_action_button_center(action: StringName) -> Vector2:
 func get_menu_button_center() -> Vector2:
 	var ui_scale := _get_control_scale()
 	return Vector2(size.x * 0.5, 34.0 * ui_scale)
+
+
+func get_action_button_radius(action: StringName) -> float:
+	return (BUTTON_RADIUS if action == &"attack" else 36.0) * _get_control_scale()
 
 
 func get_joystick_vector() -> Vector2:
@@ -360,61 +436,86 @@ func _begin_touch(touch_id: int, position: Vector2) -> bool:
 
 	var ui_scale := _get_control_scale()
 	var joystick_radius := JOYSTICK_RADIUS * ui_scale
-	if position.distance_to(get_joystick_center()) <= joystick_radius * 1.15:
-		_joystick_touch_id = touch_id
+	if position.distance_to(get_joystick_center()) <= joystick_radius * 1.30:
 		_touch_actions[touch_id] = []
-		_update_joystick(position)
+		# A second finger in the pad cannot steal or strand the first one's input.
+		if _joystick_touch_id < 0:
+			_joystick_touch_id = touch_id
+			_update_joystick(position)
 		return true
 	if _intro_movement_only:
 		return false
 
-	var button_radius := BUTTON_RADIUS * ui_scale
+	# Expanded targets can overlap slightly; choose the closest button instead
+	# of dictionary order deciding what a near-edge tap means.
+	var closest_action: StringName = &""
+	var closest_distance := INF
 	for action in ACTION_LABELS:
-		if position.distance_to(get_action_button_center(action)) <= button_radius * 1.2:
-			_touch_actions[touch_id] = [action]
-			_press_action(action)
-			queue_redraw()
-			return true
+		var distance := position.distance_to(get_action_button_center(action))
+		if distance <= get_action_button_radius(action) + 7.0 * ui_scale and distance < closest_distance:
+			closest_action = action
+			closest_distance = distance
+	if closest_action != &"":
+		_touch_actions[touch_id] = [closest_action]
+		_press_action(closest_action)
+		queue_redraw()
+		return true
 	return false
 
 
-func _end_touch(touch_id: int) -> bool:
+func _end_touch(touch_id: int, canceled: bool = false) -> bool:
 	if not _touch_actions.has(touch_id) and touch_id != _joystick_touch_id:
 		return false
 	if touch_id == _joystick_touch_id:
 		_joystick_touch_id = -1
 		_joystick_vector = Vector2.ZERO
-	for action in _touch_actions.get(touch_id, []):
-		_release_action(StringName(action))
+	var previous_actions: Array = _touch_actions.get(touch_id, [])
 	_touch_actions.erase(touch_id)
+	for action in previous_actions:
+		_release_action(StringName(action), canceled)
 	queue_redraw()
 	return true
 
 
 func _update_joystick(position: Vector2) -> void:
+	if _joystick_touch_id < 0:
+		return
 	var joystick_radius := JOYSTICK_RADIUS * _get_control_scale()
 	var offset := position - get_joystick_center()
 	_joystick_vector = offset.limit_length(joystick_radius) / joystick_radius
+	# Resolve axes independently: a long upward swipe must not dilute the
+	# horizontal component and stop a running jump. The visual knob stays round.
+	var axes := offset / joystick_radius
+	var previous_actions: Array = _touch_actions.get(_joystick_touch_id, [])
 	var next_actions: Array[StringName] = []
-	if _joystick_vector.x <= -JOYSTICK_DEADZONE:
+	if axes.x <= -JOYSTICK_DEADZONE:
 		next_actions.append(&"left")
-	elif _joystick_vector.x >= JOYSTICK_DEADZONE:
+	elif axes.x >= JOYSTICK_DEADZONE:
+		next_actions.append(&"right")
+	elif axes.x < -JOYSTICK_RELEASE_DEADZONE and previous_actions.has(&"left"):
+		next_actions.append(&"left")
+	elif axes.x > JOYSTICK_RELEASE_DEADZONE and previous_actions.has(&"right"):
 		next_actions.append(&"right")
 	if not _intro_movement_only:
-		if _joystick_vector.y <= -JOYSTICK_DEADZONE:
-			next_actions.append(&"up")
+		var jump_threshold := JUMP_RELEASE_THRESHOLD if previous_actions.has(&"jump") else JUMP_PRESS_THRESHOLD
+		var crouch_threshold := CROUCH_RELEASE_THRESHOLD if previous_actions.has(&"crouch") else CROUCH_PRESS_THRESHOLD
+		if axes.y <= -jump_threshold:
 			next_actions.append(&"jump")
-		elif _joystick_vector.y >= JOYSTICK_DEADZONE:
+		elif axes.y >= crouch_threshold:
 			next_actions.append(&"crouch")
 
-	var previous_actions: Array = _touch_actions.get(_joystick_touch_id, [])
+	var generation := _input_generation
+	_touch_actions[_joystick_touch_id] = next_actions
 	for action in previous_actions:
 		if not next_actions.has(StringName(action)):
 			_release_action(StringName(action))
+			if generation != _input_generation:
+				return
 	for action in next_actions:
 		if not previous_actions.has(action):
 			_press_action(action)
-	_touch_actions[_joystick_touch_id] = next_actions
+			if generation != _input_generation:
+				return
 	queue_redraw()
 
 
@@ -425,13 +526,32 @@ func _press_action(action: StringName) -> void:
 		_emit_action(action, true)
 
 
-func _release_action(action: StringName) -> void:
+func _release_action(action: StringName, canceled: bool = false) -> void:
+	if not _action_touch_counts.has(action):
+		return
 	var touch_count := maxi(int(_action_touch_counts.get(action, 0)) - 1, 0)
 	if touch_count > 0:
 		_action_touch_counts[action] = touch_count
 		return
 	_action_touch_counts.erase(action)
-	_emit_action(action, false)
+	if canceled:
+		_cancel_action(action)
+	else:
+		_emit_action(action, false)
+
+
+func _cancel_action(action: StringName) -> void:
+	if action != &"attack":
+		_emit_action(action, false)
+		return
+	# A canceled touch, app switch or modal handoff is not an intentional
+	# attack release. Discard the charge without firing a punch or spell.
+	Input.action_release(action)
+	if not is_inside_tree():
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("clear_mana_charge"):
+		player.clear_mana_charge()
 
 
 func _emit_action(action: StringName, pressed: bool) -> void:
@@ -449,12 +569,16 @@ func _emit_action(action: StringName, pressed: bool) -> void:
 
 
 func _release_all_actions() -> void:
-	for action in _action_touch_counts.keys():
-		_emit_action(StringName(action), false)
+	_input_generation += 1
+	var actions := _action_touch_counts.keys()
 	_action_touch_counts.clear()
 	_touch_actions.clear()
 	_joystick_touch_id = -1
 	_joystick_vector = Vector2.ZERO
+	# Input dispatch can synchronously open dialogue or remove this scene.
+	# Clear ownership first, so those callbacks cannot restore stale touches.
+	for action in actions:
+		_cancel_action(StringName(action))
 	queue_redraw()
 
 
@@ -479,6 +603,7 @@ func _draw() -> void:
 	if _intro_movement_only:
 		_draw_direction_markers(joystick_center, label_color, ui_scale, true)
 		return
+	draw_circle(joystick_center, joystick_radius, Color(0.035, 0.065, 0.10, 0.20))
 	draw_arc(joystick_center, joystick_radius, 0.0, TAU, 64, guide_color, maxf(2.0, 2.0 * ui_scale), true)
 	_draw_direction_markers(joystick_center, label_color, ui_scale, false)
 
@@ -495,33 +620,22 @@ func _draw() -> void:
 	)
 
 	var font := ThemeDB.fallback_font
-	var action_font_size := maxi(26, roundi(32.0 * ui_scale))
+	var action_font_size := maxi(11, roundi(13.0 * ui_scale))
 	var caption_font_size := maxi(9, roundi(10.0 * ui_scale))
+	_draw_centered_label("JUMP", joystick_center + Vector2(0.0, -86.0 * ui_scale), caption_font_size, caption_color)
 	for action in ACTION_LABELS:
 		var center := get_action_button_center(action)
 		var is_active := int(_action_touch_counts.get(action, 0)) > 0
+		var radius := get_action_button_radius(action)
+		var ink := active_color if is_active else label_color
+		draw_circle(center, radius, Color(0.06, 0.14, 0.21, 0.64) if is_active else Color(0.035, 0.065, 0.10, 0.32))
+		draw_arc(center, radius, 0.0, TAU, 48, ink if is_active else guide_color, 2.0 * ui_scale, true)
+		_draw_action_icon(action, center + Vector2(0.0, -10.0 * ui_scale), ink, ui_scale)
 		var label: String = ACTION_LABELS[action]
-		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, action_font_size)
-		draw_string(
-			font,
-			center - label_size * 0.5 + Vector2(0.0, -2.0 * ui_scale),
-			label,
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			action_font_size,
-			active_color if is_active else label_color
-		)
+		_draw_centered_label(label, center + Vector2(0.0, 22.0 * ui_scale), action_font_size, ink)
 		var caption: String = ACTION_CAPTIONS[action]
-		var caption_size := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, caption_font_size)
-		draw_string(
-			font,
-			center + Vector2(-caption_size.x * 0.5, 24.0 * ui_scale),
-			caption,
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			caption_font_size,
-			caption_color
-		)
+		if not caption.is_empty():
+			_draw_centered_label(caption, center + Vector2(0.0, radius + 14.0 * ui_scale), caption_font_size, caption_color)
 
 	var menu_center := get_menu_button_center()
 	var menu_label := "MENU"
@@ -536,6 +650,35 @@ func _draw() -> void:
 		menu_font_size,
 		label_color
 	)
+
+
+func _draw_centered_label(text: String, baseline: Vector2, font_size: int, color: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	draw_string(font, baseline - Vector2(width * 0.5, 0.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+func _draw_action_icon(action: StringName, center: Vector2, color: Color, ui_scale: float) -> void:
+	var points := PackedVector2Array()
+	match action:
+		&"attack":
+			points = PackedVector2Array([Vector2(-12, 8), Vector2(-12, -4), Vector2(-7, -4), Vector2(-7, -10), Vector2(11, -10), Vector2(14, -5), Vector2(12, 9), Vector2(-12, 8)])
+		&"dash":
+			points = PackedVector2Array([Vector2(-13, -10), Vector2(-2, 0), Vector2(-13, 10)])
+		&"charm":
+			points = PackedVector2Array([Vector2(-14, -10), Vector2(14, -10), Vector2(14, 6), Vector2(-3, 6), Vector2(-10, 12), Vector2(-10, 6), Vector2(-14, 6), Vector2(-14, -10)])
+		&"up":
+			points = PackedVector2Array([Vector2(-10, 12), Vector2(-10, -13), Vector2(10, -13), Vector2(10, 12), Vector2(-10, 12)])
+	var transformed := PackedVector2Array()
+	for point in points:
+		transformed.append(center + point * ui_scale)
+	draw_polyline(transformed, color, 2.0 * ui_scale, true)
+	if action == &"dash":
+		for index in range(transformed.size()):
+			transformed[index].x += 13.0 * ui_scale
+		draw_polyline(transformed, color, 2.0 * ui_scale, true)
+	elif action == &"up":
+		draw_circle(center + Vector2(5, 1) * ui_scale, 2.0 * ui_scale, color)
 
 
 func _draw_direction_markers(
