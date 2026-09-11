@@ -23,6 +23,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var idle_sprite: Sprite2D = $IdleSprite
 @onready var combat_sprite: Sprite2D = $CombatSprite
 @onready var cast_sprite: Sprite2D = $CastSprite
+@onready var air_sprite: PlayerAirVisual = $AirSprite
 @onready var colider_stand: CollisionShape2D = $colider_stand
 @onready var colider_crouch: CollisionShape2D = $colider_crouch
 @onready var ongrounddetection: ShapeCast2D = $ongrounddetection
@@ -154,6 +155,7 @@ func _ready() -> void:
 	var animation_callback := Callable(self, "_on_player_animation_started")
 	if not animation_player.animation_started.is_connected(animation_callback):
 		animation_player.animation_started.connect(animation_callback)
+	air_sprite.landing_finished.connect(_on_landing_pose_finished)
 	_sync_player_animation_visual(animation_player.current_animation)
 	rope.configure(self, rope_origin, rope_detector)
 	if is_mobile_gameplay():
@@ -566,8 +568,13 @@ func _physics_process(_delta: float) -> void:
 			direction.x,
 			_delta
 		)
+	var was_airborne := not is_on_floor()
 	_move_and_slide_with_rope(_delta)
+	var just_landed := was_airborne and is_on_floor()
 	change_state(current_state.physics_update_after_move(_delta))
+	if just_landed and _can_show_landing_pose():
+		air_sprite.show_landing()
+		_sync_player_animation_visual(animation_player.current_animation)
 	pass
 
 
@@ -653,12 +660,15 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	idle_sprite.flip_h = is_facing_left
 	combat_sprite.flip_h = is_facing_left
 	cast_sprite.flip_h = is_facing_left
+	air_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if air_sprite != null and air_sprite.visible:
+		return air_sprite
 	if cast_sprite != null and cast_sprite.visible:
 		return cast_sprite
 	if combat_sprite != null and combat_sprite.visible:
@@ -709,15 +719,40 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
-	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
-	var uses_idle_sprite := animation_name == &"idle"
+	# Landing only covers grounded locomotion. Another jump, spell, attack, dash,
+	# ledge grab or hidden/downed state replaces it immediately through this hook.
+	if air_sprite.is_landing() and (
+		not _can_show_landing_pose()
+		or animation_name not in [&"idle", &"walk", &"run", &"crouch"]
+	):
+		air_sprite.cancel_landing()
+	var uses_air_sprite := animation_name == &"jump" or air_sprite.is_landing()
+	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name) and not uses_air_sprite
+	var uses_idle_sprite := animation_name == &"idle" and not uses_air_sprite
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
-	cast_sprite.visible = uses_cast_sprite and not _player_visual_is_hidden()
-	movement_sprite.visible = uses_movement_sprite
-	idle_sprite.visible = uses_idle_sprite and not _player_visual_is_hidden()
-	combat_sprite.visible = uses_combat_sprite and not _player_visual_is_hidden()
-	sprite_2d.visible = not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite and not uses_cast_sprite and not _player_visual_is_hidden()
+	var visual_hidden := _player_visual_is_hidden()
+	air_sprite.visible = uses_air_sprite and not visual_hidden
+	cast_sprite.visible = uses_cast_sprite and not visual_hidden
+	movement_sprite.visible = uses_movement_sprite and not visual_hidden
+	idle_sprite.visible = uses_idle_sprite and not visual_hidden
+	combat_sprite.visible = uses_combat_sprite and not visual_hidden
+	sprite_2d.visible = (
+		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
+		and not uses_cast_sprite and not uses_air_sprite and not visual_hidden
+	)
+
+
+func _can_show_landing_pose() -> bool:
+	return (
+		is_on_floor() and not states.is_empty()
+		and (current_state is PlayerStateIdle or current_state is PlayerStateWalk
+			or current_state is PlayerStateRun or current_state is PlayerStateCrouch)
+	)
+
+
+func _on_landing_pose_finished() -> void:
+	_sync_player_animation_visual(animation_player.current_animation)
 
 
 func _player_visual_is_hidden() -> bool:
@@ -849,7 +884,7 @@ func take_damage(
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite, air_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

@@ -25,6 +25,7 @@ func enter() -> void:
 		player.velocity.y = -active_jump_velocity
 	else:
 		player.velocity.y = -active_jump_velocity
+	set_jump_frame()
 	pass
 
 
@@ -83,10 +84,9 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 #func to decide the frame while in the air (responsive to velocity)
 
 func set_jump_frame() -> void:
-	#this is mapped to the timelino in the frames of the jump/fall anim
-	var frame : float = remap(player.velocity.y, -active_jump_velocity, 0.0, 0.0, 0.5)
-	player.animation_player.seek(frame, true)
-	pass
+	# Keep the existing velocity-to-timeline mapping: launch 0.0, apex 0.5.
+	var frame_time := remap(player.velocity.y, -active_jump_velocity, 0.0, 0.0, 0.5)
+	player.animation_player.seek(clampf(frame_time, 0.0, 0.5), true)
 
 
 func get_air_movement_speed() -> float:

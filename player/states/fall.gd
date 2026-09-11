@@ -30,6 +30,7 @@ func enter() -> void:
 		coyote_timer = coyote_time
 	else:
 		coyote_timer = 0
+	set_jump_frame()
 	
 	
 	pass
@@ -99,11 +100,10 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 
 
 func set_jump_frame() -> void:
-	#this is mapped to the timelino in the frames of the jump 
-	#second number on remap is the max fall velocity 
-	var frame : float = remap(player.velocity.y, 0.0, 1000, 0.5, 1.0)
-	player.animation_player.seek(frame, true)
-	pass
+	# Preserve the second-half velocity mapping, including rising motion after
+	# an aerial attack. Frame 7 at 1.0 is reserved for actual floor contact.
+	var frame_time := remap(player.velocity.y, 0.0, 1000.0, 0.5, 1.0)
+	player.animation_player.seek(clampf(frame_time, 0.05, 0.999), true)
 
 
 func get_air_movement_speed() -> float:
