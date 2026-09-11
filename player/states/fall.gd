@@ -83,14 +83,12 @@ func handle_input(_event : InputEvent) -> PlayerState:
 func process(_delta: float) -> PlayerState:
 	coyote_timer -= _delta 
 	jump_buffer_timer = maxf(jump_buffer_timer - _delta, 0.0)
-	if player.ledgedetec.is_colliding() == true:
-		player.ledgegrabcolider.disabled = false
-	else:
-		player.ledgegrabcolider.disabled = true
-	set_jump_frame()
 	return next_state
 
 func physics_update_before_move(_delta: float) -> void:
+	var disable_grip := not player.ledgedetec.is_colliding()
+	if player.ledgegrabcolider.disabled != disable_grip:
+		player.ledgegrabcolider.disabled = disable_grip
 	player.velocity.x = player.direction.x * air_movement_speed
 
 
@@ -111,6 +109,7 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 			return ledge_grab
 		else:
 			return get_ground_movement_state_for_profile(using_running_profile)
+	set_jump_frame()
 	return next_state
 
 
@@ -124,7 +123,7 @@ func set_jump_frame() -> void:
 	# Preserve the second-half velocity mapping, including rising motion after
 	# an aerial attack. Frame 7 at 1.0 is reserved for actual floor contact.
 	var frame_time := remap(player.velocity.y, 0.0, 1000.0, 0.5, 1.0)
-	player.animation_player.seek(clampf(frame_time, 0.05, 0.999), true)
+	player.seek_animation_pose(clampf(frame_time, 0.05, 0.999))
 
 
 func get_air_movement_speed() -> float:

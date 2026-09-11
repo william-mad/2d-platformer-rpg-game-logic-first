@@ -142,7 +142,7 @@ func _seek_cast_pose(time: float, windup: float, total: float) -> void:
 	else:
 		position_in_animation = lerpf(contact_time, animation_length,
 			clampf((time - windup) / maxf(total - windup, 0.001), 0.0, 1.0))
-	player.animation_player.seek(position_in_animation, true)
+	player.seek_animation_pose(position_in_animation)
 
 
 func get_current_windup() -> float:
@@ -176,7 +176,7 @@ func setup_tier_3_attack() -> void:
 	player.velocity.x = 0.0
 	player.velocity.y = maxf(player.velocity.y, tier_3_air_slam_speed)
 	do_special_attack()
-	player.animation_player.seek(0.12, true)
+	player.seek_animation_pose(0.12)
 
 
 func begin_tier_3_ground_windup() -> void:

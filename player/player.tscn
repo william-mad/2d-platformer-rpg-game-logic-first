@@ -34,6 +34,8 @@
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_jump.png" id="31_air"]
 [ext_resource type="Script" path="res://player/scripts/player_air_visual.gd" id="32_air_visual"]
 
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_stances.png" id="33_stances"]
+
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_wodsf"]
 radius = 35.0
 height = 70.0
@@ -171,18 +173,68 @@ tracks/0/keys = {
 
 [sub_resource type="Animation" id="Animation_rgyib"]
 resource_name = "crouch"
-length = 0.2
+length = 0.16
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/path = NodePath("StanceSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.033333335),
+"times": PackedFloat32Array(0, 0.06, 0.12),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [0, 1, 2]
+}
+
+[sub_resource type="Animation" id="Animation_crouch_hold"]
+resource_name = "crouch_hold"
+length = 1.8
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("StanceSprite:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.9),
 "transitions": PackedFloat32Array(1, 1),
 "update": 1,
-"values": [0, 3]
+"values": [2, 3]
+}
+
+[sub_resource type="Animation" id="Animation_ledge_grab"]
+resource_name = "ledge_grab"
+length = 0.24
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("StanceSprite:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.16),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [4, 5, 6]
+}
+
+[sub_resource type="Animation" id="Animation_ledge_hold"]
+resource_name = "ledge_hold"
+length = 1.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("StanceSprite:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.8),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [6, 7]
 }
 
 [sub_resource type="Animation" id="Animation_hg6s5"]
@@ -298,6 +350,9 @@ _data = {
 &"cast_wall": SubResource("Animation_cast_wall"),
 &"cast_quake": SubResource("Animation_cast_quake"),
 &"crouch": SubResource("Animation_rgyib"),
+&"crouch_hold": SubResource("Animation_crouch_hold"),
+&"ledge_grab": SubResource("Animation_ledge_grab"),
+&"ledge_hold": SubResource("Animation_ledge_hold"),
 &"crouch_attack": SubResource("Animation_low_punch"),
 &"idle": SubResource("Animation_hg6s5"),
 &"jump": SubResource("Animation_8t03j"),
@@ -540,3 +595,11 @@ texture = ExtResource("31_air")
 hframes = 4
 vframes = 2
 script = ExtResource("32_air_visual")
+
+[node name="StanceSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = ExtResource("33_stances")
+hframes = 4
+vframes = 2

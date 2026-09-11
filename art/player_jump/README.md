@@ -23,7 +23,11 @@ does not resize the player or change any collision shape.
 
 The existing frame-selection logic is retained. Jump maps vertical velocity
 from `-active_jump_velocity..0` to timeline `0..0.5`; Fall maps `0..1000` to
-`0.5..1`. AnimationPlayer remains paused and the states seek it from velocity.
+`0.5..1`. AnimationPlayer remains paused. The states sample after physics movement,
+using `Player.seek_animation_pose` to select the authored discrete frame directly.
+The helper caches key times and writes the sprite only when the selected key
+changes; it does not re-evaluate property tracks every rendered frame. Backward
+velocity changes select the correct pose without reverse-seek traversal.
 There is no fixed airborne animation loop or extra takeoff delay. A short jump
 may use fewer descent poses than a long jump, as dictated by its velocity.
 

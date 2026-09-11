@@ -24,6 +24,14 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var combat_sprite: Sprite2D = $CombatSprite
 @onready var cast_sprite: Sprite2D = $CastSprite
 @onready var air_sprite: PlayerAirVisual = $AirSprite
+@onready var stance_sprite: Sprite2D = $StanceSprite
+
+# Manually driven animations contain discrete sprite poses. Cache their keys so
+# a held pose does not repeatedly evaluate AnimationPlayer's property tracks.
+var _sampled_animation: Animation
+var _pose_key_times := PackedFloat64Array()
+var _pose_key_index: int = -1
+var _pose_sprite: Sprite2D
 @onready var colider_stand: CollisionShape2D = $colider_stand
 @onready var colider_crouch: CollisionShape2D = $colider_crouch
 @onready var ongrounddetection: ShapeCast2D = $ongrounddetection
@@ -156,6 +164,7 @@ func _ready() -> void:
 	if not animation_player.animation_started.is_connected(animation_callback):
 		animation_player.animation_started.connect(animation_callback)
 	air_sprite.landing_finished.connect(_on_landing_pose_finished)
+	animation_player.animation_finished.connect(_on_player_animation_finished)
 	_sync_player_animation_visual(animation_player.current_animation)
 	rope.configure(self, rope_origin, rope_detector)
 	if is_mobile_gameplay():
@@ -640,7 +649,7 @@ func update_direction()->void:
 	var x_axis= Input.get_axis("left", "right")
 	var y_axis= Input.get_axis("jump", "crouch")
 	direction = Vector2(x_axis, y_axis)
-	if current_state is PlayerComboAttackState or current_state is PlayerSpecialAttack:
+	if current_state is PlayerComboAttackState or current_state is PlayerSpecialAttack or current_state is PlayerStateLedgeGrab:
 		return
 	
 	if previous_direction.x != direction.x or (direction.x != 0.0 and sprite_2d.flip_h != (direction.x < 0.0)):
@@ -661,12 +670,15 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	combat_sprite.flip_h = is_facing_left
 	cast_sprite.flip_h = is_facing_left
 	air_sprite.flip_h = is_facing_left
+	stance_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if stance_sprite != null and stance_sprite.visible:
+		return stance_sprite
 	if air_sprite != null and air_sprite.visible:
 		return air_sprite
 	if cast_sprite != null and cast_sprite.visible:
@@ -681,6 +693,8 @@ func get_active_visual_sprite() -> Sprite2D:
 
 
 func _on_player_animation_started(animation_name: StringName) -> void:
+	_sampled_animation = null
+	_pose_key_index = -1
 	_sync_player_animation_visual(animation_name)
 	if animation_name == &"run":
 		animation_player.speed_scale = clampf(
@@ -692,10 +706,58 @@ func _on_player_animation_started(animation_name: StringName) -> void:
 		animation_player.speed_scale = 1.0
 
 
+func _on_player_animation_finished(animation_name: StringName) -> void:
+	if animation_name == &"crouch" and current_state is PlayerStateCrouch:
+		animation_player.play(&"crouch_hold")
+	elif animation_name == &"ledge_grab" and current_state is PlayerStateLedgeGrab:
+		animation_player.play(&"ledge_hold")
+
+
+func seek_animation_pose(time: float) -> void:
+	var animation := animation_player.get_animation(animation_player.assigned_animation)
+	if animation != _sampled_animation:
+		_sampled_animation = animation
+		_pose_key_index = -1
+		_pose_key_times.clear()
+		_pose_sprite = null
+		# Only optimize single, discrete frame tracks. Future method/audio/multi-
+		# track animations retain normal seek semantics instead of losing events.
+		if (
+			animation != null and animation.get_track_count() == 1
+			and animation.loop_mode == Animation.LOOP_NONE
+			and animation.track_get_type(0) == Animation.TYPE_VALUE
+			and animation.track_is_enabled(0)
+			and animation.track_get_path(0).get_concatenated_subnames() == "frame"
+			and animation.value_track_get_update_mode(0) == Animation.UPDATE_DISCRETE
+		):
+			var animation_root := animation_player.get_node(animation_player.root_node)
+			var sprite_path := NodePath(animation.track_get_path(0).get_concatenated_names())
+			_pose_sprite = animation_root.get_node_or_null(sprite_path) as Sprite2D
+			if _pose_sprite != null:
+				for key in range(animation.track_get_key_count(0)):
+					_pose_key_times.append(animation.track_get_key_time(0, key))
+	if _pose_key_times.is_empty():
+		animation_player.seek(time, true)
+		return
+	var key_index := _pose_key_times.size() - 1
+	# Animation keys are stored as float32; exact contact times may arrive as
+	# float64, so compare them with the same small tolerance as other timing code.
+	while key_index > 0 and time < _pose_key_times[key_index] and not is_equal_approx(time, _pose_key_times[key_index]):
+		key_index -= 1
+	if key_index != _pose_key_index:
+		# Assign the authored discrete value directly: backward seeks (jump cuts,
+		# rope motion) must not sample a neighboring pose through track traversal.
+		_pose_sprite.frame = int(animation.track_get_key_value(0, key_index))
+		animation_player.seek(_pose_key_times[key_index], false)
+		_pose_key_index = key_index
+
+
 func _update_run_animation_playback(delta: float) -> void:
 	if animation_player == null or animation_player.current_animation != &"run":
 		return
 	var target_scale := _get_run_animation_target_scale(absf(get_real_velocity().x))
+	if is_equal_approx(animation_player.speed_scale, target_scale):
+		return
 	var adjustment_rate := (
 		run_animation_acceleration
 		if target_scale > animation_player.speed_scale
@@ -723,7 +785,7 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	# ledge grab or hidden/downed state replaces it immediately through this hook.
 	if air_sprite.is_landing() and (
 		not _can_show_landing_pose()
-		or animation_name not in [&"idle", &"walk", &"run", &"crouch"]
+		or animation_name not in [&"idle", &"walk", &"run", &"crouch", &"crouch_hold"]
 	):
 		air_sprite.cancel_landing()
 	var uses_air_sprite := animation_name == &"jump" or air_sprite.is_landing()
@@ -731,7 +793,9 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	var uses_idle_sprite := animation_name == &"idle" and not uses_air_sprite
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
+	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold", &"ledge_grab", &"ledge_hold"] and not uses_air_sprite
 	var visual_hidden := _player_visual_is_hidden()
+	stance_sprite.visible = uses_stance_sprite and not visual_hidden
 	air_sprite.visible = uses_air_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
 	movement_sprite.visible = uses_movement_sprite and not visual_hidden
@@ -739,7 +803,7 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	combat_sprite.visible = uses_combat_sprite and not visual_hidden
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
-		and not uses_cast_sprite and not uses_air_sprite and not visual_hidden
+		and not uses_cast_sprite and not uses_air_sprite and not uses_stance_sprite and not visual_hidden
 	)
 
 
@@ -884,7 +948,7 @@ func take_damage(
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite, air_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite, air_sprite, stance_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

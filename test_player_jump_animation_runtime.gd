@@ -45,6 +45,13 @@ func _initialize() -> void:
 		player.velocity.y = launch_speed * float(sample[0])
 		jump.set_jump_frame()
 		_expect(player.air_sprite.frame == int(sample[1]), "rising pose follows the existing velocity mapping: %s" % sample[0])
+	player.velocity.y = -launch_speed * 0.8
+	jump.set_jump_frame()
+	var held_position := player.animation_player.current_animation_position
+	for sample in range(20):
+		player.velocity.y += 0.1
+		jump.set_jump_frame()
+	_expect(player.animation_player.current_animation_position == held_position and player.air_sprite.frame == 1, "unchanged poses skip repeated AnimationPlayer evaluations")
 	player.velocity.y = -launch_speed
 	jump.handle_input(_event(&"jump", false))
 	_expect(is_equal_approx(player.velocity.y, -launch_speed * 0.5), "releasing jump still cuts vertical velocity in half")

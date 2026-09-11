@@ -61,14 +61,12 @@ func handle_input(_event : InputEvent) -> PlayerState:
 
 
 func process(_delta: float) -> PlayerState:
-	if player.ledgedetec.is_colliding() == true:
-		player.ledgegrabcolider.disabled = false
-	else:
-		player.ledgegrabcolider.disabled = true
-	set_jump_frame()
 	return next_state
 
 func physics_update_before_move(_delta: float) -> void:
+	var disable_grip := not player.ledgedetec.is_colliding()
+	if player.ledgegrabcolider.disabled != disable_grip:
+		player.ledgegrabcolider.disabled = disable_grip
 	player.velocity.x = player.direction.x * air_movement_speed
 
 
@@ -83,6 +81,7 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 	if player.velocity.y >= 0:
 		return fall
 
+	set_jump_frame()
 	return next_state
 
 
@@ -91,7 +90,7 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 func set_jump_frame() -> void:
 	# Keep the existing velocity-to-timeline mapping: launch 0.0, apex 0.5.
 	var frame_time := remap(player.velocity.y, -active_jump_velocity, 0.0, 0.0, 0.5)
-	player.animation_player.seek(clampf(frame_time, 0.0, 0.5), true)
+	player.seek_animation_pose(clampf(frame_time, 0.0, 0.5))
 
 
 func get_air_movement_speed() -> float:

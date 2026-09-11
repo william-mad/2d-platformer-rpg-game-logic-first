@@ -106,7 +106,7 @@ func _do_attack() -> void:
 		# One clock drives the pose, damage window and combo recovery, including
 		# frame-rate dips and gameplay control pauses.
 		player.animation_player.pause()
-		player.animation_player.seek(0.0, true)
+		player.seek_animation_pose(0.0)
 	_update_attack_timeline()
 
 
@@ -114,7 +114,7 @@ func _update_attack_timeline() -> void:
 	if current_attack == null:
 		return
 	var elapsed := maxf(current_attack.state_duration - attack_timer, 0.0)
-	player.animation_player.seek(minf(elapsed, current_attack.state_duration), true)
+	player.seek_animation_pose(minf(elapsed, current_attack.state_duration))
 	if not _strike_started and elapsed >= current_attack.startup_seconds:
 		_strike_started = true
 		# The activation samples overlaps immediately, so a slow frame that spans
