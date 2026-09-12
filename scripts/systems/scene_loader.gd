@@ -286,7 +286,7 @@ func _report_preload_progress(scene_path: String, progress: float) -> void:
 	pending_preload_paths[scene_path] = clamped_progress
 	_record_watchdog_marker(&"scene_loader:preload_progress", "%s %d%%" % [
 		scene_path.get_file(),
-		int(round(clamped_progress * 100.0)),
+		int(round(clampf(progress, 0.0, 1.0) * 100.0)),
 	])
 
 

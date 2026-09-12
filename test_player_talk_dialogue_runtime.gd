@@ -179,6 +179,14 @@ func _initialize() -> void:
 	)
 	_complete_current_dialogue(controller)
 	machine._physics_process(0.01)
+	_test_insult_fight_escalation(
+		interactor,
+		controller,
+		mom,
+		player,
+		machine,
+		relationships
+	)
 
 	world.queue_free()
 	await process_frame
@@ -255,6 +263,8 @@ func _test_flirt_choice_effects(
 	relationships.call(
 		"set_opinion_metric", mom, player, &"love", 57.0, "flirt_choice_test_setup"
 	)
+	# Individualized Mom dialogue adds lead-in lines and names outcomes by quality.
+	var choice_ids: Array[StringName] = [&"warm", &"bad", &"neutral", &"best"]
 	var expected_after_choice := [58.0, 57.0, 57.0, 59.0]
 	var expected_cue_text := ["+1", "-1", "", "+2"]
 	for choice_index in 4:
@@ -266,14 +276,38 @@ func _test_flirt_choice_effects(
 		_open_talk_category_menu(interactor)
 		interactor.call("_handle_talk_option", 2)
 		_expect(bool(controller.call("is_dialogue_active")), "Flirt choice case %d opens dialogue" % choice_index)
+		if choice_index == 0:
+			var profile := mom.player_talk_dialogue_profile as NpcPlayerTalkDialogueProfile
+			var expected_portrait := profile.get_portrait_presentation(
+				NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT,
+				57.0,
+				-1.0
+			)
+			_expect(
+				dialogue_ui.portrait_texture.texture == expected_portrait.get("portrait"),
+				"Flirt opens with Mom's love-stage portrait"
+			)
+			_expect(
+				not bool(dialogue_ui.portrait_presenter.get_portrait_animation_report().get(
+					"configured", true
+				)),
+				"pose variants disable the base portrait's misaligned overlays"
+			)
 		var entry := controller.get("current_node") as DialogueNode
+		while entry != null and entry.choices.is_empty() and not entry.terminal:
+			controller.call("advance")
+			entry = controller.get("current_node") as DialogueNode
 		_expect(entry != null and entry.choices.size() == 4, "Flirt choice case %d exposes all outcomes" % choice_index)
-		if entry == null or entry.choices.size() <= choice_index:
+		if entry == null:
+			continue
+		var selected_choice := entry.get_choice(choice_ids[choice_index])
+		_expect(selected_choice != null, "Flirt choice case %d remains available after shuffling" % choice_index)
+		if selected_choice == null:
 			continue
 		var love_before := float(relationships.call(
 			"get_opinion_metric", mom, player, &"love", 0.0
 		))
-		controller.call("choose", entry.choices[choice_index].choice_id)
+		controller.call("choose", selected_choice.choice_id)
 		_expect_close(
 			float(relationships.call("get_opinion_metric", mom, player, &"love", 0.0)),
 			expected_after_choice[choice_index],
@@ -323,6 +357,87 @@ func _test_flirt_choice_effects(
 		)
 		machine._physics_process(0.01)
 		_expect(machine.interaction_overlay == null, "Flirt choice %d closes normal Talk" % choice_index)
+
+
+func _test_insult_fight_escalation(
+	interactor: PlayerNpcTalkInteractor,
+	controller: Node,
+	mom: SocialNpc,
+	player: CharacterBody2D,
+	machine: NpcStateMachine,
+	relationships: Node
+) -> void:
+	_force_primary_state(machine, &"Idle")
+	_clear_interaction_cooldowns(interactor, machine)
+	machine.short_term_memory.clear_all(&"player_insult_challenge_test")
+	relationships.call(
+		"set_opinion_metric",
+		mom,
+		player,
+		&"anger",
+		80.0,
+		"player_insult_challenge_test"
+	)
+	relationships.call(
+		"set_opinion_metric",
+		mom,
+		player,
+		&"favor",
+		50.0,
+		"player_insult_challenge_test"
+	)
+	_open_talk_category_menu(interactor)
+	_expect(interactor.menu_confrontation_only, "high anger opens the restricted confrontation menu")
+	_expect(
+		interactor.current_menu_option_count == 1
+		and String(interactor.menu_option_labels[0].text).contains("Insult"),
+		"restricted Talk exposes only Insult"
+	)
+	interactor.call("_handle_talk_option", 0)
+	_expect(bool(controller.call("is_dialogue_active")), "80 anger still opens the gated insult dialogue")
+	var entry := controller.get("current_node") as DialogueNode
+	var challenge_choice: DialogueChoice = null
+	if entry != null:
+		for choice in entry.choices:
+			if StringName(choice.consequences.get("player_talk_insult_action", &"")) == &"challenge_fight":
+				challenge_choice = choice
+				break
+	_expect(challenge_choice != null, "80 anger offers an explicit Fight challenge")
+	if challenge_choice != null:
+		controller.call("choose", challenge_choice.choice_id)
+		_complete_current_dialogue(controller)
+	_expect(
+		machine.is_primary_state(&"Fight"),
+		"the NPC accepts the 80+ anger Fight challenge"
+	)
+
+	_force_primary_state(machine, &"Idle")
+	_clear_interaction_cooldowns(interactor, machine)
+	machine.short_term_memory.clear_all(&"player_insult_auto_fight_test")
+	relationships.call(
+		"set_opinion_metric",
+		mom,
+		player,
+		&"anger",
+		95.0,
+		"player_insult_auto_fight_test"
+	)
+	relationships.call(
+		"set_opinion_metric",
+		mom,
+		player,
+		&"favor",
+		50.0,
+		"player_insult_auto_fight_test"
+	)
+	_open_talk_category_menu(interactor)
+	_expect(interactor.menu_confrontation_only, "95 anger keeps only the confrontation path")
+	interactor.call("_handle_talk_option", 0)
+	_expect(
+		not bool(controller.call("is_dialogue_active")),
+		"95 anger skips insult dialogue"
+	)
+	_expect(machine.is_primary_state(&"Fight"), "95 anger immediately starts Fight")
 
 
 func _test_other_npc_dialogue_profiles() -> void:

@@ -23,6 +23,7 @@ class TestActor:
 
 	var persistent_id: StringName
 	var relationship_id: StringName
+	var player_talk_dialogue_profile: NpcPlayerTalkDialogueProfile
 
 	func _init(new_id: StringName, new_relationship_id: StringName = &"") -> void:
 		persistent_id = new_id
@@ -369,6 +370,10 @@ func test_exceptional_favor_above_95_bypasses_all_npc_player_refusals() -> void:
 
 func test_one_blocked_player_attempt_submits_one_npc_anchored_cue() -> void:
 	var candidate := _npc_fixture(&"player_refusal_feedback")
+	# The new insult-enabled profile intentionally allows confrontation. This
+	# refusal test covers an NPC that opts out; confrontation has its own coverage.
+	candidate.npc.player_talk_dialogue_profile = NpcPlayerTalkDialogueProfile.new()
+	candidate.npc.player_talk_dialogue_profile.insult_escalation_enabled = false
 	var player := TestActor.new(&"player")
 	player.name = "Player"
 	player.add_to_group("player")

@@ -144,7 +144,7 @@ func _test_player_talk_love_effects(
 	player.add_child(interactor)
 
 	relationships.call(
-		"set_opinion_metric", npc, player, &"love", 59.0, "flirt_setup"
+		"set_opinion_metric", npc, player, &"love", 99.0, "flirt_setup"
 	)
 	love_bar.call("_hide_after_fade")
 	interactor.call(
@@ -157,10 +157,10 @@ func _test_player_talk_love_effects(
 	_expect(
 		is_equal_approx(float(relationships.call(
 			"get_opinion_metric", npc, player, &"love", 0.0
-		)), 60.0),
-		"Flirt adds one directed love below 60"
+		)), 100.0),
+		"PC integration: the shared dating ladder reaches 100 love"
 	)
-	_expect(love_bar.visible and is_equal_approx(meter.value, 60.0), "Flirt reveals the updated love bar")
+	_expect(love_bar.visible and is_equal_approx(meter.value, 100.0), "Flirt reveals the updated love bar")
 	_test_dialogue_love_cue()
 
 	love_bar.call("_hide_after_fade")
@@ -174,7 +174,7 @@ func _test_player_talk_love_effects(
 	_expect(
 		is_equal_approx(float(relationships.call(
 			"get_opinion_metric", npc, player, &"love", 0.0
-		)), 60.0),
+		)), 100.0),
 		"Flirt grants no love at the limit"
 	)
 	_expect(not love_bar.visible, "a capped Flirt causes no false love-bar popup")
@@ -189,10 +189,10 @@ func _test_player_talk_love_effects(
 	_expect(
 		is_equal_approx(float(relationships.call(
 			"get_opinion_metric", npc, player, &"love", 0.0
-		)), 59.0),
+		)), 99.0),
 		"Insult removes one directed love"
 	)
-	_expect(love_bar.visible and is_equal_approx(meter.value, 59.0), "Insult reveals the updated love bar")
+	_expect(love_bar.visible and is_equal_approx(meter.value, 99.0), "Insult reveals the updated love bar")
 	var dialogue_cue := root.get_node(
 		"DialogueController/ModalDialogueUI/RelationshipChangeCue"
 	) as Control

@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Line_0"]
+script = ExtResource("2_node")
+node_id = &"line_0"
+speaker_id = &"mom"
+speaker_text = "Good morning, love. Come sit with us. Your breakfast is still warm."
+next_node_id = &"line_1"
+
+[sub_resource type="Resource" id="Line_1"]
+script = ExtResource("2_node")
+node_id = &"line_1"
+speaker_id = &"player"
+speaker_text = "You're all here already?"
+next_node_id = &"line_2"
+
+[sub_resource type="Resource" id="Line_2"]
+script = ExtResource("2_node")
+node_id = &"line_2"
+speaker_id = &"dad"
+speaker_text = "Hunters don't get much done by sleeping in. Eat first. The day can wait a minute."
+next_node_id = &"line_3"
+
+[sub_resource type="Resource" id="Line_3"]
+script = ExtResource("2_node")
+node_id = &"line_3"
+speaker_id = &"maid"
+speaker_text = "I... saved this place for you. And there's more tea, if you'd like some."
+next_node_id = &"line_4"
+
+[sub_resource type="Resource" id="Line_4"]
+script = ExtResource("2_node")
+node_id = &"line_4"
+speaker_id = &"mom"
+speaker_text = "Thank you. You've barely touched your own plate, though. Please eat, too."
+next_node_id = &"line_5"
+
+[sub_resource type="Resource" id="Line_5"]
+script = ExtResource("2_node")
+node_id = &"line_5"
+speaker_id = &"maid"
+speaker_text = "Of course. I just wanted to make sure everyone had enough."
+next_node_id = &"line_6"
+
+[sub_resource type="Resource" id="Line_6"]
+script = ExtResource("2_node")
+node_id = &"line_6"
+speaker_id = &"dad"
+speaker_text = "She takes good care of us. You should thank her."
+next_node_id = &"line_7"
+
+[sub_resource type="Resource" id="Line_7"]
+script = ExtResource("2_node")
+node_id = &"line_7"
+speaker_id = &"player"
+speaker_text = "Thanks. This looks good."
+next_node_id = &"line_8"
+
+[sub_resource type="Resource" id="Line_8"]
+script = ExtResource("2_node")
+node_id = &"line_8"
+speaker_id = &"maid"
+speaker_text = "You're welcome."
+next_node_id = &"line_9"
+
+[sub_resource type="Resource" id="Line_9"]
+script = ExtResource("2_node")
+node_id = &"line_9"
+speaker_id = &"mom"
+speaker_text = "There. No rushing. Let's have breakfast together."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"first_breakfast"
+entry_node_id = &"line_0"
+nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3"), SubResource("Line_4"), SubResource("Line_5"), SubResource("Line_6"), SubResource("Line_7"), SubResource("Line_8"), SubResource("Line_9")])

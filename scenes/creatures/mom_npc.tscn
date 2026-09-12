@@ -740,6 +740,7 @@ _data = {
 collision_layer = 4
 collision_mask = 161
 script = ExtResource("1_social_npc")
+personality_traits = {"sociability": 0.35, "diligence": 0.25, "risk_tolerance": -0.25}
 patrol_range = 0.0
 rope_weight = 2.0
 social_stats = {
@@ -899,6 +900,7 @@ run_min_speed_scale = 0.9
 run_max_speed_scale = 1.15
 
 [node name="NpcStateMachine" parent="." unique_id=733584758 instance=ExtResource("4_state_machine")]
+goal_utility_mode = 2
 walk_speed = 120.0
 run_speed = 161.0
 default_reaction_time = 0.8

@@ -104,6 +104,10 @@ func test_higher_directed_favor_wins_over_neutral() -> void:
 	assert_eq(selected.target_id, "liked", "requester's higher directed favor wins")
 	fixture.relationships.set_row("liked_rel", "seeker_rel", {"favor": 11.0})
 	selected = _choose(fixture, records.seeker, records)
+	# Shared live/offscreen acceptance now filters recipients before ranking.
+	assert_eq(selected.target_id, "neutral", "a recipient below its acceptance threshold declines")
+	fixture.relationships.set_row("liked_rel", "seeker_rel", {"favor": 35.0})
+	selected = _choose(fixture, records.seeker, records)
 	assert_eq(
 		selected.target_id,
 		"liked",

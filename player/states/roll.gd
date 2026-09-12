@@ -12,7 +12,7 @@ class_name PlayerStateRoll extends PlayerState
 @export_range(1, 32, 1) var roll_collision_layer: int = 12
 
 @export_group("Visuals")
-@export var animation_name: StringName = &"crouch"
+@export var animation_name: StringName = &"crouch_hold"
 @export_range(0.0, 2.0, 0.05) var visual_turns: float = 1.0
 
 var roll_direction: float = 1.0
@@ -21,6 +21,8 @@ var elapsed: float = 0.0
 var previous_collision_layer: int = 0
 var roll_visual: Sprite2D = null
 var previous_visual_rotation: float = 0.0
+var previous_visual_position := Vector2.ZERO
+var previous_visual_offset := Vector2.ZERO
 
 
 func prepare_from_dash(direction_x: float, dash_speed: float) -> void:
@@ -41,9 +43,17 @@ func enter() -> void:
 
 	if animation_name != &"" and player.animation_player.has_animation(animation_name):
 		player.animation_player.play(animation_name)
+		player.animation_player.advance(0.0)
 	roll_visual = player.get_active_visual_sprite()
 	if roll_visual != null:
 		previous_visual_rotation = roll_visual.rotation
+		previous_visual_position = roll_visual.position
+		previous_visual_offset = roll_visual.offset
+		if roll_visual == player.stance_sprite:
+			# Move only the visual pivot to the crouched body's center. Compensate
+			# with offset so the feet do not pop when the roll starts.
+			roll_visual.position.y += 24.0
+			roll_visual.offset.y -= 24.0
 
 	var retained_dash_speed := entry_speed * maxf(dash_speed_retention, 0.0)
 	entry_speed = maxf(minimum_roll_speed, retained_dash_speed)
@@ -54,6 +64,8 @@ func exit() -> void:
 	player.collision_layer = previous_collision_layer
 	if roll_visual != null and is_instance_valid(roll_visual):
 		roll_visual.rotation = previous_visual_rotation
+		roll_visual.position = previous_visual_position
+		roll_visual.offset = previous_visual_offset
 	roll_visual = null
 
 

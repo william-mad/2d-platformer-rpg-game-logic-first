@@ -146,6 +146,63 @@ func get_opinion(owner_id: String, subject_id: String) -> Dictionary:
 	return result
 
 
+func get_recent_changes(owner_id: String, subject_id: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _relationships == null or not _relationships.has_method("get_recent_changes_by_id"):
+		return result
+	var entries = _relationships.call("get_recent_changes_by_id", owner_id, subject_id, 12)
+	if not (entries is Array):
+		return result
+	for entry in entries:
+		if not (entry is Dictionary):
+			continue
+		var actor_id := String(entry.get("actor_id", ""))
+		var actor_name := String(entry.get("actor_name", ""))
+		if Identity.is_player_id(actor_id):
+			actor_name = "Player"
+		elif _known_owner_ids.has(actor_id) or actor_name.is_empty():
+			actor_name = String(get_actor_profile(actor_id).get("display_name", "Unknown"))
+		var detail_lines := PackedStringArray()
+		for metric in entry.get("metrics", []):
+			var metric_id := StringName(String(metric.get("id", "")))
+			var definition := SocialSchema.get_directed_opinion_definition(metric_id)
+			detail_lines.append("%s %+.1f  (%s → %s)" % [
+				String(definition.get("label", String(metric_id).capitalize())),
+				float(metric.get("delta", 0.0)),
+				String.num(float(metric.get("before", 0.0)), 1),
+				String.num(float(metric.get("after", 0.0)), 1),
+			])
+		result.append({
+			"title": "%s · %s" % [_change_reason_label(entry), actor_name],
+			"detail": "\n".join(detail_lines),
+		})
+	return result
+
+
+func _change_reason_label(entry: Dictionary) -> String:
+	var reason := String(entry.get("reason", ""))
+	if reason in ["damaged_by_player", "damaged_by_npc", "damage"]:
+		return "Took damage"
+	if reason == "event_bus:damage_dealt":
+		return "Witnessed an attack"
+	if reason.contains("monster_alarm") or reason.contains("monster_bell"):
+		return "False monster alarm"
+	if reason == "talk_gossip":
+		return "Heard gossip"
+	if reason.contains("reprimand"):
+		return "Confrontation"
+	if reason == "player_talk_dialogue":
+		var interaction := String(entry.get("interaction_id", "")).trim_prefix("talk_")
+		return interaction.replace("_", " ").capitalize() if not interaction.is_empty() else "Conversation"
+	if reason.begins_with("dialogue:"):
+		return "Conversation choice"
+	if reason.contains("anger") and reason.contains("hit"):
+		return "Anger eased after a hit"
+	if reason == "meet":
+		return "Meeting"
+	return "Relationship updated"
+
+
 func get_owner_characteristics(owner_id: String) -> Array[Dictionary]:
 	var record := _get_record(owner_id)
 	var node_state = record.get("node_state", {})

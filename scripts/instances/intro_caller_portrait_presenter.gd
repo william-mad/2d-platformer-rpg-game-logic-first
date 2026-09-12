@@ -82,6 +82,8 @@ func _on_dialogue_node_started(
 func _on_dialogue_session_finished(result: Dictionary) -> void:
 	if StringName(result.get("session_id", &"")) != active_session_id:
 		return
+	# PC integration: adopt session cleanup without the mobile portrait resizing.
+	visible = false
 	active_session_id = &""
 	current_speaker_id = &""
 	_entering = false

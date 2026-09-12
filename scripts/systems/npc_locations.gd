@@ -6,6 +6,8 @@ const NpcIdentityPersistence = preload(
 )
 
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
+const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
+const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
 const NpcRouteLocationCoordinator = preload(
 	"res://scripts/systems/npc_route_location_coordinator.gd"
 )
@@ -13,6 +15,7 @@ const NpcRouteLocationCoordinator = preload(
 signal npc_registered(npc_id: String, npc: Node, scene_path: String)
 signal npc_travelled(npc_id: String, from_scene_path: String, to_scene_path: String)
 signal npc_spawned(npc_id: String, npc: Node, scene_path: String)
+signal work_intention_changed(npc_id: String, goal: Dictionary, reason: String)
 
 @export var randomize_spawn_positions: bool = true
 
@@ -105,6 +108,7 @@ func register_npc(npc: Node) -> bool:
 		)
 	npc_records[npc_id] = record
 
+	_publish_work_intention(npc_id, "restored")
 	npc_registered.emit(npc_id, npc, current_scene_path)
 	_resume_scheduled_activity_deferred(npc_id, npc)
 	_breadcrumb("npc_locations:register_end", "%s %s" % [npc_id, current_scene_path.get_file()])
@@ -191,6 +195,30 @@ func synchronize_live_records() -> void:
 
 func get_records_snapshot() -> Dictionary:
 	return npc_records.duplicate(true)
+
+
+func get_decision_records_snapshot(
+	npc_ids: PackedStringArray, include_scene_participants: bool = true
+) -> Dictionary:
+	# Refresh only the actors being advanced. Nearby social participants still get
+	# full defensive records because a paired offscreen commit writes both records.
+	var scenes: Dictionary = {}
+	var snapshot: Dictionary = {}
+	for npc_id in npc_ids:
+		_refresh_live_record(npc_id)
+		var record: Dictionary = npc_records.get(npc_id, {})
+		if not record.is_empty():
+			scenes[String(record.get("scene_path", ""))] = true
+			snapshot[npc_id] = record.duplicate(true)
+	if not include_scene_participants:
+		return snapshot
+	for npc_id in npc_records:
+		if snapshot.has(npc_id):
+			continue
+		var record = npc_records[npc_id]
+		if record is Dictionary and scenes.has(String(record.get("scene_path", ""))):
+			snapshot[npc_id] = record.duplicate(true)
+	return snapshot
 
 
 func get_record_snapshot(npc_id: String) -> Dictionary:
@@ -1064,6 +1092,8 @@ func sync_live_action_descriptor(npc_id: String, npc: Node, descriptor: Dictiona
 	if registered_npc != null and registered_npc != npc:
 		return false
 	var record: Dictionary = npc_records[npc_id]
+	_sync_routine_checkpoint(record, descriptor)
+	var work_suspended := _capture_interrupted_work(npc_id, record, descriptor)
 	var activity = record.get("activity", {})
 	if activity is Dictionary and not activity.is_empty():
 		var activity_session_id := NpcActionSessionModel._descriptor_session_id(activity)
@@ -1109,7 +1139,103 @@ func sync_live_action_descriptor(npc_id: String, npc: Node, descriptor: Dictiona
 				record["pending_travel"] = {}
 	record["action"] = descriptor.duplicate(true)
 	npc_records[npc_id] = record
+	if work_suspended:
+		_publish_work_intention(npc_id, "threat_interruption")
 	return true
+
+
+func _sync_routine_checkpoint(record: Dictionary, descriptor: Dictionary) -> void:
+	var activity = record.get("activity", {})
+	if not (activity is Dictionary) or String(activity.get("state_name", "")) != "RoutineTask":
+		return
+	var session := NpcActionSessionModel._descriptor_session_id(activity)
+	if session.is_empty() or session != NpcActionSessionModel._descriptor_session_id(descriptor):
+		return # Stale sessions cannot restore progress or mark a new routine done.
+	if String(descriptor.get("spot_id", "")) != String(activity.get("spot_id", "")):
+		return
+	var metadata = descriptor.get("metadata", {})
+	if not (metadata is Dictionary) or not metadata.has(RoutineStages.CHECKPOINT_KEY):
+		return
+	var simulator := get_node_or_null("/root/NpcWorldSimulation")
+	var definition: NpcSpotDefinition = simulator.call("get_spot_definition", StringName(String(activity.get("spot_id", "")))) if simulator != null else null
+	if not RoutineStages.supports(definition):
+		return
+	var checkpoint := RoutineStages.for_activity(definition, descriptor)
+	var occurrence := String(activity.get("schedule_occurrence_key", ""))
+	if occurrence.is_empty() or String(checkpoint.occurrence_key) != occurrence:
+		return
+	var previous := RoutineStages.for_record(definition, occurrence, record)
+	if float(checkpoint.elapsed_game_minutes) < float(previous.elapsed_game_minutes):
+		return
+	var activity_metadata: Dictionary = activity.get("metadata", {}).duplicate(true)
+	activity_metadata[RoutineStages.CHECKPOINT_KEY] = checkpoint.duplicate(true)
+	activity["metadata"] = activity_metadata
+	# A live actor owns elapsed execution until this snapshot, including save and
+	# scene unload. Coarse simulation may account only for time after the handoff.
+	activity["last_total_hours"] = _get_world_total_hours()
+	record["activity"] = activity
+	RoutineStages.store_in_record(record, definition, checkpoint)
+
+
+func _capture_interrupted_work(npc_id: String, record: Dictionary, action: Dictionary) -> bool:
+	if (
+		String(action.get("status", "")) != "active"
+		or String(action.get("action_kind", "")) not in WorkIntention.THREAT_ACTIONS
+		or String(action.get("source", "")) in ["scripted", "scripted_event", "player"]
+	):
+		return false
+	var activity: Dictionary = record.get("activity", {})
+	var pending: Dictionary = record.get("pending_travel", {})
+	var checkpoint := "working"
+	if not pending.is_empty():
+		if String(pending.get("mode", "start")) != "start":
+			return false # A return journey is already-completed work.
+		activity = pending.get("activity", {})
+		checkpoint = "travelling"
+	elif String((record.get("action", {}) as Dictionary).get("phase", "")) == "moving_to_target":
+		checkpoint = "travelling"
+	var old_session := NpcActionSessionModel._descriptor_session_id(activity)
+	if old_session.is_empty() or old_session == NpcActionSessionModel._descriptor_session_id(action):
+		return false
+	var simulator := get_node_or_null("/root/NpcWorldSimulation")
+	var definition: NpcSpotDefinition = (
+		simulator.call("get_spot_definition", StringName(String(activity.get("spot_id", ""))))
+		if simulator != null else null
+	)
+	if definition == null or not definition.meal_cycle_id.is_empty():
+		return false
+	var goal := WorkIntention.capture(npc_id, activity, checkpoint, _get_world_total_hours())
+	if goal.is_empty():
+		return false
+	record[WorkIntention.RECORD_KEY] = goal
+	record["activity"] = {}
+	record["pending_travel"] = {}
+	NpcRouteLocationCoordinator.clear_finish_replan_marker(record)
+	_notify_activity_claim_release(
+		definition.spot_id, "work_intention_suspended", old_session, StringName(npc_id)
+	)
+	return true
+
+
+func clear_suspended_work_intention(npc_id: String, expected_intent_id: String, reason: String) -> bool:
+	var record: Dictionary = npc_records.get(npc_id, {})
+	var goal: Dictionary = record.get(WorkIntention.RECORD_KEY, {})
+	if goal.is_empty() or String(goal.get("intent_id", "")) != expected_intent_id:
+		return false
+	record[WorkIntention.RECORD_KEY] = {}
+	_publish_work_intention(npc_id, reason)
+	return true
+
+
+func _publish_work_intention(npc_id: String, reason: String) -> void:
+	var record: Dictionary = npc_records.get(npc_id, {})
+	var goal: Dictionary = record.get(WorkIntention.RECORD_KEY, {})
+	var npc := get_live_npc(npc_id)
+	if npc != null:
+		var controller := npc.get_node_or_null("NpcStateMachine/NpcBehaviorController")
+		if controller != null and controller.has_method("observe_suspended_work_intention"):
+			controller.call("observe_suspended_work_intention", goal, reason)
+	work_intention_changed.emit(npc_id, goal.duplicate(true), reason)
 
 
 func update_simulated_social_pair(
@@ -1771,6 +1897,7 @@ func _capture_live_npc_into_record(npc_id: String, npc: Node, record: Dictionary
 	var machine := npc.get_node_or_null("NpcStateMachine")
 	if machine != null and machine.has_method("get_active_action_descriptor"):
 		record["action"] = machine.call("get_active_action_descriptor")
+		_sync_routine_checkpoint(record, record["action"])
 	return _capture_live_inventory_into_record(npc_id, npc, record)
 
 
@@ -1885,6 +2012,12 @@ func _normalize_character_profile_snapshot(
 
 func _normalize_loaded_record(npc_id: String, saved_record: Dictionary) -> Dictionary:
 	var record := saved_record.duplicate(true)
+	record[RoutineStages.RECORD_KEY] = RoutineStages.normalize_saved_records(
+		record.get(RoutineStages.RECORD_KEY, {})
+	)
+	record[WorkIntention.RECORD_KEY] = WorkIntention.normalize(
+		record.get(WorkIntention.RECORD_KEY, {}), npc_id
+	)
 	record["npc_id"] = String(record.get("npc_id", npc_id))
 	record["node_name"] = String(record.get("node_name", npc_id))
 	record["character_profile"] = _normalize_character_profile_snapshot(

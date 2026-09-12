@@ -26,6 +26,18 @@ func evaluate_candidate(
 	now_game_hours: float,
 	context: Dictionary = {}
 ) -> Dictionary:
+	return evaluate_snapshot(memory.get_policy_snapshot(now_game_hours) if memory != null else [],
+		logical_action, candidate_target_id, candidate_place_id, now_game_hours, context)
+
+
+func evaluate_snapshot(
+	snapshot: Array,
+	logical_action: StringName,
+	candidate_target_id: StringName,
+	candidate_place_id: StringName,
+	now_game_hours: float,
+	context: Dictionary = {}
+) -> Dictionary:
 	var action := String(logical_action).strip_edges()
 	var target_id := String(candidate_target_id).strip_edges()
 	var place_id := String(candidate_place_id).strip_edges()
@@ -36,7 +48,7 @@ func evaluate_candidate(
 	if target_id.is_empty():
 		decision["details"] = {"candidate_identity_valid": false}
 		return decision
-	if memory == null:
+	if snapshot.is_empty():
 		return decision
 
 	var remembering_npc_id := String(
@@ -49,7 +61,10 @@ func evaluate_candidate(
 		MemoryPolicy.EVENT_MOVEMENT_FAILED,
 		MemoryPolicy.EVENT_INTENTION_TARGET_LOST,
 	]:
-		for failure in memory.find_recent_at(event_type, now_game_hours):
+		for entry in snapshot:
+			if not (entry is Dictionary) or StringName(String(entry.get("event_type", ""))) != event_type:
+				continue
+			var failure := NpcMemoryEvent.from_dict(entry)
 			if (
 				failure.resolved
 				or failure.is_expired(now_game_hours)
@@ -141,7 +156,7 @@ func _memory_matches_candidate(
 				or failure.logical_action != logical_action
 			):
 				return false
-			if failure.place_id == &"":
+			if failure.place_id == &"" or failure.place_id == failure.target_id:
 				return true
 			return (
 				candidate_place_id != &""

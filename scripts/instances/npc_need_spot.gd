@@ -787,6 +787,10 @@ func is_work_spot() -> bool:
 	return false
 
 
+func get_routine_task_definition() -> NpcSpotDefinition:
+	return world_definition
+
+
 func get_routine_task_animation_name() -> StringName:
 	return routine_animation_name
 

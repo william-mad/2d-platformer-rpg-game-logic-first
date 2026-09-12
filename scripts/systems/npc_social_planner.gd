@@ -10,6 +10,8 @@ const SocialMemoryPolicy = preload(
 const SocialCandidateScorer = preload(
 	"res://scripts/systems/npc_behavior/npc_social_candidate_scorer.gd"
 )
+const SocialAcceptancePolicy = preload("res://scripts/systems/npc_behavior/npc_social_acceptance_policy.gd")
+const Personality = preload("res://scripts/systems/npc_behavior/npc_personality_policy.gd")
 const SOCIAL_SEEK_REASON_CODE := &"social_need_high"
 const SOCIAL_SEEK_FEEDBACK_TEXT := "Looking for someone to talk to"
 const SOCIAL_SEEK_ORIGIN_VALUE := &"talk_need"
@@ -31,13 +33,25 @@ var _session_serial: int = 0
 var _social_memory_policy := SocialMemoryPolicy.new()
 var _social_candidate_scorer := SocialCandidateScorer.new()
 var _last_selection_descriptor: Dictionary = {}
+var _candidate_ids_by_scene: Dictionary = {}
+var _scene_index_active: bool = false
 
 
-func begin_simulation_pass() -> void:
+func begin_simulation_pass(records: Dictionary = {}, used_participants: Dictionary = {}) -> void:
 	_favor_cache.clear()
 	_participant_reservations.clear()
 	_sessions.clear()
-	_used_participants.clear()
+	_used_participants = used_participants.duplicate()
+	_candidate_ids_by_scene.clear()
+	_scene_index_active = not records.is_empty()
+	for npc_id in records:
+		var record = records[npc_id]
+		if not (record is Dictionary):
+			continue
+		var scene_path := String(record.get("scene_path", ""))
+		if not _candidate_ids_by_scene.has(scene_path):
+			_candidate_ids_by_scene[scene_path] = []
+		_candidate_ids_by_scene[scene_path].append(npc_id)
 
 
 func end_simulation_pass() -> void:
@@ -45,6 +59,12 @@ func end_simulation_pass() -> void:
 	_participant_reservations.clear()
 	_sessions.clear()
 	_used_participants.clear()
+	_candidate_ids_by_scene.clear()
+	_scene_index_active = false
+
+
+func get_used_participants_snapshot() -> Dictionary:
+	return _used_participants.duplicate()
 
 
 func was_participant_used_this_pass(participant_id: String) -> bool:
@@ -207,6 +227,11 @@ func choose_candidate(
 		npc_id,
 		now_game_hours
 	)
+	# Snapshot once per search, then interpret the same detached input per partner.
+	selection_context = selection_context.duplicate(false)
+	if short_term_memory != null:
+		selection_context["memory_snapshot"] = short_term_memory.get_policy_snapshot(now_game_hours)
+	selection_context["personality"] = Personality.from_record(record)
 	var seek_priority := int(settings.get("priority", 60))
 	var seeker_gate := get_participant_availability(
 		String(npc_id),
@@ -277,12 +302,20 @@ func choose_candidate(
 		})
 
 	var minimum_favor := float(settings.get("minimum_npc_favor", 10.0))
-	for target_id_key in records.keys():
+	var candidate_ids: Array = (
+		_candidate_ids_by_scene.get(seeker_scene_path, [])
+		if _scene_index_active else records.keys()
+	)
+	for target_id_key in candidate_ids:
 		var target_id := String(target_id_key)
 		if target_id == String(npc_id):
 			continue
 		var target_record = records[target_id_key]
 		if not (target_record is Dictionary):
+			continue
+		# Cross-scene candidates were already rejected in _consider_candidate.
+		# Reject them before live-node gates, relationship reads and memory/scoring.
+		if String(target_record.get("scene_path", "")) != seeker_scene_path:
 			continue
 		var target_gate := get_participant_availability(
 			target_id,
@@ -322,6 +355,14 @@ func choose_candidate(
 			target_live = locations.call("get_live_npc", target_id) as Node2D
 			if target_live != null:
 				target_position = target_live.global_position
+		if target_live == null:
+			var snapshot_provider: Callable = selection_context.get("memory_snapshot_provider", Callable())
+			var recipient_snapshot: Array = snapshot_provider.call(target_id, now_game_hours) if snapshot_provider.is_valid() else []
+			var acceptance := evaluate_simulated_recipient(String(npc_id), target_id, target_record,
+				_get_relationship_snapshot(relationships, target_relationship_id, owner_id), recipient_snapshot, now_game_hours)
+			(_last_selection_descriptor["recipient_decisions"] as Array).append(acceptance)
+			if not bool(acceptance.get("accepted", false)):
+				continue
 		_consider_candidate({
 			"target_id": target_id,
 			"scene_path": String(target_record.get("scene_path", "")),
@@ -444,7 +485,7 @@ func _consider_candidate(
 	candidate: Dictionary,
 	seeker_scene_path: String,
 	candidates: Array[Dictionary],
-	short_term_memory: NpcShortTermMemory,
+	_short_term_memory: NpcShortTermMemory,
 	now_game_hours: float,
 	selection_context: Dictionary,
 	score_context: Dictionary
@@ -468,16 +509,8 @@ func _consider_candidate(
 		"remaining_retry_hours": 0.0,
 		"retry_game_hours": 0.0,
 	}
-	if short_term_memory != null:
-		decision.merge(
-			_social_memory_policy.evaluate_candidate(
-				short_term_memory,
-				StringName(candidate_id),
-				now_game_hours,
-				selection_context
-			),
-			true
-		)
+	var snapshot: Array = selection_context.get("memory_snapshot", [])
+	decision.merge(_social_memory_policy.evaluate_snapshot(snapshot, StringName(candidate_id), now_game_hours, selection_context), true)
 	decision["candidate_id"] = candidate_id
 	var candidate_decisions: Array = _last_selection_descriptor.get(
 		"candidate_decisions",
@@ -513,6 +546,7 @@ func _consider_candidate(
 		if earliest_retry <= 0.0 or retry_game_hours < earliest_retry:
 			_last_selection_descriptor["earliest_retry_game_hours"] = retry_game_hours
 		return
+	score_context["personality"] = selection_context.get("personality", {})
 	var score_result := _social_candidate_scorer.score_candidate(
 		StringName(String(_last_selection_descriptor.get("requester_id", ""))),
 		StringName(candidate_id),
@@ -521,6 +555,40 @@ func _consider_candidate(
 	decision.merge(score_result, true)
 	candidate["social_score"] = score_result.duplicate(true)
 	candidates.append(candidate)
+
+
+static func memory_context_from_record(record: Dictionary, remembering_npc_id: String, defaults: Dictionary = {}) -> Dictionary:
+	var context := defaults.duplicate(true)
+	var state = record.get("node_state", {})
+	var profile = state.get("world_simulation_profile", {}) if state is Dictionary else {}
+	var settings = profile.get("memory", {}) if profile is Dictionary else {}
+	if settings is Dictionary:
+		for key in ["recent_refusal_retry_delay_game_hours", "recent_harm_social_delay_game_hours",
+			"recent_conversation_repeat_delay_game_hours", "target_unavailable_retry_hours",
+			"movement_failed_retry_hours", "intention_target_lost_retry_hours"]:
+			var value = settings.get(key)
+			if (value is int or value is float) and is_finite(float(value)) and float(value) >= 0.0:
+				context[key] = float(value)
+	context["remembering_npc_id"] = remembering_npc_id
+	return context
+
+
+func evaluate_simulated_recipient(requester_id: String, candidate_id: String, record: Dictionary,
+	relationship: Dictionary, snapshot: Array, now_game_hours: float) -> Dictionary:
+	var context := memory_context_from_record(record, candidate_id)
+	var memory_decision := _social_memory_policy.evaluate_snapshot(snapshot, StringName(requester_id), now_game_hours, context)
+	var state = record.get("node_state", {})
+	var profile = state.get("world_simulation_profile", {}) if state is Dictionary else {}
+	var settings = profile.get("social_acceptance", {}) if profile is Dictionary else {}
+	context = {}
+	if settings is Dictionary:
+		for key in ["minimum_favor", "maximum_anger", "maximum_fear"]:
+			var value = settings.get(key)
+			if (value is int or value is float) and is_finite(float(value)):
+				context[key] = clampf(float(value), 0.0, 100.0)
+	context["relationship"] = relationship
+	context["social_memory_decision"] = memory_decision
+	return SocialAcceptancePolicy.new().evaluate(StringName(requester_id), StringName(candidate_id), context)
 
 
 func _new_selection_descriptor(
@@ -548,6 +616,7 @@ func _new_selection_descriptor(
 		"remaining_retry_hours": 0.0,
 		"reason_code": &"",
 		"candidate_decisions": [],
+		"recipient_decisions": [],
 	}
 
 

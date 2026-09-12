@@ -7,7 +7,8 @@ func init() -> void:
 
 
 func enter() -> void:
-	player.animation_player.play( "idle" )
+	player.animation_player.play(&"ledge_grab")
+	player.animation_player.advance(0.0)
 	player.ledgegrabcolider.disabled = false
 	pass
 

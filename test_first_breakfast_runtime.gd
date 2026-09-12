@@ -1,0 +1,151 @@
+extends SceneTree
+
+var failures: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	create_timer(15.0).timeout.connect(func(): quit(2))
+	var clock := root.get_node("WorldTime")
+	var flow := root.get_node("GameplayFlow")
+	var saves := root.get_node("SaveSystem")
+	var locations := root.get_node("NpcLocations")
+	var world := root.get_node("NpcWorldSimulation")
+	saves.global_values.clear()
+	var home: Node = load("res://scenes/testscenes/realhometest.tscn").instantiate()
+	var player: Player = home.get_node("Player")
+	player.set_meta(&"arrival_spawn_id", &"intro_bed")
+	var arrival := home.get_node("IntroBedArrival")
+	arrival.room_fade_seconds = 0.01
+	arrival.player_fade_delay_seconds = 0.0
+	arrival.player_fade_seconds = 0.01
+	root.add_child(home)
+	current_scene = home
+	await create_timer(0.25).timeout
+	var opening := home.get_node("FirstBreakfast")
+	_expect(opening.is_active(), "intro starts the saved breakfast phase")
+	_expect(clock.get_hour() == 7 and clock.get_minute() == 20, "wake time is 7:20")
+	_expect(not clock.is_clock_advancing(), "opening holds the clock")
+	_expect(not flow.is_world_progression_locked(), "walking is not blocked by a modal world lock")
+	_expect(player.is_physics_processing(), "arrival restores player control")
+	_expect(opening._banner.visible, "objective survives the arrival fade")
+	_expect(opening._banner.size.y <= 80.0, "objective remains a compact strip after text wrapping")
+	_expect(opening._label.size.y <= 60.0, "objective text does not inherit a tall minimum height")
+	_expect(opening._label.get_rect().end.y <= opening._banner.size.y, "objective text fits inside the banner")
+	_expect(bool(world.get_meal_cycle_state(&"mom_eat_prep").get("food_available", false)), "real breakfast food is prepared")
+	_expect(not home.get_node("OutsideDoor").load_target_scene(), "outside exit is gated")
+	for npc_id in opening.FAMILY:
+		var npc: Node = locations.get_live_npc(npc_id)
+		_expect(npc != null, "%s is spawned once by its stable identity" % npc_id)
+		if npc == null:
+			continue
+		var machine := npc.get_node("NpcStateMachine")
+		_expect(machine.current_state.name == &"ScriptedHold", "%s stays at breakfast" % npc_id)
+		_expect(absf(npc.global_position.x - opening._seat_position(npc_id).x) < 1.0, "%s is at its seat" % npc_id)
+		var before: Dictionary = machine.values.duplicate(true)
+		machine._physics_process(30.0)
+		machine._update_passive_needs(30.0)
+		_expect(machine.values == before, "%s needs do not change while held" % npc_id)
+	var hunger := player.hunger
+	var sleep_need := player.sleep_need
+	var time_before: float = clock.get_total_hours()
+	clock._process(30.0)
+	player.update_player_needs(30.0)
+	_expect(is_equal_approx(clock.get_total_hours(), time_before), "waiting does not advance time")
+	_expect(player.hunger == hunger and player.sleep_need == sleep_need, "player passive needs do not grow")
+	root.get_node("PauseSystem").set_paused(true, false)
+	_expect(not opening._banner.visible, "pause hides the objective")
+	root.get_node("PauseSystem").set_paused(false, false)
+	_expect(not clock.is_clock_advancing() and opening._banner.visible, "unpausing preserves the story hold")
+	# Exercise the same saved data encoders and restorers as a load, without touching user slots.
+	var saved: Dictionary = bytes_to_var(var_to_bytes(saves._build_save_data()))
+	# Keep the removed scene alive to reproduce stale autoload callbacks during transitions.
+	root.remove_child(home)
+	_expect(not opening.is_active(), "detached tutorial is inactive without accessing autoload paths")
+	_expect(not flow.world_progression_lock_changed.is_connected(opening._on_world_lock_changed), "detached tutorial disconnects world callbacks")
+	_expect(not saves.load_finished.is_connected(opening._on_load_finished), "detached tutorial disconnects save callbacks")
+	var transition_lock: int = flow.acquire_world_progression_lock(self, &"test_scene_transition")
+	flow.release_world_progression_lock(transition_lock, self)
+	_expect(StringName(saves.get_value(opening.SAVE_KEY)) == opening.ACTIVE, "scene removal preserves tutorial progress")
+	home.free()
+	await process_frame
+	saves.global_values = saves._decode_value(saved.global_values)
+	saves._apply_system_save_data(saves.WORLD_TIME_PATH, saved.world_time)
+	saves._apply_system_save_data(saves.NPC_WORLD_SIMULATION_PATH, saved.npc_world_simulation)
+	saves._apply_system_save_data(saves.NPC_LOCATIONS_PATH, saved.npc_locations)
+	home = load("res://scenes/testscenes/realhometest.tscn").instantiate()
+	root.add_child(home)
+	current_scene = home
+	opening = home.get_node("FirstBreakfast")
+	player = home.get_node("Player")
+	await process_frame
+	saves._apply_save_data_to_current_scene(saved)
+	saves.load_finished.emit(true, "runtime_test")
+	await create_timer(0.15).timeout
+	_expect(opening.is_active() and not clock.is_clock_advancing(), "saved opening restores its owned holds")
+	_expect(opening._npc_tokens.size() == 3, "restore claims all three family members")
+	player.global_position = opening.global_position
+	_expect(opening.interact(player), "normal interaction joins breakfast")
+	var dialogue := root.get_node("DialogueController")
+	_expect(not opening._banner.visible, "dialogue hides the objective")
+	dialogue.cancel_dialogue("test_retry")
+	_expect(opening.is_active() and opening._banner.visible, "cancelled conversation remains retryable")
+	_expect(opening.interact(player), "breakfast can be retried")
+	for index in range(12):
+		if not dialogue.is_dialogue_active():
+			break
+		dialogue.advance()
+	_expect(not opening.is_active(), "completed breakfast clears the objective")
+	_expect(clock.is_clock_advancing(), "completion resumes the clock")
+	_expect(not home.get_node("OutsideDoor")._has_player_story_lock(), "completion opens travel")
+	for npc_id in opening.FAMILY:
+		var npc: Node = locations.get_live_npc(npc_id)
+		if npc != null:
+			_expect(npc.get_node("NpcStateMachine").scripted_control_claim_token == 0, "%s returns to ordinary AI" % npc_id)
+	var completed_time: float = clock.get_total_hours()
+	saves.load_finished.emit(true, "runtime_test")
+	await process_frame
+	_expect(not opening.is_active() and clock.get_total_hours() >= completed_time, "completed saves do not restart or rewind breakfast")
+	# Clock holds also protect ordinary NPC activities, outside the scripted family.
+	var mom: Node = locations.get_live_npc("mom")
+	if mom == null:
+		push_error("Mom missing after handoff: %s" % str(locations.get_record_snapshot("mom")))
+		quit(1)
+		return
+	var machine := mom.get_node("NpcStateMachine")
+	machine.assign_eat_target(home.get_node("MomMealSeat"))
+	_expect(machine.current_state.name == &"Eat", "handoff uses the ordinary Eat state")
+	var owner_a := Node.new()
+	var owner_b := Node.new()
+	root.add_child(owner_a)
+	root.add_child(owner_b)
+	var token: int = clock.acquire_clock_hold(owner_a)
+	var values_before: Dictionary = machine.values.duplicate(true)
+	var food_before: Dictionary = world.get_meal_cycle_state(&"mom_eat_prep")
+	machine._physics_process(30.0)
+	_expect(machine.values == values_before, "ordinary activity needs freeze with clock")
+	_expect(world.get_meal_cycle_state(&"mom_eat_prep").get("food_value") == food_before.get("food_value"), "held eating does not consume food")
+	clock.release_clock_hold(token, owner_b)
+	_expect(not clock.is_clock_advancing(), "another owner cannot release a clock hold")
+	owner_a.free()
+	_expect(clock.is_clock_advancing(), "orphaned clock holds cannot softlock the world")
+	machine._physics_process(1.0)
+	_expect(float(machine.values.hunger) < float(values_before.hunger), "ordinary eating progresses again after the clock resumes")
+	owner_b.free()
+	home.queue_free()
+	await process_frame
+	if failures.is_empty():
+		print("PASS: first breakfast, save/resume, clock ownership and needs")
+	else:
+		for failure in failures:
+			push_error(failure)
+	quit(0 if failures.is_empty() else 1)
+
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+		push_error(message)

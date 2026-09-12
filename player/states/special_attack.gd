@@ -50,6 +50,9 @@ enum Tier3Phase {
 @export var tier_3_screen_shake_strength: float = 8.0
 @export var tier_3_screen_shake_duration: float = 0.28
 
+var cast_facing_x: float = 1.0
+var cast_elapsed: float = 0.0
+
 var attack_timer: float = 0.0
 var windup_timer: float = 0.0
 var special_effect_spawned: bool = false
@@ -62,6 +65,8 @@ func init() -> void:
 
 
 func enter() -> void:
+	cast_facing_x = -1.0 if player.sprite_2d.flip_h else 1.0
+	cast_elapsed = 0.0
 	tier_3_phase = Tier3Phase.NONE
 	tier_3_timer = 0.0
 	if attack_tier == 3:
@@ -81,7 +86,7 @@ func enter() -> void:
 
 
 func exit() -> void:
-	pass
+	player.animation_player.stop()
 
 
 func handle_input(_event: InputEvent) -> PlayerState:
@@ -92,6 +97,10 @@ func process(delta: float) -> PlayerState:
 	if attack_tier == 3:
 		return process_tier_3(delta)
 
+	cast_elapsed += delta
+	var windup := get_current_windup()
+	var pose_time := minf(cast_elapsed, windup) if not special_effect_spawned else cast_elapsed
+	_seek_cast_pose(pose_time, windup, maxf(attack_duration, windup + 0.08))
 	if (attack_tier == 1 or attack_tier == 2) and not special_effect_spawned:
 		windup_timer -= delta
 		if windup_timer <= 0.0:
@@ -117,15 +126,23 @@ func physics_process(_delta: float) -> PlayerState:
 
 
 func do_special_attack() -> void:
-	match attack_tier:
-		1:
-			player.animation_player.play("attack_1")
-		2:
-			player.animation_player.play("attack_2")
-		3:
-			player.animation_player.play("attack_3")
-		_:
-			player.animation_player.play("attack_1")
+	var animation_name: StringName = [&"cast_rock", &"cast_wall", &"cast_quake"][clampi(attack_tier - 1, 0, 2)]
+	player.animation_player.play(animation_name)
+	player.animation_player.advance(0.0)
+	player.animation_player.pause()
+
+
+func _seek_cast_pose(time: float, windup: float, total: float) -> void:
+	# Damage/release and the contact pose share this state's clock, including slow frames.
+	var contact_time: float = [0.18, 0.20, 0.24][clampi(attack_tier - 1, 0, 2)]
+	var animation_length := 0.62 if attack_tier == 3 else 0.45
+	var position_in_animation: float
+	if time < windup:
+		position_in_animation = contact_time * time / maxf(windup, 0.001)
+	else:
+		position_in_animation = lerpf(contact_time, animation_length,
+			clampf((time - windup) / maxf(total - windup, 0.001), 0.0, 1.0))
+	player.seek_animation_pose(position_in_animation)
 
 
 func get_current_windup() -> float:
@@ -158,14 +175,16 @@ func setup_tier_3_attack() -> void:
 	tier_3_phase = Tier3Phase.SLAM
 	player.velocity.x = 0.0
 	player.velocity.y = maxf(player.velocity.y, tier_3_air_slam_speed)
-	player.animation_player.play("jump")
+	do_special_attack()
+	player.seek_animation_pose(0.12)
 
 
 func begin_tier_3_ground_windup() -> void:
 	tier_3_phase = Tier3Phase.WINDUP
 	tier_3_timer = maxf(tier_3_ground_windup, 0.0)
 	player.velocity.x = 0.0
-	player.animation_player.play("attack_3")
+	cast_elapsed = 0.0
+	do_special_attack()
 
 
 func process_tier_3(delta: float) -> PlayerState:
@@ -175,6 +194,11 @@ func process_tier_3(delta: float) -> PlayerState:
 				begin_tier_3_ground_windup()
 			return null
 		Tier3Phase.WINDUP:
+			cast_elapsed += delta
+			_seek_cast_pose(
+				minf(cast_elapsed, tier_3_ground_windup), tier_3_ground_windup,
+				tier_3_ground_windup + tier_3_recovery_time
+			)
 			tier_3_timer -= delta
 			if tier_3_timer <= 0.0 and not special_effect_spawned:
 				spawn_tier_3_burst()
@@ -183,6 +207,10 @@ func process_tier_3(delta: float) -> PlayerState:
 			return null
 		Tier3Phase.RECOVERY:
 			tier_3_timer -= delta
+			_seek_cast_pose(
+				tier_3_ground_windup + tier_3_recovery_time - tier_3_timer,
+				tier_3_ground_windup, tier_3_ground_windup + tier_3_recovery_time
+			)
 			if tier_3_timer > 0.0:
 				return null
 
@@ -275,7 +303,7 @@ func spawn_tier_3_burst() -> void:
 
 
 func get_facing_x() -> float:
-	return -1.0 if player.sprite_2d.flip_h else 1.0
+	return cast_facing_x
 
 
 func get_projectile_parent() -> Node:

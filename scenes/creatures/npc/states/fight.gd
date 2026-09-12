@@ -8,6 +8,9 @@ class_name NpcStateFight extends NpcState
 @export var require_player_normal_layer: bool = true
 @export_range(1, 32, 1) var normal_player_layer: int = 2
 @export var target_refresh_seconds: float = 0.25
+# PC integration: keep desktop targeting cadence and a shorter decision budget.
+# Cached queries/committed movement are shared; phone combat delays are excluded.
+@export_range(0.05, 1.0, 0.05, "suffix:s") var combat_update_seconds: float = 0.1
 @export_range(0.0, 100.0, 0.1, "suffix:%") var stop_fighting_below_health_percent: float = 20.0
 
 @export_group("Movement")
@@ -47,6 +50,14 @@ var search_wander_timer: float = 0.0
 var search_target_x: float = 0.0
 var rng := RandomNumberGenerator.new()
 var fight_target_was_monster: bool = false
+var combat_update_timer: float = 0.0
+var combat_elapsed_seconds: float = 0.0
+var combat_update_due: bool = true
+var fight_target_ready: bool = false
+var chase_destination_active: bool = false
+var chase_destination_x: float = 0.0
+var chase_destination_tolerance: float = 0.0
+var chase_velocity_x: float = 0.0
 
 
 func enter() -> void:
@@ -59,6 +70,11 @@ func enter() -> void:
 	paused_at_last_known_position = false
 	search_wander_timer = 0.0
 	fight_target_was_monster = false
+	combat_update_timer = 0.0
+	combat_elapsed_seconds = 0.0
+	combat_update_due = true
+	fight_target_ready = false
+	chase_destination_active = false
 	_set_fight_target(_find_fight_target())
 	_remember_target_position()
 
@@ -72,6 +88,14 @@ func values_changed(
 	_changed_values: Dictionary,
 	_actor: Node2D
 ) -> NpcState:
+	# Recovery and unrelated needs do not require a fresh combat evaluation.
+	if (
+		not _changed_values.is_empty()
+		and not _changed_values.has(String(anger_value_name))
+		and not _changed_values.has("hp")
+		and not _changed_values.has("disabled")
+	):
+		return next_state
 	var finished_state := _get_finished_fight_state()
 	if finished_state != null:
 		return finished_state
@@ -86,23 +110,89 @@ func values_changed(
 func physics_process(delta: float) -> NpcState:
 	if not action_session_is_current():
 		return reconcile_invalid_action_session()
-	var finished_state := _get_finished_fight_state()
-	if finished_state != null:
-		return finished_state
-	if _should_stop_for_low_health():
-		return get_state(&"Idle")
-	if _anger_is_calm():
+	# Never retain a freed target until the next decision (including mid-combo).
+	if fight_target_ready and not is_instance_valid(fight_target):
+		fight_target = null
+		fight_target_ready = false
+		stop_horizontal()
+		if fight_target_was_monster and _should_look_for_monster_after_fight():
+			return get_state(machine.look_for_monster_state_name)
 		return get_state(&"Idle")
 
-	_update_target(delta)
-	if _has_fight_target():
-		_remember_target_position()
-		_update_chase()
+	combat_elapsed_seconds += maxf(delta, 0.0)
+	combat_update_timer -= delta
+	combat_update_due = combat_update_timer <= 0.0
+	if combat_update_due:
+		var decision_delta := combat_elapsed_seconds
+		combat_elapsed_seconds = 0.0
+		# Spread simultaneously active NPCs across frames without catch-up bursts.
+		combat_update_timer = _get_combat_update_interval() * rng.randf_range(0.9, 1.1)
+		var finished_state := _get_finished_fight_state()
+		if finished_state != null:
+			return finished_state
+		if _should_stop_for_low_health() or _anger_is_calm():
+			return get_state(&"Idle")
+		_update_target(decision_delta)
+		fight_target_ready = _has_fight_target()
+		if fight_target_ready:
+			_prepare_combat_update()
+			_remember_target_position()
+			_update_chase()
+		else:
+			_update_search(decision_delta)
+	elif fight_target_ready:
+		_continue_attack_movement()
+
+	if fight_target_ready:
 		_update_attack(delta)
-	else:
-		_update_search(delta)
+	_continue_committed_chase(delta)
 
 	return next_state
+
+
+func _get_combat_update_interval() -> float:
+	return maxf(combat_update_seconds, 0.1)
+
+
+func _prepare_combat_update() -> void:
+	pass
+
+
+func _continue_attack_movement() -> void:
+	# Specialized attacks may need physics motion while their decision stays fixed.
+	pass
+
+
+func move_toward_position(target_position: Vector2, speed: float, stop_distance: float) -> bool:
+	var arrived := super.move_toward_position(target_position, speed, stop_distance)
+	chase_destination_active = not arrived
+	chase_destination_x = target_position.x
+	chase_destination_tolerance = maxf(stop_distance, 0.0)
+	chase_velocity_x = npc.velocity.x if npc != null else 0.0
+	return arrived
+
+
+func move_away_from_position(threat_position: Vector2, speed: float) -> void:
+	chase_destination_active = false
+	super.move_away_from_position(threat_position, speed)
+
+
+func stop_horizontal() -> void:
+	chase_destination_active = false
+	super.stop_horizontal()
+
+
+func _continue_committed_chase(delta: float) -> void:
+	if not chase_destination_active or npc == null or delta <= 0.0:
+		return
+	# Follow the committed position, stopping accurately even with a slow brain.
+	var direction := signf(chase_velocity_x)
+	var remaining := (chase_destination_x - npc.global_position.x) * direction
+	remaining -= chase_destination_tolerance
+	if remaining <= 0.0:
+		stop_horizontal()
+		return
+	npc.velocity.x = direction * minf(absf(chase_velocity_x), remaining / delta)
 
 
 func can_exit_to(new_state: NpcState, request_priority: int) -> bool:
@@ -262,7 +352,7 @@ func _update_chase() -> void:
 
 func _update_attack(delta: float) -> void:
 	attack_cooldown_timer -= delta
-	if attack_cooldown_timer > 0.0:
+	if attack_cooldown_timer > 0.0 or not combat_update_due:
 		return
 
 	if fight_target == null or not is_instance_valid(fight_target):
@@ -446,6 +536,7 @@ func _get_finished_fight_state() -> NpcState:
 
 func _set_fight_target(new_target: Node2D) -> void:
 	fight_target = new_target
+	fight_target_ready = is_instance_valid(new_target)
 	if machine != null:
 		machine.select_combat_target(new_target)
 		machine.set_action_target(&"Fight", new_target, action_session_id)

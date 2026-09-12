@@ -2,6 +2,7 @@ extends Node
 
 const Identity = preload("res://scripts/systems/npc_identity.gd")
 const RelationshipStore = preload("res://scripts/systems/npc_relationship_store.gd")
+const ChangeHistory = preload("res://scripts/systems/npc_relationship_change_history.gd")
 const SocialStateSchema = preload("res://scripts/systems/npc_social_state_schema.gd")
 const SAVE_VERSION: int = 3
 const MAX_MIGRATED_ACTOR_CACHE_ENTRIES: int = 512
@@ -37,6 +38,7 @@ signal relationship_graph_replaced
 var relationships: Dictionary = {}
 var _migrated_actor_aliases: Dictionary = {}
 var _migrated_relationship_aliases: Dictionary = {}
+var _change_history := ChangeHistory.new()
 
 
 func meet(
@@ -302,6 +304,7 @@ func _set_opinion_metric_by_id(
 	var changed_values: Dictionary = {}
 	changed_values[key] = delta
 	var relationship_copy := relationship.duplicate(true)
+	_record_event_change(changed_values, relationship_copy)
 	relationship_changed.emit(
 		relationship_owner,
 		other,
@@ -484,7 +487,7 @@ func apply_opinion_deltas_by_id(
 			"changed": false,
 			"created": false,
 			"changed_values": {},
-			"relationship": {},
+			"relationship": relationship.duplicate(true),
 			"reason": "clamped",
 		}
 
@@ -521,6 +524,7 @@ func apply_opinion_deltas_by_id(
 	relationship["last_reason"] = reason
 	relationship["last_context"] = stored_context
 	var relationship_copy := relationship.duplicate(true)
+	_record_event_change(changed_values, relationship_copy)
 	if created:
 		relationship_met.emit(
 			relationship_owner, other, relationship_copy
@@ -737,14 +741,25 @@ func decay_fear_for_id(
 			continue
 
 		var next_fear := previous_fear
-		if previous_fear > panic_floor:
+		var remaining_hours := game_hours
+		var safe_stop := clampf(stop_value, min_fear, max_fear)
+		var safe_panic_floor := clampf(panic_floor, safe_stop, max_fear)
+		if previous_fear > safe_panic_floor:
 			if panic_cooldown_game_hours <= 0.0:
-				next_fear = panic_floor
+				next_fear = safe_panic_floor
 			else:
-				var panic_decay_per_hour := (max_fear - panic_floor) / panic_cooldown_game_hours
-				next_fear = maxf(previous_fear - panic_decay_per_hour * game_hours, panic_floor)
-		else:
-			next_fear = maxf(previous_fear - slow_decay_per_game_hour * game_hours, stop_value)
+				var panic_rate := (max_fear - safe_panic_floor) / panic_cooldown_game_hours
+				if panic_rate > 0.0:
+					var fast_hours := minf(
+						remaining_hours, (previous_fear - safe_panic_floor) / panic_rate
+					)
+					next_fear = maxf(previous_fear - panic_rate * fast_hours, safe_panic_floor)
+					remaining_hours = maxf(remaining_hours - fast_hours, 0.0)
+		# Spend the rest of a coarse update below the panic floor as well.
+		if next_fear <= safe_panic_floor and remaining_hours > 0.0:
+			next_fear = maxf(
+				next_fear - maxf(slow_decay_per_game_hour, 0.0) * remaining_hours, safe_stop
+			)
 
 		if is_equal_approx(previous_fear, next_fear):
 			continue
@@ -848,6 +863,7 @@ func register_actor_identity(actor: Node) -> String:
 
 func clear_relationships() -> void:
 	relationships.clear()
+	_change_history.clear()
 	_migrated_actor_aliases.clear()
 	_migrated_relationship_aliases.clear()
 	relationship_graph_replaced.emit()
@@ -865,6 +881,7 @@ func get_save_data() -> Dictionary:
 
 func apply_save_data(data: Dictionary) -> void:
 	relationships.clear()
+	_change_history.clear()
 	_migrated_actor_aliases.clear()
 	_migrated_relationship_aliases.clear()
 
@@ -1274,6 +1291,22 @@ func _get_or_create_relationship_by_id(
 	}
 
 	return relationships[clean_owner_id][clean_other_id]
+
+
+func get_recent_changes_by_id(
+	owner_id: String, subject_id: String, limit: int = 12
+) -> Array[Dictionary]:
+	return _change_history.get_recent(owner_id.strip_edges(), subject_id.strip_edges(), limit)
+
+
+func _record_event_change(changes: Dictionary, relationship: Dictionary) -> void:
+	# A bounded session log, separate from save data. Passive decay is deliberately
+	# not logged: minute-by-minute recovery must not evict the events explaining it.
+	var world_time := get_node_or_null("/root/WorldTime") if is_inside_tree() else null
+	var game_hours := -1.0
+	if world_time != null and world_time.has_method("get_total_hours"):
+		game_hours = float(world_time.call("get_total_hours"))
+	_change_history.record(changes, relationship, game_hours)
 
 
 func _now_msec() -> int:

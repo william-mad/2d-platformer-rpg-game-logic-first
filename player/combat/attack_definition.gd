@@ -6,6 +6,7 @@ extends Resource
 @export var knockout_damage: float = 0.0
 @export var hitbox_size: Vector2 = Vector2(24.0, 24.0)
 @export var hitbox_offset: Vector2 = Vector2(24.0, -32.0)
+@export_range(0.0, 2.0, 0.01) var startup_seconds: float = 0.0
 @export var active_seconds: float = 0.1
 @export var state_duration: float = 0.4
 @export var combo_window_seconds: float = 0.0
@@ -15,3 +16,5 @@ extends Resource
 @export var tags: Array[StringName] = []
 @export var allow_ground_jump_cancel: bool = false
 @export var return_to_crouch_if_held: bool = false
+@export var show_contact_effect: bool = false
+@export_range(0.0, 0.06, 0.001) var hit_stop_seconds: float = 0.0

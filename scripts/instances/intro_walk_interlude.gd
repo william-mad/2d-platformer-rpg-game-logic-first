@@ -15,13 +15,10 @@ const MEMORY_IMAGES: Array[Texture2D] = [
 	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (1).png"),
 	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (2).png"),
 	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (3).png"),
-	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (4).png"),
-	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (5).png"),
-	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (6).png"),
-	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (7).png"),
 	preload("res://images/backgrounds/intro/fullscreen ilustration 3 (8).png"),
 ]
-const MEMORY_IMAGE_FIRST_BEATS: Array[int] = [1, 5, 9, 13, 17, 21, 25, 28]
+const MEMORY_IMAGE_FIRST_BEATS: Array[int] = [1, 28, 55]
+const BIRDS_FADE_IN_IMAGE_INDEX := 2
 
 enum Phase {
 	WALKING,
@@ -65,8 +62,10 @@ enum Phase {
 @export_range(0.1, 60.0, 0.1, "suffix:s") var hum_loop_end_seconds: float = 18.0
 @export_range(0.1, 3.0, 0.05, "suffix:s") var memory_image_fade_seconds: float = 0.8
 @export_range(1.0, 16.0, 0.5, "suffix:s") var birds_fade_in_seconds: float = 8.0
+# PC integration: revised story beats use the PC scene image rectangles and
+# original final-image zoom. Phone crop/stretch/margin overrides are excluded.
 @export_category("Final Memory Framing")
-@export_range(0.5, 8.0, 0.1, "suffix:s") var final_image_appearance_fade_seconds: float = 2.4
+@export_range(0.5, 12.0, 0.1, "suffix:s") var final_image_appearance_fade_seconds: float = 8.0
 @export_range(1.0, 3.0, 0.05) var final_image_zoom_amount: float = 1.85
 @export_range(0.5, 8.0, 0.1, "suffix:s") var final_image_zoom_in_seconds: float = 2.0
 @export_range(0.5, 1.0, 0.01) var final_image_bottom_focus_y: float = 0.88
@@ -78,7 +77,12 @@ enum Phase {
 
 @export_category("Montage Dialogue")
 @export var montage_dialogue_definition: DialogueDefinition
-@export var montage_speaker_names: Dictionary = {&"memory": "..."}
+@export var montage_speaker_names: Dictionary = {
+	&"memory": "Goddess",
+	&"player": "Player",
+	&"bakery_woman": "Bakery Woman",
+	&"unknown": "Unknown",
+}
 
 @export_category("Exit")
 @export_range(0.1, 4.0, 0.05, "suffix:s") var exit_fade_seconds: float = 2.0
@@ -104,6 +108,7 @@ enum Phase {
 @onready var left_headlight: Sprite2D = %LeftHeadlight
 @onready var right_headlight: Sprite2D = %RightHeadlight
 @onready var impact_illustration: TextureRect = %ImpactIllustration
+@onready var goddess_backdrop: TextureRect = %GoddessBackdrop
 @onready var memory_image: TextureRect = %MemoryImage
 @onready var memory_image_incoming: TextureRect = %MemoryImageIncoming
 @onready var fade_overlay: ColorRect = %InterludeFadeOverlay
@@ -119,7 +124,6 @@ var _birds_started: bool = false
 var _current_memory_image_index: int = -1
 var _final_image_view_complete: bool = true
 var _dialogue_finished_waiting_for_final_view: bool = false
-var _final_view_locked_session_id: StringName = &""
 var _loud_target_volume_db: float = -3.0
 var _birds_target_volume_db: float = -7.0
 var _player_visuals: Array[Sprite2D] = []
@@ -131,6 +135,9 @@ var _memory_tween: Tween
 var _final_image_tween: Tween
 var _birds_tween: Tween
 var _exit_tween: Tween
+var _player_hud: CanvasLayer
+var _previous_player_hud_visible: bool = false
+var _hud_visibility_captured: bool = false
 
 
 func _ready() -> void:
@@ -143,6 +150,7 @@ func _ready() -> void:
 	fade_overlay.modulate.a = 0.0
 	headlight_stage.visible = false
 	impact_illustration.visible = false
+	goddess_backdrop.visible = false
 	memory_image.visible = false
 	memory_image_incoming.visible = false
 	memory_image.material = null
@@ -191,6 +199,7 @@ func _exit_tree() -> void:
 	]:
 		if tween != null and tween.is_valid():
 			tween.kill()
+	_restore_player_and_hud_profile()
 	_release_interlude_lock()
 
 
@@ -209,17 +218,38 @@ func _configure_player_for_interlude() -> void:
 		walk_state.walk_speed = slow_walk_speed
 	var grayscale_material := ShaderMaterial.new()
 	grayscale_material.shader = GRAYSCALE_SHADER
-	for sprite_path in ["Sprite2D", "MovementSprite"]:
-		var sprite := player.get_node_or_null(sprite_path) as Sprite2D
+	# PC integration: the new idle/attack/air layers participate in the same
+	# grayscale, pixel snapping and cinematic hiding as the original PC sprites.
+	for child in player.get_children():
+		var sprite := child as Sprite2D
 		if sprite != null:
 			sprite.material = grayscale_material
 			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			_player_visuals.append(sprite)
 			_player_visual_base_positions.append(sprite.position)
-	var player_hud := get_node_or_null("/root/PlayerHud")
-	if player_hud != null:
-		player_hud.visible = false
+	_configure_hud_for_walkable_intro()
 	_snap_player_visuals_to_pixels()
+
+
+func _configure_hud_for_walkable_intro() -> void:
+	# PC integration: the revised story retains the desktop HUD-free walk.
+	# Capture visibility so leaving the scene restores its previous owner state.
+	_player_hud = get_node_or_null("/root/PlayerHud") as CanvasLayer
+	if _player_hud == null:
+		return
+	_previous_player_hud_visible = _player_hud.visible
+	_hud_visibility_captured = true
+	_player_hud.visible = false
+
+
+func _hide_intro_hud() -> void:
+	if _player_hud != null and is_instance_valid(_player_hud):
+		_player_hud.visible = false
+
+
+func _restore_player_and_hud_profile() -> void:
+	if _hud_visibility_captured and _player_hud != null and is_instance_valid(_player_hud):
+		_player_hud.visible = _previous_player_hud_visible
 
 
 func _snap_player_visuals_to_pixels() -> void:
@@ -274,6 +304,7 @@ func _on_exit_trigger_body_entered(body: Node2D) -> void:
 
 func _begin_scripted_approach() -> void:
 	current_phase = Phase.SCRIPTED_APPROACH
+	_hide_intro_hud()
 	exit_trigger.set_deferred("monitoring", false)
 	player.set_process(false)
 	player.set_physics_process(false)
@@ -375,10 +406,16 @@ func _start_montage() -> void:
 		return
 	current_phase = Phase.MONTAGE
 	_set_memory_image_immediate(0)
+	goddess_backdrop.visible = true
+	goddess_backdrop.modulate.a = 0.0
 	memory_image.visible = true
 	memory_image.modulate.a = 0.0
 	_memory_tween = create_tween()
+	_memory_tween.set_parallel(true)
 	_memory_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_memory_tween.tween_property(
+		goddess_backdrop, "modulate:a", 1.0, memory_image_fade_seconds
+	)
 	_memory_tween.tween_property(
 		memory_image, "modulate:a", 1.0, memory_image_fade_seconds
 	)
@@ -387,23 +424,27 @@ func _start_montage() -> void:
 
 
 func _start_montage_dialogue() -> void:
+	_start_sequence_dialogue(montage_dialogue_definition)
+
+
+func _start_sequence_dialogue(definition: DialogueDefinition) -> void:
 	var dialogue_controller := get_node_or_null("/root/DialogueController")
 	if (
 		dialogue_controller == null
 		or not dialogue_controller.has_method("begin_modal_dialogue")
-		or montage_dialogue_definition == null
+		or definition == null
 	):
-		push_warning("Intro montage could not start the shared modal dialogue.")
+		push_warning("Intro sequence could not start the shared modal dialogue.")
 		return
 	var result = dialogue_controller.call(
 		"begin_modal_dialogue",
 		self,
-		montage_dialogue_definition,
+		definition,
 		montage_speaker_names
 	)
 	if not (result is Dictionary) or not bool(result.get("accepted", false)):
 		var reason := String(result.get("reason", "rejected")) if result is Dictionary else "invalid_result"
-		push_warning("Intro montage dialogue was rejected: %s." % reason)
+		push_warning("Intro sequence dialogue was rejected: %s." % reason)
 		return
 	_dialogue_session_id = StringName(result.get("session_id", &""))
 
@@ -425,12 +466,8 @@ func _on_dialogue_node_started(
 		return
 	var image_index := _get_memory_image_index_for_beat(beat_number)
 	if image_index != _current_memory_image_index:
-		if image_index == MEMORY_IMAGES.size() - 1:
-			_final_view_locked_session_id = session_id
-			_set_montage_dialogue_input_enabled(session_id, false)
-			_set_montage_dialogue_visible(session_id, false)
 		_crossfade_memory_image(image_index)
-	if image_index >= MEMORY_IMAGES.size() - 3:
+	if image_index >= BIRDS_FADE_IN_IMAGE_INDEX:
 		_start_birds_fade_in()
 
 
@@ -441,6 +478,7 @@ func _get_memory_image_index_for_beat(beat_number: int) -> int:
 			break
 		result = index
 	return result
+
 
 
 func _set_memory_image_immediate(image_index: int) -> void:
@@ -493,6 +531,7 @@ func _finish_memory_image_crossfade(image_index: int) -> void:
 	memory_image_incoming.visible = false
 	_current_memory_image_index = image_index
 	if image_index == MEMORY_IMAGES.size() - 1:
+		goddess_backdrop.visible = false
 		_start_final_image_bottom_up_view()
 
 
@@ -579,40 +618,9 @@ func _on_final_image_view_finished() -> void:
 	_reset_final_image_view()
 	memory_image.modulate.a = 1.0
 	_final_image_view_complete = true
-	var locked_session_id := _final_view_locked_session_id
-	_final_view_locked_session_id = &""
-	if locked_session_id != &"":
-		if not _complete_hidden_final_montage_node(locked_session_id):
-			_set_montage_dialogue_visible(locked_session_id, true)
-			_set_montage_dialogue_input_enabled(locked_session_id, true)
 	if _dialogue_finished_waiting_for_final_view:
 		_dialogue_finished_waiting_for_final_view = false
 		_begin_exit()
-
-
-func _set_montage_dialogue_input_enabled(session_id: StringName, enabled: bool) -> bool:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if dialogue_controller == null or not dialogue_controller.has_method("set_session_input_enabled"):
-		return false
-	return bool(dialogue_controller.call("set_session_input_enabled", session_id, enabled))
-
-
-func _set_montage_dialogue_visible(session_id: StringName, should_show: bool) -> bool:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if dialogue_controller == null or not dialogue_controller.has_method("set_session_ui_visible"):
-		return false
-	return bool(dialogue_controller.call("set_session_ui_visible", session_id, should_show))
-
-
-func _complete_hidden_final_montage_node(session_id: StringName) -> bool:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if (
-		dialogue_controller == null
-		or not dialogue_controller.has_method("advance")
-		or StringName(dialogue_controller.get("current_session_id")) != session_id
-	):
-		return false
-	return bool(dialogue_controller.call("advance"))
 
 
 func _start_birds_fade_in() -> void:
@@ -638,10 +646,11 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 	_dialogue_session_id = &""
 	last_dialogue_result = result.duplicate(true)
 	if bool(result.get("completed", false)):
-		if _final_image_view_complete:
-			_begin_exit()
-		else:
-			_dialogue_finished_waiting_for_final_view = true
+		match current_phase:
+			Phase.MONTAGE:
+				# Finish every spoken line before the silent transition to the new life.
+				_dialogue_finished_waiting_for_final_view = true
+				_crossfade_memory_image(MEMORY_IMAGES.size() - 1)
 
 
 func _begin_exit() -> void:

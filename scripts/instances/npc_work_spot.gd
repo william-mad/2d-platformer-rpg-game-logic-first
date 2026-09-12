@@ -307,6 +307,9 @@ func can_player_work(player: Node2D) -> bool:
 
 
 func can_interact(actor: Node) -> bool:
+	var clock := get_node_or_null("/root/WorldTime")
+	if clock != null and not clock.is_clock_advancing():
+		return false
 	var player := actor as Node2D
 	if (
 		player == null
@@ -529,9 +532,20 @@ func consume_eat_amount(requested_hunger_amount: float) -> float:
 	var simulator := get_node_or_null("/root/NpcWorldSimulation")
 	if (
 		simulator != null
+		and simulator.has_method("consume_live_spot_food_amount")
+		and _simulator_has_spot_state(simulator, eat_world_definition.spot_id)
+	):
+		actual_food_delta = -float(simulator.call(
+			"consume_live_spot_food_amount",
+			eat_world_definition.spot_id,
+			absf(requested_food_delta)
+		))
+	elif (
+		simulator != null
 		and simulator.has_method("apply_spot_value_delta")
 		and _simulator_has_spot_state(simulator, eat_world_definition.spot_id)
 	):
+		# Compatibility path for lightweight test simulators and older runtimes.
 		actual_food_delta = float(simulator.call(
 			"apply_spot_value_delta",
 			eat_world_definition.spot_id,
@@ -647,6 +661,9 @@ func _update_active_player_action(delta: float) -> bool:
 		return false
 
 	_stop_player_horizontal(active_player)
+	var clock := get_node_or_null("/root/WorldTime")
+	if clock != null and not clock.is_clock_advancing():
+		return true
 	if active_player_action == &"work":
 		return _update_active_player_work(delta)
 

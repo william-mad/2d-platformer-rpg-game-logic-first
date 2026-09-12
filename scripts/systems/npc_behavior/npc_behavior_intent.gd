@@ -81,6 +81,9 @@ static func create(
 	intent.interrupt_priority_margin = maxi(interrupt_margin, 0)
 	var safe_metadata = _sanitize_debug_value(intent_metadata)
 	intent.metadata = safe_metadata if safe_metadata is Dictionary else {}
+	var work_intention_id := String(intent.metadata.get("schedule_intention_id", ""))
+	if intent.source == SOURCE_SCHEDULE and logical_action == &"Work" and not work_intention_id.is_empty():
+		intent.intent_id = work_intention_id
 	return intent
 
 
@@ -130,6 +133,8 @@ func refreshed_copy(overrides: Dictionary = {}) -> NpcBehaviorIntent:
 func is_same_logical_intention(other: NpcBehaviorIntent) -> bool:
 	if other == null:
 		return false
+	if not intent_id.is_empty() and intent_id == other.intent_id:
+		return logical_action_kind == other.logical_action_kind and source == other.source
 	var own_session := action_session_id.strip_edges()
 	var other_session := other.action_session_id.strip_edges()
 	if not own_session.is_empty() and not other_session.is_empty():

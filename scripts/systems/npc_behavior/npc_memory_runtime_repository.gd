@@ -130,6 +130,60 @@ func get_live_owner_descriptor(npc_id: String) -> Dictionary:
 	}
 
 
+func get_save_data() -> Dictionary:
+	return export_runtime_state()
+
+
+func apply_save_data(state: Dictionary) -> void:
+	# A load is a replacement, unlike a scene handoff. Old exit callbacks must
+	# never overwrite the loaded cache, even when loading an older/empty slot.
+	clear_all_runtime_memory(&"save_load")
+	live_registrations_by_npc_id.clear()
+	# Keep token serials and generations monotonic to invalidate outgoing owners.
+	if not state.is_empty():
+		import_runtime_state(state)
+
+
+func get_policy_snapshot_for_npc(npc_id: String, now_game_hours: float = -1.0) -> Array[Dictionary]:
+	var clean_id := npc_id.strip_edges()
+	var now := _resolve_now(now_game_hours)
+	var registration: Dictionary = live_registrations_by_npc_id.get(clean_id, {})
+	var memory := _registration_memory(registration)
+	if memory != null:
+		return memory.get_policy_snapshot(now)
+	var cached: Dictionary = cached_snapshots_by_npc_id.get(clean_id, {})
+	var result: Array[Dictionary] = []
+	# Caches were sanitized at ingestion; reads only filter absolute expiry.
+	for entry in cached.get("snapshot", []):
+		if float(entry.get("expires_game_hours", 0.0)) > now:
+			result.append(entry.duplicate(true))
+	return result
+
+
+func record_simulated_conversation(npc_id: String, partner_id: String, session_id: String, now_game_hours: float) -> bool:
+	# Called only after the world's atomic pair commit; previews never write.
+	if not _is_valid_npc_id(npc_id) or not _is_valid_npc_id(partner_id) or npc_id == partner_id or session_id.is_empty():
+		return false
+	if has_live_owner(npc_id):
+		return false
+	var snapshot := get_policy_snapshot_for_npc(npc_id, now_game_hours)
+	for entry in snapshot:
+		if String(entry.get("action_session_id", "")) == session_id and String(entry.get("event_type", "")) == "conversation_completed":
+			return false
+	var event := NpcMemoryEvent.create(&"conversation_completed", {
+		"source": "world_simulation", "subject_id": partner_id, "target_id": npc_id,
+		"logical_action": "Talk", "action_session_id": session_id,
+	}, now_game_hours)
+	snapshot.append(event.to_dict())
+	var previous: Dictionary = cached_snapshots_by_npc_id.get(npc_id, {})
+	cached_snapshots_by_npc_id[npc_id] = {
+		"npc_id": npc_id, "revision": int(previous.get("revision", 0)) + 1,
+		"captured_game_hours": now_game_hours,
+		"snapshot": _sanitize_snapshot(snapshot, now_game_hours),
+	}
+	return true
+
+
 func get_snapshot_for_npc(
 	npc_id: String,
 	now_game_hours: float = -1.0
@@ -363,11 +417,7 @@ func _sanitize_snapshot(
 	snapshot: Array,
 	now_game_hours: float
 ) -> Array[Dictionary]:
-	var temporary := NpcShortTermMemory.new()
-	temporary.import_snapshot(snapshot.duplicate(true), now_game_hours)
-	var sanitized := temporary.export_snapshot(now_game_hours)
-	temporary.free()
-	return sanitized
+	return NpcShortTermMemory.sanitize_snapshot(snapshot, now_game_hours)
 
 
 func _resolve_now(supplied_game_hours: float) -> float:

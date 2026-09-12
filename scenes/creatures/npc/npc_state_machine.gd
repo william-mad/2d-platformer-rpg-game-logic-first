@@ -1,5 +1,7 @@
 class_name NpcStateMachine extends Node
 
+const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
+
 const NpcActivityIdentity = preload("res://scripts/systems/npc_activity_identity.gd")
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
 const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
@@ -249,6 +251,12 @@ enum MonsterSightReaction {
 @export_group("Feedback Presentation")
 @export var player_feedback_enabled: bool = true
 @export var developer_state_label_enabled: bool = true
+
+@export_group("Idle Goal Utility")
+@export_enum("Off", "Shadow", "Enabled") var goal_utility_mode: int = GoalUtility.Mode.OFF
+## Optional Eat/Rest/Recreation/LookForTalkTarget weights; absent entries are neutral.
+@export var goal_utility_weights: Dictionary = {}
+var _goal_utility_debug: Dictionary = {}
 
 @export_group("Values")
 @export var clamp_percent_values: bool = true
@@ -679,13 +687,24 @@ func _physics_process(delta: float) -> void:
 		_invalidate_player_interaction_hold(String(hold_gate.get("reason", "interaction_unavailable")))
 
 	if interaction_overlay != null:
-		_process_interaction_overlay(delta)
+		if _is_need_clock_advancing():
+			_process_interaction_overlay(delta)
+		else:
+			npc.velocity.x = 0.0
 		_update_passive_needs(delta)
 		if auto_move_and_slide:
 			_move_npc_with_rope(delta, velocity_after_gravity)
 		return
 
 	# Only the primary state runs per-frame behavior; value-rule decisions stay event-driven.
+	# Activities consume game time; motion, combat and scripted poses remain responsive.
+	if not _is_need_clock_advancing() and _current_state_matches_any(
+		[&"Eat", &"Work", &"Rest", &"Recreation", &"Sleep", &"Collapse", &"Talk", &"RoutineTask"]
+	):
+		npc.velocity.x = 0.0
+		if auto_move_and_slide:
+			_move_npc_with_rope(delta, velocity_after_gravity)
+		return
 	var state_at_start := current_state
 	var requested_state := state_at_start.physics_process(delta)
 
@@ -889,7 +908,8 @@ func _bind_npc_control_claim_notifications() -> void:
 
 
 func _on_npc_control_claim_changed(claimed_npc: Node, claimed: bool, token_id: int) -> void:
-	if claimed_npc != npc:
+	# A sibling story owner can release its claims later in the same scene teardown.
+	if not is_inside_tree() or claimed_npc != npc:
 		return
 	if claimed:
 		var gameplay_flow := get_node_or_null("/root/GameplayFlow")
@@ -1098,6 +1118,11 @@ func get_scheduled_activity_ownership_gate() -> Dictionary:
 	if (
 		active_action != null
 		and active_action.source in [&"emergency", &"scripted", &"scripted_event"]
+		and active_action.status in [
+			NpcActionSession.Status.PROPOSED,
+			NpcActionSession.Status.ACTIVE,
+			NpcActionSession.Status.CANCELLING,
+		]
 	):
 		result["protected"] = true
 		result["reason_code"] = &"protected_action"
@@ -3794,8 +3819,12 @@ func request_talk(
 	)
 
 
-func begin_player_interaction_hold(actor: Node2D, hold_seconds: float = -1.0) -> bool:
-	var gate := can_begin_player_interaction(actor)
+func begin_player_interaction_hold(
+	actor: Node2D,
+	hold_seconds: float = -1.0,
+	bypass_social_refusal: bool = false
+) -> bool:
+	var gate := can_begin_player_interaction(actor, bypass_social_refusal)
 	if not bool(gate.get("accepted", false)):
 		return false
 
@@ -3807,7 +3836,10 @@ func begin_player_interaction_hold(actor: Node2D, hold_seconds: float = -1.0) ->
 	return true
 
 
-func can_begin_player_interaction(actor: Node2D = null) -> Dictionary:
+func can_begin_player_interaction(
+	actor: Node2D = null,
+	bypass_social_refusal: bool = false
+) -> Dictionary:
 	_last_player_interaction_memory_policy = {}
 	if actor != null and not _is_player_interaction_actor(actor):
 		return {"accepted": false, "reason": "invalid_player"}
@@ -3869,22 +3901,25 @@ func can_begin_player_interaction(actor: Node2D = null) -> Dictionary:
 			"memory_policy": memory_decision.duplicate(true),
 		}
 
-	var social_decision := _evaluate_player_interaction_social_acceptance(
-		actor,
-		StringName(actor_id),
-		StringName(remembering_npc_id)
-	)
-	if not bool(social_decision.get("accepted", true)):
-		return {
-			"accepted": false,
-			"reason": String(social_decision.get(
-				"reason_code",
-				&"player_social_request_rejected"
-			)),
-			"social_acceptance": social_decision.duplicate(true),
-		}
+	if not bypass_social_refusal:
+		var social_decision := _evaluate_player_interaction_social_acceptance(
+			actor,
+			StringName(actor_id),
+			StringName(remembering_npc_id)
+		)
+		if not bool(social_decision.get("accepted", true)):
+			return {
+				"accepted": false,
+				"reason": String(social_decision.get(
+					"reason_code",
+					&"player_social_request_rejected"
+				)),
+				"social_acceptance": social_decision.duplicate(true),
+			}
 
 	var accepted_result := {"accepted": true, "reason": ""}
+	if bypass_social_refusal:
+		accepted_result["social_refusal_bypassed"] = true
 	if (
 		directed_favor
 		>= player_interaction_repeat_bypass_minimum_favor
@@ -5150,6 +5185,18 @@ func replace_values(
 		evaluate_value_reactions(actor, last_changed_values)
 
 
+func sync_knockout_recovery(value: float, published_delta: float = 0.0) -> void:
+	# SocialNpc owns continuous recovery. Mirror only this canonical value so
+	# Downed and persistence always see it, without replacing the entire state.
+	values["knockout"] = maxf(value, 0.0)
+	if is_zero_approx(published_delta):
+		return
+	last_event_actor = null
+	last_changed_values = {"knockout": published_delta}
+	values_changed.emit({"knockout": values["knockout"]}, null)
+	_notify_current_state_values_changed(null)
+
+
 func apply_value_delta(
 	value_delta: Dictionary,
 	actor: Node2D = null,
@@ -5560,8 +5607,17 @@ func get_game_hours_for_real_seconds(real_seconds: float, fallback_game_hours: f
 	return (real_seconds / real_seconds_per_day) * 24.0
 
 
+func _is_need_clock_advancing() -> bool:
+	if not is_inside_tree():
+		return true
+	var clock := get_node_or_null("/root/WorldTime")
+	return clock == null or bool(clock.is_clock_advancing())
+
+
 func _update_passive_needs(delta: float) -> void:
 	# Raises background needs in game-time chunks instead of every physics frame.
+	if not _is_need_clock_advancing():
+		return
 	if _has_scripted_control_claim():
 		return
 	if _is_world_progression_locked():
@@ -6125,6 +6181,18 @@ func _notify_current_state_values_changed(actor: Node2D) -> void:
 		change_state(requested_state, "state_values_changed")
 
 
+func get_personality_traits() -> Dictionary:
+	return npc.call("get_personality_traits") if npc != null and npc.has_method("get_personality_traits") else {}
+
+
+func get_goal_utility_settings() -> Dictionary:
+	return {"mode": goal_utility_mode, "weights": goal_utility_weights.duplicate(true), "personality": get_personality_traits()}
+
+
+func get_goal_utility_debug_descriptor() -> Dictionary:
+	return _goal_utility_debug.duplicate(true)
+
+
 func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) -> Dictionary:
 	# Picks the highest-priority rule that can actually run right now.
 	if not _value_reactions_enabled():
@@ -6132,6 +6200,11 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 
 	var best_rule: Dictionary = {}
 	var best_priority := -999999
+	var protected_rule: Dictionary = {}
+	var protected_priority := -999999
+	var ordinary_rules: Dictionary = {}
+	var utility_candidates: Array[Dictionary] = []
+	_goal_utility_debug = {}
 
 	for rule_name in value_state_rules.keys():
 		var rule = value_state_rules[rule_name]
@@ -6188,6 +6261,25 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 				continue
 
 		var priority := int(rule_dictionary.get("priority", 0))
+		# Only idle primary needs compete. Direct Talk is an interaction overlay;
+		# event reactions, schedules and emergencies keep their original lane.
+		if goal_utility_mode != GoalUtility.Mode.OFF and _current_state_is(&"Idle") and (
+			bool(rule_dictionary.get("requires_idle", false))
+			and String(rule_dictionary.get("behavior_source", "")) in ["need", "social_ai"]
+			and GoalUtility.NEEDS.has(String(state_name))
+			and value_key == String(GoalUtility.NEEDS[String(state_name)])
+		):
+			var ordinary := rule_dictionary.duplicate(true)
+			ordinary["reason"] = String(rule_name)
+			ordinary_rules[String(rule_name)] = ordinary
+			utility_candidates.append(GoalUtility.candidate(
+				String(rule_name), String(state_name), _variant_to_float(value),
+				_variant_to_float(rule_dictionary.get("at_least", 0.0)), priority
+			))
+		if goal_utility_mode != GoalUtility.Mode.OFF and not ordinary_rules.has(String(rule_name)) and priority > protected_priority:
+			protected_priority = priority
+			protected_rule = rule_dictionary.duplicate(true)
+			protected_rule["reason"] = String(rule_name)
 		if priority <= best_priority:
 			continue
 
@@ -6195,6 +6287,16 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 		best_rule = rule_dictionary.duplicate(true)
 		best_rule["reason"] = String(rule_name)
 
+	var legacy_id := String(best_rule.get("reason", ""))
+	if ordinary_rules.has(legacy_id):
+		_goal_utility_debug = GoalUtility.compare(utility_candidates, legacy_id, get_goal_utility_settings())
+		if goal_utility_mode == GoalUtility.Mode.ENABLED:
+			var selected: Dictionary = ordinary_rules.get(String(_goal_utility_debug.utility_id), best_rule)
+			# Rescoring a need cannot move it above a pending event's authority.
+			if protected_priority > int(selected.get("priority", 0)):
+				selected = protected_rule
+			_goal_utility_debug["selected_id"] = String(selected.get("reason", ""))
+			return selected
 	return best_rule
 
 
@@ -6562,10 +6664,11 @@ func _append_activity_candidate(
 		candidate,
 		logical_action
 	)
+	var scene_place := NpcActivityIdentity.get_node_scene_path(candidate)
 	ordered.append({
 		"target_node": candidate,
 		"target_id": target_id,
-		"place_id": target_id,
+		"place_id": scene_place if not scene_place.is_empty() else target_id,
 	})
 
 
@@ -7094,6 +7197,7 @@ func select_ranked_autonomous_social_target(candidates: Array[Node2D]) -> Dictio
 			StringName(candidate_id),
 			{
 				"relationship": relationship,
+				"personality": get_personality_traits(),
 				"is_authored_preference": (
 					preferred_target_id == candidate_id
 				),

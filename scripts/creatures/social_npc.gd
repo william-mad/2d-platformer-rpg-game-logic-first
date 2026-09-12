@@ -1,5 +1,7 @@
 class_name SocialNpc extends CharacterBody2D
 
+const Personality = preload("res://scripts/systems/npc_behavior/npc_personality_policy.gd")
+
 const SocialWriteRouter = preload(
 	"res://scripts/systems/npc_social_write_router.gd"
 )
@@ -9,6 +11,9 @@ const PlayerRelationshipPresentation = preload(
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
 const ReprimandCoordinator := preload(
 	"res://scripts/creatures/npc_reprimand_coordinator.gd"
+)
+const CombatSocialPolicy := preload(
+	"res://scripts/systems/npc_behavior/npc_combat_social_policy.gd"
 )
 
 const STORED_ONLY_STAT_KEYS := {
@@ -44,6 +49,10 @@ const STAT_KEY_ALIASES := {
 @export_range(0.01, 1000.0, 0.01) var rope_weight: float = 2.0
 ## A future roped/struggle state can call try_break_free_from_rope().
 @export var can_break_free_from_rope: bool = false
+
+@export_group("Personality")
+## sociability, diligence and risk_tolerance range from -1 to 1; missing is neutral.
+@export var personality_traits: Dictionary = {}
 
 @export_group("Social Stats")
 @export var favor_min: float = 0.0
@@ -106,6 +115,7 @@ const STAT_KEY_ALIASES := {
 @export var max_knockout: float = 100.0
 @export var knockout_decay_per_second: float = 55.0
 @export var downed_decay_per_second: float = 32.0
+@export_range(0.05, 0.5, 0.05, "suffix:s") var knockout_recovery_notify_seconds: float = 0.2
 
 @export_group("Damage Hop")
 @export var damage_hop_enabled: bool = true
@@ -180,6 +190,8 @@ var perception_enabled: bool = true
 var sight_pivot_visible_before_sleep: bool = true
 var sight_area_monitoring_before_sleep: bool = true
 var knockout_bar_active: bool = false
+var knockout_recovery_elapsed: float = 0.0
+var knockout_recovery_pending_delta: float = 0.0
 var is_downed: bool = false
 # Cached player reference so _update_favor_bar_visibility() does not scan the player
 # group on every NPC every physics frame. Refreshed lazily when it becomes invalid.
@@ -1051,6 +1063,10 @@ func try_toggle_travel_with_player(player: Node) -> Dictionary:
 	return runtime.call("start_travel", self, player, component.travel_policy)
 
 
+func get_personality_traits() -> Dictionary:
+	return Personality.normalize(personality_traits)
+
+
 func get_npc_location_save_data() -> Dictionary:
 	return {
 		"social_stats": social_stats.duplicate(true),
@@ -1083,6 +1099,8 @@ func _get_world_simulation_profile() -> Dictionary:
 		0.001
 	)
 	return {
+		"personality": get_personality_traits(),
+		"goal_utility": npc_state_machine.get_goal_utility_settings(),
 		"passive_needs_enabled": npc_state_machine.passive_needs_enabled,
 		"passive_healing_per_game_day": npc_state_machine.passive_healing_per_game_day,
 		"starvation_damage_per_game_day": npc_state_machine.starvation_damage_per_game_day,
@@ -1112,6 +1130,19 @@ func _get_world_simulation_profile() -> Dictionary:
 			"talk_need_below": npc_state_machine.loneliness_recovery_talk_need_below,
 			"full_recovery_game_hours": npc_state_machine.loneliness_full_recovery_game_hours,
 		},
+		"social_acceptance": {
+			"minimum_favor": npc_state_machine.npc_social_acceptance_minimum_favor,
+			"maximum_anger": npc_state_machine.npc_social_acceptance_maximum_anger,
+			"maximum_fear": npc_state_machine.npc_social_acceptance_maximum_fear,
+		},
+		"memory": {
+			"recent_refusal_retry_delay_game_hours": npc_state_machine.recent_refusal_retry_delay_game_hours,
+			"recent_harm_social_delay_game_hours": npc_state_machine.recent_harm_social_delay_game_hours,
+			"recent_conversation_repeat_delay_game_hours": npc_state_machine.recent_conversation_repeat_delay_game_hours,
+			"target_unavailable_retry_hours": npc_state_machine.target_unavailable_retry_game_hours,
+			"movement_failed_retry_hours": npc_state_machine.movement_failed_retry_game_hours,
+			"intention_target_lost_retry_hours": npc_state_machine.intention_target_lost_retry_game_hours,
+		},
 		"social_seeking": {
 			"enabled": npc_state_machine.world_social_seeking_enabled,
 			"talk_need_threshold": npc_state_machine.cross_scene_talk_need_threshold,
@@ -1140,6 +1171,9 @@ func _get_world_simulation_profile() -> Dictionary:
 
 
 func apply_npc_location_save_data(data: Dictionary) -> void:
+	var saved_profile = data.get("world_simulation_profile", {})
+	if saved_profile is Dictionary and saved_profile.has("personality"):
+		personality_traits = Personality.normalize(saved_profile.personality)
 	var identity_changed := false
 	if data.has("social_stats") and data["social_stats"] is Dictionary:
 		social_stats = _normalize_stat_values(data["social_stats"])
@@ -1421,21 +1455,48 @@ func apply_knockout(amount: float, actor: Node2D = null, evaluate_reactions: boo
 
 func _process_knockout_recovery(delta: float) -> void:
 	if not knockout_bar_active:
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
 		return
 
 	var current_knockout := get_knockout()
 	if current_knockout <= 0.0:
 		knockout_bar_active = false
 		is_downed = false
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
 		update_knockout_bar()
 		return
 
 	var decay_rate := downed_decay_per_second if _is_in_downed_recovery() else knockout_decay_per_second
-	_set_knockout(
-		move_toward(current_knockout, 0.0, maxf(decay_rate, 0.0) * maxf(delta, 0.0)),
-		null,
-		false
+	var next_knockout := move_toward(
+		current_knockout, 0.0, maxf(decay_rate, 0.0) * maxf(delta, 0.0)
 	)
+	if is_equal_approx(current_knockout, next_knockout):
+		return
+
+	# Keep authoritative numbers exact for damage, saves and Downed. Only the
+	# routine notification/presentation work is batched; zero is published now.
+	social_stats["knockout"] = next_knockout
+	_update_knockout_state()
+	knockout_recovery_elapsed += maxf(delta, 0.0)
+	knockout_recovery_pending_delta += next_knockout - current_knockout
+	var publish_recovery := (
+		next_knockout <= 0.0
+		or knockout_recovery_elapsed >= maxf(knockout_recovery_notify_seconds, 0.05)
+	)
+	var published_delta := knockout_recovery_pending_delta if publish_recovery else 0.0
+	if publish_recovery:
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
+		knockout_bar_active = next_knockout > 0.0
+		update_knockout_bar()
+	if _state_machine_active():
+		syncing_state_machine_values = true
+		npc_state_machine.sync_knockout_recovery(next_knockout, published_delta)
+		syncing_state_machine_values = false
+	if publish_recovery:
+		social_stats_changed.emit(social_stats.duplicate())
 
 
 func _set_knockout(next_value: float, actor: Node2D = null, evaluate_reactions: bool = true) -> void:
@@ -1446,6 +1507,8 @@ func _set_knockout(next_value: float, actor: Node2D = null, evaluate_reactions: 
 		return
 
 	social_stats["knockout"] = clamped_value
+	knockout_recovery_elapsed = 0.0
+	knockout_recovery_pending_delta = 0.0
 	var changed_stats := {"knockout": clamped_value - previous_value}
 	_update_knockout_state()
 	update_knockout_bar()
@@ -1934,6 +1997,18 @@ func _on_event_bus_event(event_name: StringName, payload: Dictionary) -> void:
 		reaction_rule, "directed_opinion_delta"
 	)
 	var state_name := _get_rule_state_name(reaction_rule)
+	var apply_witness_consequences := (
+		event_name != &"damage_dealt"
+		or CombatSocialPolicy.allows_witness_consequences(
+			_get_payload_node(payload, "target"), monster_damage_groups
+		)
+	)
+	if not apply_witness_consequences:
+		# Hearing combat may still request attention. It must not spend opinions
+		# or spread broad anger merely because someone hurt a monster.
+		stat_delta = {}
+		local_stat_delta = {}
+		directed_opinion_delta = {}
 
 	# Event reactions are one-shot value changes, so they stay responsive without frame polling.
 	if not local_stat_delta.is_empty() or not directed_opinion_delta.is_empty():
@@ -1966,6 +2041,7 @@ func _on_event_bus_event(event_name: StringName, payload: Dictionary) -> void:
 		)
 	if (
 		event_name == &"damage_dealt"
+		and apply_witness_consequences
 		and _reprimand_coordinator != null
 	):
 		_reprimand_coordinator.consider_witnessed_damage(payload)
@@ -2147,14 +2223,7 @@ func get_reprimand_context() -> Dictionary:
 
 
 func _is_monster_damage_source(source: Node) -> bool:
-	if source == null or not is_instance_valid(source):
-		return false
-
-	for group_name in monster_damage_groups:
-		if source.is_in_group(String(group_name)):
-			return true
-
-	return false
+	return CombatSocialPolicy.is_monster(source, monster_damage_groups)
 
 
 func _get_event_reaction_rule(event_name: StringName) -> Dictionary:
@@ -2413,6 +2482,8 @@ func _update_synchronized_social_stat_presentation(synchronized_keys: Dictionary
 	if synchronized_keys.has("hp"):
 		update_hp_bar()
 	if synchronized_keys.has("knockout"):
+		knockout_recovery_elapsed = 0.0
+		knockout_recovery_pending_delta = 0.0
 		if social_stats.has("knockout"):
 			knockout_bar_active = knockout_bar_active or get_knockout() > 0.0
 		_update_knockout_state()

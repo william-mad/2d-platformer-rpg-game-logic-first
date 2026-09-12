@@ -26,6 +26,7 @@ const INTRO_LOCK_REASON := &"phone_call_intro"
 @export_range(1.0, 16.0, 0.1, "suffix:s") var ambience_fade_in_seconds: float = 10.5
 @export_range(-80.0, -20.0, 1.0, "suffix:dB") var ambience_start_volume_db: float = -36.0
 @export_range(0.0, 5.0, 0.05, "suffix:s") var establishing_hold_seconds: float = 1.5
+@export_range(1, 6, 1) var rings_before_phone_screen: int = 3
 @export_category("Establishing Illustration")
 @export var establishing_frames: Array[Texture2D] = []
 @export_range(0.2, 3.0, 0.05, "suffix:s") var establishing_frame_seconds: float = 0.5
@@ -36,7 +37,7 @@ const INTRO_LOCK_REASON := &"phone_call_intro"
 @export_range(0.05, 1.0, 0.05, "suffix:s") var dialogue_backdrop_mute_seconds: float = 0.3
 @export var dialogue_definition: DialogueDefinition
 @export var dialogue_speaker_names: Dictionary = {
-	&"caller": "Caller",
+	&"caller": "Mom",
 	&"player": "Player",
 }
 
@@ -65,6 +66,8 @@ var _ambience_target_volume_db: float = -8.0
 var _visual_reveal_complete: bool = false
 var _ambience_fade_complete: bool = false
 var _establishing_frame_index: int = 0
+var _completed_phone_rings: int = 0
+var _ringing_started: bool = false
 
 
 func _ready() -> void:
@@ -193,8 +196,10 @@ func _try_begin_pre_ring_hold() -> void:
 
 
 func _on_establishing_timer_timeout() -> void:
-	if current_phase != Phase.WAIT_FOR_PHONE:
+	if current_phase != Phase.WAIT_FOR_PHONE or _ringing_started:
 		return
+	_ringing_started = true
+	_completed_phone_rings = 0
 	phone_ringing.play()
 
 
@@ -210,10 +215,19 @@ func _set_opening_blur_strength(value: float) -> void:
 
 
 func _on_phone_ringing_finished() -> void:
-	if current_phase == Phase.WAIT_FOR_PHONE:
-		_enable_phone_interaction()
+	if current_phase == Phase.WAIT_FOR_PHONE and _ringing_started:
+		_completed_phone_rings += 1
+		_try_reveal_phone_screen()
 	if current_phase == Phase.WAIT_FOR_PHONE or current_phase == Phase.PHONE_INTERACTION:
 		phone_ringing.play()
+
+
+func _try_reveal_phone_screen() -> void:
+	if (
+		current_phase == Phase.WAIT_FOR_PHONE
+		and _completed_phone_rings >= rings_before_phone_screen
+	):
+		_enable_phone_interaction()
 
 
 func _enable_phone_interaction() -> void:
@@ -246,6 +260,8 @@ func _answer_phone() -> void:
 	_active_tween.finished.connect(_enter_dialogue_phase, CONNECT_ONE_SHOT)
 
 
+# PC integration: retain the authored phone panel and portrait composition.
+# Story/ringing gates are shared; the rotated mobile call screen is not imported.
 func _enter_dialogue_phase() -> void:
 	if current_phase != Phase.ANSWER_TRANSITION:
 		return

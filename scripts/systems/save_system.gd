@@ -3,11 +3,12 @@ class_name GameSaveSystem extends Node
 signal save_finished(success: bool, save_path: String)
 signal load_finished(success: bool, save_path: String)
 
-const SAVE_VERSION: int = 5
+const SAVE_VERSION: int = 6
 const DEFAULT_SLOT: String = "slot_1"
 const SAVEABLE_GROUP: StringName = &"saveable"
 const SAVE_DIR: String = "user://saves"
 const WORLD_TIME_PATH: String = "/root/WorldTime"
+const NPC_MEMORY_PATH: String = "/root/NpcMemoryRuntimeRepository"
 const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
 const NPC_WORLD_SIMULATION_PATH: String = "/root/NpcWorldSimulation"
 const RELATIONSHIPS_PATH: String = "/root/Relationships"
@@ -62,6 +63,7 @@ func load_game(slot: String = "") -> bool:
 	var loaded_global_values = _decode_value(save_data.get("global_values", {}))
 	global_values = loaded_global_values if loaded_global_values is Dictionary else {}
 	_apply_system_save_data(WORLD_TIME_PATH, save_data.get("world_time", {}))
+	_apply_system_save_data(NPC_MEMORY_PATH, save_data.get("npc_memory", {}))
 	_apply_system_save_data(RELATIONSHIPS_PATH, save_data.get("relationships", {}))
 	_apply_system_save_data(PROGRESSION_PATH, save_data.get("progression", {}))
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, save_data.get("npc_world_simulation", {}))
@@ -249,6 +251,7 @@ func clear_runtime_values() -> void:
 	global_values.clear()
 	pending_save_data.clear()
 	_apply_system_save_data(WORLD_TIME_PATH, {})
+	_apply_system_save_data(NPC_MEMORY_PATH, {})
 	_apply_system_save_data(RELATIONSHIPS_PATH, {})
 	_apply_system_save_data(PROGRESSION_PATH, {})
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, {})
@@ -269,6 +272,7 @@ func _build_save_data() -> Dictionary:
 		"global_values": _encode_value(global_values),
 		"world_time": _encode_value(_get_system_save_data(WORLD_TIME_PATH)),
 		"npc_locations": _encode_value(_get_system_save_data(NPC_LOCATIONS_PATH)),
+		"npc_memory": _encode_value(_get_system_save_data(NPC_MEMORY_PATH)),
 		"npc_world_simulation": _encode_value(_get_system_save_data(NPC_WORLD_SIMULATION_PATH)),
 		"relationships": _encode_value(_get_system_save_data(RELATIONSHIPS_PATH)),
 		"progression": _encode_value(_get_system_save_data(PROGRESSION_PATH)),
@@ -304,6 +308,7 @@ func _apply_pending_save_data() -> void:
 	var save_data := pending_save_data.duplicate(true)
 	pending_save_data.clear()
 	_apply_save_data_to_current_scene(save_data)
+	get_tree().call_group(&"npc_memory_runtime_bindings", &"restore_after_save_load")
 	load_finished.emit(true, get_save_path(active_slot))
 
 

@@ -13,6 +13,9 @@ const PlayerInteractionMemoryPolicy = preload(
 	"res://scripts/systems/npc_behavior/npc_player_interaction_memory_policy.gd"
 )
 const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
+const CombatSocialPolicy = preload(
+	"res://scripts/systems/npc_behavior/npc_combat_social_policy.gd"
+)
 
 const PURPOSE_REPRIMAND: StringName = &"reprimand"
 const TALK_SOURCE: StringName = &"reprimand"
@@ -137,6 +140,7 @@ func consider_witnessed_damage(payload: Dictionary) -> Dictionary:
 		or not is_instance_valid(victim)
 		or victim == _npc
 		or not victim.is_in_group("npc")
+		or not CombatSocialPolicy.allows_witness_consequences(victim)
 	):
 		return {"handled": false, "decision": ConfrontationPolicy.DECISION_IGNORE}
 	var current_context := _get_current_reprimand_context(offender)

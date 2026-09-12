@@ -10,10 +10,11 @@ class CountingWorldSimulation:
 
 	var simulation_pass_count: int = 0
 
-	func simulate_now() -> void:
-		if _defer_simulation_while_world_progression_locked():
-			return
+	# The budgeted scheduler coalesces maintenance before queuing individual actors.
+	# An empty test world therefore has no simulate_now actor calls to count.
+	func _rebuild_spot_claims(records: Dictionary) -> void:
 		simulation_pass_count += 1
+		super._rebuild_spot_claims(records)
 
 
 func _initialize() -> void:

@@ -34,6 +34,9 @@ func _ready() -> void:
 		visible = false
 		return
 	_player.remove_meta(&"arrival_spawn_id")
+	var breakfast := get_parent().get_node_or_null("FirstBreakfast")
+	if breakfast != null:
+		breakfast.begin_from_intro()
 	var dialogue_controller := get_node_or_null("/root/DialogueController")
 	if dialogue_controller != null:
 		dialogue_controller.dialogue_session_finished.connect(_on_dialogue_session_finished)
@@ -82,6 +85,11 @@ func _finish_player_arrival() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	overlay.visible = false
+	var breakfast := get_parent().get_node_or_null("FirstBreakfast")
+	if breakfast != null and breakfast.is_active():
+		_restore_player_control()
+		breakfast.reveal_objective()
+		return
 	_start_epilogue_dialogue()
 
 
