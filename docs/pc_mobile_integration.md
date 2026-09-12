@@ -1,8 +1,10 @@
 # Selective mobile-dev → PC integration
 
-Integrated locally on 2026-09-12 on `codex/pc-shared-mobile-integration`.
-Changes are deliberately uncommitted and unpushed for review; neither GitHub
-branch was changed. The pre-existing untracked `ebflv 01/` folder was not touched.
+Prepared on 2026-09-12 on `codex/pc-shared-mobile-integration`, then committed as
+`82e3a448a39948ef15cd5835b4dfcb97b34dc34b`. This PC integration is the main game
+state, approved for promotion to `main` and publication to GitHub. The mobile
+branch remains separate, with the exclusions below intentionally preserved.
+The pre-existing untracked `ebflv 01/` folder is not part of the integration.
 
 ## Source and desktop baseline
 
