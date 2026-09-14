@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Line_0"]
+script = ExtResource("2_node")
+node_id = &"line_0"
+speaker_id = &"dad"
+speaker_text = "Five hundred hits I've seen. Across all these lessons, that's a habit you've built, not an afternoon you've wasted."
+next_node_id = &"line_1"
+
+[sub_resource type="Resource" id="Line_1"]
+script = ExtResource("2_node")
+node_id = &"line_1"
+speaker_id = &"player"
+speaker_text = "So, am I ready to beat anything now?"
+next_node_id = &"line_2"
+
+[sub_resource type="Resource" id="Line_2"]
+script = ExtResource("2_node")
+node_id = &"line_2"
+speaker_id = &"dad"
+speaker_text = "You're ready to keep your head when something hits back. That's worth more than pretending nothing can touch you."
+next_node_id = &"line_3"
+
+[sub_resource type="Resource" id="Line_3"]
+script = ExtResource("2_node")
+node_id = &"line_3"
+speaker_id = &"dad"
+speaker_text = "Remember the rhythm: watch, choose your opening, strike, make space. I'll still be here in the mornings. Keep practising."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"dad_practice_500"
+entry_node_id = &"line_0"
+nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3")])
+

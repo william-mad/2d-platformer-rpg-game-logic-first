@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/instances/dummy_practice_progression.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/tutorial_presentation.tscn" id="2_presentation"]
+
+[node name="DummyPracticeProgression" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Presentation" parent="." instance=ExtResource("2_presentation")]
+banner_top = 116.0
+reward_top = 190.0

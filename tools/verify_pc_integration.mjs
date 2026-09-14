@@ -8,6 +8,32 @@ const text = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const old = p => git('show', `${base}:${p}`).replace(/\r\n/g, '\n');
 const failures = [];
 function expect(ok, message) { if (!ok) failures.push(message); }
+// Explicit follow-up request: grounded walking now follows 90% of live run
+// speed; its old air/jump profile remains 120. Normalize ONLY these authorized
+// substitutions before the original exact checks. All other PC protection stays.
+function beforeAuthorizedLocomotion(p, source) {
+  if (p === 'player/states/walk.gd') {
+    source = source.replace(
+      '## Ground walking stays just below the player\'s current, level-scaled run speed.\n' +
+      '## Read the live value each movement step so progression/tuning cannot leave it stale.\n' +
+      '@export_range(0.1, 0.99, 0.01) var walk_run_speed_ratio: float = 0.9\n' +
+      '## Preserve the established PC walk-jump trajectory; faster ground travel must not\n' +
+      '## silently retune jump height, air control, or rope-assisted jumps.\n' +
+      '@export var air_profile_speed: float = 120.0',
+      '@export var walk_speed: float = 120.0'
+    ).replace(
+      'var walk_speed: float:\n\tget:\n\t\treturn player.get_run_speed() * clampf(walk_run_speed_ratio, 0.1, 0.99)\n\n', ''
+    );
+  }
+  if (p === 'player/states/00_player_state.gd') {
+    source = source.replace(
+      '\t# Ground walk now follows run speed, but existing PC jump profiles stay authored.\n' +
+      '\treturn player.get_run_speed() if use_running_profile else walk.air_profile_speed',
+      '\treturn player.get_run_speed() if use_running_profile else walk.walk_speed'
+    );
+  }
+  return source;
+}
 const tracked = git('ls-tree', '-r', '--name-only', base).trim().split('\n');
 const exact = [
   'project.godot', 'export_presets.cfg', 'icon.svg',
@@ -26,7 +52,7 @@ for (const p of exact) {
   const baseline = execFileSync('git', ['show', `${base}:${p}`]);
   const current = fs.readFileSync(p);
   const isText = !/\.(ttf|otf|png)$/.test(p);
-  expect(isText ? old(p) === text(p) : baseline.equals(current), `Desktop protected file changed: ${p}`);
+  expect(isText ? old(p) === beforeAuthorizedLocomotion(p, text(p)) : baseline.equals(current), `Desktop protected file changed outside authorized locomotion: ${p}`);
 }
 const geometry = /^(position|scale|rotation|offset|offset_[a-z]+|anchor_[a-z]+|anchors_preset|pivot_offset|custom_minimum_size|texture_filter|stretch_mode|expand_mode|hframes|vframes|zoom|collision_layer|collision_mask|target_position)$/;
 function nodes(source) {

@@ -3,11 +3,17 @@ extends Node2D
 ## Only the intro opts into this saved opening. Existing free-play saves are unaffected.
 const SAVE_KEY: StringName = &"first_breakfast_phase"
 const ACTIVE: StringName = &"join_family"
+const DEPARTING: StringName = &"dad_leaving"
+const AFTER_DAD: StringName = &"finish_breakfast"
 const COMPLETE: StringName = &"complete"
-const WAKE_HOUR := 7.0 + 20.0 / 60.0
+const WAKE_HOUR := 7.0
+const DEPARTURE_HOUR := 7.0 + 20.0 / 60.0
+const TRAINING_HOUR := 7.0 + 40.0 / 60.0
 const HOME := "res://scenes/testscenes/realhometest.tscn"
 const FAMILY := {"mom": "MomMealSeat", "dad": "DadMealSeat", "maid": "MaidMealSeat"}
 const BREAKFAST_DIALOGUE := preload("res://data/dialogue/first_breakfast.tres")
+const AFTER_DAD_DIALOGUE := preload("res://data/dialogue/first_breakfast_after_dad.tres")
+const TRAINING_SPOT := preload("res://scripts/instances/dad_training_spot.gd")
 # PC integration: use the existing desktop fonts, without touch-menu styling.
 const PC_THEME: Theme = preload("res://ui/themes/sunlit_village_theme.tres")
 
@@ -19,6 +25,7 @@ var _objective_revealed := false
 var _banner: Panel
 var _label: Label
 var _exiting := false
+var _departure_requested := false
 
 
 func _ready() -> void:
@@ -38,14 +45,18 @@ func is_active() -> bool:
 	if _exiting or not is_inside_tree():
 		return false
 	var saves := get_node_or_null("/root/SaveSystem")
-	return saves != null and StringName(saves.get_value(SAVE_KEY, &"")) == ACTIVE
+	return saves != null and StringName(saves.get_value(SAVE_KEY, &"")) in [ACTIVE, DEPARTING, AFTER_DAD]
+
+
+func _phase() -> StringName:
+	return StringName(get_node("/root/SaveSystem").get_value(SAVE_KEY, &""))
 
 
 func begin_from_intro() -> void:
 	get_node("/root/SaveSystem").set_value(SAVE_KEY, ACTIVE)
 	_objective_revealed = false
 	_acquire_clock()
-	# A tiny rounding allowance keeps floor-based clock displays at 7:20, not 7:19.
+	# Only a new intro starts at 07:00. Restoring a saved stage never rewinds time.
 	get_node("/root/WorldTime").set_time(0, WAKE_HOUR + 0.00000001)
 	call_deferred("_initialize_breakfast")
 
@@ -83,6 +94,8 @@ func _restore_opening() -> void:
 		door.set_player_story_lock(self, "Join your family for breakfast first.")
 	var locations := get_node("/root/NpcLocations")
 	for npc_id in FAMILY:
+		if npc_id == "dad" and _phase() != ACTIVE:
+			continue
 		var record: Dictionary = locations.get_record_snapshot(npc_id)
 		if record.is_empty():
 			# Use the location tracker as the sole spawner, preserving stable IDs.
@@ -100,6 +113,8 @@ func _restore_opening() -> void:
 		var npc: Node = locations.get_live_npc(npc_id)
 		if npc != null:
 			_seat_family_member(npc_id, npc)
+	if _phase() == DEPARTING:
+		call_deferred("_begin_departure")
 	_refresh_banner()
 
 
@@ -109,11 +124,13 @@ func _seat_position(npc_id: String) -> Vector2:
 
 
 func _on_npc_spawned(npc_id: String, npc: Node, scene_path: String) -> void:
-	if scene_path == HOME and FAMILY.has(npc_id) and is_active():
+	if scene_path == HOME and FAMILY.has(npc_id) and is_active() and (npc_id != "dad" or _phase() == ACTIVE):
 		_seat_family_member(npc_id, npc)
 
 
 func _seat_family_member(npc_id: String, npc: Node) -> void:
+	if _npc_tokens.has(npc_id):
+		return
 	var flow := get_node("/root/GameplayFlow")
 	var token: int = flow.acquire_npc_control_claim(self, npc, &"first_breakfast", false)
 	if token == 0:
@@ -128,9 +145,10 @@ func _seat_family_member(npc_id: String, npc: Node) -> void:
 func can_interact(actor: Node) -> bool:
 	return (
 		is_active() and _objective_revealed and _session_id == &""
+		and _phase() != DEPARTING
 		and actor == _player and is_instance_valid(_player)
 		and _player.global_position.distance_to(global_position) <= 85.0
-		and _npc_tokens.size() == FAMILY.size()
+		and _npc_tokens.size() >= (3 if _phase() == ACTIVE else 2)
 	)
 
 
@@ -143,14 +161,21 @@ func get_interaction_priority(_actor: Node) -> int:
 
 
 func get_interaction_prompt(_actor: Node) -> String:
-	return "Join breakfast"
+	return "Join breakfast" if _phase() == ACTIVE else "Finish breakfast"
 
 
 func interact(actor: Node) -> bool:
 	if not can_interact(actor):
 		return false
+	return _start_conversation()
+
+
+func _start_conversation() -> bool:
+	if not is_active() or _phase() not in [ACTIVE, AFTER_DAD] or _session_id != &"":
+		return false
+	var definition := BREAKFAST_DIALOGUE if _phase() == ACTIVE else AFTER_DAD_DIALOGUE
 	var result: Dictionary = get_node("/root/DialogueController").begin_modal_dialogue(
-		self, BREAKFAST_DIALOGUE, {&"player": "Player", &"mom": "Mom", &"dad": "Dad", &"maid": "Maid"}
+		self, definition, {&"player": "Player", &"mom": "Mom", &"dad": "Dad", &"maid": "Maid"}, _player
 	)
 	if not bool(result.get("accepted", false)):
 		return false
@@ -166,14 +191,94 @@ func _on_dialogue_finished(result: Dictionary) -> void:
 		return
 	_session_id = &""
 	if bool(result.get("completed", false)):
-		get_node("/root/SaveSystem").set_value(SAVE_KEY, COMPLETE)
-		_release_opening()
-		# Rejoin the real meal; Eat owns reservations, consumption and completion.
-		for npc_id in FAMILY:
-			var npc: Node = get_node("/root/NpcLocations").get_live_npc(npc_id)
-			if npc != null:
-				npc.get_node("NpcStateMachine").assign_eat_target(get_parent().get_node(FAMILY[npc_id]))
+		# A completed stage consumes real shared food exactly once. Passive needs
+		# remain frozen; jumping the clock must not simulate eating a second time.
+		if _phase() == ACTIVE:
+			_serve_course(true)
+			get_node("/root/SaveSystem").set_value(SAVE_KEY, DEPARTING)
+			_jump_to(DEPARTURE_HOUR)
+			call_deferred("_begin_departure")
+		elif _phase() == AFTER_DAD:
+			_serve_course(false)
+			get_node("/root/SaveSystem").set_value(SAVE_KEY, COMPLETE)
+			_jump_to(TRAINING_HOUR)
+			# Transfer the clock hold before releasing breakfast, avoiding a free
+			# simulation frame between the final meal and the 07:40 objective.
+			get_parent().get_node("FirstCombatTutorial").begin_after_breakfast()
+			_release_opening()
+			get_node("/root/NpcWorldSimulation").call_deferred("simulate_now", PackedStringArray(["dad"]))
 	_refresh_banner()
+
+
+func _jump_to(hour: float) -> void:
+	var clock := get_node("/root/WorldTime")
+	# Clock UI floors minutes, so allow for floating-point division at :20/:40.
+	clock.set_time(int(floor(clock.get_total_hours() / 24.0)), hour + 0.00000001)
+
+
+func _serve_course(first_course: bool) -> void:
+	var player_seat := get_parent().get_node("PlayerMealSeat")
+	if is_instance_valid(_player):
+		_player.apply_hunger_delta(-player_seat.consume_eat_amount(minf(_player.hunger, 10.0)))
+	for npc_id in FAMILY:
+		if npc_id == "dad" and not first_course:
+			continue
+		var npc: Node = get_node("/root/NpcLocations").get_live_npc(npc_id)
+		if npc == null:
+			continue
+		var machine := npc.get_node("NpcStateMachine")
+		var requested := minf(machine.get_value(&"hunger"), 35.0 if npc_id == "dad" else 10.0)
+		var eaten: float = get_parent().get_node(FAMILY[npc_id]).consume_eat_amount(requested)
+		machine.apply_value_delta({"hunger": -eaten}, null, false)
+
+
+func _begin_departure() -> void:
+	if not is_active() or _phase() != DEPARTING:
+		return
+	var locations := get_node("/root/NpcLocations")
+	var record: Dictionary = locations.get_record_snapshot("dad")
+	if String(record.get("scene_path", "")) == TRAINING_SPOT.TRAINING_DEFINITION.scene_path:
+		_finish_departure()
+		return
+	var dad := locations.get_live_npc("dad") as Node2D
+	if dad == null:
+		return # Location restoration may still be spawning him; _process retries.
+	var token: int = _npc_tokens.get("dad", 0)
+	if token == 0:
+		token = get_node("/root/GameplayFlow").acquire_npc_control_claim(self, dad, &"first_breakfast_departure", false)
+		_npc_tokens["dad"] = token
+	if token != 0:
+		_departure_requested = dad.get_node("NpcStateMachine").request_scripted_state(
+			token, &"MoveToTarget", get_parent().get_node("OutsideDoor"), &"ScriptedHold", &"breakfast_departure"
+		)
+
+
+func _process(_delta: float) -> void:
+	if not is_active() or _phase() != DEPARTING:
+		return
+	if get_node("/root/GameplayFlow").is_world_progression_locked():
+		return
+	if not _departure_requested:
+		_begin_departure()
+		return
+	var dad := get_node("/root/NpcLocations").get_live_npc("dad") as Node2D
+	var door := get_parent().get_node("OutsideDoor") as NpcTravelDoor
+	if dad == null or absf(dad.global_position.x - door.global_position.x) > 24.0:
+		return
+	get_node("/root/GameplayFlow").release_npc_control_claim(int(_npc_tokens.get("dad", 0)), self)
+	_npc_tokens.erase("dad")
+	if TRAINING_SPOT.complete_breakfast_departure(dad, door):
+		_finish_departure()
+	else:
+		_departure_requested = false
+
+
+func _finish_departure() -> void:
+	_departure_requested = false
+	get_node("/root/SaveSystem").set_value(SAVE_KEY, AFTER_DAD)
+	_refresh_banner()
+	# Start only after the previous modal session has fully released its claims.
+	call_deferred("_start_conversation")
 
 
 func _on_load_finished(success: bool, _path: String) -> void:
@@ -194,6 +299,7 @@ func _release_opening() -> void:
 		for token in _npc_tokens.values():
 			flow.release_npc_control_claim(token, self)
 	_npc_tokens.clear()
+	_departure_requested = false
 	var clock := get_node_or_null("/root/WorldTime")
 	if clock != null:
 		clock.release_clock_hold(_clock_token, self)
@@ -288,6 +394,12 @@ func _on_world_lock_changed(_locked: bool) -> void:
 func _refresh_banner() -> void:
 	if _exiting or not is_inside_tree() or not is_instance_valid(_banner):
 		return
+	_label.text = "Leave the room. Let's get some breakfast."
+	if _phase() == DEPARTING:
+		_label.text = "7:20 — Dad is heading out to prepare your training."
+	elif _phase() == AFTER_DAD:
+		_label.text = "Finish breakfast with Mom and the maid."
+	_layout_banner()
 	_banner.visible = (
 		is_active() and _objective_revealed and _session_id == &""
 		and not get_node("/root/GameplayFlow").is_world_progression_locked()

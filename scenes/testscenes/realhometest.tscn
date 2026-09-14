@@ -43,6 +43,7 @@
 [ext_resource type="Resource" path="res://data/npc_spots/mom_meal_table_cleanup.tres" id="40_table_cleanup"]
 
 [ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
+[ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -1242,6 +1243,9 @@ position = Vector2(96, 0)
 
 [node name="CharacterStatsOverlay" parent="." unique_id=1403932194 instance=ExtResource("5_stats_overlay")]
 visible = true
+
+[node name="FirstCombatTutorial" parent="." instance=ExtResource("46_first_combat")]
+exit_door_path = NodePath("../OutsideDoor")
 
 [node name="FirstBreakfast" type="Node2D" parent="."]
 script = ExtResource("45_first_breakfast")

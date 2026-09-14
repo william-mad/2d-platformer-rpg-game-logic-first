@@ -12,6 +12,9 @@ var _strike_started: bool = false
 
 
 func enter() -> void:
+	# Committing a strike readies running after recovery. Do not skip the attack
+	# state itself; stationary attacks still recover to Idle, and crouch is honored.
+	run.enable_running()
 	current_attack = _get_current_attack()
 	attack_timer = current_attack.state_duration if current_attack != null else 0.0
 	combo_requested = false

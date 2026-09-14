@@ -69,8 +69,8 @@ next_node_id = &"line_9"
 [sub_resource type="Resource" id="Line_9"]
 script = ExtResource("2_node")
 node_id = &"line_9"
-speaker_id = &"mom"
-speaker_text = "There. No rushing. Let's have breakfast together."
+speaker_id = &"dad"
+speaker_text = "Good. I'll finish up and get the practice dummy ready. Meet me outside at seven-forty. A hunter needs more than a strong arm."
 terminal = true
 
 [resource]

@@ -8,7 +8,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	create_timer(15.0).timeout.connect(func(): quit(2))
+	create_timer(30.0).timeout.connect(func(): quit(2))
 	var clock := root.get_node("WorldTime")
 	var flow := root.get_node("GameplayFlow")
 	var saves := root.get_node("SaveSystem")
@@ -27,7 +27,7 @@ func _run() -> void:
 	await create_timer(0.25).timeout
 	var opening := home.get_node("FirstBreakfast")
 	_expect(opening.is_active(), "intro starts the saved breakfast phase")
-	_expect(clock.get_hour() == 7 and clock.get_minute() == 20, "wake time is 7:20")
+	_expect(clock.get_hour() == 7 and clock.get_minute() == 0, "new intro starts at 7:00 before the scripted jumps")
 	_expect(not clock.is_clock_advancing(), "opening holds the clock")
 	_expect(not flow.is_world_progression_locked(), "walking is not blocked by a modal world lock")
 	_expect(player.is_physics_processing(), "arrival restores player control")
@@ -94,12 +94,46 @@ func _run() -> void:
 	dialogue.cancel_dialogue("test_retry")
 	_expect(opening.is_active() and opening._banner.visible, "cancelled conversation remains retryable")
 	_expect(opening.interact(player), "breakfast can be retried")
+	var meal_hunger_before := player.hunger
+	var first_food: float = world.get_meal_cycle_state(&"mom_eat_prep").get("food_value", 0.0)
 	for index in range(12):
 		if not dialogue.is_dialogue_active():
 			break
 		dialogue.advance()
+	_expect(opening._phase() == opening.DEPARTING, "first dialogue advances only to Dad's departure")
+	_expect(clock.get_hour() == 7 and clock.get_minute() == 20, "first meal jumps to 7:20")
+	_expect(player.hunger < meal_hunger_before, "first meal explicitly reduces hunger despite clock hold")
+	_expect(float(world.get_meal_cycle_state(&"mom_eat_prep").get("food_value", 0.0)) < first_food, "scripted eating debits the real shared meal")
+	var hunger_after_first := player.hunger
+	var dad_start: Vector2 = locations.get_live_npc("dad").global_position
+	await create_timer(0.4).timeout
+	var walking_dad: Node2D = locations.get_live_npc("dad")
+	_expect(walking_dad == null or walking_dad.global_position.x < dad_start.x, "Dad visibly walks toward the house exit")
+	# Mid-departure restoration must not reseat Dad or consume the same course.
+	saves.load_finished.emit(true, "mid_departure")
+	await process_frame
+	_expect(player.hunger == hunger_after_first, "restoring a completed course does not eat twice")
+	for tick in range(180):
+		if dialogue.is_dialogue_active():
+			break
+		await create_timer(0.025).timeout
+	_expect(opening._phase() == opening.AFTER_DAD, "Dad leaves before the second conversation")
+	_expect(String(locations.get_record_snapshot("dad").get("scene_path", "")) == "res://scenes/testscenes/realtest1.tscn", "Dad travels through the location tracker")
+	_expect(dialogue.is_dialogue_active(), "Mom and maid continue breakfast after Dad leaves")
+	dialogue.cancel_dialogue("retry_second_course")
+	player.global_position = opening.global_position
+	_expect(opening.interact(player), "second conversation is retryable")
+	for index in range(10):
+		if not dialogue.is_dialogue_active():
+			break
+		dialogue.advance()
 	_expect(not opening.is_active(), "completed breakfast clears the objective")
-	_expect(clock.is_clock_advancing(), "completion resumes the clock")
+	_expect(clock.get_hour() == 7 and clock.get_minute() == 40, "second course jumps to 7:40")
+	_expect(player.hunger < hunger_after_first, "final course reduces hunger again")
+	_expect(not clock.is_clock_advancing(), "combat tutorial inherits the 7:40 clock hold")
+	var lesson := home.get_node("FirstCombatTutorial")
+	_expect(lesson.is_active(), "breakfast activates the saved first combat lesson")
+	_expect(lesson.presentation.objective_panel.visible, "go-outside objective is visible")
 	_expect(not home.get_node("OutsideDoor")._has_player_story_lock(), "completion opens travel")
 	for npc_id in opening.FAMILY:
 		var npc: Node = locations.get_live_npc(npc_id)
@@ -109,6 +143,10 @@ func _run() -> void:
 	saves.load_finished.emit(true, "runtime_test")
 	await process_frame
 	_expect(not opening.is_active() and clock.get_total_hours() >= completed_time, "completed saves do not restart or rewind breakfast")
+	_expect(not clock.is_clock_advancing(), "loading the training handoff keeps 7:40 frozen")
+	# Isolate ordinary eating checks from the separate lesson's legitimate hold.
+	saves.set_value(lesson.SAVE_KEY, lesson.COMPLETE)
+	lesson._restore()
 	# Clock holds also protect ordinary NPC activities, outside the scripted family.
 	var mom: Node = locations.get_live_npc("mom")
 	if mom == null:
@@ -116,6 +154,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var machine := mom.get_node("NpcStateMachine")
+	machine.set_value(&"hunger", 45.0, null, false)
 	machine.assign_eat_target(home.get_node("MomMealSeat"))
 	_expect(machine.current_state.name == &"Eat", "handoff uses the ordinary Eat state")
 	var owner_a := Node.new()

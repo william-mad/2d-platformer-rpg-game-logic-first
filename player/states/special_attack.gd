@@ -65,6 +65,8 @@ func init() -> void:
 
 
 func enter() -> void:
+	# Spells share melee's combat-ready locomotion without interrupting their cast.
+	run.enable_running()
 	cast_facing_x = -1.0 if player.sprite_2d.flip_h else 1.0
 	cast_elapsed = 0.0
 	tier_3_phase = Tier3Phase.NONE
@@ -112,7 +114,7 @@ func process(delta: float) -> PlayerState:
 		return null
 
 	if player.is_on_floor():
-		return idle
+		return get_ground_movement_state()
 
 	return fall
 
@@ -215,7 +217,7 @@ func process_tier_3(delta: float) -> PlayerState:
 				return null
 
 			if player.is_on_floor():
-				return idle
+				return get_ground_movement_state()
 
 			return fall
 

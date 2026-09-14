@@ -125,5 +125,8 @@ func _capture_air_profile() -> void:
 		or player.previous_state == dash_state
 		or player.previous_state == roll
 		or (player.previous_state == idle and run.is_running)
+		# Air attacks also retain their newly selected run mode on landing.
+		or ((player.previous_state is PlayerComboAttackState
+			or player.previous_state is PlayerSpecialAttack) and run.is_running)
 	)
 	air_movement_speed = get_profile_movement_speed(using_running_profile)

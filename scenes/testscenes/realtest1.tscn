@@ -1,5 +1,8 @@
 [gd_scene format=4 uid="uid://boq8wini4huvg"]
 
+[ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
+[ext_resource type="PackedScene" path="res://scenes/instances/dummy_practice_progression.tscn" id="47_dummy_practice"]
+
 [ext_resource type="Texture2D" uid="uid://ccmh11d5xjwap" path="res://images/backgrounds/ChatGPT Image 21 de mai. de 2026, 15_21_21.png" id="1_3040p"]
 [ext_resource type="Texture2D" uid="uid://clymdki0w7gnc" path="res://images/backgrounds/ChatGPT Image 25 de mai.png" id="2_yycyj"]
 [ext_resource type="Texture2D" uid="uid://dpovqj2p2nf5v" path="res://images/backgrounds/ChatGPT Image 25 de mai. de 2026, 17_29_38.png" id="3_b5vik"]
@@ -32,6 +35,7 @@
 [ext_resource type="PackedScene" path="res://scenes/creatures/maid_npc.tscn" id="38_maid_npc"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/bob_npc.tscn" id="39_bob_npc"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_dad_workplace.tres" id="40_yard_dad_work_route"]
+[ext_resource type="PackedScene" path="res://scenes/things/dad_training_spot.tscn" id="41_dad_training_spot"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
 texture = ExtResource("28_gmeiq")
@@ -267,6 +271,10 @@ vertical_alignment = 1
 [node name="PracticeDummy" parent="." unique_id=1318855900 instance=ExtResource("28_practice_dummy")]
 position = Vector2(-520, 384)
 
+[node name="DadTrainingSpot" parent="." instance=ExtResource("41_dad_training_spot")]
+position = Vector2(-420, 384)
+practice_dummy_path = NodePath("../PracticeDummy")
+
 [node name="MonsterBell" parent="." instance=ExtResource("37_monster_bell")]
 position = Vector2(-700, 384)
 
@@ -305,6 +313,13 @@ npc_preference_weights = {
 position = Vector2(1443, 346)
 world_definition = ExtResource("23_mom_work_definition")
 restrict_to_target_npc = false
+
+[node name="FirstCombatTutorial" parent="." instance=ExtResource("46_first_combat")]
+dummy_path = NodePath("../PracticeDummy")
+
+[node name="DummyPracticeProgression" parent="." instance=ExtResource("47_dummy_practice")]
+dummy_path = NodePath("../PracticeDummy")
+training_spot_path = NodePath("../DadTrainingSpot")
 
 [node name="DadNpc" parent="." instance=ExtResource("18_dad_npc")]
 position = Vector2(1460, 384)
