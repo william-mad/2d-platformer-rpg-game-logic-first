@@ -4,6 +4,7 @@ const ROCK_SHEET := preload("res://images/sprites/effects/earth/rock.png")
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 
 const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
+const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 
 @export var damage: float = 15.0
 @export var knockout_damage: float = 0.0
@@ -22,6 +23,7 @@ var sweep: ShapeCast2D
 
 
 func _ready() -> void:
+	set_meta("progression_tags", PROGRESSION_TAGS)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 10
 	CombatLayers.mark_attack_spell(self)
@@ -135,6 +137,8 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 	if hit_node is Damage_Area:
 		hit_node.take_damage(self)
 	elif damageable:
+		if hit_node.has_method("set_last_damage_tags"):
+			hit_node.call("set_last_damage_tags", PROGRESSION_TAGS)
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 	Impact.spawn(get_parent(), point, direction)
 	if damageable and damage > 0.0:

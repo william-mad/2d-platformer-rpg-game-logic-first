@@ -88,7 +88,8 @@ func get_ground_movement_state_for_profile(use_running_profile: bool) -> PlayerS
 
 
 func get_profile_movement_speed(use_running_profile: bool) -> float:
-	# Ground walk now follows run speed, but existing PC jump profiles stay authored.
+	# Horizontal air control can retain walk/run identity; vertical jump height
+	# is deliberately independent and uses Jump's single run profile.
 	return player.get_run_speed() if use_running_profile else walk.air_profile_speed
 
 

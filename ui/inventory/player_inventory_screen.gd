@@ -14,6 +14,7 @@ const LOOT_SCENE: PackedScene = preload("res://scenes/items/world_loot_container
 @onready var details_label: Label = %DetailsLabel
 @onready var consume_button: Button = %ConsumeButton
 @onready var equipment_button: Button = %EquipmentButton
+@onready var weapon_slot: InventoryEquipmentSlot = %WeaponSlot
 @onready var dump_quantity: SpinBox = %DumpQuantity
 @onready var dump_button: Button = %DumpButton
 @onready var feedback_label: Label = %FeedbackLabel
@@ -27,6 +28,7 @@ var _display_dirty: bool = true
 var _selected_item_id: StringName = &""
 var _slots: Array[InventoryItemSlot] = []
 var _food_service := FoodConsumptionService.new()
+var _equipment_change_in_progress: bool = false
 
 
 func _ready() -> void:
@@ -35,6 +37,9 @@ func _ready() -> void:
 	close_button.pressed.connect(func() -> void: close_requested.emit())
 	consume_button.pressed.connect(_on_consume_pressed)
 	equipment_button.pressed.connect(_on_equipment_pressed)
+	weapon_slot.equipment_activated.connect(_on_equipment_slot_activated)
+	weapon_slot.equipment_dropped.connect(_on_equipment_dropped)
+	weapon_slot.drop_validator = can_drop_equipment
 	dump_quantity.value_changed.connect(func(_value: float) -> void: _refresh_dump_controls())
 	if not _catalog.load_definitions():
 		push_warning("Player inventory catalog errors: %s" % str(_catalog.get_validation_errors()))
@@ -52,6 +57,8 @@ func bind_inventory(inventory: InventoryModel, player_owner: Node2D = null) -> v
 		if _player_owner != null
 		else null
 	)
+	if _equipment != null and not _equipment.is_bound_to(_inventory):
+		_equipment = null
 	_connect_player_signals()
 	_display_dirty = true
 	if visible:
@@ -139,7 +146,7 @@ func _move_slot_focus(slot: InventoryItemSlot, event: InputEvent) -> bool:
 			_defer_focus(detail_controls[0] if not detail_controls.is_empty() else close_button)
 		return true
 	if event.is_action_pressed(&"ui_up"):
-		_defer_focus(_slots[index - columns] if index >= columns else close_button)
+		_defer_focus(_slots[index - columns] if index >= columns else (weapon_slot if not weapon_slot.disabled else close_button))
 		return true
 	if event.is_action_pressed(&"ui_down"):
 		_defer_focus(_slots[index + columns] if index + columns < _slots.size() else close_button)
@@ -150,6 +157,7 @@ func _move_slot_focus(slot: InventoryItemSlot, event: InputEvent) -> bool:
 func _refresh_items() -> void:
 	_clear_slots()
 	_display_dirty = false
+	_refresh_equipment_slots()
 	if _inventory == null:
 		empty_label.text = "Inventory is unavailable."
 		empty_label.visible = true
@@ -171,6 +179,7 @@ func _refresh_items() -> void:
 		items_grid.add_child(slot)
 		var item_id: StringName = entry["id"]
 		slot.configure(item_id, entry["definition"], entry["total"], _inventory.get_available_quantity(item_id), _inventory.get_reserved_quantity(item_id))
+		slot.configure_equipment_drag(_inventory, _equipment != null and _equipment.is_equipped(item_id))
 		slot.inspected.connect(_on_slot_inspected)
 		_slots.append(slot)
 	if not _has_slot(_selected_item_id):
@@ -246,13 +255,70 @@ func _on_equipment_pressed() -> void:
 	if slot == null or _equipment == null:
 		feedback_label.text = "Equipment is unavailable."
 		return
-	var result := (
-		_equipment.unequip(&"weapon")
-		if _equipment.is_equipped(slot.item_id)
-		else _equipment.equip(slot.item_id)
-	)
+	var profile := slot.definition.equipment_profile if slot.definition != null else null
+	if profile == null:
+		feedback_label.text = "Select an equipment item."
+		return
+	_change_equipment(slot.item_id, profile.slot_id, _equipment.is_equipped(slot.item_id))
+
+
+func _on_equipment_slot_activated(slot_id: StringName) -> void:
+	if _equipment == null:
+		return
+	var equipped_id := _equipment.get_equipped_item_id(slot_id)
+	if equipped_id != &"":
+		_selected_item_id = equipped_id
+		_change_equipment(equipped_id, slot_id, true)
+		return
+	var selected := _get_selected_slot()
+	if selected == null or selected.definition == null or selected.definition.equipment_profile == null:
+		feedback_label.text = "Select a weapon in your backpack, or drag it into this slot."
+		return
+	if selected.definition.equipment_profile.slot_id != slot_id:
+		feedback_label.text = "That item does not fit this equipment slot."
+		return
+	_change_equipment(selected.item_id, slot_id, false)
+
+
+func can_drop_equipment(slot_id: StringName, data: Variant) -> bool:
+	if not visible or _inventory == null or _equipment == null or not data is Dictionary:
+		return false
+	if data.get("type") != &"player_inventory_equipment" or data.get("inventory") != _inventory:
+		return false
+	var raw_id: Variant = data.get("item_id")
+	if not raw_id is String and not raw_id is StringName:
+		return false
+	var item_id := StringName(String(raw_id))
+	var definition := _catalog.get_definition(item_id)
+	if definition == null or definition.equipment_profile == null:
+		return false
+	if definition.equipment_profile.slot_id != slot_id:
+		return false
+	return bool(_equipment.can_equip(item_id).get("success", false))
+
+
+func _on_equipment_dropped(slot_id: StringName, data: Dictionary) -> void:
+	if not can_drop_equipment(slot_id, data):
+		feedback_label.text = "That equipment is no longer available for this slot."
+		return
+	var item_id := StringName(String(data["item_id"]))
+	_selected_item_id = item_id
+	_change_equipment(item_id, slot_id, false)
+
+
+func _change_equipment(item_id: StringName, slot_id: StringName, remove: bool) -> void:
+	# Reservations keep equipped items owned, but unavailable to dump/sell. Avoid
+	# rebuilding the grid between reservation release and its replacement.
+	_equipment_change_in_progress = true
+	var result := _equipment.unequip(slot_id) if remove else _equipment.equip(item_id)
+	_equipment_change_in_progress = false
 	feedback_label.text = String(result.get("message", "Equipment could not be changed."))
 	_refresh_items()
+
+
+func _refresh_equipment_slots() -> void:
+	var item_id := _equipment.get_equipped_item_id(weapon_slot.slot_id) if _equipment != null else &""
+	weapon_slot.configure(item_id, _catalog.get_definition(item_id), _equipment != null)
 
 
 func _refresh_dump_controls() -> void:
@@ -307,7 +373,7 @@ func _on_dump_pressed() -> void:
 
 func _mark_display_dirty() -> void:
 	_display_dirty = true
-	if visible:
+	if visible and not _equipment_change_in_progress:
 		_refresh_items()
 
 
@@ -415,6 +481,10 @@ func _configure_focus_navigation() -> void:
 	var selected := _get_selected_slot()
 	var detail_controls := _get_detail_focus_controls()
 	var first_detail: Control = detail_controls[0] if not detail_controls.is_empty() else close_button
+	if not weapon_slot.disabled:
+		weapon_slot.focus_neighbor_top = weapon_slot.get_path_to(close_button)
+		weapon_slot.focus_neighbor_bottom = weapon_slot.get_path_to(selected if selected != null else close_button)
+		weapon_slot.focus_neighbor_right = weapon_slot.get_path_to(first_detail)
 	for index in _slots.size():
 		var slot := _slots[index]
 		var column := index % items_grid.columns
@@ -425,6 +495,8 @@ func _configure_focus_navigation() -> void:
 			slot.focus_neighbor_right = slot.get_path_to(first_detail)
 		if index + items_grid.columns >= _slots.size():
 			slot.focus_neighbor_bottom = slot.get_path_to(close_button)
+		if index < items_grid.columns and not weapon_slot.disabled:
+			slot.focus_neighbor_top = slot.get_path_to(weapon_slot)
 	for index in detail_controls.size():
 		var control := detail_controls[index]
 		var previous: Control = selected if index == 0 and selected != null else (

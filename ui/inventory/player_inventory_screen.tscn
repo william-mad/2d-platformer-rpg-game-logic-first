@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://ui/inventory/player_inventory_screen.gd" id="1_screen"]
+[ext_resource type="PackedScene" path="res://ui/inventory/inventory_equipment_slot.tscn" id="2_equipment_slot"]
 
 [sub_resource type="StyleBoxFlat" id="Panel"]
 bg_color = Color(0.917647, 0.85098, 0.678431, 0.99)
@@ -71,22 +72,41 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 14
 
-[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content"]
+[node name="InventoryColumn" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content"]
 custom_minimum_size = Vector2(470, 330)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 8
 
-[node name="GridStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/Scroll"]
+[node name="EquipmentTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+layout_mode = 2
+text = "EQUIPMENT"
+
+[node name="WeaponSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ItemsTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+layout_mode = 2
+text = "BACKPACK"
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+
+[node name="GridStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="EmptyLabel" type="Label" parent="Center/Panel/Margin/Root/Content/Scroll/GridStack"]
+[node name="EmptyLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/Scroll/GridStack"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Inventory is empty."
 horizontal_alignment = 1
 
-[node name="ItemsGrid" type="GridContainer" parent="Center/Panel/Margin/Root/Content/Scroll/GridStack"]
+[node name="ItemsGrid" type="GridContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/Scroll/GridStack"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -98,10 +118,17 @@ theme_override_constants/v_separation = 8
 custom_minimum_size = Vector2(205, 0)
 layout_mode = 2
 
-[node name="DetailsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/Details"]
-unique_name_in_owner = true
+[node name="DetailsScroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/Details"]
 custom_minimum_size = Vector2(205, 165)
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="DetailsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/Details/DetailsScroll"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(189, 165)
+layout_mode = 2
+size_flags_horizontal = 3
 text = "Select an item to view details."
 autowrap_mode = 2
 

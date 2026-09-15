@@ -35,3 +35,26 @@ func test_zero_damage_does_not_start_the_flash() -> void:
 
 	assert_null(player.sprite_2d.material, "zero damage leaves the standing sprite unchanged")
 	assert_null(player.movement_sprite.material, "zero damage leaves the movement sprite unchanged")
+
+
+func test_practice_impact_preserves_health_mana_and_original_tint() -> void:
+	var original_hp := player.hp
+	player.mana_amount = player.max_mana
+	player.idle_sprite.self_modulate = Color.BLACK
+	player.receive_practice_knockdown(player.global_position + Vector2(50, 0))
+	assert_eq(player.hp, original_hp, "training does not reduce HP")
+	assert_eq(player.mana_amount, player.max_mana, "training does not trigger charged-mana punishment")
+	assert_true(player.is_downed, "training uses normal Downed recovery")
+	assert_true(player.idle_sprite.material is ShaderMaterial, "nonlethal training deliberately shows hit feedback")
+	assert_eq(player.idle_sprite.self_modulate, Color.BLACK, "flash does not overwrite authored tint")
+	assert_true(player.velocity.x < 0.0 and player.velocity.y < 0.0, "recoil survives Downed entry")
+	player._stop_damage_flash()
+	assert_null(player.idle_sprite.material, "flash cleanup restores the material")
+
+
+func test_disabled_knockout_ignores_practice_impact() -> void:
+	player.max_knockout = 0.0
+	player.receive_practice_knockdown(player.global_position + Vector2(50, 0))
+	assert_false(player.is_downed, "disabled knockout is respected")
+	assert_null(player.idle_sprite.material, "ignored impact does not flash")
+	assert_eq(player.knockback_timer, 0.0, "ignored impact does not shove the player")

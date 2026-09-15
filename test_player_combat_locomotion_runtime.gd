@@ -7,6 +7,7 @@ var player: Player
 var walk: PlayerStateWalk
 var run: PlayerStateRun
 var idle: PlayerStateIdle
+var jump: PlayerStateJump
 
 
 func _initialize() -> void:
@@ -38,6 +39,7 @@ func _initialize() -> void:
 	walk = player.get_node("States/Walk") as PlayerStateWalk
 	run = player.get_node("States/Run") as PlayerStateRun
 	idle = player.get_node("States/Idle") as PlayerStateIdle
+	jump = player.get_node("States/Jump") as PlayerStateJump
 	player.direction = Vector2.RIGHT
 	player.change_state(walk)
 	_expect(is_equal_approx(walk.walk_speed, player.get_run_speed() * 0.9), "default walk is 90 percent of current run")
@@ -62,6 +64,20 @@ func _initialize() -> void:
 	player.level_one_run_speed = 260.0
 	player.run_speed_max_level = 10
 	walk.walk_run_speed_ratio = 0.9
+
+	# Walk and run retain different horizontal air control, but every ordinary
+	# jump launches with the current run-profile height.
+	player.change_state(walk)
+	player.change_state(jump)
+	var walk_jump_velocity := jump.active_jump_velocity
+	_expect(not jump.is_using_running_profile() and is_equal_approx(jump.air_movement_speed, walk.air_profile_speed), "walk jump keeps its horizontal air-control profile")
+	player.change_state(run)
+	player.change_state(jump)
+	_expect(jump.is_using_running_profile() and is_equal_approx(jump.air_movement_speed, player.get_run_speed()), "run jump keeps its horizontal air-control profile")
+	_expect(is_equal_approx(jump.active_jump_velocity, walk_jump_velocity), "walk and run now use one constant run-profile jump height")
+	var expected_run_jump := clampf(jump.maximum_jump_velocity * sqrt(player.get_run_speed() / player.move_speed), jump.minimum_jump_velocity, jump.maximum_jump_velocity)
+	_expect(is_equal_approx(jump.active_jump_velocity, expected_run_jump), "shared jump height is derived from the current run profile")
+	player.change_state(walk)
 
 	# Exercise real attack entry/recovery, not a simulated preference flag alone.
 	var attack_release := InputEventAction.new()

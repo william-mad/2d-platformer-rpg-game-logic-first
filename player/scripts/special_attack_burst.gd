@@ -1,6 +1,7 @@
 class_name PlayerSpecialAttackBurst extends Area2D
 
 const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
+const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 const GROUND_SHEET := preload("res://images/sprites/effects/earth/quake.png")
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 const CameraShake := preload("res://player/scripts/earth_spell_camera_shake.gd")
@@ -29,6 +30,7 @@ var damage_query := PhysicsShapeQueryParameters2D.new()
 
 
 func _ready() -> void:
+	set_meta("progression_tags", PROGRESSION_TAGS)
 	CombatLayers.mark_attack_spell(self)
 	collision_mask = collision_mask_value
 	# Damage is queried once per pulse; the effect does not need overlap monitoring.
@@ -150,6 +152,8 @@ func _damage_radius_once() -> void:
 		if collider is Damage_Area:
 			collider.take_damage(self)
 		elif collider.has_method("take_damage"):
+			if collider.has_method("set_last_damage_tags"):
+				collider.call("set_last_damage_tags", PROGRESSION_TAGS)
 			collider.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 		if damaged_victims.size() <= 8:
 			Impact.spawn(get_parent(), point, Vector2.UP)

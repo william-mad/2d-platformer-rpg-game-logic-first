@@ -5432,6 +5432,19 @@ func evaluate_value_reactions(
 				request_actor
 			)
 		return accepted
+	if state_name in [&"Talk", &"LookForTalkTarget"]:
+		# Older scene/save rules have no behavior metadata. These requests still
+		# originate from the NPC's needs, not from the person being addressed.
+		# Inferring "player" from that recipient bypasses autonomous dialogue and
+		# silently completes the Talk timer because no player-menu owner exists.
+		request_context["request_source"] = StringName(String(matching_rule.get(
+			"behavior_source", "social_ai"
+		)))
+		return _request_state_direct(
+			state_name, request_actor,
+			String(matching_rule.get("reason", "value_rule")), priority,
+			request_context
+		)
 	return request_state(
 		state_name,
 		request_actor,
@@ -6225,6 +6238,11 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 		var state_name := StringName(String(rule_dictionary.get("state", "")))
 		var configured_state := get_state(state_name)
 		if state_name == &"" or configured_state == null:
+			continue
+		# Sleep cannot happen in place. Legacy/saved rules may omit
+		# requires_need_spot; a tired NPC with no usable bed must remain eligible
+		# for other needs, not bounce Idle -> Sleep -> Idle at the night boundary.
+		if configured_state is NpcStateSleep and not configured_state.has_available_sleep_target():
 			continue
 		if (
 			state_name == &"Fight"

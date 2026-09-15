@@ -137,7 +137,7 @@ func physics_process(_delta: float) -> PlayerState:
 	return null
 
 
-func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
+func get_dash_state_from_input(_event: InputEvent, apply_facing: bool = true) -> PlayerState:
 	var tap_direction := get_tap_direction(_event)
 
 	if tap_direction == 0.0:
@@ -156,7 +156,9 @@ func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
 		return null
 
 	dash_direction = tap_direction
-	player.apply_facing_left(dash_direction < 0.0)
+	# Attack recovery may buffer a dash without turning the still-active fist.
+	if apply_facing:
+		player.apply_facing_left(dash_direction < 0.0)
 	last_tap_time_msec = -100000
 	run.enable_running()
 	if not player.is_player_ability_unlocked(ProgressionIds.ABILITY_DASH):

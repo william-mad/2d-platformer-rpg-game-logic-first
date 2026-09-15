@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CombatDisciplineDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/combat_discipline_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sword"
+display_name = "Sword"
+description = "Confirmed sword strikes build weapon mastery independently of hand-to-hand XP."
+tags = Array[StringName]([&"combat", &"melee", &"sword"])
+rank_xp_thresholds = Array[int]([0, 50, 150, 300, 500])
+maximum_attack_rate = 1.15
+practice_xp_per_hit = 1
+combat_xp_per_hit = 1

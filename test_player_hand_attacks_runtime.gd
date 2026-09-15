@@ -120,11 +120,13 @@ func _initialize() -> void:
 	_expect(bool(equipped.get("success", false)), "existing melee equipment can be equipped")
 	var before_equipped := target.total_damage
 	jab = _start("Attack1", true)
-	jab.process(0.1)
-	_expect(is_equal_approx(target.total_damage - before_equipped, 1.5), "timed contact preserves the equipped melee multiplier")
-	_expect(is_equal_approx(target.last_knockout, 25.0), "equipment does not change authored knockout damage")
+	jab.process(jab.current_attack.startup_seconds + 0.001)
+	_expect(jab.current_attack.attack_id == &"sword_slash", "equipped sword now selects its authored moveset")
+	_expect(is_equal_approx(target.total_damage - before_equipped, 2.25), "timed sword contact preserves the equipped melee multiplier")
+	_expect(is_equal_approx(target.last_knockout, 20.0), "equipment does not change the sword's authored knockout damage")
+	player.player_equipment.unequip(&"weapon")
 
-	# Each attack's six poses share the same authored startup and active interval.
+	# Unequipped hand attacks still retain all original timings and six poses.
 	for state_name in ["Attack1", "Attack2", "Attack3", "CrouchAttack"]:
 		var state := _start(state_name, true)
 		var definition := state.current_attack

@@ -3,8 +3,8 @@ class_name PlayerStateWalk extends PlayerState
 ## Ground walking stays just below the player's current, level-scaled run speed.
 ## Read the live value each movement step so progression/tuning cannot leave it stale.
 @export_range(0.1, 0.99, 0.01) var walk_run_speed_ratio: float = 0.9
-## Preserve the established PC walk-jump trajectory; faster ground travel must not
-## silently retune jump height, air control, or rope-assisted jumps.
+## Preserve separate horizontal walk air control. Vertical launch height is owned
+## by Jump's single run profile, so changing this does not create a second arc.
 @export var air_profile_speed: float = 120.0
 @export var walk_animation: StringName = &"walk"
 

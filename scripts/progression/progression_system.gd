@@ -3,6 +3,8 @@ class_name GameProgressionSystem extends Node
 signal global_xp_changed(current_xp: int, delta: int, source_id: StringName, context: Dictionary)
 signal global_level_changed(current_level: int, previous_level: int)
 signal skill_xp_changed(domain_id: StringName, current_xp: int, delta: int, source_id: StringName, context: Dictionary)
+signal skill_rank_changed(domain_id: StringName, current_rank: int, previous_rank: int)
+signal progression_restored()
 signal ability_unlocked(ability_id: StringName, definition: AbilityDefinition)
 signal reward_applied(reward_id: StringName, context: Dictionary)
 
@@ -36,6 +38,9 @@ func _ready() -> void:
 		load_definitions()
 	_reset_level_to_curve_start_if_needed()
 	refresh_auto_unlocks()
+	# Only the autoload consumes live combat; independent test/editor instances do not.
+	if get_node_or_null("/root/ProgressionSystem") == self:
+		get_node("/root/DamageEvents").attack_confirmed.connect(_on_attack_confirmed)
 
 
 func load_definitions() -> void:
@@ -95,6 +100,7 @@ func reset_progression(emit_changes: bool = false) -> void:
 			global_level_changed.emit(global_level, previous_level)
 
 	refresh_auto_unlocks()
+	progression_restored.emit()
 
 
 func add_global_xp(amount: int, source_id: StringName = &"", context: Dictionary = {}) -> bool:
@@ -167,9 +173,11 @@ func add_skill_xp(domain_id: StringName, amount: int, source_id: StringName = &"
 
 	var key := _id_key(domain_id)
 	var current := int(skill_xp.get(key, 0))
+	var previous_rank := get_skill_rank(domain_id)
 	var updated := current + safe_amount
 	skill_xp[key] = updated
 	skill_xp_changed.emit(domain_id, updated, safe_amount, source_id, context.duplicate(true))
+	_emit_skill_rank_change(domain_id, previous_rank)
 	refresh_auto_unlocks()
 	return true
 
@@ -189,18 +197,74 @@ func set_skill_xp(domain_id: StringName, amount: int) -> bool:
 
 	var key := _id_key(domain_id)
 	var previous := int(skill_xp.get(key, 0))
+	var previous_rank := get_skill_rank(domain_id)
 	var updated := maxi(amount, 0)
 	if previous == updated:
 		return true
 
 	skill_xp[key] = updated
 	skill_xp_changed.emit(domain_id, updated, updated - previous, &"set", {})
+	_emit_skill_rank_change(domain_id, previous_rank)
 	refresh_auto_unlocks()
 	return true
 
 
 func has_skill_xp(domain_id: StringName, amount: int) -> bool:
 	return get_skill_xp(domain_id) >= maxi(amount, 0)
+
+
+func get_combat_discipline(domain_id: StringName) -> CombatDisciplineDefinition:
+	return skill_domain_definitions.get(String(domain_id)) as CombatDisciplineDefinition
+
+
+func get_skill_rank(domain_id: StringName) -> int:
+	var discipline := get_combat_discipline(domain_id)
+	return discipline.get_rank_for_xp(get_skill_xp(domain_id)) if discipline != null else 1
+
+
+func get_attack_rate(domain_id: StringName) -> float:
+	var discipline := get_combat_discipline(domain_id)
+	return discipline.get_attack_rate_for_xp(get_skill_xp(domain_id)) if discipline != null else 1.0
+
+
+func get_discipline_summary(domain_id: StringName) -> Dictionary:
+	var discipline := get_combat_discipline(domain_id)
+	if discipline == null:
+		return {}
+	var xp := get_skill_xp(domain_id)
+	var rank := discipline.get_rank_for_xp(xp)
+	var maximum := rank >= discipline.rank_xp_thresholds.size()
+	return {
+		"id": domain_id, "display_name": discipline.display_name, "xp": xp,
+		"rank": rank, "max_rank": maximum, "attack_rate": get_attack_rate(domain_id),
+		"next_rank_xp": -1 if maximum else discipline.rank_xp_thresholds[rank],
+	}
+
+
+func _emit_skill_rank_change(domain_id: StringName, previous_rank: int) -> void:
+	var rank := get_skill_rank(domain_id)
+	if rank != previous_rank:
+		skill_rank_changed.emit(domain_id, rank, previous_rank)
+
+
+func _on_attack_confirmed(amount: float, attacker: Node, target: Node, context: Dictionary) -> void:
+	if amount <= 0.0 or not is_instance_valid(attacker) or not attacker.is_in_group(&"player"):
+		return
+	if not is_instance_valid(target) or get_tree().paused:
+		return
+	var flow := get_node_or_null("/root/GameplayFlow")
+	if flow != null and flow.is_world_progression_locked():
+		return
+	var discipline_id := StringName(context.get("discipline_id", &""))
+	var discipline := get_combat_discipline(discipline_id)
+	if discipline == null:
+		return
+	var practice := target.is_in_group(&"training_dummy")
+	var xp := discipline.practice_xp_per_hit if practice else discipline.combat_xp_per_hit
+	var reward_context := context.duplicate(true)
+	reward_context["practice"] = practice
+	# This does NOT pay global/combat/magic XP again. Each discipline owns its budget.
+	add_skill_xp(discipline_id, xp, &"combat.confirmed_hit", reward_context)
 
 
 func can_unlock_ability(ability_id: StringName) -> bool:
@@ -381,6 +445,9 @@ func apply_save_data(data: Dictionary) -> void:
 
 	recalculate_level()
 	refresh_auto_unlocks()
+	# Ranks are derived from saved XP, never separately saved or backfilled from
+	# legacy dummy totals (those include spell hits). Loading pays no rewards.
+	progression_restored.emit()
 
 
 func get_debug_snapshot() -> Dictionary:

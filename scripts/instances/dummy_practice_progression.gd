@@ -27,11 +27,13 @@ const DIALOGUES: Array[DialogueDefinition] = [
 
 @export_group("Practice Rewards")
 @export_range(1, 100, 1) var hits_per_small_reward := 10
+## XP increment per lifetime milestone: 1 gives +1 at 10, +2 at 20, +3 at 30.
 @export_range(0, 20, 1) var small_reward_xp := 1
 @export_range(0, 100, 1) var milestone_dialogue_xp := 10
 @export_range(1.0, 12.0, 0.5, "suffix:s") var reward_display_seconds := 3.0
 
 @onready var presentation: TutorialPresentation = $Presentation
+@onready var hit_count: Label = $Presentation/HitCount
 
 var _dummy: PracticeDummy
 var _training_spot: NpcNeedSpot
@@ -129,10 +131,14 @@ func _on_dummy_struck(damage: float, _tags: Array[StringName]) -> void:
 	# Commit the counter before emitting progression signals. Only the newly
 	# reached boundary pays; resetting health, travelling or loading never does.
 	if total % maxi(hits_per_small_reward, 1) == 0 and small_reward_xp > 0:
+		# Scale from saved lifetime hits, not session hits. Loading never pays old
+		# milestones again; the next boundary continues the escalating reward.
+		@warning_ignore("integer_division")
+		var reward_xp: int = (total / maxi(hits_per_small_reward, 1)) * small_reward_xp
 		get_node("/root/ProgressionSystem").add_global_xp(
-			small_reward_xp, &"dummy_practice_ten_hits", {"practice_hits": total}
+			reward_xp, &"dummy_practice_ten_hits", {"practice_hits": total}
 		)
-		_show_reward("+%d XP — %d practice hits" % [small_reward_xp, total])
+		_show_reward("+%d XP — %d practice hits" % [reward_xp, total])
 	_refresh_presentation()
 
 
@@ -231,22 +237,28 @@ func _refresh_presentation() -> void:
 	if _exiting or not is_inside_tree() or not is_instance_valid(presentation):
 		return
 	presentation.visible = not _first_lesson_has_priority() and _session_id == &"" and not get_node("/root/GameplayFlow").is_world_progression_locked()
+	# Solo practice gets only a small hit counter. Keep it under Presentation so
+	# the first lesson, modal dialogue and world locks hide both modes together.
+	hit_count.hide()
 	var milestone := get_pending_milestone()
 	var watching := is_dad_watching()
 	if milestone <= 0 or not watching:
 		presentation.clear_target()
 		if is_instance_valid(_dummy) and _dummy.player_practice_active and is_instance_valid(_player) and _player.global_position.distance_to(_dummy.global_position) < 300.0:
-			var status := "Dad is not watching"
 			if watching:
 				var witnessed := get_witnessed_hits()
 				var next := mini((witnessed / 100 + 1) * 100, 500)
-				status = "Dad watched %d/%d" % [witnessed, next] if witnessed < 500 else "Dad watched %d" % witnessed
-			presentation.set_message("Practice: %d hits • %s" % [get_total_hits(), status])
+				var status := "Dad watched %d/%d" % [witnessed, next] if witnessed < 500 else "Dad watched %d" % witnessed
+				presentation.set_message("Training session: %d hits • %s" % [get_total_hits(), status])
+			else:
+				presentation.set_message("")
+				hit_count.text = "%d hits" % get_total_hits()
+				hit_count.show()
 		else:
 			presentation.set_message("")
 		return
 	global_position = _dad.global_position
-	presentation.set_message("Dad watched %d hits. Talk to him for your %d-hit lesson [%s]." % [get_witnessed_hits(), milestone, _action_label(&"charm")])
+	presentation.set_message("Training session • Dad's %d-hit lesson is ready [%s]." % [milestone, _action_label(&"charm")])
 	# The body excludes Dad's wide debugging/sight polygons and leaves his name
 	# label unobstructed. The same Inspector-editable highlight scene is reused.
 	presentation.show_target(_dad.get_node_or_null("BodyVisual"))

@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/player_stat_bar.tscn" id="1_bar"]
+
+[node name="HealthBar" instance=ExtResource("1_bar")]
+tooltip_text = "Health"
+title = "HEALTH"

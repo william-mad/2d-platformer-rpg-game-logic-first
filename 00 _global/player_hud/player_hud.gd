@@ -1,8 +1,8 @@
 extends CanvasLayer
 
-@onready var hpbar: TextureProgressBar = $"Control/hp margin cont/NinePatchRect/hpbar"
-@onready var mana_bar: TextureProgressBar = $"Control/mana margin cont/mana_2/mana"
-@onready var mana_2_bar: TextureProgressBar = $"Control/mana margin cont/mana_2"
+@onready var hpbar: PlayerStatBar = $Control/Vitals/HealthBar
+@onready var mana_bar: PlayerStatBar = $Control/Vitals/ManaBar
+@onready var mana_2_bar: Range = $Control/Vitals/ManaBar/Reserve
 @onready var control_root: Control = $Control
 @onready var knockout_icon: TextureRect = $Control/KnockoutIcon
 @onready var inventory_screen: PlayerInventoryScreen = $PlayerInventoryScreen
@@ -196,7 +196,7 @@ func _update_mana_attack_color(current_mana: float) -> void:
 		return
 
 	current_mana_attack_tier = next_tier
-	mana_bar.tint_progress = _get_mana_attack_color(next_tier)
+	mana_bar.fill_color = _get_mana_attack_color(next_tier)
 
 
 func _get_mana_attack_tier(current_mana: float) -> int:

@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/resources/economy/equipment_profile.gd" id="2_equipment"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/gpticons/wooden_sword.png" id="3_icon"]
+[ext_resource type="Resource" path="res://player/combat/movesets/sword.tres" id="4_moveset"]
 
 [sub_resource type="Resource" id="EquipmentProfile_wooden_sword"]
 script = ExtResource("2_equipment")
@@ -10,12 +11,13 @@ slot_id = &"weapon"
 damage_multiplier = 1.5
 knockout_multiplier = 1.0
 applicable_attack_tags = Array[StringName]([&"melee"])
+moveset = ExtResource("4_moveset")
 
 [resource]
 script = ExtResource("1_item")
 id = &"wooden_sword"
 display_name = "Wooden Sword"
-description = "A simple training sword that improves melee attack damage."
+description = "Equip to use a slash, overhead cut and long thrust. Sword hits earn separate mastery XP."
 category = &"weapon"
 tags = Array[StringName]([&"equipment", &"weapon", &"melee"])
 maximum_stack = 1

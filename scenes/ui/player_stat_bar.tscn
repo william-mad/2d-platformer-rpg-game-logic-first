@@ -1,0 +1,45 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/player_stat_bar.gd" id="1_script"]
+[ext_resource type="FontFile" path="res://fonts/theme_showcase/PixelifySans-Variable.ttf" id="2_font"]
+
+[node name="PlayerStatBar" type="Range"]
+custom_minimum_size = Vector2(272, 30)
+offset_right = 272.0
+offset_bottom = 30.0
+mouse_filter = 2
+max_value = 20.0
+step = 0.01
+value = 20.0
+script = ExtResource("1_script")
+
+[node name="Reserve" type="Range" parent="."]
+visible = false
+mouse_filter = 2
+max_value = 300.0
+step = 0.01
+value = 300.0
+
+[node name="Title" type="Label" parent="."]
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 11
+text = "HEALTH"
+vertical_alignment = 1
+clip_text = true
+
+[node name="Value" type="Label" parent="."]
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 2
+vertical_alignment = 1
+clip_text = true
+
+[node name="ReserveValue" type="Label" parent="."]
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true

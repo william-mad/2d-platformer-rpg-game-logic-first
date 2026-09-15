@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/player_stat_bar.tscn" id="1_bar"]
+
+[node name="ManaBar" instance=ExtResource("1_bar")]
+custom_minimum_size = Vector2(272, 36)
+offset_bottom = 36.0
+max_value = 300.0
+value = 0.0
+title = "MANA"
+marker_ratios = PackedFloat32Array(0.33333334, 0.6666667)
+fill_color = Color(0.28, 0.62, 1, 1)
+show_loss_trail = false
+low_value_warning_enabled = false
+reserve_enabled = true

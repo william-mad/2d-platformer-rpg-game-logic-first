@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/intro_walk_interlude.gd" id="1_controller"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="2_player"]
@@ -11,6 +11,7 @@
 [ext_resource type="AudioStream" uid="uid://dq47ji4lxx7bq" path="res://sounds/hummmmm.mp3" id="9_hum"]
 [ext_resource type="AudioStream" uid="uid://brj46n6bnd7sh" path="res://sounds/birds.mp3" id="10_birds"]
 [ext_resource type="Resource" path="res://data/dialogue/intro_memory_montage.tres" id="11_montage_dialogue"]
+[ext_resource type="PackedScene" path="res://scenes/ui/phone_social_feed.tscn" id="12_feed"]
 
 [sub_resource type="RectangleShape2D" id="PlatformShape"]
 size = Vector2(3600, 40)
@@ -51,6 +52,26 @@ montage_dialogue_definition = ExtResource("11_montage_dialogue")
 
 [node name="BlackBackground" type="CanvasLayer" parent="."]
 layer = -10
+
+[node name="PhoneFeedLayer" type="CanvasLayer" parent="."]
+layer = 15
+
+[node name="Screen" type="Control" parent="PhoneFeedLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="PhoneSocialFeed" parent="PhoneFeedLayer/Screen" instance=ExtResource("12_feed")]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -76.0
+offset_top = 46.0
+offset_right = 172.0
+offset_bottom = 294.0
+active_on_start = false
 
 [node name="Black" type="ColorRect" parent="BlackBackground"]
 anchors_preset = 15

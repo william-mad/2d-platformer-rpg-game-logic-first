@@ -1,6 +1,8 @@
 class_name ProgressionIds extends RefCounted
 
 const DOMAIN_COMBAT: StringName = &"combat"
+const DOMAIN_UNARMED: StringName = &"unarmed"
+const DOMAIN_SWORD: StringName = &"sword"
 const DOMAIN_MAGIC: StringName = &"magic"
 const DOMAIN_MANA: StringName = &"mana"
 const DOMAIN_WORK: StringName = &"work"

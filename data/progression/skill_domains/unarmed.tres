@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CombatDisciplineDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/combat_discipline_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"unarmed"
+display_name = "Hand-to-hand"
+description = "Confirmed unarmed strikes build mastery independently of character level."
+tags = Array[StringName]([&"combat", &"melee", &"unarmed"])
+rank_xp_thresholds = Array[int]([0, 50, 150, 300, 500])
+maximum_attack_rate = 1.15
+practice_xp_per_hit = 1
+combat_xp_per_hit = 1

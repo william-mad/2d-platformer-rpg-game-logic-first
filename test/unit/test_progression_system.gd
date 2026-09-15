@@ -13,6 +13,62 @@ func before_each() -> void:
 	progression.reset_progression(false)
 
 
+func test_combat_mastery_curve_and_rank_signal() -> void:
+	var ranks: Array = []
+	progression.skill_rank_changed.connect(func(domain: StringName, rank: int, previous: int) -> void:
+		ranks.append([domain, rank, previous])
+	)
+	assert_eq(progression.get_skill_rank(&"unarmed"), 1, "unarmed starts at rank one")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"unarmed"), 1.0), "baseline rate")
+	progression.add_skill_xp(&"unarmed", 49)
+	assert_eq(ranks.size(), 0, "no rank signal below threshold")
+	progression.add_skill_xp(&"unarmed", 1)
+	assert_eq(ranks, [[&"unarmed", 2, 1]], "one threshold event")
+	progression.add_skill_xp(&"unarmed", 450)
+	assert_eq(progression.get_skill_rank(&"unarmed"), 5, "500 mastery XP reaches rank five")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"unarmed"), 1.15), "rank five reaches capped rate")
+	progression.add_skill_xp(&"unarmed", 100000)
+	assert_true(is_equal_approx(progression.get_attack_rate(&"unarmed"), 1.15), "XP beyond cap cannot increase speed")
+	assert_eq(progression.get_global_xp(), 0, "mastery does not grant extra global XP")
+	assert_eq(progression.get_skill_xp(&"magic"), 0, "mastery does not grant magic XP")
+
+
+func test_combat_mastery_save_compatibility_and_other_disciplines() -> void:
+	var sword := CombatDisciplineDefinition.new()
+	sword.id = &"sword"
+	sword.display_name = "Sword"
+	sword.rank_xp_thresholds = [0, 20, 80]
+	sword.maximum_attack_rate = 1.1
+	progression.skill_domain_definitions["sword"] = sword
+	progression.add_skill_xp(&"sword", 80)
+	progression.add_skill_xp(&"unarmed", 150)
+	assert_eq(progression.get_skill_rank(&"sword"), 3, "new discipline uses the same rank API")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"sword"), 1.1), "independent speed tuning")
+	var snapshot := progression.get_save_data()
+	progression.reset_progression()
+	progression.apply_save_data(snapshot)
+	assert_eq(progression.get_skill_rank(&"unarmed"), 3, "rank derives from restored XP")
+	assert_eq(progression.get_skill_xp(&"sword"), 80, "registered future disciplines round-trip")
+	progression.apply_save_data({"global_xp": 100, "skill_xp": {"combat": 400}})
+	assert_eq(progression.get_skill_xp(&"unarmed"), 0, "legacy combat XP is not invented unarmed XP")
+	assert_eq(progression.get_global_xp(), 100, "legacy global XP is preserved")
+	assert_true(is_equal_approx(progression.get_attack_rate(&""), 1.0), "untyped attacks are neutral")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"magic"), 1.0), "existing magic timing unchanged")
+
+
+func test_combat_mastery_definition_validation() -> void:
+	var definition := CombatDisciplineDefinition.new()
+	definition.id = &"test"
+	assert_true(definition.is_valid_definition(), "valid default mastery curve")
+	definition.rank_xp_thresholds = [0, 20, 20]
+	assert_false(definition.is_valid_definition(), "duplicate thresholds are rejected")
+	definition.rank_xp_thresholds = [5, 20]
+	assert_false(definition.is_valid_definition(), "rank one must start at zero")
+	definition.rank_xp_thresholds = [0, 20]
+	definition.maximum_attack_rate = 9.0
+	assert_true(is_equal_approx(definition.get_attack_rate_for_xp(20), 1.2), "hand-edited rates still have safety cap")
+
+
 func test_global_xp_increases_and_recalculates_level() -> void:
 	var level_events := []
 	progression.global_level_changed.connect(func(level: int, previous_level: int) -> void:

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AttackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://player/combat/attack_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+attack_id = &"sword_slash"
+discipline_id = &"sword"
+damage = 1.5
+knockout_damage = 20.0
+hitbox_size = Vector2(50, 32)
+hitbox_offset = Vector2(38, -44)
+startup_seconds = 0.17
+active_seconds = 0.10
+state_duration = 0.56
+combo_window_seconds = 0.18
+animation_name = &"sword_slash"
+move_speed_multiplier = 0.16
+collision_mask = 128
+tags = Array[StringName]([&"melee", &"sword", &"standing", &"slash"])
+show_contact_effect = true
+hit_stop_seconds = 0.03

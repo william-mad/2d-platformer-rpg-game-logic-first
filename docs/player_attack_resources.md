@@ -31,11 +31,18 @@ Attack definitions live in `player/combat/attacks/`:
 - `light_2.tres`
 - `light_3.tres`
 - `crouch_attack.tres`
+- `sword_slash.tres`, `sword_overhead.tres`, `sword_thrust.tres`
 
 Combo definitions live in `player/combat/combos/`:
 
 - `standing_light_combo.tres`
 - `crouch_combo.tres`
+- `sword_combo.tres`
+
+Equipment can override the standing/crouching combo through
+`WeaponMovesetDefinition`. See `docs/equipment_movesets.md` for inventory controls,
+heavy sword timings, independent XP and adding more weapons. Missing moveset
+slots retain the player's base combo rather than returning an invalid attack.
 
 ## Standing Combo Mapping
 
@@ -51,6 +58,10 @@ window, recovery and reach are authored around the moving fists. See
 `art/player_attacks/README.md` for the frame and timing table.
 
 ## Editing An Attack
+
+For discipline XP, rank-based speed, and the new recovery input settings, see
+`docs/combat_mastery.md`. All four hand moves explicitly use `discipline_id =
+&"unarmed"`; weapon equipment alone does not change an attack's discipline.
 
 Open an `AttackDefinition` Resource and edit:
 

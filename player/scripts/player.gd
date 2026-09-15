@@ -21,6 +21,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var movement_sprite: Sprite2D = $MovementSprite
 @onready var idle_sprite: Sprite2D = $IdleSprite
 @onready var combat_sprite: Sprite2D = $CombatSprite
+@onready var sword_sprite: Sprite2D = $SwordSprite
 @onready var cast_sprite: Sprite2D = $CastSprite
 @onready var air_sprite: PlayerAirVisual = $AirSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
@@ -177,6 +178,7 @@ func _ready() -> void:
 	initialize_states()
 	if player_equipment != null:
 		player_equipment.bind_inventory(get_inventory())
+		player_equipment.equipment_changed.connect(_on_equipment_moveset_changed)
 	_apply_pending_runtime_state()
 	_bind_gameplay_control_claim_notifications()
 	if player_hud != null and player_hud.has_method("bind_player_inventory"):
@@ -365,6 +367,31 @@ func get_level_damage_multiplier() -> float:
 
 func get_scaled_attack_damage(base_damage: float) -> float:
 	return maxf(base_damage, 0.0) * get_level_damage_multiplier()
+
+
+func get_attack_mastery_rate(definition: AttackDefinition) -> float:
+	if definition == null or progression_system == null:
+		return 1.0
+	return progression_system.get_attack_rate(definition.discipline_id)
+
+
+func get_attack_combo(fallback: ComboDefinition, slot: StringName = &"standing") -> ComboDefinition:
+	if player_equipment != null:
+		var profile := player_equipment.get_equipped_profile(&"weapon")
+		if profile != null and profile.moveset != null:
+			var equipped_combo := profile.moveset.get_combo(slot)
+			if equipped_combo != null and equipped_combo.has_attack(0):
+				return equipped_combo
+	return fallback
+
+
+func _on_equipment_moveset_changed(_slot: StringName, _previous: StringName, _next: StringName) -> void:
+	# Inventory can be opened during recovery. End only the old melee strike so
+	# switching/unequipping cannot leave a sword hitbox or buffered combo behind.
+	# Mana charge, spells, rope and ordinary locomotion are deliberately untouched.
+	if not states.is_empty() and current_state is PlayerComboAttackState:
+		var recovery: PlayerState = current_state.idle if is_on_floor() else current_state.fall
+		change_state(recovery)
 
 
 func get_attack_equipment_modifiers(attack_definition: AttackDefinition) -> Dictionary:
@@ -637,6 +664,7 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	movement_sprite.flip_h = is_facing_left
 	idle_sprite.flip_h = is_facing_left
 	combat_sprite.flip_h = is_facing_left
+	sword_sprite.flip_h = is_facing_left
 	cast_sprite.flip_h = is_facing_left
 	air_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
@@ -646,6 +674,8 @@ func apply_facing_left(is_facing_left: bool) -> void:
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if sword_sprite != null and sword_sprite.visible:
+		return sword_sprite
 	if stance_sprite != null and stance_sprite.visible:
 		return stance_sprite
 	if air_sprite != null and air_sprite.visible:
@@ -761,6 +791,8 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name) and not uses_air_sprite
 	var uses_idle_sprite := animation_name == &"idle" and not uses_air_sprite
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
+	# A padded canvas gives the blade room without scaling or moving PC body art.
+	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
 	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold", &"ledge_grab", &"ledge_hold"] and not uses_air_sprite
 	var visual_hidden := _player_visual_is_hidden()
@@ -770,9 +802,10 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	movement_sprite.visible = uses_movement_sprite and not visual_hidden
 	idle_sprite.visible = uses_idle_sprite and not visual_hidden
 	combat_sprite.visible = uses_combat_sprite and not visual_hidden
+	sword_sprite.visible = uses_sword_sprite and not visual_hidden
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
-		and not uses_cast_sprite and not uses_air_sprite and not uses_stance_sprite and not visual_hidden
+		and not uses_sword_sprite and not uses_cast_sprite and not uses_air_sprite and not uses_stance_sprite and not visual_hidden
 	)
 
 
@@ -911,10 +944,22 @@ func take_damage(
 		apply_knockback(damage_source_position)
 
 
+func receive_practice_knockdown(source_position: Vector2) -> void:
+	if dead or is_downed or max_knockout <= 0.0:
+		return
+	# Training should visibly land like a hit, without HP damage, mana penalties
+	# or artificial damage events. Reuse the bright impact/red fade on every pose.
+	apply_knockout(max_knockout)
+	_play_damage_feedback()
+	# Downed entry clears velocity: apply recoil afterwards so the ordinary
+	# knockback physics moves the body before recovery, keeping rope constraints.
+	apply_knockback(source_position)
+
+
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite, air_sprite, stance_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, air_sprite, stance_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

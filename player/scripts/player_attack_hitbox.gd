@@ -126,12 +126,21 @@ func _try_hit(hit_node: Node) -> void:
 	if request_stop:
 		_hit_stop_requested = true
 
+	var damage_events := get_node_or_null("/root/DamageEvents")
+	if damage_events != null:
+		damage_events.begin_attack_delivery(get_damage_source(), victim, {
+			"discipline_id": active_definition.discipline_id,
+			"attack_id": active_definition.attack_id,
+			"attack_instance_id": get_instance_id(), "strike_serial": activation_serial,
+		})
 	if hit_node is Damage_Area:
 		hit_node.take_damage(self)
 	elif hit_node.has_method("take_damage"):
 		if hit_node.has_method("set_last_damage_tags"):
 			hit_node.call("set_last_damage_tags", active_definition.tags)
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
+	if damage_events != null:
+		damage_events.end_attack_delivery()
 	if show_impact:
 		var impact := PunchImpact.new()
 		impact.configure(impact_facing)

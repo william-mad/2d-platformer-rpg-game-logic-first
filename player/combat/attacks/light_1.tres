@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_attack_definition")
 attack_id = &"light_1"
+discipline_id = &"unarmed"
 damage = 1.0
 knockout_damage = 25.0
 hitbox_size = Vector2(24, 24)

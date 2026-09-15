@@ -90,6 +90,36 @@ func _run() -> void:
 	presentation.set_reward_text("")
 	_expect(not presentation.objective_panel.visible and not presentation.reward_panel.visible, "empty messages remove tutorial panels")
 	_expect(not cue.get_highlight_rect().has_area(), "clearing the cue removes its outline")
+	# A ready @tool node stays ready after removal, but loses its viewport.
+	# Editor teardown, property edits and queued resize callbacks must be safe.
+	_expect(root.size_changed.is_connected(presentation._refresh), "presentation observes its live viewport")
+	level.remove_child(presentation)
+	_expect(not root.size_changed.is_connected(presentation._refresh), "detaching disconnects the old viewport resize callback")
+	presentation.set_message("A message edited while detached")
+	presentation.set_reward_text("A reward edited while detached")
+	presentation._refresh()
+	root.size_changed.emit()
+	await process_frame
+	_expect(presentation.objective_label.text.is_empty(), "detached edits are stored without attempting layout")
+	var alternate_viewport := SubViewport.new()
+	alternate_viewport.size = Vector2i(600, 400)
+	level.add_child(alternate_viewport)
+	alternate_viewport.add_child(presentation)
+	await process_frame
+	await process_frame
+	_expect(alternate_viewport.size_changed.is_connected(presentation._refresh), "re-entering binds the new viewport even without a second ready notification")
+	_expect(presentation.objective_label.text == "A message edited while detached" and presentation.reward_label.text == "A reward edited while detached", "re-entering applies pending editor text")
+	_expect(is_equal_approx(presentation.objective_panel.get_rect().get_center().x, 300.0), "reparented layout uses its new viewport")
+	alternate_viewport.size = Vector2i(400, 300)
+	await process_frame
+	_expect(presentation.objective_panel.size.x == 376.0, "new viewport resize still updates the safe width")
+	alternate_viewport.remove_child(presentation)
+	_expect(not alternate_viewport.size_changed.is_connected(presentation._refresh), "second detach also disconnects its viewport")
+	level.add_child(presentation)
+	await process_frame
+	_expect(root.size_changed.is_connected(presentation._refresh), "returning to the original scene reconnects safely")
+	presentation.queue_free()
+	presentation._refresh()
 	level.queue_free()
 	await process_frame
 	if failures.is_empty():

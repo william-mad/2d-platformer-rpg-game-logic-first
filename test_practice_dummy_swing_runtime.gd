@@ -93,6 +93,18 @@ func _run() -> void:
 	_expect(is_equal_approx(player.hp, initial_hp) and not player.dead, "practice knockdown causes no health damage or defeat")
 	_expect(player.current_state is PlayerStateDowned, "practice uses the existing player recovery state")
 	_expect(player.rope.active == initial_rope_active and player.rope.get_script() == initial_rope_script, "practice leaves rope activation and implementation unchanged")
+	_expect(player.idle_sprite.material is ShaderMaterial and player.combat_sprite.material is ShaderMaterial, "practice impact flashes both recovery and attack visuals")
+	player._damage_flash._tween.custom_step(player.damage_flash_peak_seconds + 0.001)
+	var flash := player.idle_sprite.material as ShaderMaterial
+	if flash != null:
+		var flash_color: Color = flash.get_shader_parameter("flash_color")
+		_expect(flash_color.r > 0.9 and flash_color.g < 0.2 and flash_color.b < 0.2, "practice flash visibly fades red")
+	_expect(player.velocity.x < 0.0 and player.velocity.y < 0.0 and player.knockback_timer > 0.0, "left-side impact recoils upward and away despite Downed entry")
+	var before_recoil := player.global_position
+	player._physics_process(1.0 / 60.0)
+	_expect(player.global_position.x < before_recoil.x and player.global_position.y < before_recoil.y, "normal physics actually moves the knocked-down body")
+	player._stop_damage_flash()
+	_expect(player.idle_sprite.material == null and player.combat_sprite.material == null, "ending practice flash restores original materials")
 	_recover_player()
 	for tick in range(480):
 		dummy._physics_process(1.0 / 120.0)
@@ -129,6 +141,7 @@ func _run() -> void:
 	_expect(dummy.body_visual.position.x < rest_visual.origin.x - 1.0, "right-side hit mirrors the initial recoil")
 	dummy._physics_process(1.0)
 	_expect(player.is_downed and knockouts == 3, "mirrored return can knock down a right-side player")
+	_expect(player.velocity.x > 0.0 and player.velocity.y < 0.0, "right-side impact mirrors the physical recoil")
 	_recover_player()
 	dummy.reset_dummy()
 	await _place_player(Vector2(-48, 0))
@@ -145,6 +158,22 @@ func _run() -> void:
 	_strike(1.0)
 	dummy._physics_process(1.10)
 	_expect(knockouts == 3 and not player.is_downed, "matching horizontal range alone cannot hit a player above the physical arc")
+
+	# A missed first return is consumed, not saved for a later oscillation.
+	# Test both mirrored sides, re-hits and a long frame through residual motion.
+	for side: float in [-1.0, 1.0]:
+		dummy.reset_dummy()
+		await _place_player(Vector2(side * 200.0, 0))
+		_strike(1.0)
+		dummy._physics_process(dummy.swing_period_seconds * 0.8)
+		_expect(dummy.is_swinging(), "dummy still animates after its first return expires")
+		await _place_player(Vector2(side * 24.0, 0))
+		_strike(1.0)
+		dummy._physics_process(0.1)
+		_expect(knockouts == 3 and not player.is_downed, "re-entering the arc after a miss cannot trigger a late knockdown")
+		_strike(1.0)
+		dummy._physics_process(dummy.swing_duration_seconds)
+		_expect(knockouts == 3 and not player.is_downed, "re-hits and long frames cannot rearm residual oscillations")
 
 	# Depleted contacts neither inflate practice totals nor prolong a reaction.
 	dummy.reset_dummy()
@@ -163,8 +192,11 @@ func _run() -> void:
 	_expect(damage_area.transform.is_equal_approx(rest_damage), "loading also restores the hittable body's original pose")
 	_expect(knockouts == 3, "loading cannot replay an old contact")
 	dummy.reset_dummy()
+	await _place_player(Vector2(-48, 0))
 	_strike(1.0)
 	_expect(dummy.is_swinging(), "new practice can start after loading")
+	dummy._physics_process(1.1)
+	_expect(knockouts == 4 and player.is_downed, "a genuinely new cycle rearms the first return after earlier misses")
 	fixture.remove_child(dummy)
 	_expect(not dummy.is_swinging(), "scene exit clears transient recoil before reuse")
 	dummy.free()

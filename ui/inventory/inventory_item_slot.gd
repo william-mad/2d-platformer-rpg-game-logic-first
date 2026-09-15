@@ -20,6 +20,8 @@ var unit_price: int = 0
 var locked: bool = false
 var lock_reason: String = ""
 var visually_disabled: bool = false
+var equipped: bool = false
+var _equipment_drag_inventory: InventoryModel
 
 
 func _ready() -> void:
@@ -59,10 +61,57 @@ func _refresh_visuals() -> void:
 		return
 	icon_rect.texture = definition.icon if definition != null and definition.icon != null else FALLBACK_ICON
 	quantity_label.text = "x%d" % total_quantity
-	reserved_label.visible = reserved_quantity > 0
-	reserved_label.text = "R%d" % reserved_quantity
+	reserved_label.visible = reserved_quantity > 0 or equipped
+	reserved_label.text = "E" if equipped else "R%d" % reserved_quantity
+	if _equipment_drag_inventory != null:
+		# The selected tile is terracotta, like the old reservation text. Outline
+		# the equipment badge so it remains readable on both PC tile backgrounds.
+		reserved_label.add_theme_color_override("font_color", Color(0.20, 0.28, 0.18) if equipped else Color(0.721569, 0.368627, 0.262745))
+		reserved_label.add_theme_color_override("font_outline_color", Color(1.0, 0.95, 0.78))
+		reserved_label.add_theme_constant_override("outline_size", 3 if equipped else 0)
 	price_label.visible = unit_price > 0
 	price_label.text = "%dg" % unit_price
 	lock_overlay.visible = locked
 	lock_overlay.text = "LOCK"
 	modulate = Color(0.62, 0.62, 0.62, 1.0) if visually_disabled else Color.WHITE
+
+
+func configure_equipment_drag(inventory: InventoryModel, is_equipped: bool) -> void:
+	# Only the player's inventory opts into equipment dragging. Shared merchant
+	# slots remain inspectable and cannot mint a player-owned equipment payload.
+	_equipment_drag_inventory = inventory
+	equipped = is_equipped
+	if definition != null and definition.equipment_profile != null:
+		tooltip_text += "\nEquipped" if equipped else "\nDrag to the weapon slot, or select Equip."
+	_refresh_visuals()
+
+
+func get_equipment_drag_payload() -> Dictionary:
+	if _equipment_drag_inventory == null or locked or visually_disabled:
+		return {}
+	if definition == null or definition.equipment_profile == null:
+		return {}
+	if not definition.equipment_profile.is_valid_profile():
+		return {}
+	if not equipped and not _equipment_drag_inventory.has_available(item_id, 1):
+		return {}
+	return {
+		"type": &"player_inventory_equipment",
+		"inventory": _equipment_drag_inventory,
+		"item_id": item_id,
+	}
+
+
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	var payload := get_equipment_drag_payload()
+	if payload.is_empty():
+		return null
+	var preview := TextureRect.new()
+	preview.texture = icon_rect.texture
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.custom_minimum_size = Vector2(56, 56)
+	preview.size = Vector2(56, 56)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_drag_preview(preview)
+	return payload

@@ -31,9 +31,25 @@ class_name TutorialPresentation extends CanvasLayer
 @onready var reward_panel: Panel = $Reward
 @onready var reward_label: Label = $Reward/Label
 
+var _layout_viewport: Viewport
+
+
+func _enter_tree() -> void:
+	# _ready only runs once; editor scene reuse/reparenting needs a fresh resize
+	# subscription on every entry, after the node acquires its new viewport.
+	_layout_viewport = get_viewport()
+	if is_instance_valid(_layout_viewport) and not _layout_viewport.size_changed.is_connected(_refresh):
+		_layout_viewport.size_changed.connect(_refresh)
+	_refresh.call_deferred()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_layout_viewport) and _layout_viewport.size_changed.is_connected(_refresh):
+		_layout_viewport.size_changed.disconnect(_refresh)
+	_layout_viewport = null
+
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(_refresh)
 	set_process(Engine.is_editor_hint())
 	_refresh()
 
@@ -62,18 +78,22 @@ func set_reward_text(text: String) -> void:
 
 
 func _refresh() -> void:
-	if not is_node_ready():
+	# @tool setters and deferred callbacks can run after removal: ready alone
+	# does not guarantee a viewport. Keep text saved, but defer layout until entry.
+	if not is_inside_tree() or not is_node_ready() or is_queued_for_deletion():
 		return
+	if not is_instance_valid(_layout_viewport):
+		return
+	var safe := _layout_viewport.get_visible_rect().grow(-screen_margin)
 	objective_label.text = objective_text
 	reward_label.text = reward_text
 	objective_panel.visible = not objective_text.is_empty()
 	reward_panel.visible = not reward_text.is_empty()
-	_layout_panel(objective_panel, objective_label, banner_width, banner_top)
-	_layout_panel(reward_panel, reward_label, reward_width, reward_top)
+	_layout_panel(objective_panel, objective_label, banner_width, banner_top, safe)
+	_layout_panel(reward_panel, reward_label, reward_width, reward_top, safe)
 
 
-func _layout_panel(panel: Panel, label: Label, desired_width: float, top: float) -> void:
-	var safe := get_viewport().get_visible_rect().grow(-screen_margin)
+func _layout_panel(panel: Panel, label: Label, desired_width: float, top: float, safe: Rect2) -> void:
 	var width := maxf(1.0, minf(desired_width, safe.size.x))
 	var text_width := maxf(1.0, width - 32.0)
 	var font := label.get_theme_font("font")

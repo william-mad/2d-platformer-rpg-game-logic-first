@@ -119,22 +119,29 @@ func _physics_process(delta: float) -> void:
 	# Only active swings query physics. Bounded 20ms samples keep the swept body
 	# from skipping a player on a slow frame, even across an oscillation's peak.
 	var duration := maxf(swing_duration_seconds, 0.1)
+	var period := maxf(swing_period_seconds, 0.1)
+	var offset := _initial_swing_phase()
+	var first_return_start := period * (0.25 - offset / TAU)
+	var first_return_end := period * (0.75 - offset / TAU)
 	var remaining := minf(delta, duration - _swing_elapsed)
 	while remaining > 0.000001:
 		var step := minf(remaining, 0.02)
+		var previous_elapsed := _swing_elapsed
 		var previous_angle := _swing_angle
 		_swing_elapsed += step
 		remaining -= step
-		var period := maxf(swing_period_seconds, 0.1)
 		var envelope := pow(maxf(0.0, 1.0 - _swing_elapsed / duration), 1.5)
-		var offset := _initial_swing_phase()
 		_swing_base_angle = _swing_direction * deg_to_rad(swing_angle_degrees) * envelope * sin(TAU * _swing_elapsed / period + offset)
 		_contact_recoil = move_toward(_contact_recoil, 0.0, deg_to_rad(80.0) * step)
 		var angle := clampf(_swing_base_angle + _contact_recoil, -deg_to_rad(swing_angle_degrees), deg_to_rad(swing_angle_degrees))
-		# The first quarter-cycle is the visible wind-up, never an instant hit.
+		# Only the first return (outward peak to opposite peak) can hurt. Missing
+		# it consumes the opportunity too: residual motion and re-hits stay safe.
+		# Clip the swept sample to this window, including on a long frame.
 		# Clock holds deliberately do NOT freeze this real-time combat exercise.
-		if _swing_elapsed >= period * (0.25 - offset / TAU):
-			_sweep_player_contact(previous_angle, angle)
+		if _swing_elapsed >= first_return_start and previous_elapsed < first_return_end:
+			var contact_start := clampf((first_return_start - previous_elapsed) / step, 0.0, 1.0)
+			var contact_end := clampf((first_return_end - previous_elapsed) / step, 0.0, 1.0)
+			_sweep_player_contact(lerpf(previous_angle, angle, contact_start), lerpf(previous_angle, angle, contact_end))
 		_apply_swing_pose(angle)
 	if _swing_elapsed >= duration - 0.000001:
 		_stop_swing()
@@ -166,6 +173,9 @@ func take_damage(
 
 	if count_player_practice and damage_taken > 0.0 and _damage_source_is_player(damage_source):
 		_register_player_hit(damage_taken)
+		# Confirm mastery without broadcasting a world assault event: practice must
+		# not change Dad's AI, the return swing, or the legacy ten-hit global reward.
+		get_node("/root/DamageEvents").confirm_attack(damage_taken, damage_source, self)
 		# A depleted dummy or zero-damage effect cannot advance a lesson.
 		if damage_taken > 0.0:
 			player_struck.emit(damage_taken, hit_tags)
@@ -264,7 +274,7 @@ func _sweep_player_contact(from_angle: float, to_angle: float) -> void:
 			_knocked_players[player.get_instance_id()] = true
 			# Use the game's normal, recoverable Downed state. Practice costs no HP
 			# and does not replace movement code or detach/change the player's rope.
-			player.apply_knockout(player.max_knockout)
+			player.receive_practice_knockdown(global_position)
 			player_knocked_out.emit(player)
 
 

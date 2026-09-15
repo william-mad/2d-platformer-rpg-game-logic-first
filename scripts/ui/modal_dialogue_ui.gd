@@ -6,8 +6,9 @@ signal advance_requested(session_id: StringName)
 signal cancel_requested(session_id: StringName)
 
 @export_range(1.0, 120.0, 1.0, "suffix: chars/s") var characters_per_second: float = 36.0
-@export_range(1.0, 10.0, 0.25, "suffix:x") var held_advance_speed_multiplier: float = 4.0
+@export_range(1.0, 10.0, 0.25, "suffix:x") var held_advance_speed_multiplier: float = 8.0
 @export var advance_action: StringName = &"attack"
+@export_range(0.1, 0.5, 0.01, "suffix:s") var advance_tap_seconds := 0.25
 
 @onready var panel: PanelContainer = %Panel
 @onready var speaker_label: Label = %SpeakerName
@@ -22,6 +23,8 @@ var input_enabled: bool = false
 var _revealed_characters: float = 0.0
 var _text_character_count: int = 0
 var _portrait_revealed_session_id: StringName = &""
+var _advance_press_started := -1
+var _advance_tap_eligible := false
 
 
 func _ready() -> void:
@@ -38,6 +41,7 @@ func _process(delta: float) -> void:
 		return
 	var speed := characters_per_second
 	if Input.is_action_pressed(advance_action):
+		_advance_tap_eligible = false
 		speed *= held_advance_speed_multiplier
 	_revealed_characters = minf(
 		float(_text_character_count),
@@ -59,6 +63,8 @@ func display_node(
 		return false
 
 	_clear_choices()
+	_advance_tap_eligible = false
+	_advance_press_started = -1
 	active_session_id = session_id
 	speaker_label.text = speaker_name
 	dialogue_label.text = dialogue_node.speaker_text
@@ -91,6 +97,8 @@ func display_node(
 
 func disable_input() -> void:
 	input_enabled = false
+	_advance_tap_eligible = false
+	_advance_press_started = -1
 	for child in choice_container.get_children():
 		var button := child as Button
 		if button != null:
@@ -176,8 +184,46 @@ func hide_and_clear() -> void:
 	_clear_choices()
 
 
+func _input(event: InputEvent) -> void:
+	if not visible or active_session_id == &"" or not event.is_action(advance_action):
+		return
+	# Z is also ui_accept. Consume it BEFORE focused choice Buttons see it, so
+	# keyboard repeats cannot choose answers while the player is holding to read.
+	get_viewport().set_input_as_handled()
+	if not input_enabled:
+		return
+	if event is InputEventKey and event.echo:
+		return
+	if event.is_action_pressed(advance_action):
+		_advance_press_started = Time.get_ticks_msec()
+		_advance_tap_eligible = _is_text_fully_revealed()
+	elif event.is_action_released(advance_action):
+		var is_tap := _advance_press_started >= 0 and Time.get_ticks_msec() - _advance_press_started <= advance_tap_seconds * 1000.0
+		var should_advance := is_tap and _advance_tap_eligible
+		_advance_press_started = -1
+		_advance_tap_eligible = false
+		if should_advance:
+			_request_advance()
+
+
+func _request_advance() -> void:
+	if not input_enabled or not _is_text_fully_revealed():
+		return
+	var session_id := active_session_id
+	var focused_button := get_viewport().gui_get_focus_owner() as Button
+	if focused_button != null and focused_button.get_parent() == choice_container:
+		_on_choice_button_pressed(session_id, StringName(focused_button.get_meta(&"choice_id", &"")))
+		return
+	var first_button := _get_first_choice_button()
+	if first_button != null:
+		_on_choice_button_pressed(session_id, StringName(first_button.get_meta(&"choice_id", &"")))
+		return
+	disable_input()
+	advance_requested.emit(session_id)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled or active_session_id == &"":
+	if not visible or not input_enabled or active_session_id == &"":
 		return
 	# Escape belongs to PauseSystem in this project. A separate ui_cancel binding may
 	# still cancel dialogue without competing with the pause action.
@@ -185,28 +231,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
-		return
-	if event.is_action_pressed(advance_action):
-		get_viewport().set_input_as_handled()
-		if not _is_text_fully_revealed():
-			return
-		var session_id := active_session_id
-		var focused_button := get_viewport().gui_get_focus_owner() as Button
-		if focused_button != null and focused_button.get_parent() == choice_container:
-			_on_choice_button_pressed(
-				session_id,
-				StringName(focused_button.get_meta(&"choice_id", &""))
-			)
-			return
-		var first_button := _get_first_choice_button()
-		if first_button != null:
-			_on_choice_button_pressed(
-				session_id,
-				StringName(first_button.get_meta(&"choice_id", &""))
-			)
-			return
-		disable_input()
-		advance_requested.emit(session_id)
 		return
 	if not event.is_action_pressed(&"ui_cancel"):
 		return

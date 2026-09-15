@@ -110,8 +110,11 @@ func _run() -> void:
 	var opening := home.get_node("FirstBreakfast")
 	_expect(opening._label.get_theme_font_size("font_size") == opening.PC_THEME.default_font_size, "new story text uses the existing desktop font sizing")
 	_expect(root.get_visible_rect().encloses(opening._banner.get_global_rect()), "breakfast objective fits the desktop viewport")
-	for hud_path in ["Control/hp margin cont", "Control/mana margin cont", "Control/NeedIcons"]:
+	# HP and mana are now independent editable scenes; retain the original PC
+	# story-overlap check against their real bounds, not the removed containers.
+	for hud_path in ["Control/Vitals/HealthBar", "Control/Vitals/ManaBar", "Control/NeedIcons"]:
 		var hud_control := root.get_node("PlayerHud").get_node(hud_path) as Control
+		_expect(root.get_visible_rect().encloses(hud_control.get_global_rect()), "desktop HUD remains inside the viewport: %s" % hud_path)
 		_expect(not opening._banner.get_global_rect().intersects(hud_control.get_global_rect()), "new objective does not cover desktop HUD: %s" % hud_path)
 	await _capture("pc-breakfast")
 	var rel := root.get_node("Relationships")

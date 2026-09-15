@@ -62,6 +62,8 @@ func _run() -> void:
 	dummy.set_last_damage_tags([&"melee"])
 	dummy.take_damage(1.0, player.global_position, player)
 	_expect(practice.get_total_hits() == 1 and practice.get_witnessed_hits() == 1, "one actual damaging player strike updates both saved totals")
+	_expect(practice.presentation.objective_label.text.begins_with("Training session:"), "watched practice is named Training session")
+	_expect(not practice.hit_count.visible, "watched practice does not duplicate the hit counter")
 	for hit in range(8):
 		dummy.player_struck.emit(1.0, MELEE_TAGS)
 	_expect(progression.get_global_xp() == 0, "nine contacts do not pay the ten-hit reward early")
@@ -80,9 +82,26 @@ func _run() -> void:
 	dad.global_position += Vector2(500, 0)
 	for hit in range(10):
 		dummy.player_struck.emit(1.0, MELEE_TAGS)
+	_expect(not practice.presentation.objective_panel.visible, "solo hits do not show a full objective banner")
+	_expect(practice.hit_count.is_visible_in_tree() and practice.hit_count.text == "20 hits", "solo practice shows only the compact lifetime hit count")
+	var solo_lock: int = flow.acquire_world_progression_lock(self, &"solo_feedback_test")
+	_expect(not practice.hit_count.is_visible_in_tree(), "world locks hide the compact counter with other practice feedback")
+	flow.release_world_progression_lock(solo_lock, self)
+	var player_position := player.global_position
+	player.global_position = dummy.global_position + Vector2(500, 0)
+	practice._refresh_presentation()
+	_expect(not practice.hit_count.visible, "walking away dismisses the compact counter")
+	player.global_position = player_position
+	dummy.player_practice_active = false
+	practice._refresh_presentation()
+	_expect(not practice.hit_count.visible, "the dummy's inactivity timeout also dismisses the counter")
+	dummy.player_practice_active = true
 	dad.global_position = dad_position
+	practice._refresh_presentation()
+	_expect(not practice.hit_count.visible and practice.presentation.objective_label.text.begins_with("Training session:"), "returning to coached practice replaces the counter with Training session")
 	_expect(practice.get_total_hits() == 20 and practice.get_witnessed_hits() == 10, "unsupervised practice pays XP without adding unseen hits")
-	_expect(progression.get_global_xp() == 2, "every ten hits pays even without Dad")
+	_expect(progression.get_global_xp() == 3, "20 hits award another 2 XP, totaling 3 even without Dad")
+	_expect(practice.presentation.reward_label.text.contains("+2 XP"), "reward feedback shows the escalating amount")
 	var claim: int = flow.acquire_npc_control_claim(self, dad, &"practice_test_interruption", false)
 	_expect(claim != 0 and not practice.is_dad_watching(), "scripted control ownership interrupts witnessing")
 	flow.release_npc_control_claim(claim, self)
@@ -103,12 +122,21 @@ func _run() -> void:
 	saves.set_value(&"first_combat_tutorial_phase", &"hit_dummy")
 	for hit in range(90):
 		dummy.player_struck.emit(1.0, MELEE_TAGS)
+		if practice.get_total_hits() == 29:
+			_expect(progression.get_global_xp() == 3, "no extra reward between ten-hit boundaries")
+		if practice.get_total_hits() == 30:
+			_expect(progression.get_global_xp() == 6, "30 hits award another 3 XP, totaling 6")
 	_expect(practice.get_pending_milestone() == 100, "the first 100 witnessed hits queue the first conversation")
 	_expect(not practice.can_interact(player) and not practice.presentation.visible, "first lesson retains interaction and presentation priority")
+	dad.global_position += Vector2(500, 0)
+	practice._refresh_presentation()
+	_expect(not practice.hit_count.is_visible_in_tree(), "solo counter also yields to the first lesson")
+	dad.global_position = dad_position
 	saves.set_value(&"first_combat_tutorial_phase", &"complete")
 	practice._refresh_presentation()
 	_expect(practice.can_interact(player), "owed milestone is available after the first tutorial")
 	_expect(practice.presentation.objective_panel.visible and practice.presentation.highlight.get_highlight_rect().has_area(), "Dad receives a banner and focused highlight")
+	_expect(practice.presentation.objective_label.text.begins_with("Training session"), "ready milestone lessons retain the Training session heading")
 	var xp_before_talk: int = progression.get_global_xp()
 	_expect(practice.interact(player), "player manually starts the 100-hit conversation")
 	_expect(flow.is_world_progression_locked() and not flow.get_player_control_claim(player).is_empty(), "dialogue owns the normal world lock and player UI-only claim")
@@ -173,6 +201,8 @@ func _run() -> void:
 	# Owed later conversations remain ordered even if the player keeps practising.
 	for hit in range(450):
 		dummy.player_struck.emit(1.0, MELEE_TAGS)
+		if practice.get_total_hits() == 170:
+			_expect(progression.get_global_xp() == xp_after_load + 17, "next day's 170-hit milestone continues at +17 XP after save/reload")
 	_expect(practice.get_witnessed_hits() == 600, "witness counter continues after the authored first 500")
 	_expect(practice.get_pending_milestone() == 200, "unclaimed conversations queue at their earliest milestone")
 	for milestone in [200, 300, 400, 500]:
@@ -181,7 +211,7 @@ func _run() -> void:
 		_expect(String(dialogue.current_definition.dialogue_id) == "dad_practice_%d" % milestone, "each threshold uses its own authored dialogue")
 		_complete_dialogue(dialogue)
 	_expect(practice.get_pending_milestone() == 0 and not practice.can_interact(player), "exactly five authored milestone talks; no accidental 600-hit sixth talk")
-	_expect(progression.get_global_xp() == 111, "610 total hits pay 61 small XP plus five 10-XP talks")
+	_expect(progression.get_global_xp() == 1941, "610 total hits pay 1+2+...+61 = 1891 XP plus five unchanged 10-XP talks")
 	var claimed: Array = saves.get_value(practice.CLAIMED_MILESTONES_KEY, [])
 	_expect(claimed == [100, 200, 300, 400, 500], "all five claimed milestones persist independently")
 	_finish(yard, clock, clock_hold)
@@ -201,7 +231,7 @@ func _finish(yard: Node, clock: Node, hold: int) -> void:
 	await process_frame
 	await process_frame
 	if failures.is_empty():
-		print("PASS: persistent dummy cadence, daily witnessed milestones, ordered dialogs, cancellation, saves and once-only XP")
+		print("PASS: compact solo hits, Training session feedback, persistent cadence, daily witnessed milestones, ordered dialogs, cancellation, saves and once-only XP")
 	else:
 		for failure in failures:
 			push_error(failure)

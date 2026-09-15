@@ -34,10 +34,13 @@ enum Phase {
 @export var target_spawn_id: StringName = &"intro_bed"
 
 @export_category("Walking")
-@export_range(30.0, 180.0, 5.0, "suffix:px/s") var slow_walk_speed: float = 90.0
+@export_range(30.0, 180.0, 5.0, "suffix:px/s") var slow_walk_speed: float = 60.0
 @export_range(0.0, 4000.0, 1.0, "suffix:px") var camera_min_x: float = 377.0
 @export_range(0.0, 4000.0, 1.0, "suffix:px") var camera_max_x: float = 3223.0
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var camera_y: float = 248.0
+
+@export_category("Post-call Phone Feed")
+@export_range(0.0, 12.0, 0.1, "suffix:s") var phone_feed_delay_seconds := 2.0
 
 @export_category("Door Sequence")
 @export_range(0.1, 10.0, 0.1, "suffix:s") var city_crossfade_seconds: float = 4.5
@@ -112,6 +115,7 @@ enum Phase {
 @onready var memory_image: TextureRect = %MemoryImage
 @onready var memory_image_incoming: TextureRect = %MemoryImageIncoming
 @onready var fade_overlay: ColorRect = %InterludeFadeOverlay
+@onready var phone_feed: PhoneSocialFeed = $PhoneFeedLayer/Screen/PhoneSocialFeed
 
 var current_phase: Phase = Phase.WALKING
 var last_dialogue_result: Dictionary = {}
@@ -138,6 +142,9 @@ var _exit_tween: Tween
 var _player_hud: CanvasLayer
 var _previous_player_hud_visible: bool = false
 var _hud_visibility_captured: bool = false
+var _original_walk_ratio := 0.9
+var _walking_elapsed := 0.0
+var _phone_feed_started := false
 
 
 func _ready() -> void:
@@ -176,6 +183,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
+	if current_phase == Phase.WALKING:
+		_apply_intro_walk_speed()
+		_walking_elapsed += delta
+		if not _phone_feed_started and _walking_elapsed >= phone_feed_delay_seconds:
+			_phone_feed_started = true
+			phone_feed.activate()
 	if _scripted_walk_active:
 		player.global_position.x += scripted_walk_speed * delta
 	camera.global_position = Vector2(
@@ -215,7 +228,8 @@ func _configure_player_for_interlude() -> void:
 		debug_label.visible = false
 	var walk_state := player.get_node_or_null("States/Walk") as PlayerStateWalk
 	if walk_state != null:
-		walk_state.walk_speed = slow_walk_speed
+		_original_walk_ratio = walk_state.walk_run_speed_ratio
+		_apply_intro_walk_speed()
 	var grayscale_material := ShaderMaterial.new()
 	grayscale_material.shader = GRAYSCALE_SHADER
 	# PC integration: the new idle/attack/air layers participate in the same
@@ -248,8 +262,21 @@ func _hide_intro_hud() -> void:
 
 
 func _restore_player_and_hud_profile() -> void:
+	if is_instance_valid(player):
+		var walk_state := player.get_node_or_null("States/Walk") as PlayerStateWalk
+		if walk_state != null:
+			walk_state.walk_run_speed_ratio = _original_walk_ratio
 	if _hud_visibility_captured and _player_hud != null and is_instance_valid(_player_hud):
 		_player_hud.visible = _previous_player_hud_visible
+
+
+func _apply_intro_walk_speed() -> void:
+	# Walk speed is now derived from run speed, so assigning the old getter-only
+	# walk_speed no longer slows the intro. Tune only this scene's walk ratio;
+	# the ordinary PC run curve, air profile and rope behavior stay untouched.
+	var walk_state := player.get_node_or_null("States/Walk") as PlayerStateWalk
+	if walk_state != null:
+		walk_state.walk_run_speed_ratio = clampf(slow_walk_speed / maxf(player.get_run_speed(), 1.0), 0.1, 0.99)
 
 
 func _snap_player_visuals_to_pixels() -> void:
@@ -304,6 +331,7 @@ func _on_exit_trigger_body_entered(body: Node2D) -> void:
 
 func _begin_scripted_approach() -> void:
 	current_phase = Phase.SCRIPTED_APPROACH
+	phone_feed.deactivate()
 	_hide_intro_hud()
 	exit_trigger.set_deferred("monitoring", false)
 	player.set_process(false)

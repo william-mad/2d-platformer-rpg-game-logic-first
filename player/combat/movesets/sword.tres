@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WeaponMovesetDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://player/combat/weapon_moveset_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://player/combat/combos/sword_combo.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+moveset_id = &"sword"
+standing_combo = ExtResource("2")

@@ -112,12 +112,14 @@ func _capture_jump_profile() -> void:
 		)
 
 	air_movement_speed = get_profile_movement_speed(using_running_profile)
-	active_jump_velocity = _get_speed_scaled_jump_velocity()
+	active_jump_velocity = _get_run_jump_velocity()
 
 
-func _get_speed_scaled_jump_velocity() -> float:
+func _get_run_jump_velocity() -> float:
 	var maximum_speed := maxf(player.move_speed, 0.001)
-	var speed_ratio := clampf(air_movement_speed / maximum_speed, 0.0, 1.0)
+	# Jump height is a single run-profile value again. Walk/run history may still
+	# choose horizontal air control, but it cannot create two vertical arcs.
+	var speed_ratio := clampf(player.get_run_speed() / maximum_speed, 0.0, 1.0)
 	# Ballistic jump height is proportional to vertical velocity squared.
 	var proportional_velocity := maximum_jump_velocity * sqrt(speed_ratio)
 	return clampf(proportional_velocity, minimum_jump_velocity, maximum_jump_velocity)

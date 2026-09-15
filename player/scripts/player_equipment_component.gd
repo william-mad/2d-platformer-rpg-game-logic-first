@@ -17,6 +17,10 @@ func bind_inventory(inventory: InventoryModel) -> void:
 		push_warning("Player equipment catalog errors: %s" % str(_catalog.get_validation_errors()))
 
 
+func is_bound_to(inventory: InventoryModel) -> bool:
+	return inventory != null and _inventory == inventory
+
+
 func can_equip(item_id: StringName) -> Dictionary:
 	if _inventory == null:
 		return _failed("inventory_unavailable", "Player inventory is unavailable.")

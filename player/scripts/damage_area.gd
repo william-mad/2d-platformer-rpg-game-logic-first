@@ -1,7 +1,5 @@
 class_name Damage_Area extends Area2D
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
-
 @export var hit_sound_enabled: bool = true
 @export var hit_sound_volume: float = 0.18
 @export var hit_sound_pitch: float = 520.0
@@ -71,11 +69,8 @@ func get_attack_tags(attack: Node) -> Array[StringName]:
 	if attack == null:
 		return tags
 
-	if attack is CollisionObject2D:
-		var collision_object := attack as CollisionObject2D
-		if collision_object.collision_layer & CombatLayers.ATTACK_SPELL_DETECTION_LAYER:
-			tags.append(&"magic")
-
+	# The shared detection layer also contains fists and thrown objects. It is a
+	# perception channel, not an XP discipline. Actual spells declare their tags.
 	if attack.has_meta("progression_tags"):
 		var meta_tags = attack.get_meta("progression_tags")
 		if meta_tags is Array:

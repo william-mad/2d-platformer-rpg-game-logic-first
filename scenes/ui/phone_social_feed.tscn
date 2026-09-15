@@ -1,0 +1,91 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/phone_social_feed.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px1.png" id="2_heart"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px2.png" id="3_heart"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px3.png" id="4_heart"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px4.png" id="5_heart"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px5.png" id="6_heart"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px6.png" id="7_heart"]
+[ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="8_theme"]
+
+[sub_resource type="SpriteFrames" id="HeartFrames"]
+animations = [{
+"frames": [{"duration": 1.0, "texture": ExtResource("2_heart")}, {"duration": 1.0, "texture": ExtResource("3_heart")}, {"duration": 1.0, "texture": ExtResource("4_heart")}, {"duration": 1.0, "texture": ExtResource("5_heart")}, {"duration": 1.0, "texture": ExtResource("6_heart")}, {"duration": 1.0, "texture": ExtResource("7_heart")}],
+"loop": true,
+"name": &"like",
+"speed": 12.0
+}]
+
+[node name="PhoneSocialFeed" type="Control"]
+custom_minimum_size = Vector2(248, 248)
+offset_right = 248.0
+offset_bottom = 248.0
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Content" type="Control" parent="."]
+offset_right = 248.0
+offset_bottom = 248.0
+clip_contents = true
+mouse_filter = 2
+
+[node name="FirstPost" type="TextureRect" parent="Content"]
+offset_right = 248.0
+offset_bottom = 248.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Placeholder" type="ColorRect" parent="Content/FirstPost"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.29, 0.4, 0.44, 1)
+
+[node name="Label" type="Label" parent="Content/FirstPost/Placeholder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("8_theme")
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "IMAGE 01\nArtwork to come"
+
+[node name="SecondPost" type="TextureRect" parent="Content"]
+offset_top = 248.0
+offset_right = 248.0
+offset_bottom = 496.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Placeholder" type="ColorRect" parent="Content/SecondPost"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.47, 0.38, 0.42, 1)
+
+[node name="Label" type="Label" parent="Content/SecondPost/Placeholder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("8_theme")
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "IMAGE 02\nArtwork to come"
+
+[node name="Heart" type="AnimatedSprite2D" parent="Content"]
+visible = false
+texture_filter = 1
+position = Vector2(124, 124)
+sprite_frames = SubResource("HeartFrames")
+animation = &"like"
