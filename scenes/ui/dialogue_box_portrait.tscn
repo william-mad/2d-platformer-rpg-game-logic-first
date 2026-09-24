@@ -1,0 +1,30 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/dialogue_box_portrait_view.gd" id="1_view"]
+
+[sub_resource type="StyleBoxFlat" id="Frame"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0.35, 0.30, 0.23, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.63, 0.51, 0.34, 1)
+
+[node name="SpeakerPortrait" type="PanelContainer"]
+custom_minimum_size = Vector2(88, 88)
+size_flags_horizontal = 0
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Frame")
+script = ExtResource("1_view")
+
+[node name="Image" type="TextureRect" parent="."]
+layout_mode = 2
+mouse_filter = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 6

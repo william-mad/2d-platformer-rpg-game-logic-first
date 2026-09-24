@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MemoryPolicy = preload("res://scripts/systems/npc_behavior/npc_memory_policy.gd")
+const DIALOGUE_CONTROLLER_SCRIPT = preload("res://scripts/systems/dialogue_controller.gd")
 
 var failures: Array[String] = []
 
@@ -94,12 +95,20 @@ func _initialize() -> void:
 	talk_state.physics_process(1.0)
 	_expect_close(talk_state.talk_timer, timer_before, "Talk timer pauses below dialogue")
 	var dialogue_ui := controller.get_node("ModalDialogueUI") as ModalDialogueUI
-	_expect(
-		dialogue_ui.portrait_presenter.visible
-		and dialogue_ui.portrait_texture.texture == profile.portrait,
-		"Mom's existing portrait slides in for her response"
-	)
-	_test_mom_portrait_animation(dialogue_ui, profile)
+	if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		_expect(
+			dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == profile.portrait,
+			"Mom's existing portrait slides in for her response"
+		)
+		_test_mom_portrait_animation(dialogue_ui, profile)
+	else:
+		_expect(
+			not dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == null
+			and not bool(dialogue_ui.portrait_presenter.get_portrait_animation_report().get("configured", false)),
+			"player Talk with Mom displays dialogue without her portrait"
+		)
 	_complete_current_dialogue(controller)
 	_expect(talk_state.talk_completed_successfully, "dialogue completion completes normal Talk")
 	_expect_close(machine.get_value(&"talk_need"), 40.0, "normal Talk owns talk-need reward")
@@ -284,8 +293,12 @@ func _test_flirt_choice_effects(
 				-1.0
 			)
 			_expect(
-				dialogue_ui.portrait_texture.texture == expected_portrait.get("portrait"),
-				"Flirt opens with Mom's love-stage portrait"
+				dialogue_ui.portrait_texture.texture == (
+					expected_portrait.get("portrait")
+					if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT
+					else null
+				),
+				"Flirt follows Mom's dialogue portrait switch"
 			)
 			_expect(
 				not bool(dialogue_ui.portrait_presenter.get_portrait_animation_report().get(
@@ -475,6 +488,19 @@ func _test_other_npc_dialogue_profiles() -> void:
 			"%s player Talk profile validates" % String(npc_case["name"])
 		)
 		if player_profile != null:
+			var sample_presentation := {"portrait": "sample"}
+			var filtered_presentation := root.get_node("DialogueController").call(
+				"_filter_npc_portrait_presentation", npc, sample_presentation
+			) as Dictionary
+			_expect(
+				filtered_presentation == (
+					sample_presentation
+					if String(npc_case["name"]) != "Maid"
+					or DIALOGUE_CONTROLLER_SCRIPT.SHOW_MAID_DIALOGUE_PORTRAIT
+					else {}
+				),
+				"%s follows its independent dialogue portrait switch" % String(npc_case["name"])
+			)
 			_expect(
 				player_profile.speaker_name == String(npc_case["name"]),
 				"%s responses use the NPC's name" % String(npc_case["name"])

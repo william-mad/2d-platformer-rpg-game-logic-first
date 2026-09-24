@@ -9,6 +9,8 @@ signal cancel_requested(session_id: StringName)
 @export_range(1.0, 10.0, 0.25, "suffix:x") var held_advance_speed_multiplier: float = 8.0
 @export var advance_action: StringName = &"attack"
 @export_range(0.1, 0.5, 0.01, "suffix:s") var advance_tap_seconds := 0.25
+@export_category("Square Speaker Portraits")
+@export var portrait_catalog: DialogueBoxPortraitCatalog
 
 @onready var panel: PanelContainer = %Panel
 @onready var speaker_label: Label = %SpeakerName
@@ -17,6 +19,9 @@ signal cancel_requested(session_id: StringName)
 @onready var portrait_presenter: IntroMemoryPortraitPresenter = %AutonomousPortraitPresentation
 @onready var portrait_texture: TextureRect = %MemoryDialoguePortrait
 @onready var relationship_change_cue: Control = %RelationshipChangeCue
+@onready var speech_row: HBoxContainer = %SpeechRow
+# Optional module: removing the scene instance leaves the dialogue usable.
+@onready var box_portrait: DialogueBoxPortraitView = get_node_or_null("%SpeakerPortrait")
 
 var active_session_id: StringName = &""
 var input_enabled: bool = false
@@ -57,7 +62,8 @@ func _process(delta: float) -> void:
 func display_node(
 	session_id: StringName,
 	speaker_name: String,
-	dialogue_node: DialogueNode
+	dialogue_node: DialogueNode,
+	portrait_character_id: StringName = &""
 ) -> bool:
 	if session_id == &"" or dialogue_node == null:
 		return false
@@ -75,6 +81,7 @@ func display_node(
 	visible = true
 	panel.visible = true
 	choice_container.visible = false
+	_update_box_portrait(dialogue_node, portrait_character_id)
 
 	for choice in dialogue_node.choices:
 		if choice == null:
@@ -84,6 +91,7 @@ func display_node(
 		button.set_meta(&"choice_id", choice.choice_id)
 		button.text = choice.text
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.focus_mode = Control.FOCUS_ALL
 		button.disabled = true
 		button.pressed.connect(
@@ -93,6 +101,30 @@ func display_node(
 
 	_reveal_choices_if_text_finished()
 	return true
+
+
+func _update_box_portrait(dialogue_node: DialogueNode, character_id: StringName) -> void:
+	if not is_instance_valid(box_portrait):
+		return
+	box_portrait.clear()
+	if portrait_catalog == null or dialogue_node.portrait_side == DialogueNode.BoxPortraitSide.HIDDEN:
+		return
+	if dialogue_node.portrait_character_id != &"":
+		character_id = dialogue_node.portrait_character_id
+	elif character_id == &"":
+		character_id = dialogue_node.speaker_id
+	var portrait := portrait_catalog.get_portrait(character_id)
+	if portrait == null:
+		return
+	var side: int = portrait.side
+	if dialogue_node.portrait_side == DialogueNode.BoxPortraitSide.LEFT:
+		side = DialogueBoxPortrait.PortraitSide.LEFT
+	elif dialogue_node.portrait_side == DialogueNode.BoxPortraitSide.RIGHT:
+		side = DialogueBoxPortrait.PortraitSide.RIGHT
+	speech_row.move_child(
+		box_portrait, 0 if side == DialogueBoxPortrait.PortraitSide.LEFT else speech_row.get_child_count() - 1
+	)
+	box_portrait.show_portrait(portrait)
 
 
 func disable_input() -> void:
@@ -165,6 +197,8 @@ func reveal_portrait_presentation(session_id: StringName) -> bool:
 
 func hide_and_clear() -> void:
 	disable_input()
+	if is_instance_valid(box_portrait):
+		box_portrait.clear()
 	active_session_id = &""
 	visible = (
 		relationship_change_cue != null

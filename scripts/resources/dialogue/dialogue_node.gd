@@ -1,12 +1,20 @@
 class_name DialogueNode
 extends Resource
 
+enum BoxPortraitSide { DEFAULT, LEFT, RIGHT, HIDDEN }
+
 @export var node_id: StringName = &""
 @export var speaker_id: StringName = &""
 @export_multiline var speaker_text: String = ""
 @export var choices: Array[DialogueChoice] = []
 @export var next_node_id: StringName = &""
 @export var terminal: bool = false
+
+@export_category("Box Portrait (optional overrides)")
+## Empty uses the current speaker, including the actual NPC behind generic "npc" lines.
+@export var portrait_character_id: StringName = &""
+## Default uses the character's catalog preference; Hidden affects only this line.
+@export var portrait_side: BoxPortraitSide = BoxPortraitSide.DEFAULT
 
 
 func get_choice(choice_id: StringName) -> DialogueChoice:

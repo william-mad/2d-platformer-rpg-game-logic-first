@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MemoryPolicy = preload("res://scripts/systems/npc_behavior/npc_memory_policy.gd")
+const DIALOGUE_CONTROLLER_SCRIPT = preload("res://scripts/systems/dialogue_controller.gd")
 
 var failures: Array[String] = []
 
@@ -73,14 +74,21 @@ func _initialize() -> void:
 
 	var dialogue_ui := controller.get_node("ModalDialogueUI") as ModalDialogueUI
 	_expect(dialogue_ui.visible and dialogue_ui.input_enabled, "modal UI owns player input")
-	_expect(
-		dialogue_ui.portrait_presenter != null and dialogue_ui.portrait_presenter.visible,
-		"Mom portrait presentation slides into view"
-	)
-	_expect(
-		dialogue_ui.portrait_texture.texture == profile.portrait,
-		"autonomous dialogue uses Mom's existing portrait"
-	)
+	if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		_expect(
+			dialogue_ui.portrait_presenter != null and dialogue_ui.portrait_presenter.visible,
+			"Mom portrait presentation slides into view"
+		)
+		_expect(
+			dialogue_ui.portrait_texture.texture == profile.portrait,
+			"autonomous dialogue uses Mom's existing portrait"
+		)
+	else:
+		_expect(
+			not dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == null,
+			"autonomous Mom dialogue keeps its text without a portrait"
+		)
 
 	var timer_before := talk_state.talk_timer
 	talk_state.physics_process(1.0)

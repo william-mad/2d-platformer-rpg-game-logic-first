@@ -1,6 +1,8 @@
 class_name IntroBedArrival
 extends CanvasLayer
 
+const DIALOGUE_CONTROLLER_SCRIPT := preload("res://scripts/systems/dialogue_controller.gd")
+
 @export var arrival_spawn_id: StringName = &"intro_bed"
 @export_range(0.1, 6.0, 0.1, "suffix:s") var room_fade_seconds: float = 3.5
 @export_range(0.0, 3.0, 0.1, "suffix:s") var player_fade_delay_seconds: float = 0.6
@@ -26,6 +28,11 @@ var _birds_tween: Tween
 
 
 func _ready() -> void:
+	# The first-contact scene has its own portrait presenter outside ModalDialogueUI.
+	# Disarm its signal listener as well when Fantasy Mom's portrait is hidden.
+	if not DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		portrait_presenter.dialogue_id = &""
+		portrait_presenter.visible = false
 	_player = get_tree().get_first_node_in_group(&"player") as Player
 	if (
 		_player == null
@@ -113,7 +120,8 @@ func _start_epilogue_dialogue() -> void:
 		_restore_player_control()
 		return
 	_dialogue_session_id = StringName(result.get("session_id", &""))
-	portrait_presenter.reveal_session(_dialogue_session_id)
+	if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		portrait_presenter.reveal_session(_dialogue_session_id)
 
 
 func _on_dialogue_session_finished(result: Dictionary) -> void:

@@ -20,6 +20,11 @@ const CLAIM_REASON := &"modal_dialogue"
 const PLAYER_CONTROL_MODE := &"ui_only"
 const TALK_ANIMATION := &"talk"
 const IDLE_ANIMATION := &"idle"
+# Legacy full-height portraits only; square box portraits use data/dialogue/portraits/catalog.tres.
+# Flip either switch to true to restore that character's full-height portrait.
+# Their in-world sprites and dialogue content are unaffected.
+const SHOW_MAID_DIALOGUE_PORTRAIT := false
+const SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT := false
 const SESSION_MODE_WORLD := &"world"
 const SESSION_MODE_MODAL := &"modal"
 const SESSION_MODE_AUTONOMOUS_TALK := &"autonomous_talk"
@@ -175,7 +180,9 @@ func begin_dialogue(player: Node, npc: Node, definition: Resource) -> Dictionary
 	current_node = current_definition.get_node(current_definition.entry_node_id)
 	_ui.configure_portrait_presentation(
 		current_definition.dialogue_id,
-		_get_npc_portrait_presentation(current_npc)
+		_filter_npc_portrait_presentation(
+			current_npc, _get_npc_portrait_presentation(current_npc)
+		)
 	)
 	dialogue_session_started.emit(current_session_id, current_definition.dialogue_id)
 	if not _display_current_node():
@@ -347,7 +354,7 @@ func _begin_talk_owned_dialogue(
 	current_node = current_definition.get_node(current_definition.entry_node_id)
 	_ui.configure_portrait_presentation(
 		current_definition.dialogue_id,
-		portrait_presentation
+		_filter_npc_portrait_presentation(current_npc, portrait_presentation)
 	)
 	dialogue_session_started.emit(current_session_id, current_definition.dialogue_id)
 	if not _display_current_node():
@@ -647,7 +654,8 @@ func _display_current_node() -> bool:
 	if current_node == null or current_session_id == &"" or _ui == null:
 		return false
 	var displayed := _ui.display_node(
-		current_session_id, _get_current_speaker_display_name(), current_node
+		current_session_id, _get_current_speaker_display_name(), current_node,
+		_get_current_portrait_character_id()
 	)
 	if displayed:
 		dialogue_node_started.emit(
@@ -925,6 +933,18 @@ func _get_npc_portrait_presentation(npc: Node) -> Dictionary:
 	return {}
 
 
+func _filter_npc_portrait_presentation(npc: Node, presentation: Dictionary) -> Dictionary:
+	# Match the NPC's authored identity, since some Talk profiles use the generic
+	# speaker_id "npc". Returning an empty presentation also clears any previous
+	# portrait and its animation through ModalDialogueUI.
+	var npc_id := NpcIdentity.get_stable_actor_id(npc)
+	if npc_id == "maid" and not SHOW_MAID_DIALOGUE_PORTRAIT:
+		return {}
+	if npc_id == "mom" and not SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		return {}
+	return presentation
+
+
 func _get_primary_state_name(machine: Node) -> StringName:
 	if machine == null:
 		return &""
@@ -955,6 +975,18 @@ func _descriptor_is_lesson_or_class_handoff(descriptor: Dictionary) -> bool:
 	]
 	text = text.to_lower()
 	return text.contains("lesson") or text.contains("class") or text.contains("invite_player")
+
+
+func _get_current_portrait_character_id() -> StringName:
+	if current_node == null:
+		return &""
+	# Shared authored lines use "npc" for Dad, Maid, Bob, etc. Resolve that role
+	# from the live participant, never from a display name (both Moms are "Mom").
+	if current_node.speaker_id == &"npc" and is_instance_valid(current_npc):
+		var npc_id := NpcIdentity.get_stable_actor_id(current_npc)
+		if not npc_id.is_empty():
+			return StringName(npc_id)
+	return current_node.speaker_id
 
 
 func _get_current_speaker_display_name() -> String:

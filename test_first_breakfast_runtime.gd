@@ -1,5 +1,7 @@
 extends SceneTree
 
+const DIALOGUE_CONTROLLER_SCRIPT := preload("res://scripts/systems/dialogue_controller.gd")
+
 var failures: Array[String] = []
 
 
@@ -25,6 +27,14 @@ func _run() -> void:
 	root.add_child(home)
 	current_scene = home
 	await create_timer(0.25).timeout
+	_expect(
+		arrival.portrait_presenter.dialogue_id == (
+			&"intro_memory_home_epilogue"
+			if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT
+			else &""
+		),
+		"Fantasy Mom's separate first-contact portrait follows the same switch"
+	)
 	var opening := home.get_node("FirstBreakfast")
 	_expect(opening.is_active(), "intro starts the saved breakfast phase")
 	_expect(clock.get_hour() == 7 and clock.get_minute() == 0, "new intro starts at 7:00 before the scripted jumps")

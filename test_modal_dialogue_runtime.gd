@@ -76,18 +76,26 @@ func _initialize() -> void:
 
 	var dialogue_ui := controller.get_node("ModalDialogueUI") as ModalDialogueUI
 	_expect(dialogue_ui.visible and dialogue_ui.input_enabled, "dialogue UI is visible and accepts input")
-	_expect(
-		dialogue_ui.portrait_texture.texture == mom.player_talk_dialogue_profile.portrait,
-		"scripted Mom dialogue reuses her configured portrait"
-	)
 	var portrait_animation_report := (
 		dialogue_ui.portrait_presenter.get_portrait_animation_report()
 	)
-	_expect(
-		bool(portrait_animation_report.get("configured", false))
-		and bool(portrait_animation_report.get("talking", false)),
-		"scripted Mom dialogue starts the layered speaking animation"
-	)
+	if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		_expect(
+			dialogue_ui.portrait_texture.texture == mom.player_talk_dialogue_profile.portrait,
+			"scripted Mom dialogue reuses her configured portrait"
+		)
+		_expect(
+			bool(portrait_animation_report.get("configured", false))
+			and bool(portrait_animation_report.get("talking", false)),
+			"scripted Mom dialogue starts the layered speaking animation"
+		)
+	else:
+		_expect(
+			not dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == null
+			and not bool(portrait_animation_report.get("configured", false)),
+			"scripted Mom dialogue keeps its text and choices without a portrait"
+		)
 	var pending_choice := dialogue_ui.choice_container.get_child(0) as Button
 	_expect(
 		pending_choice != null
