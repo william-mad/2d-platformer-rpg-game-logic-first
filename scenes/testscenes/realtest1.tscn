@@ -29,6 +29,8 @@
 [ext_resource type="Script" uid="uid://dn42doidkbj0h" path="res://scripts/instances/scripted_event_smoke_test.gd" id="32_scripted_event_smoke"]
 [ext_resource type="PackedScene" path="res://scenes/items/world_loot_container.tscn" id="33_debug_sword_pickup"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realhometest.tres" id="34_yard_home_route"]
+[ext_resource type="Script" path="res://scripts/monsters/sporeling_hourly_spawner.gd" id="45_sporeling_hourly"]
+[ext_resource type="PackedScene" path="res://scenes/things/sporeling_spawner.tscn" id="46_sporeling_spawner"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_background.tscn" id="35_handmade_background"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_props.tscn" id="36_handmade_props"]
 [ext_resource type="PackedScene" path="res://scenes/things/monster_bell.tscn" id="37_monster_bell"]
@@ -283,6 +285,12 @@ script = ExtResource("29_slime_hourly")
 
 [node name="SlimeSpawner" parent="." unique_id=1881361577 instance=ExtResource("30_slime_spawner")]
 position = Vector2(2520, 368)
+
+[node name="SporelingHourlySpawner" type="Node2D" parent="." unique_id=1914266337]
+script = ExtResource("45_sporeling_hourly")
+
+[node name="SporelingSpawner" parent="." unique_id=1743388109 instance=ExtResource("46_sporeling_spawner")]
+position = Vector2(2380, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)

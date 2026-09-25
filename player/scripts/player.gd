@@ -75,6 +75,8 @@ var _pose_sprite: Sprite2D
 @export var damage_flash_fade_color: Color = Color(1.0, 0.12, 0.06, 1.0)
 @export_range(0.01, 0.5, 0.01, "suffix:s") var damage_flash_peak_seconds: float = 0.04
 @export_range(0.01, 1.0, 0.01, "suffix:s") var damage_flash_fade_seconds: float = 0.16
+@export_group("Damage Protection")
+@export_range(0.0, 2.0, 0.05, "suffix:s") var post_hit_invulnerability_seconds: float = 0.5
 @export_group("Knockout")
 @export var max_knockout: float = 100.0
 @export var knockout_decay_per_second: float = 55.0
@@ -143,6 +145,7 @@ var direction : Vector2 = Vector2.ZERO
 var gravity : float = 1500.0
 var gravity_multiplier : float = 1.0
 var knockback_timer: float = 0.0
+var damage_invulnerability_timer: float = 0.0
 var gameplay_control_claim_token: int = 0
 var gameplay_control_claim_owner: WeakRef
 var gameplay_control_claim_reason: StringName = &""
@@ -488,6 +491,8 @@ func _unhandled_input( event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	# Keep protection on the same gameplay clock as roll and hit reactions.
+	damage_invulnerability_timer = maxf(damage_invulnerability_timer - _delta, 0.0)
 	if is_gameplay_control_claimed() or _gameplay_input_release_is_pending():
 		direction = Vector2.ZERO
 		velocity.x = 0.0
@@ -918,7 +923,7 @@ func take_damage(
 	knockout_damage: float = 0.0
 ) -> void:
 	# A defeated player ignores further damage so the death overlay is the only reaction.
-	if dead:
+	if dead or damage_invulnerability_timer > 0.0:
 		return
 
 	var previous_hp := hp
@@ -930,6 +935,7 @@ func take_damage(
 	if player_hud != null:
 		player_hud.set_hp(hp)
 	if damage_taken > 0.0:
+		start_damage_invulnerability(post_hit_invulnerability_seconds)
 		_play_damage_feedback()
 
 	if hp <= 0:
@@ -942,6 +948,11 @@ func take_damage(
 	apply_knockout(knockout_damage)
 	if not is_downed:
 		apply_knockback(damage_source_position)
+
+
+func start_damage_invulnerability(duration: float) -> void:
+	# Dash and roll may extend protection, while a hit never shortens an active window.
+	damage_invulnerability_timer = maxf(damage_invulnerability_timer, maxf(duration, 0.0))
 
 
 func receive_practice_knockdown(source_position: Vector2) -> void:

@@ -410,7 +410,12 @@ func _award_progression_on_death() -> void:
 		"monster": name,
 		"monster_groups": _stringify_string_names(monster_groups),
 		"attack_tags": _stringify_string_names(last_damage_tags),
+		"xp_scale": _get_progression_xp_scale(),
 	})
+
+
+func _get_progression_xp_scale() -> float:
+	return 1.0
 
 
 func _get_progression_kill_reward_id() -> StringName:

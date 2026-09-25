@@ -477,19 +477,21 @@ func _apply_reward(definition: XPRewardDefinition, units: int, context: Dictiona
 		return false
 
 	var safe_units := maxi(units, 1)
+	var xp_scale := maxf(float(context.get("xp_scale", 1.0)), 0.0)
 	var awarded := false
 	var context_copy := context.duplicate(true)
 	context_copy["reward_id"] = key
 	context_copy["units"] = safe_units
+	context_copy["xp_scale"] = xp_scale
 
-	var global_amount := definition.global_xp_amount * safe_units
+	var global_amount := int(round(float(definition.global_xp_amount) * float(safe_units) * xp_scale))
 	if global_amount > 0:
 		awarded = add_global_xp(global_amount, definition.id, context_copy) or awarded
 
 	var skill_amounts := _get_reward_skill_xp_amounts(definition, context_copy)
 	for raw_domain_id in skill_amounts.keys():
 		var domain_id := StringName(String(raw_domain_id))
-		var amount := maxi(int(skill_amounts[raw_domain_id]), 0) * safe_units
+		var amount := maxi(int(round(float(skill_amounts[raw_domain_id]) * float(safe_units) * xp_scale)), 0)
 		if amount > 0:
 			awarded = add_skill_xp(domain_id, amount, definition.id, context_copy) or awarded
 

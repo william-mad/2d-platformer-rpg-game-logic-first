@@ -1,7 +1,8 @@
 class_name PlayerStateRoll extends PlayerState
 
 @export_group("Roll Feel")
-@export_range(0.05, 1.0, 0.01, "suffix:s") var roll_duration: float = 0.28
+@export_range(0.05, 1.0, 0.01, "suffix:s") var roll_duration: float = 0.44
+@export_range(0.0, 1.0, 0.01, "suffix:s") var roll_invulnerability_duration: float = 0.42
 @export var minimum_roll_speed: float = 650.0
 @export_range(0.0, 1.5, 0.05) var dash_speed_retention: float = 0.55
 @export_range(0.0, 1.0, 0.05) var roll_exit_speed_multiplier: float = 0.45
@@ -34,6 +35,7 @@ func prepare_from_dash(direction_x: float, dash_speed: float) -> void:
 func enter() -> void:
 	next_state = null
 	elapsed = 0.0
+	player.start_damage_invulnerability(roll_invulnerability_duration)
 	run.enable_running()
 	player.ledgegrabcolider.disabled = true
 

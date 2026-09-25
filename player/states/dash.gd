@@ -9,6 +9,7 @@ const ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
 @export var dash_ease_power: float = 1.85
 @export var air_vertical_velocity_multiplier: float = 0.22
 @export var dash_gravity_multiplier: float = 0.0
+@export_range(0.0, 0.5, 0.01, "suffix:s") var dash_invulnerability_duration: float = 0.16
 
 @export_group("Input")
 @export var double_tap_window: float = 0.25
@@ -45,6 +46,7 @@ func init() -> void:
 
 
 func enter() -> void:
+	player.start_damage_invulnerability(dash_invulnerability_duration)
 	run.enable_running()
 	dash_timer = dash_duration
 	dash_elapsed = 0.0
