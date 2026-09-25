@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/monsters/sporeling.gd" id="1_sporeling"]
 [ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="2_damage_area"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/creatures/npc_inventory_drop_component.gd" id="5_inventory_drop"]
 [ext_resource type="Script" path="res://scripts/creatures/monster_loot_component.gd" id="6_monster_loot"]
 [ext_resource type="Resource" path="res://data/loot_tables/sporeling_loot_table.tres" id="7_sporeling_loot"]
+[ext_resource type="SpriteFrames" path="res://images/sprites/monsters/mushroom_frames.tres" id="8_mushroom_frames"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
 radius = 18.0
@@ -15,22 +16,15 @@ height = 40.0
 [sub_resource type="CircleShape2D" id="CircleShape2D_touch"]
 radius = 30.0
 
-[sub_resource type="Animation" id="Animation_reset"]
-length = 0.001
-
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_sporeling"]
-_data = {
-&"RESET": SubResource("Animation_reset")
-}
-
 [node name="Sporeling" type="CharacterBody2D" groups=["attack_target", "enemy", "enemies", "monster", "monsters", "rope_attachable", "sporeling"]]
 collision_layer = 4
-collision_mask = 161
+collision_mask = 163
 script = ExtResource("1_sporeling")
 max_hp = 10.0
 target_groups = Array[StringName]([&"player", &"npc", &"training_dummy", &"attack_target"])
 touch_damage = 1.0
 touch_knockout_damage = 12.0
+touch_damage_enabled = false
 rope_weight = 2.4
 
 [node name="NpcInventory" type="Node" parent="."]
@@ -45,37 +39,13 @@ loot_table = ExtResource("7_sporeling_loot")
 
 [node name="BodyVisual" type="Node2D" parent="."]
 
-[node name="Shadow" type="Polygon2D" parent="BodyVisual"]
-color = Color(0, 0, 0, 0.22)
-polygon = PackedVector2Array(-22, -3, 22, -3, 27, 0, 22, 3, -22, 3, -27, 0)
-
-[node name="Stem" type="Polygon2D" parent="BodyVisual"]
-color = Color(0.93, 0.87, 0.7, 1)
-polygon = PackedVector2Array(-8, -24, 8, -24, 12, 0, -12, 0)
-
-[node name="CapGroup" type="Node2D" parent="BodyVisual"]
-position = Vector2(0, -20)
-
-[node name="Cap" type="Polygon2D" parent="BodyVisual/CapGroup"]
-color = Color(0.66, 0.34, 0.25, 1)
-polygon = PackedVector2Array(-24, 2, -22, -8, -13, -16, 0, -19, 13, -16, 22, -8, 24, 2)
-
-[node name="SpotLeft" type="Polygon2D" parent="BodyVisual/CapGroup"]
-color = Color(0.95, 0.9, 0.78, 1)
-polygon = PackedVector2Array(-13, -11, -11, -14, -7, -14, -5, -11, -7, -8, -11, -8)
-
-[node name="SpotTop" type="Polygon2D" parent="BodyVisual/CapGroup"]
-color = Color(0.95, 0.9, 0.78, 1)
-polygon = PackedVector2Array(6, -16, 8, -18, 11, -17, 12, -14, 10, -12, 7, -13)
-
-[node name="SpotRight" type="Polygon2D" parent="BodyVisual/CapGroup"]
-color = Color(0.95, 0.9, 0.78, 1)
-polygon = PackedVector2Array(16, -5, 18, -7, 20, -5, 19, -2, 16, -2)
-
-[node name="Highlight" type="Polygon2D" parent="BodyVisual/CapGroup"]
-position = Vector2(-10, -12)
-color = Color(1, 0.95, 0.85, 0.3)
-polygon = PackedVector2Array(-7, -2, 0, -6, 6, -3, 3, 3, -4, 4)
+[node name="MushroomSprite" type="AnimatedSprite2D" parent="BodyVisual"]
+position = Vector2(0, -40)
+texture_filter = 1
+sprite_frames = ExtResource("8_mushroom_frames")
+animation = &"idle"
+autoplay = "idle"
+centered = true
 
 [node name="ShockwaveRangeRing" type="Line2D" parent="."]
 visible = false
@@ -121,6 +91,3 @@ offset_right = 26.0
 offset_bottom = -52.0
 show_percentage = false
 script = ExtResource("3_hp_bar")
-
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries/ = SubResource("AnimationLibrary_sporeling")

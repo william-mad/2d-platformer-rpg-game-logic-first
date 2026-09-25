@@ -214,6 +214,7 @@ var _reprimand_coordinator: NpcReprimandCoordinator
 func _ready() -> void:
 	add_to_group("npc")
 	add_to_group("social_npc")
+	_configure_nonblocking_actor_collisions()
 
 	if not _setup_location_tracking():
 		return
@@ -240,6 +241,21 @@ func _ready() -> void:
 	_setup_reprimands()
 	_setup_event_bus()
 	_setup_autonomous_dialogue()
+
+
+func _configure_nonblocking_actor_collisions() -> void:
+	# Preserve NPC layers for sight, talk, damage, and rope sensors; only the
+	# CharacterBody pair is exempted so people never physically block each other
+	# or the player. Reciprocal exceptions also cover whichever body moves first.
+	if not is_inside_tree():
+		return
+	for group_name in [&"npc", &"player"]:
+		for candidate in get_tree().get_nodes_in_group(group_name):
+			var other_body := candidate as PhysicsBody2D
+			if other_body == null or other_body == self:
+				continue
+			add_collision_exception_with(other_body)
+			other_body.add_collision_exception_with(self)
 
 
 func _exit_tree() -> void:

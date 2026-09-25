@@ -55,7 +55,7 @@ func _initialize() -> void:
 	walk.walk_run_speed_ratio = 0.95
 	walk.physics_update_before_move(0.016)
 	_expect(is_equal_approx(player.velocity.x, 570.0), "Inspector ratio changes ground walking without editing a second speed")
-	_expect(is_equal_approx(walk.get_profile_movement_speed(false), 120.0), "PC walking jump and air profile retain their original speed")
+	_expect(is_equal_approx(walk.get_profile_movement_speed(false), player.get_run_speed()), "air movement always matches live run speed, including from Walk")
 	walk.walk_run_speed_ratio = 4.0
 	_expect(walk.walk_speed < player.get_run_speed(), "out-of-range scripted ratio cannot make walk faster than run")
 	player.move_speed = -20.0
@@ -65,12 +65,12 @@ func _initialize() -> void:
 	player.run_speed_max_level = 10
 	walk.walk_run_speed_ratio = 0.9
 
-	# Walk and run retain different horizontal air control, but every ordinary
-	# jump launches with the current run-profile height.
+	# Walk stays selectable for scripted scenes, but horizontal air control always
+	# matches Run and every ordinary jump keeps its current run-profile height.
 	player.change_state(walk)
 	player.change_state(jump)
 	var walk_jump_velocity := jump.active_jump_velocity
-	_expect(not jump.is_using_running_profile() and is_equal_approx(jump.air_movement_speed, walk.air_profile_speed), "walk jump keeps its horizontal air-control profile")
+	_expect(not jump.is_using_running_profile() and is_equal_approx(jump.air_movement_speed, player.get_run_speed()), "scene-selected Walk preserves landing state but uses run-speed air control")
 	player.change_state(run)
 	player.change_state(jump)
 	_expect(jump.is_using_running_profile() and is_equal_approx(jump.air_movement_speed, player.get_run_speed()), "run jump keeps its horizontal air-control profile")
@@ -95,7 +95,7 @@ func _initialize() -> void:
 		_start_walking()
 		var attack := player.get_node("States/" + state_name) as PlayerState
 		player.change_state(attack)
-		_expect(run.is_running and run.idle_to_walk_at_msec == 0, state_name + " readies run and cancels old idle reset")
+		_expect(run.is_running, state_name + " readies the run profile")
 		var recovery := _finish_attack(attack)
 		_expect(recovery == run, state_name + " moving recovery selects Run")
 		player.change_state(recovery)
@@ -115,16 +115,13 @@ func _initialize() -> void:
 	_expect(_finish_attack(low_attack) == player.get_node("States/Crouch"), "held crouch still wins over automatic run")
 	Input.action_release(&"crouch")
 
-	# Existing idle timeout remains the way to deliberately return to walking.
+	# Ordinary gameplay no longer turns idle recovery into walking.
 	player.direction = Vector2.ZERO
 	player.change_state(idle)
 	_expect(idle.process(0.016) == null, "combat readiness never moves a stationary player")
-	_expect(run.is_running and run.idle_to_walk_at_msec > 0, "stationary recovery starts the existing idle reset")
-	run.idle_to_walk_at_msec = Time.get_ticks_msec() - 1
-	idle.process(0.016)
-	_expect(not run.is_running, "waiting idle still returns locomotion to walk")
+	_expect(run.is_running, "stationary recovery keeps the run profile ready")
 	player.direction = Vector2.RIGHT
-	_expect(idle.process(0.016) == walk, "movement after the idle reset chooses walk again")
+	_expect(idle.process(0.016) == run, "movement after idle always chooses Run")
 
 	# An airborne attack must not lose the selected run mode on its Fall exit.
 	for state_name in ["Attack1", "SpecialAttack1"]:

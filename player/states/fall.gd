@@ -77,6 +77,7 @@ func physics_update_before_move(_delta: float) -> void:
 	var disable_grip := not player.ledgedetec.is_colliding()
 	if player.ledgegrabcolider.disabled != disable_grip:
 		player.ledgegrabcolider.disabled = disable_grip
+	air_movement_speed = player.get_run_speed()
 	player.velocity.x = player.direction.x * air_movement_speed
 
 
@@ -107,7 +108,7 @@ func set_jump_frame() -> void:
 
 
 func get_air_movement_speed() -> float:
-	return air_movement_speed
+	return player.get_run_speed()
 
 
 func is_using_running_profile() -> bool:
@@ -120,13 +121,7 @@ func _capture_air_profile() -> void:
 		air_movement_speed = jump.get_air_movement_speed()
 		return
 
-	using_running_profile = (
-		player.previous_state == run
-		or player.previous_state == dash_state
-		or player.previous_state == roll
-		or (player.previous_state == idle and run.is_running)
-		# Air attacks also retain their newly selected run mode on landing.
-		or ((player.previous_state is PlayerComboAttackState
-			or player.previous_state is PlayerSpecialAttack) and run.is_running)
-	)
+	# Grounded gameplay states always resume as Run; preserve Walk only when a
+	# scene explicitly selected its walk locomotion profile.
+	using_running_profile = not player.use_walk_locomotion and player.previous_state != walk
 	air_movement_speed = get_profile_movement_speed(using_running_profile)

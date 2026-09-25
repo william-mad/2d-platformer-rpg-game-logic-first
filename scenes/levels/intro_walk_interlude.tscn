@@ -133,6 +133,7 @@ shape = SubResource("TriggerShape")
 [node name="Player" parent="World" instance=ExtResource("2_player")]
 unique_name_in_owner = true
 position = Vector2(120, 394)
+use_walk_locomotion = true
 
 [node name="HeadlightLayer" type="CanvasLayer" parent="."]
 layer = -5

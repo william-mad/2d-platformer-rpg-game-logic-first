@@ -77,6 +77,8 @@ var _pose_sprite: Sprite2D
 @export_range(0.01, 1.0, 0.01, "suffix:s") var damage_flash_fade_seconds: float = 0.16
 @export_group("Damage Protection")
 @export_range(0.0, 2.0, 0.05, "suffix:s") var post_hit_invulnerability_seconds: float = 0.5
+@export_range(0.02, 0.25, 0.01, "suffix:s") var damage_blink_interval_seconds: float = 0.08
+@export_range(0.0, 1.0, 0.05) var damage_blink_alpha: float = 0.2
 @export_group("Knockout")
 @export var max_knockout: float = 100.0
 @export var knockout_decay_per_second: float = 55.0
@@ -102,6 +104,8 @@ var mana_amount: float = 0.0
 @export var mana_2_starts_full: bool = true
 @export var mana_2_charge_rate: float = 50.0
 var mana_2_amount: float = 0.0
+@export_group("Scene Locomotion")
+@export var use_walk_locomotion: bool = false
 @export_group("Needs")
 @export var player_needs_enabled: bool = true
 @export_range(0.0, 100.0, 0.1) var hunger: float = 20.0
@@ -146,6 +150,11 @@ var gravity : float = 1500.0
 var gravity_multiplier : float = 1.0
 var knockback_timer: float = 0.0
 var damage_invulnerability_timer: float = 0.0
+var _damage_blink_elapsed: float = 0.0
+var _damage_blink_active: bool = false
+var _damage_blink_visible: bool = true
+var _damage_blink_original_alpha: float = 1.0
+var _trampoline_bounce_pending_state_frame: bool = false
 var gameplay_control_claim_token: int = 0
 var gameplay_control_claim_owner: WeakRef
 var gameplay_control_claim_reason: StringName = &""
@@ -179,6 +188,7 @@ func _ready() -> void:
 	sync_stats_to_hud()
 	#initialize states
 	initialize_states()
+	_configure_nonblocking_npc_collisions()
 	if player_equipment != null:
 		player_equipment.bind_inventory(get_inventory())
 		player_equipment.equipment_changed.connect(_on_equipment_moveset_changed)
@@ -187,6 +197,19 @@ func _ready() -> void:
 	if player_hud != null and player_hud.has_method("bind_player_inventory"):
 		player_hud.call("bind_player_inventory", get_inventory(), self)
 	pass
+
+
+func _configure_nonblocking_npc_collisions() -> void:
+	# Keep NPC collision layers active for their sensors and combat hurtboxes;
+	# only their solid bodies are exempt from colliding with this player body.
+	if not is_inside_tree():
+		return
+	for candidate in get_tree().get_nodes_in_group(&"npc"):
+		var npc_body := candidate as PhysicsBody2D
+		if npc_body == null or npc_body == self:
+			continue
+		add_collision_exception_with(npc_body)
+		npc_body.add_collision_exception_with(self)
 
 
 func _register_relationship_identity() -> void:
@@ -493,6 +516,7 @@ func _unhandled_input( event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	# Keep protection on the same gameplay clock as roll and hit reactions.
 	damage_invulnerability_timer = maxf(damage_invulnerability_timer - _delta, 0.0)
+	_update_damage_blink(_delta)
 	if is_gameplay_control_claimed() or _gameplay_input_release_is_pending():
 		direction = Vector2.ZERO
 		velocity.x = 0.0
@@ -581,8 +605,14 @@ func _physics_process(_delta: float) -> void:
 	var was_airborne := not is_on_floor()
 	_move_and_slide_with_rope(_delta)
 	var just_landed := was_airborne and is_on_floor()
-	change_state(current_state.physics_update_after_move(_delta))
-	if just_landed and _can_show_landing_pose():
+	var bounced_on_trampoline := _trampoline_bounce_pending_state_frame
+	if bounced_on_trampoline:
+		# Keep the airborne state selected by the trampoline instead of letting
+		# this same contact frame immediately classify the player as grounded.
+		_trampoline_bounce_pending_state_frame = false
+	else:
+		change_state(current_state.physics_update_after_move(_delta))
+	if just_landed and not bounced_on_trampoline and _can_show_landing_pose():
 		air_sprite.show_landing()
 		_sync_player_animation_visual(animation_player.current_animation)
 	pass
@@ -590,8 +620,54 @@ func _physics_process(_delta: float) -> void:
 
 func _move_and_slide_with_rope(delta: float) -> void:
 	velocity = Rope.constrain_attached_velocity(self, velocity, delta)
+	var incoming_velocity := velocity
 	move_and_slide()
+	if incoming_velocity.y > 0.0:
+		_check_sporeling_trampoline_contact()
+	elif incoming_velocity.y < 0.0:
+		_notify_sporeling_head_contact()
 	_update_run_animation_playback(delta)
+
+
+func _check_sporeling_trampoline_contact() -> void:
+	for collision_index in get_slide_collision_count():
+		var collision := get_slide_collision(collision_index)
+		if collision.get_normal().y > -0.65:
+			continue
+		var collider := collision.get_collider() as Node
+		if collider == null or not collider.has_method("bounce_player_from_cap"):
+			continue
+		if bool(collider.call("bounce_player_from_cap", self)):
+			return
+
+
+func _notify_sporeling_head_contact() -> void:
+	for collision_index in get_slide_collision_count():
+		var collision := get_slide_collision(collision_index)
+		if collision.get_normal().y < 0.65:
+			continue
+		var collider := collision.get_collider() as Node
+		if collider != null and collider.has_method("bump_away_from_player"):
+			collider.call("bump_away_from_player", self)
+
+
+func launch_from_trampoline(upward_speed: float) -> bool:
+	if (
+		dead
+		or is_downed
+		or is_movement_locked()
+		or is_gameplay_control_claimed()
+		or knockback_timer > 0.0
+	):
+		return false
+
+	# An active rope limits the bounce through the normal rope solver; it should
+	# not silently cancel the mushroom's launch before that solver can respond.
+	velocity.y = -absf(upward_speed)
+	if not states.is_empty():
+		change_state(current_state.fall)
+	_trampoline_bounce_pending_state_frame = true
+	return true
 
 
 func get_rope_weight() -> float:
@@ -935,7 +1011,9 @@ func take_damage(
 	if player_hud != null:
 		player_hud.set_hp(hp)
 	if damage_taken > 0.0:
-		start_damage_invulnerability(post_hit_invulnerability_seconds)
+		if hp > 0.0:
+			start_damage_invulnerability(post_hit_invulnerability_seconds)
+			_start_damage_blink()
 		_play_damage_feedback()
 
 	if hp <= 0:
@@ -953,6 +1031,49 @@ func take_damage(
 func start_damage_invulnerability(duration: float) -> void:
 	# Dash and roll may extend protection, while a hit never shortens an active window.
 	damage_invulnerability_timer = maxf(damage_invulnerability_timer, maxf(duration, 0.0))
+
+
+func _start_damage_blink() -> void:
+	if not _damage_blink_active:
+		_damage_blink_original_alpha = modulate.a
+	_damage_blink_active = true
+	_damage_blink_elapsed = 0.0
+	_damage_blink_visible = false
+	_apply_damage_blink_alpha()
+
+
+func _update_damage_blink(delta: float) -> void:
+	if not _damage_blink_active:
+		return
+	if damage_invulnerability_timer <= 0.0:
+		_stop_damage_blink()
+		return
+
+	_damage_blink_elapsed += delta
+	var interval := maxf(damage_blink_interval_seconds, 0.02)
+	while _damage_blink_elapsed >= interval:
+		_damage_blink_elapsed -= interval
+		_damage_blink_visible = not _damage_blink_visible
+		_apply_damage_blink_alpha()
+
+
+func _apply_damage_blink_alpha() -> void:
+	var blink_modulate := modulate
+	blink_modulate.a = _damage_blink_original_alpha * (
+		1.0 if _damage_blink_visible else clampf(damage_blink_alpha, 0.0, 1.0)
+	)
+	modulate = blink_modulate
+
+
+func _stop_damage_blink() -> void:
+	if not _damage_blink_active:
+		return
+	_damage_blink_active = false
+	_damage_blink_elapsed = 0.0
+	_damage_blink_visible = true
+	var restored_modulate := modulate
+	restored_modulate.a = _damage_blink_original_alpha
+	modulate = restored_modulate
 
 
 func receive_practice_knockdown(source_position: Vector2) -> void:
@@ -991,6 +1112,7 @@ func _defeat() -> void:
 		return
 
 	dead = true
+	_stop_damage_blink()
 	if rope != null:
 		rope.cancel_pending_throw()
 	velocity = Vector2.ZERO

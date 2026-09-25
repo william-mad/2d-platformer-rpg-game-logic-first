@@ -1,7 +1,7 @@
 class_name SporeProjectile
 extends Area2D
 
-## A slow glowing spore spat by a sporeling. Travels in a straight line, hurts
+## A glowing spore spat by a sporeling. Follows a gravity-shaped arc, hurts
 ## the first player/NPC/prop it touches, pops on terrain, and never hurts
 ## monsters — sporelings only threaten the household, each other is off-limits.
 
@@ -9,6 +9,8 @@ extends Area2D
 @export var knockout_damage: float = 8.0
 @export_range(0.1, 10.0, 0.1, "suffix:s") var lifetime_seconds: float = 1.5
 @export_range(0.0, 20.0, 0.5, "suffix:rad/s") var spin_speed: float = 6.0
+@export_range(0.0, 1800.0, 25.0, "suffix:px/s²") var gravity_acceleration: float = 900.0
+@export_range(100.0, 1600.0, 25.0, "suffix:px/s") var maximum_fall_speed: float = 900.0
 
 var velocity: Vector2 = Vector2.ZERO
 var source: Node = null
@@ -45,7 +47,9 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if velocity != Vector2.ZERO:
-		global_position += velocity * delta
+		var velocity_before_gravity := velocity
+		velocity.y = minf(velocity.y + gravity_acceleration * delta, maximum_fall_speed)
+		global_position += (velocity_before_gravity + velocity) * 0.5 * delta
 	if visual != null:
 		visual.rotation += spin_speed * delta
 	_sweep_terrain()
@@ -99,14 +103,31 @@ func _try_hit(hit_node: Node) -> void:
 		# The shooter is gone; the spore becomes a harmless husk.
 		_pop()
 		return
+	# Monster bodies and their separate hurtbox areas are pass-through targets:
+	# spores are for the household, never friendly fire against another mushroom.
+	if _belongs_to_monster_or_mushroom(hit_node):
+		return
 	var target := _resolve_target(hit_node)
 	if target == null:
 		# Terrain or something the spore cannot hurt: pop without dealing damage.
 		_pop()
 		return
 
-	target.call("take_damage", damage, global_position, source, knockout_damage)
+	if target is Damage_Area:
+		# Damage_Area accepts an attack object and forwards its damage/source data
+		# to the owning actor; actor nodes accept the expanded damage arguments.
+		target.call("take_damage", self)
+	else:
+		target.call("take_damage", damage, global_position, source, knockout_damage)
 	_pop()
+
+
+func get_damage_source() -> Node:
+	return source
+
+
+func get_knockout_damage() -> float:
+	return knockout_damage
 
 
 func _resolve_target(hit_node: Node) -> Node:
@@ -114,21 +135,11 @@ func _resolve_target(hit_node: Node) -> Node:
 		return null
 	if _belongs_to_source(hit_node):
 		return null
-
-	var candidate := hit_node
-	if candidate.is_in_group("monster") or candidate.is_in_group("monsters"):
-		return null
-
-	if candidate is Damage_Area:
-		candidate = candidate.get_parent()
-
-	if candidate is Node2D and candidate.has_method("take_damage"):
-		return candidate
-
-	var parent := hit_node.get_parent()
-	if parent != null and parent is Node2D and parent.has_method("take_damage"):
-		if not parent.is_in_group("monster") and not parent.is_in_group("monsters"):
-			return parent
+	var current := hit_node
+	while current != null:
+		if current is Node2D and current.has_method("take_damage"):
+			return current
+		current = current.get_parent()
 	return null
 
 
@@ -136,6 +147,21 @@ func _belongs_to_source(node: Node) -> bool:
 	var current := node
 	while current != null:
 		if current == source:
+			return true
+		current = current.get_parent()
+	return false
+
+
+func _belongs_to_monster_or_mushroom(node: Node) -> bool:
+	var current := node
+	while current != null:
+		if (
+			current.is_in_group("monster")
+			or current.is_in_group("monsters")
+			or current.is_in_group("sporeling")
+			or current.is_in_group("mushroom")
+			or current.is_in_group("mushrooms")
+		):
 			return true
 		current = current.get_parent()
 	return false

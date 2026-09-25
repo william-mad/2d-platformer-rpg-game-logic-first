@@ -62,6 +62,7 @@ func physics_update_before_move(_delta: float) -> void:
 	var disable_grip := not player.ledgedetec.is_colliding()
 	if player.ledgegrabcolider.disabled != disable_grip:
 		player.ledgegrabcolider.disabled = disable_grip
+	air_movement_speed = player.get_run_speed()
 	player.velocity.x = player.direction.x * air_movement_speed
 
 
@@ -91,7 +92,7 @@ func set_jump_frame() -> void:
 
 
 func get_air_movement_speed() -> float:
-	return air_movement_speed
+	return player.get_run_speed()
 
 
 func is_using_running_profile() -> bool:
@@ -101,15 +102,11 @@ func is_using_running_profile() -> bool:
 func _capture_jump_profile() -> void:
 	if player.previous_state == fall:
 		using_running_profile = fall.is_using_running_profile()
-	elif player.previous_state == run:
-		using_running_profile = true
 	elif player.previous_state == walk:
+		# Preserve an explicitly selected scene-only Walk state on landing.
 		using_running_profile = false
 	else:
-		using_running_profile = (
-			run.is_running
-			and player.previous_state != ledge_grab
-		)
+		using_running_profile = not player.use_walk_locomotion
 
 	air_movement_speed = get_profile_movement_speed(using_running_profile)
 	active_jump_velocity = _get_run_jump_velocity()

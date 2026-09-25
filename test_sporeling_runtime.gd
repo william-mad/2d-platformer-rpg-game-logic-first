@@ -325,13 +325,16 @@ func _test_hurt_cancels_windup(world: Node2D) -> void:
 	sporeling._start_attack(Sporeling.Attack.SLAM)
 	sporeling.attack_phase = Sporeling.AttackPhase.CHARGE
 	sporeling.attack_phase_timer = 0.2
+	sporeling.hurt_stagger_timer = 0.0
+	sporeling.shockwave_range_ring.visible = true
 	sporeling.take_damage(0.5, sporeling.global_position + Vector2(40, 0), target, 0.0)
 	await _step_frames(2)
 	_expect(
-		sporeling.attack == Sporeling.Attack.NONE and sporeling.attack_phase == Sporeling.AttackPhase.NONE,
-		"damage during the charge warning cancels the burst"
+		sporeling.attack == Sporeling.Attack.SLAM and sporeling.attack_phase == Sporeling.AttackPhase.CHARGE,
+		"melee damage during the committed charge does not interrupt the shockwave"
 	)
-	_expect(not sporeling.shockwave_range_ring.visible, "a cancelled burst hides the limit ring")
+	_expect(sporeling.get_current_health() < 9.5, "the committed shockwave still takes melee damage")
+	_expect(sporeling.shockwave_range_ring.visible, "the committed shockwave keeps its warning ring")
 	_cleanup_nodes([target, sporeling])
 	await process_frame
 

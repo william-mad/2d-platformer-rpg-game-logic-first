@@ -1,10 +1,8 @@
 class_name PlayerStateRun extends PlayerState
 
 @export var run_animation: StringName = &"run"
-@export_range(0.0, 2.0, 0.05, "suffix:s") var idle_to_walk_delay: float = 1.0
 
 var is_running: bool = false
-var idle_to_walk_at_msec: int = 0
 
 
 func init() -> void:
@@ -64,24 +62,7 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 
 func enable_running() -> void:
 	is_running = true
-	idle_to_walk_at_msec = 0
-
-
-func begin_idle_to_walk_countdown() -> void:
-	if not is_running:
-		return
-	idle_to_walk_at_msec = Time.get_ticks_msec() + int(idle_to_walk_delay * 1000.0)
-
-
-func update_idle_to_walk_countdown() -> void:
-	if is_running and idle_to_walk_at_msec > 0 and Time.get_ticks_msec() >= idle_to_walk_at_msec:
-		clear_running()
-
-
-func cancel_idle_to_walk_countdown() -> void:
-	idle_to_walk_at_msec = 0
 
 
 func clear_running() -> void:
 	is_running = false
-	idle_to_walk_at_msec = 0
