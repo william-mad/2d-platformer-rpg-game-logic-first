@@ -3,7 +3,7 @@ class_name GameSaveSystem extends Node
 signal save_finished(success: bool, save_path: String)
 signal load_finished(success: bool, save_path: String)
 
-const SAVE_VERSION: int = 6
+const SAVE_VERSION: int = 7
 const DEFAULT_SLOT: String = "slot_1"
 const SAVEABLE_GROUP: StringName = &"saveable"
 const SAVE_DIR: String = "user://saves"
@@ -12,6 +12,7 @@ const NPC_MEMORY_PATH: String = "/root/NpcMemoryRuntimeRepository"
 const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
 const NPC_WORLD_SIMULATION_PATH: String = "/root/NpcWorldSimulation"
 const RELATIONSHIPS_PATH: String = "/root/Relationships"
+const FAVOR_VARIABILITY_PATH: String = "/root/FavorVariabilitySystem"
 const PROGRESSION_PATH: String = "/root/ProgressionSystem"
 const PLAYER_RUNTIME_PATH: String = "/root/PlayerRuntime"
 
@@ -65,6 +66,7 @@ func load_game(slot: String = "") -> bool:
 	_apply_system_save_data(WORLD_TIME_PATH, save_data.get("world_time", {}))
 	_apply_system_save_data(NPC_MEMORY_PATH, save_data.get("npc_memory", {}))
 	_apply_system_save_data(RELATIONSHIPS_PATH, save_data.get("relationships", {}))
+	_apply_system_save_data(FAVOR_VARIABILITY_PATH, save_data.get("favor_variability", {}))
 	_apply_system_save_data(PROGRESSION_PATH, save_data.get("progression", {}))
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, save_data.get("npc_world_simulation", {}))
 	_apply_system_save_data(NPC_LOCATIONS_PATH, save_data.get("npc_locations", {}))
@@ -253,6 +255,7 @@ func clear_runtime_values() -> void:
 	_apply_system_save_data(WORLD_TIME_PATH, {})
 	_apply_system_save_data(NPC_MEMORY_PATH, {})
 	_apply_system_save_data(RELATIONSHIPS_PATH, {})
+	_apply_system_save_data(FAVOR_VARIABILITY_PATH, {})
 	_apply_system_save_data(PROGRESSION_PATH, {})
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, {})
 	_apply_system_save_data(NPC_LOCATIONS_PATH, {})
@@ -275,6 +278,7 @@ func _build_save_data() -> Dictionary:
 		"npc_memory": _encode_value(_get_system_save_data(NPC_MEMORY_PATH)),
 		"npc_world_simulation": _encode_value(_get_system_save_data(NPC_WORLD_SIMULATION_PATH)),
 		"relationships": _encode_value(_get_system_save_data(RELATIONSHIPS_PATH)),
+		"favor_variability": _encode_value(_get_system_save_data(FAVOR_VARIABILITY_PATH)),
 		"progression": _encode_value(_get_system_save_data(PROGRESSION_PATH)),
 		"player_runtime": _encode_value(_get_system_save_data(PLAYER_RUNTIME_PATH)),
 		"nodes": {},

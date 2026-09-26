@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="FavorVariabilityProfile" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/favor_variability/favor_variability_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://scripts/systems/favor_variability/favor_variability_reference_table.gd" id="2_table"]
+[ext_resource type="Script" path="res://scripts/systems/favor_variability/favor_variability_gate_rule.gd" id="3_gate"]
+
+[sub_resource type="Resource" id="Reference_neutral"]
+script = ExtResource("2_table")
+table_id = &"neutral"
+favor_anchor = 50.0
+values = Array[float]([10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 0.0, -1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0, -10.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0])
+
+[sub_resource type="Resource" id="Reference_favor_60"]
+script = ExtResource("2_table")
+table_id = &"favor_60"
+favor_anchor = 60.0
+values = Array[float]([-5.0, 2.0, -4.0, 3.0, 3.0, 4.0, -2.0, 1.0, 4.0, -1.0, 1.0, 2.0, 0.0, -1.0, 0.0, 4.0, 3.0, 2.0, -3.0, 3.0, 2.0, 2.0, 2.0, -3.0, 4.0, 1.0, 5.0, -1.0, 1.0, 2.0])
+
+[sub_resource type="Resource" id="Reference_favor_80"]
+script = ExtResource("2_table")
+table_id = &"favor_80"
+favor_anchor = 80.0
+values = Array[float]([5.0, 10.0, 3.0, 10.0, 3.0, 3.0, 8.0, 4.0, 4.0, 2.0, 5.0, 5.0, 6.0, 2.0, 6.0, 4.0, 2.0, 5.0, 4.0, 5.0, 4.0, 6.0, 5.0, 6.0, 3.0, 9.0, 5.0, 4.0, 4.0, 9.0])
+
+[sub_resource type="Resource" id="Reference_favor_40"]
+script = ExtResource("2_table")
+table_id = &"favor_40"
+favor_anchor = 40.0
+values = Array[float]([-3.0, 0.0, 0.0, -1.0, 0.0, -2.0, -3.0, 0.0, -2.0, 1.0, 1.0, -3.0, -2.0, -2.0, 0.0, 0.0, 2.0, -1.0, 3.0, 1.0, -2.0, -3.0, 0.0, -1.0, 2.0, -4.0, 0.0, -5.0, -4.0, -2.0])
+
+[sub_resource type="Resource" id="Reference_favor_20"]
+script = ExtResource("2_table")
+table_id = &"favor_20"
+favor_anchor = 20.0
+values = Array[float]([-8.0, -7.0, -4.0, -5.0, -6.0, -7.0, -6.0, -5.0, -8.0, -4.0, -7.0, -3.0, -2.0, -6.0, -6.0, -8.0, -3.0, -6.0, -4.0, -6.0, -3.0, -3.0, -8.0, -1.0, -6.0, -6.0, -4.0, -3.0, -1.0, -4.0])
+
+[sub_resource type="Resource" id="Gate_favor_60"]
+script = ExtResource("3_gate")
+rule_id = &"switch_at_60"
+direction = 0
+favor_threshold = 60.0
+target_table_id = &"favor_60"
+set_favor_to_table_anchor = false
+
+[sub_resource type="Resource" id="Gate_favor_80"]
+script = ExtResource("3_gate")
+rule_id = &"switch_at_80"
+direction = 0
+favor_threshold = 80.0
+target_table_id = &"favor_80"
+set_favor_to_table_anchor = false
+
+[sub_resource type="Resource" id="Gate_favor_40"]
+script = ExtResource("3_gate")
+rule_id = &"switch_at_40"
+direction = 1
+favor_threshold = 40.0
+target_table_id = &"favor_40"
+set_favor_to_table_anchor = false
+
+[sub_resource type="Resource" id="Gate_favor_20"]
+script = ExtResource("3_gate")
+rule_id = &"switch_at_20"
+direction = 1
+favor_threshold = 20.0
+target_table_id = &"favor_20"
+set_favor_to_table_anchor = false
+
+[resource]
+resource_name = "Default Favor Variability Profile"
+script = ExtResource("1_profile")
+profile_id = &"default"
+enabled = true
+window_size = 30
+minimum_sample_count = 2
+starting_reference_table_id = &"neutral"
+reference_tables = Array[ExtResource("2_table")]([SubResource("Reference_neutral"), SubResource("Reference_favor_60"), SubResource("Reference_favor_80"), SubResource("Reference_favor_40"), SubResource("Reference_favor_20")])
+gate_rules = Array[ExtResource("3_gate")]([SubResource("Gate_favor_60"), SubResource("Gate_favor_80"), SubResource("Gate_favor_40"), SubResource("Gate_favor_20")])
+favor_per_t = 1.0
+maximum_absolute_favor_adjustment = 0.0
+require_statistical_significance = false
+maximum_p_value = 0.05
+minimum_absolute_t = 0.0
