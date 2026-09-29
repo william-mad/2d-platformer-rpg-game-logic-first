@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/impact_burst.gd" id="1_burst"]
+
+[node name="ImpactBurst" type="Node2D"]
+script = ExtResource("1_burst")
+
+[node name="Flash" type="Polygon2D" parent="."]
+color = Color(1, 0.95, 0.8, 0.9)
+polygon = PackedVector2Array(1, 0, 0.92, 0.38, 0.71, 0.71, 0.38, 0.92, 0, 1, -0.38, 0.92, -0.71, 0.71, -0.92, 0.38, -1, 0, -0.92, -0.38, -0.71, -0.71, -0.38, -0.92, 0, -1, 0.38, -0.92, 0.71, -0.71, 0.92, -0.38)
+
+[node name="Ring" type="Line2D" parent="."]
+width = 0.06
+default_color = Color(1, 1, 1, 0.9)
+joint_mode = 2
+closed = true
+points = PackedVector2Array(1, 0, 0.97, 0.26, 0.87, 0.5, 0.71, 0.71, 0.5, 0.87, 0.26, 0.97, 0, 1, -0.26, 0.97, -0.5, 0.87, -0.71, 0.71, -0.87, 0.5, -0.97, 0.26, -1, 0, -0.97, -0.26, -0.87, -0.5, -0.71, -0.71, -0.5, -0.87, -0.26, -0.97, 0, -1, 0.26, -0.97, 0.5, -0.87, 0.71, -0.71, 0.87, -0.5, 0.97, -0.26)

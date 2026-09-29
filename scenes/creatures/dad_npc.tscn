@@ -5,6 +5,8 @@
 [ext_resource type="Resource" path="res://data/dialogue/dad_player_talk_dialogue_profile.tres" id="3_player_talk_dialogue"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/dad/dad_sprites.png" id="4_idle"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/dad/dad_walk_1.png" id="5_walk"]
+[ext_resource type="Script" path="res://scripts/creatures/dad_npc.gd" id="6_dad_script"]
+[ext_resource type="Script" path="res://scenes/creatures/npc/states/dad_fight.gd" id="7_dad_fight"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_dad"]
 radius = 16.0
@@ -124,6 +126,7 @@ _data = {
 }
 
 [node name="DadNpc" instance=ExtResource("1_npc")]
+script = ExtResource("6_dad_script")
 display_name = "Dad"
 npc_tags = Array[StringName]([&"dad", &"family"])
 location_id = &"dad"
@@ -203,6 +206,9 @@ offset_left = -36.0
 offset_top = -137.0
 offset_right = 36.0
 offset_bottom = -129.0
+
+[node name="Fight" parent="NpcStateMachine"]
+script = ExtResource("7_dad_fight")
 
 [node name="NameLabel" parent="."]
 offset_left = -80.0

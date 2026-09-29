@@ -1,17 +1,68 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bdfr8k0r1xtst"]
 
-[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/bg sky.png" id="1_sky"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/mountains bg.png" id="2_mountains"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/bg sky over bg.png" id="3_overlay"]
-[ext_resource type="Script" path="res://scripts/testscenes/realtest1_handmade_background.gd" id="4_background"]
+[ext_resource type="Texture2D" uid="uid://dujjjldiwf2c7" path="res://images/backgrounds/handmade/bg sky.png" id="1_sky"]
+[ext_resource type="Texture2D" uid="uid://c27y5guw8lv12" path="res://images/backgrounds/handmade/mountains bg.png" id="2_mountains"]
+[ext_resource type="Texture2D" uid="uid://c0bms8ww3mlcs" path="res://images/backgrounds/handmade/bg sky over bg.png" id="3_overlay"]
+[ext_resource type="Script" uid="uid://cv1mdgoe24a53" path="res://scripts/testscenes/realtest1_handmade_background.gd" id="4_background"]
 
-[node name="RealTest1Background" type="Node"]
+[sub_resource type="Shader" id="Shader_starfield"]
+code = "
+shader_type canvas_item;
+
+uniform float star_visibility : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 star_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec2 grid_size = vec2(76.0, 52.0);
+uniform float star_density : hint_range(0.0, 1.0) = 0.16;
+uniform float star_radius = 0.1;
+// Density thins out toward the bottom of the scene: dense sky up top,
+// sparse scatter over the lower scenery.
+uniform float sparse_start_y : hint_range(0.0, 1.0) = 0.3;
+uniform float bottom_density_scale : hint_range(0.0, 1.0) = 0.3;
+
+float hash21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+void fragment() {
+	vec2 cell = floor(UV * grid_size);
+	vec2 cell_uv = fract(UV * grid_size);
+	float roll = hash21(cell);
+	vec2 star_offset = clamp(
+		vec2(hash21(cell + vec2(3.7, 1.9)), hash21(cell + vec2(7.3, 5.1))),
+		vec2(0.25, 0.25),
+		vec2(0.75, 0.75)
+	);
+	float distance_to_star = length(cell_uv - star_offset);
+	// A few standout stars burn bigger; the rest stay small single pixels.
+	float bright_star = step(0.86, hash21(cell + vec2(13.1, 4.7)));
+	float radius = star_radius * (1.0 + bright_star * 0.8);
+	float star = 1.0 - smoothstep(radius * 0.4, radius, distance_to_star);
+	// Calm twinkle: each star breathes on its own slow phase.
+	float twinkle = 0.7 + 0.3 * sin(TIME * (0.6 + roll * 1.8) + roll * 43.0);
+	// Wide per-star opacity spread: some barely there, some clearly shining.
+	float base_brightness = 0.3 + 0.7 * hash21(cell + vec2(11.3, 2.9));
+	float brightness = base_brightness * (1.0 + bright_star * 0.6);
+	float density = star_density * mix(1.0, bottom_density_scale, smoothstep(sparse_start_y, 0.95, UV.y));
+	float present = step(roll, density) * step(0.001, star_visibility);
+	COLOR = vec4(star_color.rgb, star * twinkle * brightness * star_visibility * present);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_starfield"]
+shader = SubResource("Shader_starfield")
+shader_parameter/star_visibility = 0.0
+shader_parameter/star_color = Color(1, 1, 1, 1)
+shader_parameter/grid_size = Vector2(76, 52)
+shader_parameter/star_density = 0.16
+shader_parameter/star_radius = 0.11
+
+[node name="RealTest1Background" type="Node" unique_id=258734031]
 script = ExtResource("4_background")
 
-[node name="BaseSky" type="CanvasLayer" parent="."]
+[node name="BaseSky" type="CanvasLayer" parent="." unique_id=1037187254]
 layer = -100
 
-[node name="Gradient" type="TextureRect" parent="BaseSky"]
+[node name="Gradient" type="TextureRect" parent="BaseSky" unique_id=1611680384]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -19,29 +70,40 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("1_sky")
 expand_mode = 1
-stretch_mode = 0
 
-[node name="MountainLayer" type="CanvasLayer" parent="."]
+[node name="StarLayer" type="CanvasLayer" parent="." unique_id=1593447194]
 layer = -99
 
-[node name="MountainStrip" type="Node2D" parent="MountainLayer"]
+[node name="StarField" type="ColorRect" parent="StarLayer" unique_id=1578123723]
+material = SubResource("ShaderMaterial_starfield")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Left" type="Sprite2D" parent="MountainLayer/MountainStrip"]
+[node name="MountainLayer" type="CanvasLayer" parent="." unique_id=1493404116]
+layer = -99
+
+[node name="MountainStrip" type="Node2D" parent="MountainLayer" unique_id=395149063]
+
+[node name="Left" type="Sprite2D" parent="MountainLayer/MountainStrip" unique_id=428806082]
 position = Vector2(-512, 205)
 texture = ExtResource("2_mountains")
 
-[node name="Center" type="Sprite2D" parent="MountainLayer/MountainStrip"]
+[node name="Center" type="Sprite2D" parent="MountainLayer/MountainStrip" unique_id=1475659971]
 position = Vector2(576, 205)
 texture = ExtResource("2_mountains")
 
-[node name="Right" type="Sprite2D" parent="MountainLayer/MountainStrip"]
+[node name="Right" type="Sprite2D" parent="MountainLayer/MountainStrip" unique_id=1165167825]
 position = Vector2(1664, 205)
 texture = ExtResource("2_mountains")
 
-[node name="SkyOverlay" type="CanvasLayer" parent="."]
+[node name="SkyOverlay" type="CanvasLayer" parent="." unique_id=839352510]
 layer = -98
 
-[node name="Gradient" type="TextureRect" parent="SkyOverlay"]
+[node name="Gradient" type="TextureRect" parent="SkyOverlay" unique_id=1391265951]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -49,4 +111,3 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("3_overlay")
 expand_mode = 1
-stretch_mode = 0

@@ -31,6 +31,10 @@
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realhometest.tres" id="34_yard_home_route"]
 [ext_resource type="Script" path="res://scripts/monsters/sporeling_hourly_spawner.gd" id="45_sporeling_hourly"]
 [ext_resource type="PackedScene" path="res://scenes/things/sporeling_spawner.tscn" id="46_sporeling_spawner"]
+[ext_resource type="Script" path="res://scripts/monsters/puffshroom_hourly_spawner.gd" id="55_puffshroom_hourly"]
+[ext_resource type="PackedScene" path="res://scenes/things/puffshroom_spawner.tscn" id="56_puffshroom_spawner"]
+[ext_resource type="Script" path="res://scripts/monsters/spore_rocket_hourly_spawner.gd" id="57_rocket_hourly"]
+[ext_resource type="PackedScene" path="res://scenes/things/spore_rocket_spawner.tscn" id="58_rocket_spawner"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_background.tscn" id="35_handmade_background"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_props.tscn" id="36_handmade_props"]
 [ext_resource type="PackedScene" path="res://scenes/things/monster_bell.tscn" id="37_monster_bell"]
@@ -88,18 +92,6 @@ repeat_times = 5
 position = Vector2(1141, -188.96402)
 scale = Vector2(1.4122939, 1.6050719)
 texture = ExtResource("1_3040p")
-
-[node name="SunPath" type="Path2D" parent="." unique_id=575129209]
-
-[node name="SunFollow" type="PathFollow2D" parent="SunPath" unique_id=1687305721]
-rotates = false
-loop = false
-
-[node name="SunGlow" type="Polygon2D" parent="SunPath/SunFollow" unique_id=784360860]
-color = Color(1, 0.6784314, 0.16078432, 0.17254902)
-
-[node name="SunDisc" type="Polygon2D" parent="SunPath/SunFollow" unique_id=226728392]
-color = Color(1, 0.85, 0.32, 1)
 
 [node name="houses bg" type="Parallax2D" parent="." unique_id=1413532021]
 visible = false
@@ -291,6 +283,18 @@ script = ExtResource("45_sporeling_hourly")
 
 [node name="SporelingSpawner" parent="." unique_id=1743388109 instance=ExtResource("46_sporeling_spawner")]
 position = Vector2(2380, 368)
+
+[node name="PuffshroomHourlySpawner" type="Node2D" parent="." unique_id=1977321543]
+script = ExtResource("55_puffshroom_hourly")
+
+[node name="PuffshroomSpawner" parent="." unique_id=1710246327 instance=ExtResource("56_puffshroom_spawner")]
+position = Vector2(2240, 368)
+
+[node name="SporeRocketHourlySpawner" type="Node2D" parent="." unique_id=1845029137]
+script = ExtResource("57_rocket_hourly")
+
+[node name="SporeRocketSpawner" parent="." unique_id=1649275318 instance=ExtResource("58_rocket_spawner")]
+position = Vector2(2100, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)

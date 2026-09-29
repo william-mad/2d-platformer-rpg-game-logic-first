@@ -30,6 +30,14 @@ func confirm_attack(amount: float, attacker: Node, target: Node) -> void:
 	attack_confirmed.emit(amount, attacker, target, delivery.context.duplicate(true))
 
 
+func get_current_attack_context() -> Dictionary:
+	# Read-only view of the innermost active delivery (empty when damage is not
+	# part of an attributed attack, e.g. monster contact or spell impacts).
+	if _attack_deliveries.is_empty():
+		return {}
+	return _attack_deliveries.back().context
+
+
 func emit_damage_dealt(amount: float, attacker: Node, target: Node) -> void:
 	if amount <= 0.0:
 		return

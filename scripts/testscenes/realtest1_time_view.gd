@@ -5,20 +5,18 @@ class_name RealTest1TimeView extends Node2D
 @export var poll_world_time_visuals: bool = true
 @export_range(0.0, 5.0, 0.05, "suffix:s") var world_time_poll_seconds: float = 0.25
 
-@export_group("Sun")
-@export var sun_path_node_path: NodePath = ^"SunPath"
-@export var sun_follow_path: NodePath = ^"SunPath/SunFollow"
-@export var sun_disc_path: NodePath = ^"SunPath/SunFollow/SunDisc"
-@export var sun_glow_path: NodePath = ^"SunPath/SunFollow/SunGlow"
-@export var dawn_position: Vector2 = Vector2(-260.0, 145.0)
-@export var dusk_position: Vector2 = Vector2(420.0, 145.0)
-@export_range(0.0, 420.0, 1.0, "suffix:px") var arc_height: float = 180.0
-@export_range(3, 80, 1) var arc_samples: int = 32
-@export_range(8.0, 96.0, 1.0, "suffix:px") var sun_radius: float = 28.0
-@export_range(12.0, 160.0, 1.0, "suffix:px") var sun_glow_radius: float = 70.0
-@export var sun_day_color: Color = Color(1.0, 0.85, 0.32, 1.0)
-@export var sun_horizon_color: Color = Color(1.0, 0.43, 0.18, 1.0)
-@export var sun_glow_color: Color = Color(1.0, 0.68, 0.16, 0.28)
+@export_group("Screen Sun")
+## The sun is a soft gradient ball of light stuck to the top of the player's
+## screen: it rises as a red horizontal oval on the horizon, tightens into a
+## yellow circle by noon, and sets as an oval again on the opposite side.
+@export_range(0.0, 1.0) var sun_screen_left: float = 0.05
+@export_range(0.0, 1.0) var sun_screen_right: float = 0.95
+@export_range(0.0, 1.0) var sun_horizon_y: float = 0.8
+@export_range(0.0, 1.0) var sun_noon_y: float = 0.11
+## Sun glow diameter at noon, as a fraction of the screen height.
+@export_range(0.1, 1.5) var sun_noon_size: float = 0.42
+@export var sun_noon_color: Color = Color(1.0, 0.86, 0.38, 1.0)
+@export var sun_horizon_color: Color = Color(1.0, 0.36, 0.16, 1.0)
 
 @export_group("Scene Gradient")
 @export var gradient_overlay_path: NodePath = ^"TimeGradientLayer/GradientOverlay"
@@ -30,19 +28,16 @@ class_name RealTest1TimeView extends Node2D
 @export var night_bottom_color: Color = Color(0.07, 0.10, 0.24, 0.30)
 @export var horizon_glow_color: Color = Color(1.0, 0.62, 0.22, 0.11)
 
-var sun_path: Path2D
-var sun_follow: PathFollow2D
-var sun_disc: Polygon2D
-var sun_glow: Polygon2D
+var sun_layer: CanvasLayer
+var sun_sprite: Sprite2D
 var gradient_overlay: ColorRect
 var gradient_material: ShaderMaterial
 var world_time_poll_timer: float = 0.0
 
 
 func _ready() -> void:
-	_cache_nodes()
-	_build_sun_path()
-	_build_sun_visuals()
+	_build_screen_sun()
+	_cache_gradient_overlay()
 	_build_gradient_overlay()
 	_connect_world_time()
 	_update_from_current_time()
@@ -62,38 +57,11 @@ func _process(delta: float) -> void:
 		return
 
 	world_time_poll_timer = world_time_poll_seconds
-	_update_from_time_snapshot(WorldTime.get_snapshot())
+	_update_from_time_snapshot(get_node_or_null("/root/WorldTime").call("get_snapshot"))
 
 
-func _cache_nodes() -> void:
-	sun_path = get_node_or_null(sun_path_node_path) as Path2D
-	sun_follow = get_node_or_null(sun_follow_path) as PathFollow2D
-	sun_disc = get_node_or_null(sun_disc_path) as Polygon2D
-	sun_glow = get_node_or_null(sun_glow_path) as Polygon2D
+func _cache_gradient_overlay() -> void:
 	gradient_overlay = get_node_or_null(gradient_overlay_path) as ColorRect
-
-
-func _build_sun_path() -> void:
-	if sun_path == null:
-		return
-
-	var curve := Curve2D.new()
-	var safe_samples := maxi(arc_samples, 3)
-	for index in range(safe_samples):
-		var progress := float(index) / float(safe_samples - 1)
-		curve.add_point(_get_sun_arc_position(progress))
-
-	sun_path.curve = curve
-
-
-func _build_sun_visuals() -> void:
-	if sun_disc != null:
-		sun_disc.polygon = _make_circle_polygon(sun_radius, 48)
-		sun_disc.color = sun_day_color
-
-	if sun_glow != null:
-		sun_glow.polygon = _make_circle_polygon(sun_glow_radius, 64)
-		sun_glow.color = sun_glow_color
 
 
 func _build_gradient_overlay() -> void:
@@ -131,14 +99,15 @@ func _connect_world_time() -> void:
 	if not use_world_time or not has_node("/root/WorldTime"):
 		return
 
+	var world_time := get_node_or_null("/root/WorldTime")
 	var callback := Callable(self, "_on_world_time_changed")
-	if not WorldTime.time_changed.is_connected(callback):
-		WorldTime.time_changed.connect(callback)
+	if world_time.has_signal("time_changed") and not world_time.is_connected("time_changed", callback):
+		world_time.connect("time_changed", callback)
 
 
 func _update_from_current_time() -> void:
 	if use_world_time and has_node("/root/WorldTime"):
-		_update_from_time_snapshot(WorldTime.get_snapshot())
+		_update_from_time_snapshot(get_node_or_null("/root/WorldTime").call("get_snapshot"))
 		return
 
 	_update_from_time_snapshot({
@@ -158,23 +127,95 @@ func _update_from_time_snapshot(snapshot: Dictionary) -> void:
 	var is_daylight := bool(snapshot.get("is_daylight", true))
 	var noon_strength := sin(clampf(daylight_progress, 0.0, 1.0) * PI)
 
-	_update_sun(is_daylight, daylight_progress, noon_strength)
+	_update_screen_sun(is_daylight, daylight_progress, noon_strength)
 	_update_gradient(StringName(snapshot.get("period", &"day")), noon_strength, is_daylight, night_progress)
 
 
-func _update_sun(is_daylight: bool, daylight_progress: float, noon_strength: float) -> void:
-	if sun_follow == null:
+# Screen sun ------------------------------------------------------------------
+
+func _build_screen_sun() -> void:
+	sun_layer = CanvasLayer.new()
+	sun_layer.name = "SunScreenLayer"
+	# Same layer value as the background's own layers, but moved to the very
+	# front of the child order: the sun draws over the sky gradient while
+	# sinking behind the mountain ridge on the horizon.
+	sun_layer.layer = -100
+	add_child(sun_layer)
+	move_child(sun_layer, 0)
+
+	sun_sprite = Sprite2D.new()
+	sun_sprite.name = "SunGlow"
+	sun_sprite.texture = _make_sun_glow_texture()
+	sun_layer.add_child(sun_sprite)
+
+
+func _make_sun_glow_texture() -> GradientTexture2D:
+	# A light gradient that is intense in the middle and melts into nothing at
+	# the edge: no hard color anywhere.
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.28, 0.55, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.85),
+		Color(1.0, 1.0, 1.0, 0.3),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	texture.width = 256
+	texture.height = 256
+	return texture
+
+
+func _update_screen_sun(is_daylight: bool, daylight_progress: float, noon_strength: float) -> void:
+	if sun_layer == null or sun_sprite == null:
 		return
 
-	sun_follow.visible = is_daylight
-	sun_follow.progress_ratio = clampf(daylight_progress, 0.0, 1.0)
+	sun_layer.visible = is_daylight
+	if not is_daylight:
+		return
 
-	if sun_disc != null:
-		sun_disc.color = sun_horizon_color.lerp(sun_day_color, noon_strength)
+	var screen_size := Vector2(get_viewport().get_visible_rect().size)
+	sun_sprite.position = sun_screen_position(
+		daylight_progress,
+		screen_size,
+		sun_screen_left,
+		sun_screen_right,
+		sun_horizon_y,
+		sun_noon_y
+	)
+	var shape := sun_shape_for_noon_strength(noon_strength)
+	var diameter := sun_noon_size * screen_size.y
+	sun_sprite.scale = shape * (diameter / 256.0)
+	# The gradient's own alpha falloff makes the middle the intense point; the
+	# modulate alone carries the red-to-yellow hue shift.
+	sun_sprite.modulate = sun_horizon_color.lerp(sun_noon_color, noon_strength)
 
-	if sun_glow != null:
-		var glow_alpha := lerpf(0.16, sun_glow_color.a, noon_strength)
-		sun_glow.color = Color(sun_glow_color.r, sun_glow_color.g, sun_glow_color.b, glow_alpha)
+
+static func sun_screen_position(
+	daylight_progress: float,
+	screen_size: Vector2,
+	left_fraction: float,
+	right_fraction: float,
+	horizon_fraction: float,
+	noon_fraction: float
+) -> Vector2:
+	# Inverted-U trace: the sun lifts off the horizon quickly, rides the very
+	# top of the screen for most of the day, then drops away at the far edge.
+	var progress := clampf(daylight_progress, 0.0, 1.0)
+	var x := lerpf(screen_size.x * left_fraction, screen_size.x * right_fraction, progress)
+	var lift := smoothstep(0.0, 0.25, progress) * (1.0 - smoothstep(0.75, 1.0, progress))
+	var y := lerpf(screen_size.y * horizon_fraction, screen_size.y * noon_fraction, lift)
+	return Vector2(x, y)
+
+
+static func sun_shape_for_noon_strength(noon_strength: float) -> Vector2:
+	# Red, heavily stretched horizontal oval on the horizon; circular by noon.
+	var flatten := 1.0 - clampf(noon_strength, 0.0, 1.0)
+	return Vector2(1.0 + 1.8 * flatten, 1.0 - 0.7 * flatten)
 
 
 func _update_gradient(
@@ -208,22 +249,3 @@ func _update_gradient(
 	gradient_material.set_shader_parameter("bottom_color", bottom_color)
 	gradient_material.set_shader_parameter("horizon_color", horizon_glow_color)
 	gradient_material.set_shader_parameter("horizon_strength", horizon_strength)
-
-
-func _get_sun_arc_position(progress: float) -> Vector2:
-	var clamped_progress := clampf(progress, 0.0, 1.0)
-	var x := lerpf(dawn_position.x, dusk_position.x, clamped_progress)
-	var baseline_y := lerpf(dawn_position.y, dusk_position.y, clamped_progress)
-	var y := baseline_y - sin(clamped_progress * PI) * arc_height
-	return Vector2(x, y)
-
-
-func _make_circle_polygon(radius: float, segments: int) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	var safe_segments := maxi(segments, 3)
-
-	for index in range(safe_segments):
-		var angle := TAU * float(index) / float(safe_segments)
-		points.append(Vector2(cos(angle), sin(angle)) * radius)
-
-	return points

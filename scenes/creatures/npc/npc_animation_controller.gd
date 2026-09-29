@@ -38,6 +38,9 @@ enum LocomotionIntent {
 @export_group("Ground Locomotion")
 @export var grounded_locomotion_enabled: bool = false
 @export var walk_animation_name: StringName = &"walk"
+## Opt-in: when true, walking plays the walk clip backward (used for combat
+## retreats where the character must keep facing the threat).
+@export var backward_locomotion_playback: bool = false
 @export var run_start_animation_name: StringName = &"run_start"
 @export var run_animation_name: StringName = &"run"
 @export var locomotion_idle_animation_name: StringName = &"idle"
@@ -381,12 +384,15 @@ func _play_walk(actual_speed: float) -> bool:
 		return false
 
 	_locomotion_phase = LocomotionPhase.WALK
-	animation_player.speed_scale = _get_clamped_speed_scale(
+	var walk_playback_speed := _get_clamped_speed_scale(
 		actual_speed,
 		walk_reference_speed,
 		walk_min_speed_scale,
 		walk_max_speed_scale
 	)
+	if backward_locomotion_playback:
+		walk_playback_speed = -walk_playback_speed
+	animation_player.speed_scale = walk_playback_speed
 	return _play_resolved_animation(_walk_clip_name)
 
 

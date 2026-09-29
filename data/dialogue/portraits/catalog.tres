@@ -1,15 +1,15 @@
-[gd_resource type="Resource" script_class="DialogueBoxPortraitCatalog" load_steps=19 format=3]
+[gd_resource type="Resource" script_class="DialogueBoxPortraitCatalog" format=3 uid="uid://b4vy73g2vqb8m"]
 
-[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_box_portrait_catalog.gd" id="1_catalog"]
-[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_box_portrait.gd" id="2_entry"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/player.svg" id="image_player"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/mom.svg" id="image_mom"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/maid.svg" id="image_maid"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/dad.svg" id="image_dad"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/bob.svg" id="image_bob"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/real_mom.svg" id="image_real_mom"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/goddess.svg" id="image_goddess"]
-[ext_resource type="Texture2D" path="res://images/dialog/placeholders/npc.svg" id="image_npc"]
+[ext_resource type="Script" uid="uid://dnobs76yfovh" path="res://scripts/resources/dialogue/dialogue_box_portrait_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" uid="uid://d3fjtw6b4n77" path="res://scripts/resources/dialogue/dialogue_box_portrait.gd" id="2_entry"]
+[ext_resource type="Texture2D" uid="uid://b7pnd72eprmxe" path="res://images/dialog/placeholders/bob.svg" id="image_bob"]
+[ext_resource type="Texture2D" uid="uid://dwqhvanrs1q52" path="res://images/dialog/placeholders/dad.svg" id="image_dad"]
+[ext_resource type="Texture2D" uid="uid://cdeuwsn71buk0" path="res://images/dialog/placeholders/goddess.svg" id="image_goddess"]
+[ext_resource type="Texture2D" uid="uid://bv32ibrbu02k1" path="res://images/dialog/placeholders/maid.svg" id="image_maid"]
+[ext_resource type="Texture2D" uid="uid://cpvxeiphypx8x" path="res://images/dialog/placeholders/mom.svg" id="image_mom"]
+[ext_resource type="Texture2D" uid="uid://ppu1sbcwepv" path="res://images/dialog/placeholders/npc.svg" id="image_npc"]
+[ext_resource type="Texture2D" uid="uid://down155t3dmab" path="res://images/dialog/placeholders/player.svg" id="image_player"]
+[ext_resource type="Texture2D" uid="uid://wcukbfxv8fj6" path="res://images/dialog/placeholders/real_mom.svg" id="image_real_mom"]
 
 [sub_resource type="Resource" id="Portrait_player"]
 resource_name = "Player"
@@ -24,28 +24,24 @@ resource_name = "Fantasy Mom"
 script = ExtResource("2_entry")
 character_id = &"mom"
 texture = ExtResource("image_mom")
-side = 1
 
 [sub_resource type="Resource" id="Portrait_maid"]
 resource_name = "Maid"
 script = ExtResource("2_entry")
 character_id = &"maid"
 texture = ExtResource("image_maid")
-side = 1
 
 [sub_resource type="Resource" id="Portrait_dad"]
 resource_name = "Dad"
 script = ExtResource("2_entry")
 character_id = &"dad"
 texture = ExtResource("image_dad")
-side = 1
 
 [sub_resource type="Resource" id="Portrait_bob"]
 resource_name = "Bob"
 script = ExtResource("2_entry")
 character_id = &"bob"
 texture = ExtResource("image_bob")
-side = 1
 
 [sub_resource type="Resource" id="Portrait_real_mom"]
 resource_name = "Real Mom"
@@ -53,7 +49,6 @@ script = ExtResource("2_entry")
 character_id = &"real_mom"
 aliases = Array[StringName]([&"caller"])
 texture = ExtResource("image_real_mom")
-side = 1
 
 [sub_resource type="Resource" id="Portrait_goddess"]
 resource_name = "Goddess"
@@ -61,14 +56,12 @@ script = ExtResource("2_entry")
 character_id = &"goddess"
 aliases = Array[StringName]([&"memory"])
 texture = ExtResource("image_goddess")
-side = 1
 
 [sub_resource type="Resource" id="Portrait_npc"]
 resource_name = "Unknown speaker"
 script = ExtResource("2_entry")
 character_id = &"npc"
 texture = ExtResource("image_npc")
-side = 1
 
 [resource]
 resource_name = "Dialogue Box Portraits"
