@@ -3,6 +3,16 @@ class_name MomNpcFightState extends NpcStateFight
 const FightDecisionCommitment = preload(
 	"res://scenes/creatures/npc/states/fight_decision_commitment.gd"
 )
+const MOM_ATTACK_FRAMES: SpriteFrames = preload(
+	"res://images/sprites/characters/mom/attacks/mom_attack_frames.tres"
+)
+# The first visible pixel cluster in each first-row frame is offset within its
+# 64px cell. Compensate so the three effects share one visible strike origin.
+const MELEE_VISUAL_ORIGIN_OFFSETS := {
+	&"close_1": Vector2(-18.0, -24.5),
+	&"close_2": Vector2(-15.5, 5.5),
+	&"close_3": Vector2(-1.0, 18.0),
+}
 
 enum MomAttackMode {
 	NONE,
@@ -34,6 +44,8 @@ enum ProjectileHitFollowup {
 @export var melee_swing_visual_seconds: float = 0.18
 @export var melee_swing_visual_width: float = 7.0
 @export var melee_swing_visual_color: Color = Color(1.0, 0.9, 0.35, 0.9)
+@export_range(1.0, 4.0, 0.1) var melee_visual_speed_scale: float = 2.5
+@export_range(0.0, 128.0, 1.0, "suffix:px") var melee_visual_origin_distance: float = 60.0
 
 @export_group("Mom Fight Movement")
 @export var match_target_move_speed: bool = false
@@ -267,9 +279,11 @@ func _start_melee_dash() -> void:
 	attack_windup_timer = (
 		maxf(melee_dash_windup_seconds, 0.0)
 		+ maxf(melee_dash_seconds, 0.05)
+		+ maxf(melee_windup_seconds, 0.0)
 	)
 	melee_sequence_active = false
 	melee_hit_followup_queued = false
+	melee_swing_index = 0
 	_set_aim_indicator_visible(false)
 	_face_fight_target(true)
 	melee_dash_direction = _get_direction_to_target()
@@ -279,7 +293,12 @@ func _start_melee_dash() -> void:
 func _update_melee_dash_movement() -> void:
 	if npc == null:
 		return
-	if attack_windup_timer > maxf(melee_dash_seconds, 0.05):
+	var strike_windup := maxf(melee_windup_seconds, 0.0)
+	var dash_duration := maxf(melee_dash_seconds, 0.05)
+	if (
+		attack_windup_timer > dash_duration + strike_windup
+		or attack_windup_timer <= strike_windup
+	):
 		stop_horizontal()
 		return
 
@@ -405,13 +424,19 @@ func _update_attack_windup(delta: float) -> void:
 		MomAttackMode.MELEE_DASH:
 			stop_horizontal()
 			if _get_attack_blocking_bystander_for_mode(MomAttackMode.MELEE) == null:
+				# A one-off melee strike uses the second close-range effect, matching
+				# the longer reach of Mom's solo attack.
+				melee_swing_index = 1
 				_do_melee_attack(0.0, false)
+				melee_swing_index = 0
 			attack_cooldown_timer = maxf(melee_dash_cooldown_seconds, 0.05)
 			melee_dash_cooldown_timer = maxf(melee_dash_cooldown_seconds, 0.05)
 			active_attack_mode = MomAttackMode.NONE
 			melee_dash_direction = 0.0
 		MomAttackMode.PROJECTILE:
-			_throw_aimed_projectile(false, ProjectileHitFollowup.RANGED_JUMP)
+			# Keep Mom's long-range spell straight for now; the arc remains available
+			# in the shared projectile for later attacks that need it.
+			_throw_aimed_projectile(true, ProjectileHitFollowup.RANGED_JUMP)
 			attack_cooldown_timer = maxf(projectile_cooldown_seconds, 0.05)
 			active_attack_mode = MomAttackMode.NONE
 			_set_aim_indicator_visible(false)
@@ -420,7 +445,7 @@ func _update_attack_windup(delta: float) -> void:
 			attack_cooldown_timer = maxf(scream_attack_cooldown_seconds, 0.05)
 			active_attack_mode = MomAttackMode.NONE
 		MomAttackMode.MELEE_STAGGER_PROJECTILE:
-			_throw_aimed_projectile(false, ProjectileHitFollowup.RANGED_JUMP)
+			_throw_aimed_projectile(true, ProjectileHitFollowup.RANGED_JUMP)
 			attack_cooldown_timer = maxf(melee_followup_projectile_cooldown_seconds, 0.05)
 			active_attack_mode = MomAttackMode.NONE
 			_set_aim_indicator_visible(false)
@@ -431,7 +456,12 @@ func _update_attack_windup(delta: float) -> void:
 			_set_aim_indicator_visible(false)
 		MomAttackMode.STRAIGHT_HIT_MELEE:
 			melee_hit_followup_queued = false
+			# The advance follow-up uses the longer close-2 reach twice in quick
+			# succession, matching the visual range without changing one hitbox into
+			# two damage events.
+			melee_swing_index = 1
 			_do_melee_attack(0.0, true)
+			melee_swing_index = 0
 			if _try_start_melee_hit_followup():
 				return
 
@@ -445,10 +475,14 @@ func _begin_melee_sequence() -> void:
 	melee_sequence_active = true
 	melee_swing_index = 0
 	melee_swing_timer = 0.0
+	stop_horizontal()
 	_update_melee_sequence(0.0)
 
 
 func _update_melee_sequence(delta: float) -> void:
+	# Hold position throughout the committed combo so the hits and their effects
+	# don't fire while Mom is still chasing the target.
+	stop_horizontal()
 	melee_swing_timer -= delta
 	if melee_swing_timer > 0.0:
 		return
@@ -520,7 +554,13 @@ func _do_melee_attack(swing_angle_degrees: float, can_queue_hit_followup: bool =
 	melee_query.collide_with_areas = true
 	melee_query.collide_with_bodies = true
 
-	_spawn_melee_swing_visual(body_center, swing_direction, hitbox_size.x * 0.5, melee_range)
+	_spawn_melee_swing_visual(
+		body_center,
+		swing_direction,
+		hitbox_size.x * 0.5,
+		melee_range,
+		melee_swing_index
+	)
 
 	var damaged_victims: Array[Node] = []
 	var results := npc.get_world_2d().direct_space_state.intersect_shape(melee_query, 32)
@@ -554,9 +594,57 @@ func _spawn_melee_swing_visual(
 	body_center: Vector2,
 	swing_direction: Vector2,
 	body_half_width: float,
-	melee_range: float
+	melee_range: float,
+	visual_index: int
 ) -> void:
 	if npc == null:
+		return
+
+	var close_animation_names: Array[StringName] = [&"close_1", &"close_2", &"close_3"]
+	var animation_index := clampi(visual_index, 0, close_animation_names.size() - 1)
+	var visual_direction := Vector2(signf(swing_direction.x), 0.0)
+	if is_zero_approx(visual_direction.x):
+		visual_direction = Vector2.RIGHT
+	var animation_name := close_animation_names[animation_index]
+	var strike_origin := body_center + visual_direction * maxf(melee_visual_origin_distance, 0.0)
+	strike_origin.y -= 4.0
+	var pixel_origin_offset: Vector2 = MELEE_VISUAL_ORIGIN_OFFSETS.get(
+		animation_name,
+		Vector2.ZERO
+	)
+	# Correct each sheet's transparent padding so the visible first-frame pixels
+	# begin together at Mom's forward center, not merely at equal cell centers.
+	var visual_anchor := strike_origin - Vector2(
+		pixel_origin_offset.x * visual_direction.x,
+		pixel_origin_offset.y
+	)
+	if MOM_ATTACK_FRAMES.has_animation(animation_name):
+		# Spawn each effect with its damage swing. Faster playback keeps the three
+		# staggered hits readable without trailing behind the actual fight.
+		_spawn_mom_attack_sprite(
+			animation_name,
+			visual_anchor,
+			visual_direction.x < 0.0,
+			"MomCloseAttack_%d" % (animation_index + 1)
+		)
+		if (
+			active_attack_mode == MomAttackMode.STRAIGHT_HIT_MELEE
+			and animation_name == &"close_2"
+		):
+			# Reuse the exact same anchor for the second close-2 pass so the pair
+			# reads as -> -> with a quick beat between the two passes.
+			var followup_timer := npc.get_tree().create_timer(
+				maxf(melee_swing_interval_seconds, 0.05)
+			)
+			followup_timer.timeout.connect(
+				Callable(self, "_spawn_mom_attack_sprite").bind(
+					&"close_2",
+					visual_anchor,
+					visual_direction.x < 0.0,
+					"MomCloseAttack_2_followup"
+				),
+				CONNECT_ONE_SHOT
+			)
 		return
 
 	var slash := Line2D.new()
@@ -577,6 +665,29 @@ func _spawn_melee_swing_visual(
 	tween.tween_callback(slash.queue_free)
 
 
+func _spawn_mom_attack_sprite(
+	animation_name: StringName,
+	global_anchor: Vector2,
+	flip_h: bool,
+	sprite_name: String
+) -> void:
+	if npc == null or not is_instance_valid(npc) or not MOM_ATTACK_FRAMES.has_animation(animation_name):
+		return
+	var attack_sprite := AnimatedSprite2D.new()
+	attack_sprite.name = sprite_name
+	attack_sprite.sprite_frames = MOM_ATTACK_FRAMES
+	attack_sprite.animation = animation_name
+	attack_sprite.centered = true
+	attack_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	attack_sprite.z_index = 20
+	attack_sprite.speed_scale = maxf(melee_visual_speed_scale, 1.0)
+	attack_sprite.position = npc.to_local(global_anchor)
+	attack_sprite.flip_h = flip_h
+	npc.add_child(attack_sprite)
+	attack_sprite.animation_finished.connect(attack_sprite.queue_free, CONNECT_ONE_SHOT)
+	attack_sprite.play()
+
+
 func _throw_aimed_projectile(
 	straight_shot: bool = false,
 	projectile_hit_followup: int = ProjectileHitFollowup.RANGED_JUMP
@@ -592,6 +703,15 @@ func _throw_aimed_projectile(
 	var spawn_position := _get_projectile_spawn_position(target_position)
 	var parent := _get_projectile_parent()
 	parent.add_child(projectile)
+	if projectile.has_method("configure_animated_visual"):
+		var initial_direction := target_position - spawn_position
+		projectile.call(
+			"configure_animated_visual",
+			MOM_ATTACK_FRAMES,
+			&"long_range",
+			not straight_shot,
+			initial_direction.angle() if initial_direction.length_squared() > 0.001 else 0.0
+		)
 
 	if projectile.has_signal("victim_hit"):
 		projectile.connect(
@@ -626,8 +746,12 @@ func _throw_aimed_projectile(
 func _on_projectile_victim_hit(
 	victim: Node,
 	intended_target_hit: bool,
+	contact_position: Vector2,
 	projectile_hit_followup: int
 ) -> void:
+	# Mom's long-range projectile now gets an explicit contact burst at the
+	# victim, while the existing follow-up logic remains unchanged.
+	_spawn_contact_visual(contact_position)
 	if projectile_hit_followup == ProjectileHitFollowup.NONE or not intended_target_hit:
 		return
 	if machine != null and machine.current_state != self:
@@ -640,6 +764,44 @@ func _on_projectile_victim_hit(
 			_start_ranged_hit_followup()
 		ProjectileHitFollowup.SLOW_MELEE:
 			_start_straight_hit_melee_followup()
+
+
+func _spawn_contact_visual(contact_position: Vector2) -> void:
+	var parent := _get_projectile_parent()
+	if parent == null:
+		return
+	var contact_sprite := _spawn_mom_attack_sprite_on_parent(
+		parent,
+		&"contact",
+		contact_position,
+		false,
+		"MomSpellContact"
+	)
+	if contact_sprite != null:
+		contact_sprite.animation_finished.connect(contact_sprite.queue_free, CONNECT_ONE_SHOT)
+		contact_sprite.play()
+
+
+func _spawn_mom_attack_sprite_on_parent(
+	parent: Node,
+	animation_name: StringName,
+	global_anchor: Vector2,
+	flip_h: bool,
+	sprite_name: String
+) -> AnimatedSprite2D:
+	if parent == null or not MOM_ATTACK_FRAMES.has_animation(animation_name):
+		return null
+	var attack_sprite := AnimatedSprite2D.new()
+	attack_sprite.name = sprite_name
+	attack_sprite.sprite_frames = MOM_ATTACK_FRAMES
+	attack_sprite.animation = animation_name
+	attack_sprite.centered = true
+	attack_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	attack_sprite.z_index = 21
+	parent.add_child(attack_sprite)
+	attack_sprite.global_position = global_anchor
+	attack_sprite.flip_h = flip_h
+	return attack_sprite
 
 
 func _apply_melee_anger_hit_relief(victim: Node) -> void:

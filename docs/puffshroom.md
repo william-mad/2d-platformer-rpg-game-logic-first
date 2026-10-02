@@ -51,20 +51,38 @@ detonation (blast + cloud + no loot), death-before-detonation (loot, no cloud),
 cloud ticks (players yes, monsters no), spawner window/cap/dedupe, and the
 item/loot/XP resources.
 
-## Art hookup (for the finished illustrations)
+## Sprite sheet
 
-Everything visual lives under `BodyVisual` in `scenes/monsters/puffshroom.tscn`:
+`earthball_bombshroom.png` is the ground-running (non-flying) Puffshroom sheet.
+It is a 6x5 atlas of 80x80 cells, connected through
+`images/sprites/monsters/puffshroom_frames.tres` to
+`BodyVisual/PuffshroomSprite` in `scenes/monsters/puffshroom.tscn`.
 
-- `BodyVisual/PuffshroomSprite` is an `AnimatedSprite2D` wired to
-  `images/sprites/monsters/puffshroom_frames.tres` (currently empty). Author
-  frames into it exactly like `mushroom_frames.tres` was authored for the
-  sporeling; the placeholder polygons below auto-hide as soon as any animation
-  has frames (see `_hide_placeholder_if_art_exists` in the script).
+- `idle`: `1, 2, 1, 3` (loop).
+- `alert`: `1, 4, 5, 6, 7, 8` (one-shot), then automatically enters `run`.
+- `run`: `9, 10, 11` (loop).
+- `fuse`: `12–18` (one-shot): the green transformation plays before the blast
+  and holds its last pose while the fuse finishes.
+- `explode`: `19–26` (one-shot, left-to-right through the cloud frames). Frames
+  25 and 26 are held longer so the poison cloud remains readable before the
+  Puffshroom fades.
+- After the one-shot burst ends, its final cloud image remains still briefly
+  before the Puffshroom fades. No animation loop restarts the mushroom frames.
+  The gameplay cloud is a separate lingering `PoisonCloud` and retains its
+  damage/timer behavior.
+
+The placeholder polygons below auto-hide when these sprite animations load
+(see `_hide_placeholder_if_art_exists` in the script).
+
+- `BodyVisual/PuffshroomSprite` is the `AnimatedSprite2D` using the atlas.
+  Its y offset aligns the 80px cell bottom to the collision body's ground line;
+  it mirrors horizontally to face its travel direction because the run poses
+  are directional.
 - `BodyVisual/Placeholder` is the temporary polygon art (body, spots, sprout,
-  shadow). Delete it once the sprite frames exist.
-- Animation names the script requests (all guarded — missing ones are skipped):
-  `idle`, `walk`, `fuse_loop`, `blast`, `hurt`. The fuse inflation itself is
-  driven by code (`_apply_fuse_visual` scales `BodyVisual` from 1x to 1.7x), so
-  a single looping "fuse" pose is enough — the scale-up reads on top.
+  shadow). Keep it for fallback if the sprite art is removed.
+- Fuse inflation remains code-driven (`_apply_fuse_visual` scales `BodyVisual`
+  from 1x to 1.7x). On self-detonation, cleanup waits for the burst and short
+  still-cloud linger to finish; killing it before the fuse remains a harmless,
+  loot-dropping death.
 - The collision capsule (16x32 at y=-16) and HP bar offsets are sized for the
   current placeholder footprint; revisit them if the finished art is larger.

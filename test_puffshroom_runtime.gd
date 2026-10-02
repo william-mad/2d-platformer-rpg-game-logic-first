@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_add_floor(world)
 
 	await _test_identity(world)
+	await _test_animation_setup(world)
 	await _test_rush_approach(world)
 	await _test_fuse_trigger_and_defusal(world)
 	await _test_detonation(world)
@@ -49,6 +50,71 @@ func _test_identity(world: Node2D) -> void:
 	await process_frame
 
 
+func _test_animation_setup(world: Node2D) -> void:
+	var puffshroom := _spawn_puffshroom(world, Vector2(1100, 0))
+	await process_frame
+	var sprite := puffshroom.puffshroom_sprite as AnimatedSprite2D
+	var frames := sprite.sprite_frames as SpriteFrames
+	_expect(frames.has_animation(&"idle"), "earthball sheet wires an idle loop")
+	_expect(frames.has_animation(&"alert"), "earthball sheet wires a one-shot alert")
+	_expect(frames.has_animation(&"run"), "earthball sheet wires a run loop")
+	_expect(frames.has_animation(&"fuse"), "green transformation is the pre-blast fuse animation")
+	_expect(frames.has_animation(&"explode"), "earthball sheet wires the poison explosion")
+	_expect(not frames.has_animation(&"poison_linger"), "there is no post-explosion animation loop")
+	_expect(
+		_get_sheet_frame_numbers(frames, &"idle") == [1, 2, 1, 3],
+		"idle uses frames 1-2-1-3"
+	)
+	_expect(
+		_get_sheet_frame_numbers(frames, &"alert") == [1, 4, 5, 6, 7, 8],
+		"alert uses frames 1-4-5-6-7-8"
+	)
+	_expect(
+		_get_sheet_frame_numbers(frames, &"run") == [9, 10, 11],
+		"run loops frames 9-10-11"
+	)
+	_expect(
+		_get_sheet_frame_numbers(frames, &"fuse") == range(12, 19),
+		"green fuse sequence plays frames 12-18 before detonation"
+	)
+	_expect(
+		_get_sheet_frame_numbers(frames, &"explode") == range(19, 27),
+		"explosion plays cloud frames 19-26 in left-to-right sheet order"
+	)
+	_expect(frames.get_animation_loop(&"idle"), "idle loops")
+	_expect(not frames.get_animation_loop(&"alert"), "alert plays once")
+	_expect(frames.get_animation_loop(&"run"), "run loops")
+	_expect(not frames.get_animation_loop(&"fuse"), "green fuse sequence plays once and holds its final pose")
+	_expect(not frames.get_animation_loop(&"explode"), "explosion plays once")
+	_expect(
+		is_equal_approx(
+			frames.get_frame_duration(&"explode", frames.get_frame_count(&"explode") - 1),
+			5.0
+		),
+		"the last poison image is held longer for a readable cloud linger"
+	)
+	_expect(
+		is_equal_approx(sprite.position.y, -40.0),
+		"sprite cell bottom is aligned with the ground line (offset %s)" % sprite.position.y
+	)
+	puffshroom.velocity.x = -100.0
+	puffshroom._update_sprite_facing()
+	_expect(sprite.flip_h, "leftward running mirrors the directional run frames")
+	puffshroom.velocity.x = 100.0
+	puffshroom._update_sprite_facing()
+	_expect(not sprite.flip_h, "rightward running restores the authored facing direction")
+
+	puffshroom.set_physics_process(false)
+	puffshroom._set_state(Puffshroom.State.ALERT, true)
+	var ran_after_alert := await _await_until(
+		func() -> bool: return sprite.animation == &"run",
+		60
+	)
+	_expect(ran_after_alert, "the alert animation naturally transitions into the run loop")
+	puffshroom.queue_free()
+	await process_frame
+
+
 func _test_rush_approach(world: Node2D) -> void:
 	var puffshroom := _spawn_puffshroom(world, Vector2(1200, 0))
 	var target := _spawn_stub_target(world, Vector2(1500, 0))
@@ -76,6 +142,10 @@ func _test_fuse_trigger_and_defusal(world: Node2D) -> void:
 	var is_fusing := func() -> bool: return puffshroom.state == Puffshroom.State.FUSE
 	var fusing := await _await_until(is_fusing, 300)
 	_expect(fusing, "close target lights the fuse")
+	_expect(
+		puffshroom.puffshroom_sprite.animation == &"fuse",
+		"fuse starts the green transformation before the explosion"
+	)
 
 	await _step_frames(12)
 	var progress_before_hit: float = puffshroom.fuse_progress
@@ -115,6 +185,11 @@ func _test_detonation(world: Node2D) -> void:
 	puffshroom.fuse_progress = 0.99
 	var detonated := await _await_until(func() -> bool: return puffshroom.dead, 120)
 	_expect(detonated, "the fuse ends in a self-detonation")
+	_expect(
+		puffshroom.puffshroom_sprite.animation == &"explode"
+		and puffshroom.puffshroom_sprite.is_playing(),
+		"self-detonation starts the one-shot explosion animation"
+	)
 
 	await _step_frames(4)
 	_expect(near_target.hits.size() > 0, "blast damages targets inside the radius")
@@ -125,6 +200,30 @@ func _test_detonation(world: Node2D) -> void:
 	_expect(blast_hit, "blast deals its configured damage")
 	_expect(far_target.hits.is_empty(), "far target takes no blast damage")
 	_expect(_spore_cloud_count() >= 1, "detonation leaves a lingering poison cloud")
+	var explosion_finished := await _await_until(
+		func() -> bool: return not puffshroom.puffshroom_sprite.is_playing(),
+		240
+	)
+	_expect(explosion_finished, "the explosion plays once without transitioning to another animation")
+	_expect(
+		_get_sheet_frame_numbers(
+			puffshroom.puffshroom_sprite.sprite_frames,
+			&"explode"
+		)[puffshroom.puffshroom_sprite.frame] == 26,
+		"the completed explosion holds its final cloud frame"
+	)
+	await _step_frames(8)
+	_expect(
+		puffshroom.puffshroom_sprite.animation == &"explode"
+		and not puffshroom.puffshroom_sprite.is_playing()
+		and not puffshroom.death_cleanup_started,
+		"the cloud frame stays still and visible before the fade"
+	)
+	var cleanup_started := await _await_until(func() -> bool:
+		return puffshroom.death_cleanup_started,
+		120
+	)
+	_expect(cleanup_started, "the final cloud image lingers before death cleanup begins")
 	var fresh_containers := _find_new_loot_containers(world, known_containers)
 	_expect(fresh_containers.is_empty(), "self-detonation drops no loot")
 	_cleanup_nodes([near_target, far_target] + fresh_containers + [puffshroom])
@@ -183,6 +282,10 @@ func _test_death_before_detonation(world: Node2D) -> void:
 	_expect(death_record["died"], "lethal damage emits died")
 	_expect(puffshroom.dead, "lethal damage marks the puffshroom dead")
 	_expect(_spore_cloud_count() == 0, "death before detonation spawns no poison cloud")
+	_expect(
+		puffshroom.puffshroom_sprite.animation != &"explode",
+		"killing it before the fuse does not show its poison explosion"
+	)
 
 	await _step_frames(6)
 	var fresh_containers := _find_new_loot_containers(world, known_containers)
@@ -351,6 +454,19 @@ func _find_new_loot_containers(world: Node2D, known: Array) -> Array:
 func _step_frames(frame_count: int) -> void:
 	for index in frame_count:
 		await physics_frame
+
+
+func _get_sheet_frame_numbers(frames: SpriteFrames, animation_name: StringName) -> Array[int]:
+	var result: Array[int] = []
+	for frame_index in frames.get_frame_count(animation_name):
+		var atlas := frames.get_frame_texture(animation_name, frame_index) as AtlasTexture
+		if atlas == null:
+			result.append(-1)
+			continue
+		var sheet_column := int(atlas.region.position.x / 80.0)
+		var sheet_row := int(atlas.region.position.y / 80.0)
+		result.append(sheet_row * 6 + sheet_column + 1)
+	return result
 
 
 func _await_until(predicate: Callable, max_frames: int) -> bool:

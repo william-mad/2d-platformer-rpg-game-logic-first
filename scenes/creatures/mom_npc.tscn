@@ -14,12 +14,12 @@
 [ext_resource type="Resource" path="res://data/travel_policies/default_companion.tres" id="12_travel_policy"]
 [ext_resource type="Texture2D" uid="uid://4gp1piwttkar" path="res://images/sprites/characters/mom/mom_actions_1.png" id="12_wgv2s"]
 [ext_resource type="Texture2D" uid="uid://eixnph1trhyh" path="res://images/sprites/characters/mom/walk_1_mom.png" id="13_svwi8"]
-[ext_resource type="Script" path="res://scenes/creatures/npc/npc_airborne_animation_controller.gd" id="14_animation"]
-[ext_resource type="Resource" path="res://data/dialogue/mom_sleep_checkin.tres" id="15_dialogue"]
-[ext_resource type="Script" path="res://scripts/creatures/npc_platform_traversal.gd" id="16_platform_traversal"]
-[ext_resource type="Texture2D" path="res://images/sprites/characters/mom/run_start_1_mom.png" id="17_run_start_texture"]
-[ext_resource type="Texture2D" path="res://images/sprites/characters/mom/run_1_mom.png" id="18_run_texture"]
-[ext_resource type="Texture2D" path="res://images/sprites/characters/mom/jump_1_mom.png" id="19_jump_texture"]
+[ext_resource type="Script" uid="uid://cbgm4mn5im74" path="res://scenes/creatures/npc/npc_airborne_animation_controller.gd" id="14_animation"]
+[ext_resource type="Resource" uid="uid://4l8yx30wcjc2" path="res://data/dialogue/mom_sleep_checkin.tres" id="15_dialogue"]
+[ext_resource type="Script" uid="uid://b2och0lp77u0n" path="res://scripts/creatures/npc_platform_traversal.gd" id="16_platform_traversal"]
+[ext_resource type="Texture2D" uid="uid://dywlmr72ereni" path="res://images/sprites/characters/mom/run_start_1_mom.png" id="17_run_start_texture"]
+[ext_resource type="Texture2D" uid="uid://casub80gjx8vp" path="res://images/sprites/characters/mom/run_1_mom.png" id="18_run_texture"]
+[ext_resource type="Texture2D" uid="uid://c11fp17klmvpx" path="res://images/sprites/characters/mom/jump_1_mom.png" id="19_jump_texture"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_autonomous_dialogue_profile.tres" id="20_autonomous_dialogue"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_player_talk_dialogue_profile.tres" id="21_player_talk_dialogue"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/npc_love_bar.tscn" id="22_love_bar"]
@@ -236,6 +236,69 @@ tracks/4/keys = {
 "values": [0]
 }
 
+[sub_resource type="Animation" id="Animation_mom_jump_fall"]
+resource_name = "jump_fall"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("19_jump_texture")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [7]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite2D:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite2D:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(1, -101)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Sprite2D:frame")
+tracks/4/interp = 0
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.16666667, 0.33333334, 0.35, 0.45, 0.6666667, 0.8333333),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5, 6]
+}
+
 [sub_resource type="Animation" id="Animation_p2j31"]
 resource_name = "meal_prep_1"
 loop_mode = 1
@@ -310,6 +373,136 @@ tracks/5/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [false]
+}
+
+[sub_resource type="Animation" id="Animation_mom_run"]
+resource_name = "run"
+length = 0.9
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("18_run_texture")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite2D:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite2D:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(1, -100)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Sprite2D:frame")
+tracks/4/interp = 0
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6, 0.75),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5]
+}
+
+[sub_resource type="Animation" id="Animation_mom_run_start"]
+resource_name = "run_start"
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("17_run_start_texture")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite2D:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite2D:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(1, -100)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Sprite2D:frame")
+tracks/4/interp = 0
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.0833333, 0.1666667, 0.25, 0.3333333, 0.4166667),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5]
 }
 
 [sub_resource type="Animation" id="Animation_dhf66"]
@@ -440,135 +633,6 @@ tracks/4/keys = {
 "values": [0, 1, 2, 3, 4, 5]
 }
 
-[sub_resource type="Animation" id="Animation_mom_run_start"]
-resource_name = "run_start"
-length = 0.5
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:texture")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [ExtResource("17_run_start_texture")]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Sprite2D:hframes")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [6]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("Sprite2D:vframes")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [1]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("Sprite2D:position")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Vector2(1, -100)]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Sprite2D:frame")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.0833333, 0.1666667, 0.25, 0.3333333, 0.4166667),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [0, 1, 2, 3, 4, 5]
-}
-
-[sub_resource type="Animation" id="Animation_mom_run"]
-resource_name = "run"
-length = 0.9
-loop_mode = 1
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:texture")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [ExtResource("18_run_texture")]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Sprite2D:hframes")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [6]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("Sprite2D:vframes")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [1]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("Sprite2D:position")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Vector2(1, -100)]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Sprite2D:frame")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6, 0.75),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [0, 1, 2, 3, 4, 5]
-}
-
 [sub_resource type="Animation" id="Animation_w4vow"]
 resource_name = "work_1"
 loop_mode = 1
@@ -645,70 +709,6 @@ tracks/5/keys = {
 "values": [false]
 }
 
-[sub_resource type="Animation" id="Animation_mom_jump_fall"]
-resource_name = "jump_fall"
-length = 1.0
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:texture")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [ExtResource("19_jump_texture")]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Sprite2D:hframes")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [7]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("Sprite2D:vframes")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [1]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("Sprite2D:position")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Vector2(1, -101)]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Sprite2D:frame")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.16666667, 0.33333334, 0.35, 0.45, 0.6666667, 0.8333333),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [0, 1, 2, 3, 4, 5, 6]
-}
-
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_vhose"]
 _data = {
 &"RESET": SubResource("Animation_v2734"),
@@ -740,9 +740,12 @@ _data = {
 collision_layer = 4
 collision_mask = 161
 script = ExtResource("1_social_npc")
-personality_traits = {"sociability": 0.35, "diligence": 0.25, "risk_tolerance": -0.25}
 patrol_range = 0.0
-rope_weight = 2.0
+personality_traits = {
+"diligence": 0.25,
+"risk_tolerance": -0.25,
+"sociability": 0.35
+}
 social_stats = {
 "anger": 0.0,
 "boredom": 85.0,
@@ -786,7 +789,7 @@ starting_inventory_profile = ExtResource("9_profile")
 script = ExtResource("11_travel_component")
 travel_policy = ExtResource("12_travel_policy")
 
-[node name="NpcPlatformTraversal" type="Node" parent="."]
+[node name="NpcPlatformTraversal" type="Node" parent="." unique_id=2064813526]
 script = ExtResource("16_platform_traversal")
 takeoff_commit_delay_seconds = 0.2
 
@@ -800,7 +803,7 @@ polygon = PackedVector2Array(-24, -32, 24, -32, 24, 32, -24, 32)
 position = Vector2(0, -57)
 shape = SubResource("CapsuleShape2D_agoec")
 
-[node name="RopeAttachPoint" type="Marker2D" parent="."]
+[node name="RopeAttachPoint" type="Marker2D" parent="." unique_id=1925799499]
 unique_name_in_owner = true
 position = Vector2(0, -72)
 
@@ -870,10 +873,13 @@ value = 100.0
 show_percentage = false
 script = ExtResource("3_hp_bar")
 
-[node name="NpcLoveBar" parent="." instance=ExtResource("22_love_bar")]
+[node name="NpcLoveBar" parent="." unique_id=2065042219 instance=ExtResource("22_love_bar")]
+layout_mode = 3
+anchors_preset = 0
 
-[node name="NpcAnimationController" type="Node" parent="."]
+[node name="NpcAnimationController" type="Node" parent="." unique_id=1336611859]
 script = ExtResource("14_animation")
+grounded_takeoff_frame_count = 2
 animation_aliases = {
 "fight": "run",
 "flee": "run",
@@ -886,28 +892,19 @@ animation_aliases = {
 }
 force_unflipped_animation_names = PackedStringArray("meal_prep_1", "work_1")
 grounded_locomotion_enabled = true
-grounded_takeoff_frame_count = 2
-locomotion_stop_speed = 4.0
 run_enter_speed = 200.0
 run_exit_speed = 165.0
-walk_reference_speed = 120.0
 run_reference_speed = 200.0
 walk_min_speed_scale = 0.6
-walk_max_speed_scale = 1.35
-run_start_min_speed_scale = 0.9
-run_start_max_speed_scale = 1.2
 run_min_speed_scale = 0.9
 run_max_speed_scale = 1.15
 
 [node name="NpcStateMachine" parent="." unique_id=733584758 instance=ExtResource("4_state_machine")]
-goal_utility_mode = 2
-walk_speed = 120.0
-run_speed = 161.0
 default_reaction_time = 0.8
 default_work_time = 2.5
 default_talk_time = 2.0
-default_flee_time = 4.0
 debug_label_path = NodePath("StateLabel")
+goal_utility_mode = 2
 
 [node name="Fight" parent="NpcStateMachine"]
 script = ExtResource("5_mom_fight")

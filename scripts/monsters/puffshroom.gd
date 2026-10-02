@@ -83,6 +83,7 @@ enum State {
 @export_range(0.0, 5.0, 0.05, "suffix:s") var death_fade_delay_seconds: float = 0.05
 @export_range(0.05, 5.0, 0.05, "suffix:s") var death_fade_seconds: float = 0.3
 @export var death_sink_pixels: float = 10.0
+@export_range(0.0, 5.0, 0.05, "suffix:s") var explosion_final_frame_linger_seconds: float = 1.0
 
 @onready var body_visual: Node2D = get_node_or_null("BodyVisual") as Node2D
 @onready var body_polygon: Polygon2D = get_node_or_null("BodyVisual/Placeholder/Body") as Polygon2D
@@ -108,6 +109,8 @@ var detonation_started: bool = false
 var idle_direction: float = 1.0
 var rng := RandomNumberGenerator.new()
 var death_tween: Tween
+var explosion_hold_tween: Tween
+var death_cleanup_started: bool = false
 var damage_flash_timer: float = 0.0
 
 
@@ -119,6 +122,10 @@ func _ready() -> void:
 		progression_kill_reward_id = &"enemy_kill.puffshroom"
 	add_to_group(&"puffshroom")
 	touch_damage_enabled = false
+	if puffshroom_sprite != null:
+		var finished_callable := Callable(self, "_on_puffshroom_animation_finished")
+		if not puffshroom_sprite.animation_finished.is_connected(finished_callable):
+			puffshroom_sprite.animation_finished.connect(finished_callable)
 	_hide_placeholder_if_art_exists()
 	_set_state(State.IDLE, true)
 	decision_timer = rng.randf_range(0.0, maxf(decision_interval_seconds, 0.05))
@@ -165,6 +172,7 @@ func _physics_process(delta: float) -> void:
 			_:
 				_process_move_state(delta)
 
+	_update_sprite_facing()
 	_move_and_slide_with_rope(delta, velocity_after_gravity)
 
 
@@ -374,7 +382,10 @@ func _apply_fuse_visual() -> void:
 		body_visual.position.x = rng.randf_range(-1.5, 1.5) * fuse_progress
 	if body_polygon != null:
 		body_polygon.color = body_color
-	_play_puffshroom_animation(&"fuse_loop")
+	# Start the green pre-blast sequence once; let its final green pose hold until
+	# the cloud-only explosion animation begins.
+	if puffshroom_sprite != null and puffshroom_sprite.animation != &"fuse":
+		_play_puffshroom_animation(&"fuse")
 
 
 func _detonate() -> void:
@@ -466,13 +477,35 @@ func _on_damaged(
 
 func _on_died() -> void:
 	_set_state(State.DEAD, true)
-	_apply_visual_squish(1.3, 0.45, dead_color)
-	_play_puffshroom_animation(&"blast")
 	set_physics_process(false)
+	if detonation_started and _play_puffshroom_animation(&"explode"):
+		# Play the authored burst once; its final cloud frame stays visible until
+		# cleanup begins. Ordinary player kills remain harmless pops.
+		return
+	_apply_visual_squish(1.3, 0.45, dead_color)
 	_start_death_cleanup()
 
 
+func _on_puffshroom_animation_finished() -> void:
+	if puffshroom_sprite == null:
+		return
+	match puffshroom_sprite.animation:
+		&"alert":
+			if state == State.ALERT and not dead:
+				_play_puffshroom_animation(&"run")
+		&"explode":
+			if dead and detonation_started:
+				# AnimatedSprite2D holds the last frame of a non-looping animation.
+				# Keep that cloud image still; do not restart or loop the sheet.
+				explosion_hold_tween = create_tween()
+				explosion_hold_tween.tween_interval(maxf(explosion_final_frame_linger_seconds, 0.0))
+				explosion_hold_tween.tween_callback(Callable(self, "_start_death_cleanup"))
+
+
 func _start_death_cleanup() -> void:
+	if death_cleanup_started:
+		return
+	death_cleanup_started = true
 	if death_tween != null and death_tween.is_valid():
 		death_tween.kill()
 
@@ -484,7 +517,11 @@ func _start_death_cleanup() -> void:
 	death_tween.tween_interval(maxf(death_fade_delay_seconds, 0.0))
 	death_tween.tween_property(self, "modulate", Color(modulate.r, modulate.g, modulate.b, 0.0), maxf(death_fade_seconds, 0.05))
 	death_tween.parallel().tween_property(self, "position:y", position.y + death_sink_pixels, maxf(death_fade_seconds, 0.05))
-	if body_visual != null:
+	if body_visual != null and (
+		puffshroom_sprite == null
+		or puffshroom_sprite.sprite_frames == null
+		or puffshroom_sprite.sprite_frames.get_animation_names().is_empty()
+	):
 		death_tween.parallel().tween_property(body_visual, "scale", Vector2(1.3, 0.4), maxf(death_fade_seconds, 0.05))
 	death_tween.tween_callback(Callable(self, "queue_free"))
 
@@ -540,6 +577,23 @@ func _apply_rush_visual(delta: float) -> void:
 	_apply_visual_squish(2.0 - wobble, wobble, _get_state_color())
 
 
+func _update_sprite_facing() -> void:
+	if puffshroom_sprite == null:
+		return
+
+	# The run sheet is drawn facing right, so mirror it when actual travel is left.
+	# When stationary (including the alert windup), keep facing the target.
+	var direction := 0.0
+	if absf(velocity.x) > 1.0:
+		direction = signf(velocity.x)
+	elif state == State.ALERT or state == State.FUSE:
+		direction = _get_target_direction()
+	else:
+		direction = idle_direction
+	if not is_zero_approx(direction):
+		puffshroom_sprite.flip_h = direction < 0.0
+
+
 func _get_state_color() -> Color:
 	match state:
 		State.ALERT:
@@ -567,11 +621,11 @@ func _get_state_name() -> String:
 func _get_state_animation_name() -> StringName:
 	match state:
 		State.ALERT:
-			return &"walk"
+			return &"alert"
 		State.FUSE:
-			return &"fuse_loop"
+			return &"fuse"
 		State.DEAD:
-			return &"blast"
+			return &"explode" if detonation_started else &"idle"
 		_:
 			return &"idle"
 
@@ -580,16 +634,15 @@ func _play_state_animation(animation_name: StringName) -> void:
 	_play_puffshroom_animation(animation_name)
 
 
-func _play_puffshroom_animation(animation_name: StringName) -> void:
-	# Animation slot for the finished illustrations: add named animations to
-	# PuffshroomSprite's SpriteFrames and they are picked up automatically.
+func _play_puffshroom_animation(animation_name: StringName) -> bool:
 	if (
 		puffshroom_sprite == null
 		or puffshroom_sprite.sprite_frames == null
 		or not puffshroom_sprite.sprite_frames.has_animation(animation_name)
 	):
-		return
+		return false
 	if puffshroom_sprite.animation == animation_name and puffshroom_sprite.is_playing():
-		return
+		return true
 
 	puffshroom_sprite.play(animation_name)
+	return true

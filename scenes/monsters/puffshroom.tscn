@@ -74,7 +74,8 @@ color = Color(0.66, 0.74, 0.4, 1)
 polygon = PackedVector2Array(-1, -37, -5, -40, -1, -42, 1, -39)
 
 [node name="PuffshroomSprite" type="AnimatedSprite2D" parent="BodyVisual"]
-position = Vector2(0, -16)
+; The 80px cells include transparent headroom but end at the ground line.
+position = Vector2(0, -40)
 texture_filter = 1
 sprite_frames = ExtResource("8_puffshroom_frames")
 centered = true
