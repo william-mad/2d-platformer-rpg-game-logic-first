@@ -10,6 +10,7 @@ const DOMAIN_CLASS: StringName = &"class"
 const DOMAIN_CRAFTING: StringName = &"crafting"
 
 const ABILITY_DASH: StringName = &"dash"
+const ABILITY_WALL_JUMP: StringName = &"wall_jump"
 const ABILITY_BASIC_MAGIC: StringName = &"basic_magic"
 const ABILITY_MANA_FOCUS: StringName = &"mana_focus"
 const ABILITY_WORK_EFFICIENCY: StringName = &"work_efficiency"

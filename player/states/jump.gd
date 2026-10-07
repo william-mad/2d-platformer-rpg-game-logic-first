@@ -20,7 +20,7 @@ func enter() -> void:
 	player.ledgedetec.enabled = true
 	player.animation_player.play("jump")
 	player.animation_player.pause()
-	if player.previous_state == ledge_grab:
+	if player.previous_state == ledge_grab or player.previous_state is PlayerStateWallSlide:
 		active_jump_velocity = ledge_jump_velocity
 		player.velocity.y = -active_jump_velocity
 	else:

@@ -7,7 +7,18 @@ signal montage_started
 signal exit_requested(next_scene_path: String, target_spawn_id: StringName)
 
 const INTERLUDE_LOCK_REASON := &"intro_walk_interlude"
+const STREET_AMBIENCE_FADE_SECONDS := 2.0
 const GRAYSCALE_SHADER := preload("res://scripts/instances/intro_player_grayscale.gdshader")
+const INTRO_WALK_SPRITESHEET: Texture2D = preload(
+	"res://images/sprites/characters/player/real_player_intro.png"
+)
+const INTRO_WALK_FRAME_COUNT := 7
+const INTRO_WALK_FRAME_DURATION := 1.0 / 6.0
+const INTRO_IDLE_SPRITESHEET: Texture2D = preload(
+	"res://images/sprites/characters/player/real_player_intro_idle.png"
+)
+const INTRO_IDLE_FRAME_COUNT := 3
+const INTRO_IDLE_FRAME_DURATION := 1.1
 const FINAL_MEMORY_ZOOM_SHADER := preload(
 	"res://scripts/instances/intro_final_memory_zoom.gdshader"
 )
@@ -91,6 +102,7 @@ enum Phase {
 @export_range(0.1, 4.0, 0.05, "suffix:s") var exit_fade_seconds: float = 2.0
 
 @onready var world: Node2D = %World
+@onready var street_ambience: Node2D = %StreetAmbience
 @onready var player: Player = %Player
 @onready var camera: Camera2D = %InterludeCamera
 @onready var door_trigger: Area2D = %DoorTrigger
@@ -133,6 +145,7 @@ var _birds_target_volume_db: float = -7.0
 var _player_visuals: Array[Sprite2D] = []
 var _player_visual_base_positions: Array[Vector2] = []
 var _city_crossfade_tween: Tween
+var _ambience_tween: Tween
 var _headlight_tween: Tween
 var _presentation_tween: Tween
 var _memory_tween: Tween
@@ -151,6 +164,8 @@ func _ready() -> void:
 	_configure_player_for_interlude()
 	_loud_target_volume_db = city_loud.volume_db
 	_birds_target_volume_db = birds.volume_db
+	street_ambience.visible = false
+	street_ambience.modulate.a = 1.0
 	city_loud.volume_db = silent_volume_db
 	hum.volume_db = hum_volume_db
 	birds.volume_db = silent_volume_db
@@ -165,6 +180,7 @@ func _ready() -> void:
 	door_trigger.body_entered.connect(_on_door_trigger_body_entered)
 	exit_trigger.body_entered.connect(_on_exit_trigger_body_entered)
 	door_close_timer.timeout.connect(_on_door_close_timer_timeout)
+	door_closing.finished.connect(_on_door_closing_finished)
 	headlight_start_timer.timeout.connect(_start_headlights)
 	impact_hold_timer.timeout.connect(_fade_impact_to_black)
 	black_hum_hold_timer.timeout.connect(_start_montage)
@@ -203,6 +219,7 @@ func _exit_tree() -> void:
 	hum_loop_timer.stop()
 	for tween in [
 		_city_crossfade_tween,
+		_ambience_tween,
 		_headlight_tween,
 		_presentation_tween,
 		_memory_tween,
@@ -217,6 +234,7 @@ func _exit_tree() -> void:
 
 
 func _configure_player_for_interlude() -> void:
+	_configure_intro_player_animations()
 	player.set_process_unhandled_input(false)
 	player.player_needs_enabled = false
 	camera.position_smoothing_enabled = false
@@ -243,6 +261,57 @@ func _configure_player_for_interlude() -> void:
 			_player_visual_base_positions.append(sprite.position)
 	_configure_hud_for_walkable_intro()
 	_snap_player_visuals_to_pixels()
+
+
+func _configure_intro_player_animations() -> void:
+	var movement_sprite := player.get_node_or_null("MovementSprite") as Sprite2D
+	var idle_sprite := player.get_node_or_null("IdleSprite") as Sprite2D
+	if movement_sprite == null or idle_sprite == null or player.animation_player == null:
+		return
+
+	movement_sprite.texture = INTRO_WALK_SPRITESHEET
+	movement_sprite.hframes = INTRO_WALK_FRAME_COUNT
+	movement_sprite.vframes = 1
+	movement_sprite.frame = 0
+	movement_sprite.position.y = -100.0
+	idle_sprite.texture = INTRO_IDLE_SPRITESHEET
+	idle_sprite.hframes = INTRO_IDLE_FRAME_COUNT
+	idle_sprite.vframes = 1
+	idle_sprite.frame = 0
+	idle_sprite.position.y = -100.0
+
+	var source_library := player.animation_player.get_animation_library(&"")
+	if (
+		source_library == null
+		or not source_library.has_animation(&"walk")
+		or not source_library.has_animation(&"idle")
+	):
+		return
+	# The player scene is shared; give this intro instance its own library before
+	# changing either cycle so gameplay players keep their original sprites.
+	var intro_library := source_library.duplicate(true) as AnimationLibrary
+	var walk_animation := intro_library.get_animation(&"walk")
+	_configure_intro_animation_frames(
+		walk_animation, INTRO_WALK_FRAME_COUNT - 1, INTRO_WALK_FRAME_DURATION, 1
+	)
+	var idle_animation := intro_library.get_animation(&"idle")
+	_configure_intro_animation_frames(
+		idle_animation, INTRO_IDLE_FRAME_COUNT, INTRO_IDLE_FRAME_DURATION
+	)
+	player.animation_player.remove_animation_library(&"")
+	player.animation_player.add_animation_library(&"", intro_library)
+
+
+func _configure_intro_animation_frames(
+	animation: Animation, frame_count: int, frame_duration: float, first_frame: int = 0
+) -> void:
+	if animation == null or animation.get_track_count() != 1:
+		return
+	while animation.track_get_key_count(0) > 0:
+		animation.track_remove_key(0, animation.track_get_key_count(0) - 1)
+	for frame in range(frame_count):
+		animation.track_insert_key(0, frame * frame_duration, frame + first_frame)
+	animation.length = frame_count * frame_duration
 
 
 func _configure_hud_for_walkable_intro() -> void:
@@ -316,6 +385,18 @@ func _start_city_crossfade() -> void:
 func _on_door_close_timer_timeout() -> void:
 	if _door_sequence_started and current_phase == Phase.WALKING:
 		door_closing.play()
+
+
+func _on_door_closing_finished() -> void:
+	if street_ambience.visible:
+		return
+	street_ambience.visible = true
+	street_ambience.modulate.a = 0.0
+	_ambience_tween = create_tween()
+	_ambience_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_ambience_tween.tween_property(
+		street_ambience, "modulate:a", 1.0, STREET_AMBIENCE_FADE_SECONDS
+	)
 
 
 func _on_exit_trigger_body_entered(body: Node2D) -> void:

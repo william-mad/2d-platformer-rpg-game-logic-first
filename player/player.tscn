@@ -36,6 +36,7 @@
 
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_stances.png" id="33_stances"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_sword_attacks.png" id="34_sword"]
+[ext_resource type="Script" path="res://player/states/wall_slide.gd" id="35_wall_slide"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_wodsf"]
 radius = 35.0
@@ -539,6 +540,10 @@ script = ExtResource("6_boad6")
 [node name="Fall" type="Node" parent="States" unique_id=1002242358]
 unique_name_in_owner = true
 script = ExtResource("7_rgyib")
+
+[node name="WallSlide" type="Node" parent="States"]
+unique_name_in_owner = true
+script = ExtResource("35_wall_slide")
 
 [node name="Crouch" type="Node" parent="States" unique_id=803443223]
 unique_name_in_owner = true

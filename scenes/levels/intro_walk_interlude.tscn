@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/intro_walk_interlude.gd" id="1_controller"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="2_player"]
@@ -12,6 +12,11 @@
 [ext_resource type="AudioStream" uid="uid://brj46n6bnd7sh" path="res://sounds/birds.mp3" id="10_birds"]
 [ext_resource type="Resource" path="res://data/dialogue/intro_memory_montage.tres" id="11_montage_dialogue"]
 [ext_resource type="PackedScene" path="res://scenes/ui/phone_social_feed.tscn" id="12_feed"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/4.png" id="13_distant_city"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/5.png" id="14_city_silhouette"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/BG_Moon.png" id="15_moon"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/Tree1.png" id="16_tree"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/Wires3.png" id="17_streetlight"]
 
 [sub_resource type="RectangleShape2D" id="PlatformShape"]
 size = Vector2(3600, 40)
@@ -45,6 +50,42 @@ height = 496
 fill = 1
 fill_from = Vector2(0.5, 0.46)
 fill_to = Vector2(0.98, 0.46)
+
+[sub_resource type="Gradient" id="NightSkyGradient"]
+offsets = PackedFloat32Array(0, 0.55, 0.82, 1)
+colors = PackedColorArray(0.012, 0.018, 0.045, 1, 0.035, 0.043, 0.09, 1, 0.105, 0.09, 0.14, 1, 0.035, 0.038, 0.07, 1)
+
+[sub_resource type="GradientTexture2D" id="NightSkyTexture"]
+gradient = SubResource("NightSkyGradient")
+width = 1
+height = 496
+fill = 0
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="Gradient" id="RoadGradient"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.032, 0.036, 0.059, 1, 0.006, 0.008, 0.016, 1)
+
+[sub_resource type="GradientTexture2D" id="RoadTexture"]
+gradient = SubResource("RoadGradient")
+width = 1
+height = 125
+fill = 0
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="Gradient" id="LightFalloffGradient"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 1, 1, 0.42, 1, 1, 1, 0.14, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="LightFalloffTexture"]
+gradient = SubResource("LightFalloffGradient")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
 
 [node name="IntroWalkInterlude" type="Node2D"]
 script = ExtResource("1_controller")
@@ -85,14 +126,132 @@ color = Color(0, 0, 0, 1)
 [node name="World" type="Node2D" parent="."]
 unique_name_in_owner = true
 
-[node name="PlatformVisual" type="Polygon2D" parent="World"]
-polygon = PackedVector2Array(0, 395, 3600, 395, 3600, 520, 0, 520)
-color = Color(0.075, 0.08, 0.095, 1)
+[node name="StreetAmbience" type="Node2D" parent="World"]
+unique_name_in_owner = true
+visible = false
 
-[node name="PlatformEdge" type="Line2D" parent="World"]
+[node name="NightSky" type="Sprite2D" parent="World/StreetAmbience"]
+position = Vector2(1800, 248)
+scale = Vector2(3600, 1)
+texture = SubResource("NightSkyTexture")
+texture_filter = 1
+z_index = -40
+
+[node name="MoonParallax" type="Parallax2D" parent="World/StreetAmbience"]
+scroll_scale = Vector2(0.035, 0)
+z_index = -30
+
+[node name="MoonGlow" type="PointLight2D" parent="World/StreetAmbience/MoonParallax"]
+position = Vector2(615, 126)
+color = Color(0.48, 0.61, 1, 1)
+energy = 0.7
+texture = SubResource("LightFalloffTexture")
+texture_scale = 1.75
+
+[node name="Moon" type="Sprite2D" parent="World/StreetAmbience/MoonParallax"]
+position = Vector2(615, 126)
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("15_moon")
+texture_filter = 1
+modulate = Color(0.84, 0.87, 1, 0.92)
+
+[node name="DistantCityParallax" type="Parallax2D" parent="World/StreetAmbience"]
+scroll_scale = Vector2(0.12, 0)
+repeat_size = Vector2(1400, 0)
+repeat_times = 5
+z_index = -25
+
+[node name="CloudCity" type="Sprite2D" parent="World/StreetAmbience/DistantCityParallax"]
+position = Vector2(700, 195)
+texture = ExtResource("13_distant_city")
+texture_filter = 1
+modulate = Color(0.62, 0.69, 0.9, 0.78)
+
+[node name="CityParallax" type="Parallax2D" parent="World/StreetAmbience"]
+scroll_scale = Vector2(0.3, 0)
+repeat_size = Vector2(1400, 0)
+repeat_times = 5
+z_index = -20
+
+[node name="CitySilhouette" type="Sprite2D" parent="World/StreetAmbience/CityParallax"]
+position = Vector2(700, 245)
+texture = ExtResource("14_city_silhouette")
+texture_filter = 1
+modulate = Color(0.19, 0.21, 0.34, 0.9)
+
+[node name="TreeParallax" type="Parallax2D" parent="World/StreetAmbience"]
+scroll_scale = Vector2(0.68, 0)
+z_index = -10
+
+[node name="TreeLeft" type="Sprite2D" parent="World/StreetAmbience/TreeParallax"]
+position = Vector2(330, 296)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("16_tree")
+texture_filter = 1
+modulate = Color(0.45, 0.5, 0.72, 0.82)
+
+[node name="TreeMiddle" type="Sprite2D" parent="World/StreetAmbience/TreeParallax"]
+position = Vector2(1680, 296)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("16_tree")
+texture_filter = 1
+modulate = Color(0.45, 0.5, 0.72, 0.82)
+
+[node name="TreeRight" type="Sprite2D" parent="World/StreetAmbience/TreeParallax"]
+position = Vector2(3030, 296)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("16_tree")
+texture_filter = 1
+modulate = Color(0.45, 0.5, 0.72, 0.82)
+
+[node name="StreetlightParallax" type="Parallax2D" parent="World/StreetAmbience"]
+scroll_scale = Vector2(0.88, 0)
+z_index = -5
+
+[node name="LampGlowLeft" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
+position = Vector2(640, 160)
+color = Color(1, 0.58, 0.36, 1)
+energy = 0.85
+texture = SubResource("LightFalloffTexture")
+texture_scale = 1.45
+
+[node name="LampGlowRight" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
+position = Vector2(2140, 160)
+color = Color(1, 0.58, 0.36, 1)
+energy = 0.85
+texture = SubResource("LightFalloffTexture")
+texture_scale = 1.45
+
+[node name="StreetlightLeft" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
+position = Vector2(640, 260)
+scale = Vector2(0.44, 0.44)
+texture = ExtResource("17_streetlight")
+texture_filter = 1
+modulate = Color(0.66, 0.68, 0.84, 0.92)
+
+[node name="StreetlightRight" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
+position = Vector2(2140, 260)
+scale = Vector2(0.44, 0.44)
+texture = ExtResource("17_streetlight")
+texture_filter = 1
+modulate = Color(0.66, 0.68, 0.84, 0.92)
+
+[node name="PlatformVisual" type="Polygon2D" parent="World/StreetAmbience"]
+polygon = PackedVector2Array(0, 395, 3600, 395, 3600, 520, 0, 520)
+color = Color(0.014, 0.017, 0.028, 1)
+z_index = -2
+
+[node name="RoadShading" type="Sprite2D" parent="World/StreetAmbience"]
+position = Vector2(1800, 457.5)
+scale = Vector2(3600, 1)
+texture = SubResource("RoadTexture")
+texture_filter = 1
+z_index = -1
+
+[node name="PlatformEdge" type="Line2D" parent="World/StreetAmbience"]
 points = PackedVector2Array(0, 395, 3600, 395)
-width = 3.0
-default_color = Color(0.22, 0.23, 0.27, 1)
+width = 2.0
+default_color = Color(0.14, 0.16, 0.25, 1)
 
 [node name="Platform" type="StaticBody2D" parent="World"]
 position = Vector2(1800, 415)
@@ -136,7 +295,7 @@ position = Vector2(120, 394)
 use_walk_locomotion = true
 
 [node name="HeadlightLayer" type="CanvasLayer" parent="."]
-layer = -5
+layer = 5
 
 [node name="HeadlightStage" type="Node2D" parent="HeadlightLayer"]
 unique_name_in_owner = true

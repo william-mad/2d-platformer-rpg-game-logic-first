@@ -26,6 +26,8 @@ var _legacy_physics_transition: PlayerState = null
 @onready var special_attack_1: PlayerState = %SpecialAttack1
 @onready var ledge_grab: PlayerStateLedgeGrab = %LedgeGrab
 @onready var downed: PlayerStateDowned = %Downed
+# Optional state: scenes without the WallSlide node simply resolve to null.
+@onready var wall_slide: PlayerStateWallSlide = get_node_or_null("%WallSlide") as PlayerStateWallSlide
 
 
 

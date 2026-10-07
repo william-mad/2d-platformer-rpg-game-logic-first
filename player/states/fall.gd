@@ -94,6 +94,11 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 			return ledge_grab
 		else:
 			return get_ground_movement_state_for_profile(using_running_profile)
+	# Optional wall slide (null-safe: absent without the WallSlide scene node).
+	if wall_slide != null:
+		var wall_slide_state := wall_slide.try_enter_from_fall()
+		if wall_slide_state != null:
+			return wall_slide_state
 	set_jump_frame()
 	return next_state
 
