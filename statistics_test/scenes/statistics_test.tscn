@@ -1,8 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bv1sd2mitlrmm"]
 
-[ext_resource type="Script" path="res://statistics_test/scripts/statistics_test.gd" id="1_stattest"]
+[ext_resource type="Script" uid="uid://c8pda5xcn2an8" path="res://statistics_test/scripts/statistics_test.gd" id="1_stattest"]
 
-[node name="StatisticsTest" type="Control"]
+[node name="StatisticsTest" type="Control" unique_id=633331506]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

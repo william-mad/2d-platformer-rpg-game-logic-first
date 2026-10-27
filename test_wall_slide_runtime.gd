@@ -28,7 +28,11 @@ func _initialize() -> void:
 	Input.action_press("right")
 	_expect(await _wait_for_wall_slide(), "falling into a wall while pressing toward it enters WallSlide")
 	_expect(player.is_on_wall() and not player.is_on_floor(), "wall slide stays airborne against the wall")
-	_expect(player.animation_player.assigned_animation == &"jump", "wall slide reuses the paused air pose")
+	_expect(
+		player.animation_player.assigned_animation == &"wall_slide"
+		and player.wall_sprite.visible and not player.air_sprite.visible,
+		"wall slide plays its dedicated looping wall pose"
+	)
 	for step in range(20):
 		await physics_frame
 		await process_frame

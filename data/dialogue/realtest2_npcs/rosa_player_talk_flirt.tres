@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2nrosa902"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"coast"
+text = "Ask about the coast."
+next_node_id = &"coast"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Ohh, we're doing THIS? Listen— I'm forty, my knees weave better than my future, and every romance in this village ends with someone moving to the coast. But go on. It's good for the weave. I'll pretend to be unbothered."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_coast"]
+script = ExtResource("2_node")
+node_id = &"coast"
+speaker_id = &"npc"
+speaker_text = "The coast is where this village sends its heartbreak. There's basically a ferry schedule. You seem nice. Stay off the ferry schedule."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"rosa_player_talk_flirt"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_coast")])

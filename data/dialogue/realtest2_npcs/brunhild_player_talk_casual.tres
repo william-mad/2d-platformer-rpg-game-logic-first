@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=9 format=3 uid="uid://r2nbrun153"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"herbs"
+text = "Ask about the herbs."
+next_node_id = &"herbs"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"adjust"
+text = "Ask about the adjustments."
+next_node_id = &"adjust"
+
+[sub_resource type="Resource" id="C_1_0"]
+script = ExtResource("3_choice")
+choice_id = &"courage"
+text = "Ask if she needs courage."
+next_node_id = &"courage"
+
+[sub_resource type="Resource" id="C_3_0"]
+script = ExtResource("3_choice")
+choice_id = &"eggshell"
+text = "Take no offense."
+next_node_id = &"eggshell"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Oh! Hello. Mind the baskets— mind— thank you. Brunhild is drying feverfew, and the table is... delicate. Everything Brunhild owns is delicate. Brunhild is not. It is a life of adjustments."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_herbs"]
+script = ExtResource("2_node")
+node_id = &"herbs"
+speaker_id = &"npc"
+speaker_text = "Feverfew for headaches. Willow bark for pain— Doe buys it, Doe is kind. And this one, the purple one? For courage. Not drinking courage. REAL courage. It doesn't work if you don't need it. Most medicine is like that— it meets you halfway."
+choices = Array[ExtResource("3_choice")]([SubResource("C_1_0")])
+
+[sub_resource type="Resource" id="Node_courage"]
+script = ExtResource("2_node")
+node_id = &"courage"
+speaker_id = &"npc"
+speaker_text = "Every market day. Brunhild was feared once. Axes, fires, a ballad— an UNFAIR ballad, the barn was already burning. Now Brunhild sells tea. The tea is good. But hands remember the axe, and the market remembers the ballad, and courage tea sells mostly to... Brunhild."
+terminal = true
+
+[sub_resource type="Resource" id="Node_adjust"]
+script = ExtResource("2_node")
+node_id = &"adjust"
+speaker_id = &"npc"
+speaker_text = "Teacups: crushed, four. Doorframes: bent, two. Handshakes: regretted, several. Brunhild learned to move like the world is made of eggshells. Because it IS. You— you are an eggshell that talks. No offense."
+choices = Array[ExtResource("3_choice")]([SubResource("C_3_0")])
+
+[sub_resource type="Resource" id="Node_eggshell"]
+script = ExtResource("2_node")
+node_id = &"eggshell"
+speaker_id = &"npc"
+speaker_text = "You stay. You talk. Most scurry. Brunhild's table gets lonely between the eggshells scurrying. ...You may have the good chair. Brunhild reinforced it. For friends. Reinforced chairs are how Brunhild makes friends."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"brunhild_player_talk_casual"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_herbs"), SubResource("Node_courage"), SubResource("Node_adjust"), SubResource("Node_eggshell")])

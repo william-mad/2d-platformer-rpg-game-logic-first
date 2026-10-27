@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=9 format=3 uid="uid://r2nnyx153"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"gerald"
+text = "Ask about Gerald."
+next_node_id = &"gerald"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"seventeen"
+text = "Ask about the seventeen times."
+next_node_id = &"seventeen"
+
+[sub_resource type="Resource" id="C_1_0"]
+script = ExtResource("3_choice")
+choice_id = &"steve"
+text = "Ask about Steve."
+next_node_id = &"steve"
+
+[sub_resource type="Resource" id="C_3_0"]
+script = ExtResource("3_choice")
+choice_id = &"ledger2"
+text = "Ask about the ledger."
+next_node_id = &"ledger2"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Shh. Watch. That cloud— 'Gerald.' Gerald is moving east-northeast at a stately pace, which means... clear skies through the week. Absolutely certain. Gerald has never lied to me. Gerald has been wrong SEVENTEEN times, but he has never lied. There's a difference."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_gerald"]
+script = ExtResource("2_node")
+node_id = &"gerald"
+speaker_id = &"npc"
+speaker_text = "I name them all. Gerald, Big Susan, The Coward, Lamentations, Steve. Steve is the worst. Steve shows up sunny and leaves a downpour. I've stopped inviting Steve to things."
+choices = Array[ExtResource("3_choice")]([SubResource("C_1_0")])
+
+[sub_resource type="Resource" id="Node_steve"]
+script = ExtResource("2_node")
+node_id = &"steve"
+speaker_id = &"npc"
+speaker_text = "Steve hovered over my solstice picnic for an hour out of pure spite. Ruined the bread. The BREAD, friend. I read the wind perfectly that day. The wind was innocent. Steve did it on purpose. This is documented."
+terminal = true
+
+[sub_resource type="Resource" id="Node_seventeen"]
+script = ExtResource("2_node")
+node_id = &"seventeen"
+speaker_id = &"npc"
+speaker_text = "Seventeen documented inaccuracies, all 'unforeseeable atmospheric caprice.' I keep a ledger. The ledger's conclusion so far: the sky is a liar with excellent marketing. Still better than ground facts. Ground facts are just... mud with dates."
+choices = Array[ExtResource("3_choice")]([SubResource("C_3_0")])
+
+[sub_resource type="Resource" id="Node_ledger2"]
+script = ExtResource("2_node")
+node_id = &"ledger2"
+speaker_id = &"npc"
+speaker_text = "Left page: prediction. Right page: what Steve did instead. At the bottom of each page, one line: 'the sky owes me.' Seventeen pages of debt. When I collect— ONE accurate week— I'm retiring to a cave. Caves don't forecast. Caves COMMIT."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"nyx_player_talk_casual"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_gerald"), SubResource("Node_steve"), SubResource("Node_seventeen"), SubResource("Node_ledger2")])

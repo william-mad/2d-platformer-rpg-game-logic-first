@@ -1,0 +1,107 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/realtest2_npcs/yolanda.png" id="2_sheet"]
+[ext_resource type="Resource" path="res://data/dialogue/realtest2_npcs/yolanda_player_talk_profile.tres" id="3_talk"]
+[ext_resource type="Resource" path="res://data/dialogue/realtest2_npcs/yolanda_autonomous_profile.tres" id="4_auto"]
+[ext_resource type="Resource" path="res://data/character_profiles/realtest2_npcs/yolanda.tres" id="5_character_profile"]
+
+[sub_resource type="CapsuleShape2D" id="Capsule"]
+radius = 26.0
+height = 108.0
+
+[sub_resource type="Animation" id="Anim_idle"]
+resource_name = "idle"
+length = 1.000
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.000, 0.500),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [0, 1]
+}
+
+[sub_resource type="Animation" id="Anim_walk"]
+resource_name = "walk"
+length = 1.000
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.000, 0.167, 0.333, 0.500, 0.667, 0.833),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [6, 7, 8, 9, 10, 11]
+}
+
+[sub_resource type="AnimationLibrary" id="Lib"]
+_data = {
+&"idle": SubResource("Anim_idle"),
+&"walk": SubResource("Anim_walk")
+}
+
+[node name="YolandaNpc" instance=ExtResource("1_npc")]
+display_name = "Yolanda"
+npc_tags = Array[StringName]([&"yolanda", &"realtest2_gallery"])
+location_id = &"yolanda"
+npc_scene_path = "res://scenes/creatures/realtest2_npcs/yolanda_npc.tscn"
+walk_speed = 70.0
+patrol_range = 120.0
+personality_traits = {
+"sociability": 0.7,
+"diligence": 0.5,
+"risk_tolerance": -0.2,
+}
+social_stats = {
+"trust": 80.0,
+"favor": 78.0,
+"talk_need": 30.0,
+"energy": 70.0,
+}
+autonomous_dialogue_profile = ExtResource("4_auto")
+player_talk_dialogue_profile = ExtResource("3_talk")
+character_profile = ExtResource("5_character_profile")
+
+[node name="BodyVisual" parent="."]
+visible = false
+
+[node name="CollisionShape2D" parent="."]
+position = Vector2(0, -54.0)
+shape = SubResource("Capsule")
+
+[node name="CollisionShape2D" parent="Damage_Area"]
+position = Vector2(0, -54.0)
+shape = SubResource("Capsule")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -61.0)
+texture = ExtResource("2_sheet")
+hframes = 6
+vframes = 2
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("Lib")
+
+[node name="NpcAnimationController" parent="."]
+grounded_locomotion_enabled = true
+animation_aliases = {
+&"move": &"walk",
+&"flee": &"walk",
+&"fight": &"walk",
+&"notice_player": &"idle",
+&"work": &"idle",
+&"eat": &"idle",
+&"sleep": &"idle",
+&"talk": &"idle",
+&"react": &"idle",
+}

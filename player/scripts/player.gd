@@ -25,6 +25,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var cast_sprite: Sprite2D = $CastSprite
 @onready var air_sprite: PlayerAirVisual = $AirSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
+@onready var wall_sprite: Sprite2D = $WallSprite
 
 # PC integration: import the authored animation poses at the existing player
 # scale; movement, collisions and rope physics retain their desktop contracts.
@@ -749,6 +750,7 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	cast_sprite.flip_h = is_facing_left
 	air_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
+	wall_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
@@ -759,6 +761,8 @@ func get_active_visual_sprite() -> Sprite2D:
 		return sword_sprite
 	if stance_sprite != null and stance_sprite.visible:
 		return stance_sprite
+	if wall_sprite != null and wall_sprite.visible:
+		return wall_sprite
 	if air_sprite != null and air_sprite.visible:
 		return air_sprite
 	if cast_sprite != null and cast_sprite.visible:
@@ -875,9 +879,13 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	# A padded canvas gives the blade room without scaling or moving PC body art.
 	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
-	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold", &"ledge_grab", &"ledge_hold"] and not uses_air_sprite
+	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"] and not uses_air_sprite
+	# Wall poses (slide + ledge hang) live on their own sprite so the art can
+	# reach past the body toward the wall or grip above the head.
+	var uses_wall_sprite := animation_name in [&"wall_slide", &"ledge_grab", &"ledge_hold"] and not uses_air_sprite
 	var visual_hidden := _player_visual_is_hidden()
 	stance_sprite.visible = uses_stance_sprite and not visual_hidden
+	wall_sprite.visible = uses_wall_sprite and not visual_hidden
 	air_sprite.visible = uses_air_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
 	movement_sprite.visible = uses_movement_sprite and not visual_hidden
@@ -886,7 +894,8 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	sword_sprite.visible = uses_sword_sprite and not visual_hidden
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
-		and not uses_sword_sprite and not uses_cast_sprite and not uses_air_sprite and not uses_stance_sprite and not visual_hidden
+		and not uses_sword_sprite and not uses_cast_sprite and not uses_air_sprite
+		and not uses_stance_sprite and not uses_wall_sprite and not visual_hidden
 	)
 
 
@@ -1091,7 +1100,7 @@ func receive_practice_knockdown(source_position: Vector2) -> void:
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, air_sprite, stance_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, air_sprite, stance_sprite, wall_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

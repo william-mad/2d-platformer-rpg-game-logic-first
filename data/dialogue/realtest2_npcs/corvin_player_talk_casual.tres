@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=9 format=3 uid="uid://r2ncorv575"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"map"
+text = "Ask about the map."
+next_node_id = &"map"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"landmark"
+text = "Object to being a landmark."
+next_node_id = &"landmark"
+
+[sub_resource type="Resource" id="C_1_0"]
+script = ExtResource("3_choice")
+choice_id = &"boots3"
+text = "Ask about the three boots."
+next_node_id = &"boots3"
+
+[sub_resource type="Resource" id="C_3_0"]
+script = ExtResource("3_choice")
+choice_id = &"signal2"
+text = "Ask about the signal."
+next_node_id = &"signal2"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Hold still— no, YOU hold still, you're a landmark now. There. 'Anonymous figure, height approximate, gait: northwest-tending.' You're official. Page two-forty."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_map"]
+script = ExtResource("2_node")
+node_id = &"map"
+speaker_id = &"npc"
+speaker_text = "The complete map. Every road, ridge, ditch, and questionable puddle from the west cliffs to the east ridge. Eleven years. Three boots. One very boring decade of evenings— no. No, magnificent evenings. All of them. Every single— they were fine."
+choices = Array[ExtResource("3_choice")]([SubResource("C_1_0")])
+
+[sub_resource type="Resource" id="Node_boots3"]
+script = ExtResource("2_node")
+node_id = &"boots3"
+speaker_id = &"npc"
+speaker_text = "Boot one: the marsh. Boot two: also the marsh, different year, same marsh. Boot three was stolen by a bird who I now respect deeply and have mapped the nest of. She's on page ninety. She earned it."
+terminal = true
+
+[sub_resource type="Resource" id="Node_landmark"]
+script = ExtResource("2_node")
+node_id = &"landmark"
+speaker_id = &"npc"
+speaker_text = "Everyone's a landmark. I mapped the flower lady— 'flora, red, purpose: unclear, possibly signal.' She threw a pebble at me. The pebble is on page two-forty-one. Accuracy demands it."
+choices = Array[ExtResource("3_choice")]([SubResource("C_3_0")])
+
+[sub_resource type="Resource" id="Node_signal2"]
+script = ExtResource("2_node")
+node_id = &"signal2"
+speaker_id = &"npc"
+speaker_text = "The red flower on the yeti's cart. Placement too deliberate for wind. Poppy denies everything, which I've mapped as 'confirmation, denied.' Her face went the color of the flower. Also mapped."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"corvin_player_talk_casual"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_map"), SubResource("Node_boots3"), SubResource("Node_landmark"), SubResource("Node_signal2")])

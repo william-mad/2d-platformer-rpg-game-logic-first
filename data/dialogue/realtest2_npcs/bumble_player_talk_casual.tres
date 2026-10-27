@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=9 format=3 uid="uid://r2nbumb575"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"rock"
+text = "Ask how the rock tastes."
+next_node_id = &"rock"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"chef"
+text = "Ask about the chef dream."
+next_node_id = &"chef"
+
+[sub_resource type="Resource" id="C_1_0"]
+script = ExtResource("3_choice")
+choice_id = &"bag"
+text = "Offer your bag for tasting."
+next_node_id = &"bag"
+
+[sub_resource type="Resource" id="C_2_0"]
+script = ExtResource("3_choice")
+choice_id = &"forgive"
+text = "Forgive Bumble. Slowly."
+next_node_id = &"forgive"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Oh!! A person! Hello hello! Bumble is practicing flavor profiles today! Current assignment: this rock. Verdict so far: mineral-forward, with a lengthy finish!"
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_rock"]
+script = ExtResource("2_node")
+node_id = &"rock"
+speaker_id = &"npc"
+speaker_text = "Complex! The outside is all dust and ambition, but the INSIDE— the inside is still rock. Bumble is learning that some things are the whole way down."
+choices = Array[ExtResource("3_choice")]([SubResource("C_1_0")])
+
+[sub_resource type="Resource" id="Node_bag"]
+script = ExtResource("2_node")
+node_id = &"bag"
+speaker_id = &"npc"
+speaker_text = "!!! ...Leather, six out of ten, needs salt. Rope fibers, four, chewy in a fun way. A crust of bread— NINE. NINE OUT OF TEN. Bumble will remember this bread forever. Bumble has already eaten it. Sorry. Speed is Bumble's only skill."
+choices = Array[ExtResource("3_choice")]([SubResource("C_2_0")])
+
+[sub_resource type="Resource" id="Node_forgive"]
+script = ExtResource("2_node")
+node_id = &"forgive"
+speaker_id = &"npc"
+speaker_text = "You are kind! Bumble's mentor once said a chef must taste everything but steal nothing. Bumble is... half a chef."
+terminal = true
+
+[sub_resource type="Resource" id="Node_chef"]
+script = ExtResource("2_node")
+node_id = &"chef"
+speaker_id = &"npc"
+speaker_text = "A REAL chef! With a kitchen, and a fire Bumble is not allowed near, and customers who come back on purpose! Slimes can't hold knives. Bumble has considered spoons. Spoons are optimistic."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"bumble_player_talk_casual"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_rock"), SubResource("Node_bag"), SubResource("Node_forgive"), SubResource("Node_chef")])

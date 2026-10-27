@@ -1,0 +1,2775 @@
+{
+ "gifs": [
+  {
+   "name": "1SDZC8.gif",
+   "frames": 32,
+   "sizes": [
+    [
+     843,
+     240
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "1hqw5v.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "3tiWr3.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "665s5l.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     1237,
+     236
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "6IykRS.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "6VC0JB.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "7AlT7Z.gif",
+   "frames": 14,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "9VyxqC.gif",
+   "frames": 10,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "DQco30.gif",
+   "frames": 15,
+   "sizes": [
+    [
+     630,
+     500
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Hju781.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     274,
+     72
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "I63jD3.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "JFjZZZ.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "Ke+3VU.gif",
+   "frames": 30,
+   "sizes": [
+    [
+     756,
+     486
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Kj8P0Q.gif",
+   "frames": 14,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "MR5oV4.gif",
+   "frames": 17,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "N0L2aR.gif",
+   "frames": 14,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "NJ+UI6.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "Nvi20z.gif",
+   "frames": 11,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "R175+Y.gif",
+   "frames": 70,
+   "sizes": [
+    [
+     834,
+     237
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "SwljBt.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     1350,
+     420
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Um1v7q.gif",
+   "frames": 24,
+   "sizes": [
+    [
+     756,
+     486
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "V8DMkf.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "Yn8rB0.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "Zuw4kZ.gif",
+   "frames": 72,
+   "sizes": [
+    [
+     780,
+     624
+    ]
+   ],
+   "delays_ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "uniform_delay": false,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "_v3Vs2.gif",
+   "frames": 40,
+   "sizes": [
+    [
+     704,
+     448
+    ]
+   ],
+   "delays_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "bat.32x32.gif",
+   "frames": 1,
+   "sizes": [
+    [
+     192,
+     64
+    ]
+   ],
+   "delays_ms": [
+    100
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true
+   ]
+  },
+  {
+   "name": "dragonflybot1carrydemo50x4.gif",
+   "frames": 37,
+   "sizes": [
+    [
+     192,
+     256
+    ]
+   ],
+   "delays_ms": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "dragonflybot1shootdemo50x4.gif",
+   "frames": 51,
+   "sizes": [
+    [
+     256,
+     256
+    ]
+   ],
+   "delays_ms": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "dragonflybot1spawndemo50x4.gif",
+   "frames": 47,
+   "sizes": [
+    [
+     256,
+     320
+    ]
+   ],
+   "delays_ms": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "ecwktL.gif",
+   "frames": 72,
+   "sizes": [
+    [
+     780,
+     624
+    ]
+   ],
+   "delays_ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "uniform_delay": false,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "ej+r7L.gif",
+   "frames": 30,
+   "sizes": [
+    [
+     1920,
+     970
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "flea-demo1-50x4.gif",
+   "frames": 39,
+   "sizes": [
+    [
+     192,
+     320
+    ]
+   ],
+   "delays_ms": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "fmEXrZ.gif",
+   "frames": 10,
+   "sizes": [
+    [
+     834,
+     237
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "inFuDG.gif",
+   "frames": 8,
+   "sizes": [
+    [
+     825,
+     234
+    ]
+   ],
+   "delays_ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "knight.gif",
+   "frames": 94,
+   "sizes": [
+    [
+     120,
+     110
+    ]
+   ],
+   "delays_ms": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "lcUlvK.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "mXRcXe.gif",
+   "frames": 10,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "qZWQFr.gif",
+   "frames": 10,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "qfsCRD.gif",
+   "frames": 40,
+   "sizes": [
+    [
+     834,
+     237
+    ]
+   ],
+   "delays_ms": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "rMp_Nr.gif",
+   "frames": 10,
+   "sizes": [
+    [
+     576,
+     384
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    70,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": false,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "yJSytG.gif",
+   "frames": 30,
+   "sizes": [
+    [
+     852,
+     162
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "zypvoO (1).gif",
+   "frames": 5,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "name": "zypvoO.gif",
+   "frames": 5,
+   "sizes": [
+    [
+     624,
+     288
+    ]
+   ],
+   "delays_ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "uniform_delay": true,
+   "frames_vary": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  }
+ ],
+ "pngs": [
+  {
+   "name": "AEaVaj.png",
+   "size": [
+    1237,
+    260
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "HS_left.png",
+   "size": [
+    1503,
+    1292
+   ],
+   "mode": "P"
+  },
+  {
+   "name": "HS_right.png",
+   "size": [
+    2220,
+    2227
+   ],
+   "mode": "P"
+  },
+  {
+   "name": "MiniK_NewMonsters.png",
+   "size": [
+    780,
+    600
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "MiniK_Tileset_For_Tiled.png",
+   "size": [
+    320,
+    608
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "MiniKnightRockTiles.png",
+   "size": [
+    720,
+    820
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "MiniKnightV2.png",
+   "size": [
+    380,
+    540
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "Minotaur - Sprite Sheet.png",
+   "size": [
+    1024,
+    1920
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "Season_collection.png",
+   "size": [
+    784,
+    1008
+   ],
+   "mode": "RGB"
+  },
+  {
+   "name": "blastalot-base-alpha.png",
+   "size": [
+    560,
+    1856
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "blastalot-base-crouch-alpha.png",
+   "size": [
+    44,
+    44
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "blastalot-wings-alpha.png",
+   "size": [
+    560,
+    1856
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "blastalot-wings-crouch-alpha.png",
+   "size": [
+    44,
+    44
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "bloodSkeletonBase.png",
+   "size": [
+    320,
+    640
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "cybertooth-sheet-alpha.png",
+   "size": [
+    640,
+    1864
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "dirt-ground-block.webp",
+   "size": [
+    256,
+    256
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "displayx1.png",
+   "size": [
+    384,
+    256
+   ],
+   "mode": "RGB"
+  },
+  {
+   "name": "dregfly-sheet-alpha.png",
+   "size": [
+    320,
+    240
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "enemies-16col-sheet-alpha.png",
+   "size": [
+    320,
+    480
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "enemies2-sheet-alpha.png",
+   "size": [
+    640,
+    768
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "fleabot-parts.png",
+   "size": [
+    112,
+    72
+   ],
+   "mode": "RGB"
+  },
+  {
+   "name": "fleabot-sheet-alpha.png",
+   "size": [
+    166,
+    416
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "idle (1).png",
+   "size": [
+    512,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "idle.png",
+   "size": [
+    512,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "konqi.png",
+   "size": [
+    256,
+    224
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "konqiair.png",
+   "size": [
+    256,
+    224
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "konqidoll.png",
+   "size": [
+    80,
+    16
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "konqiearth.png",
+   "size": [
+    256,
+    224
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "konqifire.png",
+   "size": [
+    256,
+    224
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "konqio.png",
+   "size": [
+    56,
+    20
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "mellowautotiles.png",
+   "size": [
+    128,
+    112
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "mellowplatformerparalax.png",
+   "size": [
+    320,
+    220
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "mellowplatformertileset.png",
+   "size": [
+    256,
+    128
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "npc.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "platformer.sprites.organized.nolabels.png",
+   "size": [
+    512,
+    576
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "platformer.sprites.organized.png",
+   "size": [
+    512,
+    576
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "pngkey.com-nuvens-png-9881438.png",
+   "size": [
+    885,
+    633
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "prison-yard.webp",
+   "size": [
+    256,
+    256
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "run (1).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "run (2).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "run (3).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "run (4).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "run.png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "sheet-alt.png",
+   "size": [
+    384,
+    384
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "sheet.png",
+   "size": [
+    384,
+    384
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "skeletonBase.png",
+   "size": [
+    320,
+    640
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "sorlo super sheet.png",
+   "size": [
+    1175,
+    635
+   ],
+   "mode": "RGB"
+  },
+  {
+   "name": "sorlosheet.png",
+   "size": [
+    1189,
+    666
+   ],
+   "mode": "RGB"
+  },
+  {
+   "name": "spr_pc_beat_strip8.png",
+   "size": [
+    680,
+    54
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "spr_pc_die_strip2 (1).png",
+   "size": [
+    82,
+    38
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "spr_pc_die_strip2.png",
+   "size": [
+    82,
+    38
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "spr_pc_jump_strip2.png",
+   "size": [
+    72,
+    48
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "spr_pc_shoot_strip5.png",
+   "size": [
+    370,
+    52
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "spr_pc_walk_strip4.png",
+   "size": [
+    152,
+    43
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "spritesheet.png",
+   "size": [
+    1200,
+    1100
+   ],
+   "mode": "P"
+  },
+  {
+   "name": "thumbx1.png",
+   "size": [
+    96,
+    96
+   ],
+   "mode": "RGB"
+  },
+  {
+   "name": "walk (1).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (10).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (11).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (12).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (13).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (2).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (3).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (4).png",
+   "size": [
+    1536,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (5).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (6).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (7).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (8).png",
+   "size": [
+    768,
+    512
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk (9).png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "walk.png",
+   "size": [
+    768,
+    1024
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "yasuko_sheet.png",
+   "size": [
+    128,
+    128
+   ],
+   "mode": "RGBA"
+  },
+  {
+   "name": "yeti.png",
+   "size": [
+    512,
+    384
+   ],
+   "mode": "RGBA"
+  }
+ ]
+}

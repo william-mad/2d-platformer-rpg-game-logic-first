@@ -315,8 +315,8 @@ func _test_route_copy_safety(routes: Node) -> void:
 	if snapshot_edges is Array:
 		snapshot_edges.clear()
 	var fresh_snapshot := routes.call("get_debug_snapshot") as Dictionary
-	_expect(int(fresh_snapshot.get("edge_count", 0)) == 8, "mutating a debug snapshot cannot alter the graph")
-	_expect((fresh_snapshot.get("edges", []) as Array).size() == 8, "debug edge descriptors are returned by copy")
+	_expect(int(fresh_snapshot.get("edge_count", 0)) == 12, "mutating a debug snapshot cannot alter the graph")
+	_expect((fresh_snapshot.get("edges", []) as Array).size() == 12, "debug edge descriptors are returned by copy")
 	_expect((fresh_snapshot.get("validation_errors", []) as Array).is_empty(), "authored route graph validates cleanly")
 
 

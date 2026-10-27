@@ -5,12 +5,14 @@ signal load_slot_requested(slot: String)
 signal return_to_title_requested
 
 const ViewModel = preload("res://scripts/ui/character_social_view_model.gd")
+const MapViewModel = preload("res://scripts/ui/village_map_view_model.gd")
 const METRIC_BAR_SCENE: PackedScene = preload(
 	"res://ui/pause/character_metric_bar.tscn"
 )
 
 const PAGE_LANDING := &"landing"
 const PAGE_CHARACTERS := &"characters"
+const PAGE_MAP := &"map"
 const PAGE_SAVE := &"save"
 const PAGE_LOAD := &"load"
 const PAGE_OPTIONS := &"options"
@@ -26,6 +28,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 
 @onready var resume_button: Button = %ResumeButton
 @onready var characters_button: Button = %CharactersButton
+@onready var map_button: Button = %MapButton
 @onready var save_button: Button = %SaveButton
 @onready var load_button: Button = %LoadButton
 @onready var options_button: Button = %OptionsButton
@@ -34,6 +37,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 
 @onready var landing_view: Control = %LandingView
 @onready var characters_view: Control = %CharactersView
+@onready var map_view: Control = %MapView
 @onready var save_view: Control = %SaveView
 @onready var load_view: Control = %LoadView
 @onready var options_view: Control = %OptionsView
@@ -57,6 +61,16 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var recent_changes_list: VBoxContainer = %RecentChangesList
 @onready var characteristic_metrics: VBoxContainer = %CharacteristicMetrics
 
+@onready var map_clock_label: Label = %MapClockLabel
+@onready var map_zoom_out_button: Button = %MapZoomOutButton
+@onready var map_zoom_reset_button: Button = %MapZoomResetButton
+@onready var map_zoom_in_button: Button = %MapZoomInButton
+@onready var map_canvas: VillageMapCanvas = %MapCanvas
+@onready var map_detail_title: Label = %MapDetailTitle
+@onready var map_detail_status: Label = %MapDetailStatus
+@onready var map_detail_subtext: Label = %MapDetailSubtext
+@onready var map_open_profile_button: Button = %MapOpenProfileButton
+
 @onready var save_slots: VBoxContainer = %SaveSlots
 @onready var save_status: Label = %SaveStatus
 @onready var load_slots: VBoxContainer = %LoadSlots
@@ -72,9 +86,12 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 
 var current_page: StringName = PAGE_LANDING
 var social_view_model := ViewModel.new()
+var map_view_model := MapViewModel.new()
 var selected_owner_id := ""
 var subject_ids: Array[String] = []
 var subject_index: int = 0
+var selected_map_node_id := ""
+var selected_map_actor_id := ""
 var owner_buttons: Array[Button] = []
 var save_slot_buttons: Array[Button] = []
 var load_slot_buttons: Array[Button] = []
@@ -109,17 +126,98 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hide_title_confirmation()
 			get_viewport().set_input_as_handled()
 		return
+	if InputMap.has_action(&"map") and event.is_action_pressed(&"map"):
+		if current_page == PAGE_MAP:
+			resume_requested.emit()
+		else:
+			show_map_page()
+		get_viewport().set_input_as_handled()
+		return
+	if current_page == PAGE_MAP:
+		var is_zoom_in_key := (
+			(InputMap.has_action(&"charm") and event.is_action_pressed(&"charm"))
+			or (
+				key_event != null
+				and key_event.pressed
+				and (
+					key_event.keycode in [KEY_C, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]
+					or key_event.physical_keycode in [KEY_C, KEY_EQUAL, KEY_KP_ADD]
+				)
+			)
+		)
+		if is_zoom_in_key:
+			zoom_map_in()
+			get_viewport().set_input_as_handled()
+			return
+		var is_zoom_out_key := (
+			(InputMap.has_action(&"attach_rope") and event.is_action_pressed(&"attach_rope"))
+			or (
+				key_event != null
+				and key_event.pressed
+				and (
+					key_event.keycode in [KEY_X, KEY_MINUS, KEY_KP_SUBTRACT]
+					or key_event.physical_keycode in [KEY_X, KEY_MINUS, KEY_KP_SUBTRACT]
+				)
+			)
+		)
+		if is_zoom_out_key:
+			zoom_map_out()
+			get_viewport().set_input_as_handled()
+			return
+		if key_event != null and key_event.pressed and (
+			key_event.keycode in [KEY_0, KEY_KP_0]
+			or key_event.physical_keycode in [KEY_0, KEY_KP_0]
+		):
+			reset_map_zoom()
+			get_viewport().set_input_as_handled()
+			return
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused in owner_buttons:
 		if _move_owner_focus(focused as Button, event):
 			get_viewport().set_input_as_handled()
 		return
+	if current_page == PAGE_MAP and map_canvas != null and (focused == null or map_canvas.has_control(focused)):
+		if _move_map_focus(focused, event):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed(&"ui_right") and _is_navigation_control(focused):
 		if _focus_page_content():
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"ui_left") and _should_return_to_navigation(focused):
 		_defer_focus(_get_page_navigation_button())
 		get_viewport().set_input_as_handled()
+
+
+func _move_map_focus(focused: Control, event: InputEvent) -> bool:
+	if map_canvas == null:
+		return false
+	var dir := Vector2.ZERO
+	if event.is_action_pressed(&"ui_left"):
+		dir = Vector2.LEFT
+	elif event.is_action_pressed(&"ui_right"):
+		dir = Vector2.RIGHT
+	elif event.is_action_pressed(&"ui_up"):
+		dir = Vector2.UP
+	elif event.is_action_pressed(&"ui_down"):
+		dir = Vector2.DOWN
+	else:
+		return false
+
+	if focused == null or not map_canvas.has_control(focused):
+		var first := map_canvas.get_first_focusable_button()
+		if first != null:
+			first.grab_focus()
+			return true
+		return false
+
+	var next_control := map_canvas.find_next_focus_control(focused, dir)
+	if next_control != null:
+		next_control.grab_focus()
+		return true
+	if dir == Vector2.LEFT and map_button != null:
+		map_button.grab_focus()
+		return true
+	return true
 
 
 func _move_owner_focus(button: Button, event: InputEvent) -> bool:
@@ -164,6 +262,13 @@ func show_characters_page() -> void:
 	_refresh_characters()
 
 
+func show_map_page() -> void:
+	_show_page(PAGE_MAP, false)
+	_refresh_map()
+	if not _focus_page_content():
+		_defer_focus(map_button)
+
+
 func show_save_page() -> void:
 	_show_page(PAGE_SAVE)
 	_refresh_save_slots()
@@ -186,10 +291,20 @@ func set_services_for_testing(
 	relationships: Object,
 	locations: Object,
 	save_system: Object = null,
-	game_settings: Object = null
+	game_settings: Object = null,
+	world_simulation: Object = null,
+	player_runtime: Object = null,
+	world_time: Object = null
 ) -> void:
 	_services_overridden = true
 	social_view_model.configure(relationships, locations)
+	map_view_model.configure(
+		locations,
+		world_simulation,
+		relationships,
+		player_runtime,
+		world_time
+	)
 	_save_system = save_system
 	_game_settings = game_settings
 
@@ -232,6 +347,107 @@ func get_current_page() -> StringName:
 	return current_page
 
 
+func get_selected_map_node_id() -> String:
+	return selected_map_node_id
+
+
+func get_selected_map_actor_id() -> String:
+	return selected_map_actor_id
+
+
+func get_map_character_button(actor_id: String) -> Button:
+	return map_canvas.get_character_button(actor_id) if map_canvas != null else null
+
+
+func get_map_scene_button(node_id: String) -> Button:
+	return map_canvas.get_scene_button(node_id) if map_canvas != null else null
+
+
+func get_map_detail_title_text() -> String:
+	return map_detail_title.text if map_detail_title != null else ""
+
+
+func get_map_detail_status_text() -> String:
+	return map_detail_status.text if map_detail_status != null else ""
+
+
+func get_map_zoom_level() -> float:
+	return map_canvas.get_zoom_level() if map_canvas != null else 1.0
+
+
+func zoom_map_in() -> void:
+	if map_canvas == null:
+		return
+	map_canvas.zoom_in(true)
+	_sync_map_zoom_controls()
+	_ensure_map_focus_valid()
+
+
+func zoom_map_out() -> void:
+	if map_canvas == null:
+		return
+	map_canvas.zoom_out(true)
+	_sync_map_zoom_controls()
+	_ensure_map_focus_valid()
+
+
+func reset_map_zoom() -> void:
+	if map_canvas == null:
+		return
+	map_canvas.reset_zoom()
+	_sync_map_zoom_controls()
+	_ensure_map_focus_valid()
+
+
+func toggle_map_zoom_on_selected() -> void:
+	if map_canvas == null:
+		return
+	map_canvas.toggle_zoom_on_selected()
+	_sync_map_zoom_controls()
+	_ensure_map_focus_valid()
+
+
+func _ensure_map_focus_valid() -> void:
+	if current_page != PAGE_MAP or map_canvas == null or not is_inside_tree():
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var focused := vp.gui_get_focus_owner()
+	if focused != null and map_canvas.has_control(focused):
+		return
+	var target := map_canvas.get_first_focusable_button()
+	if target != null:
+		if target.is_inside_tree() and target.is_visible_in_tree():
+			target.grab_focus()
+		else:
+			_defer_focus(target)
+
+
+func select_map_node(node_id: String) -> void:
+	var node_info := map_view_model.get_map_node(node_id)
+	if node_info.is_empty():
+		return
+	selected_map_node_id = node_id
+	selected_map_actor_id = ""
+	if map_canvas != null:
+		map_canvas.set_selection(selected_map_node_id, selected_map_actor_id)
+	_sync_map_zoom_controls()
+	_refresh_map_detail()
+
+
+func select_map_character(actor_id: String) -> void:
+	var entry := map_view_model.get_character(actor_id)
+	if entry.is_empty():
+		return
+	selected_map_actor_id = actor_id
+	selected_map_node_id = String(entry.get("node_id", selected_map_node_id))
+	if map_canvas != null:
+		map_canvas.set_selection(selected_map_node_id, selected_map_actor_id)
+	_sync_map_zoom_controls()
+	_refresh_map_detail()
+
+
 func select_owner(owner_id: String) -> void:
 	if not social_view_model.get_known_owner_ids().has(owner_id):
 		return
@@ -254,7 +470,19 @@ func _bind_default_services() -> void:
 		return
 	var relationships := get_node_or_null("/root/Relationships")
 	var locations := get_node_or_null("/root/NpcLocations")
+	var world_simulation := get_node_or_null("/root/NpcWorldSimulation")
+	var player_runtime := get_node_or_null("/root/PlayerRuntime")
+	var world_time := get_node_or_null("/root/WorldTime")
+	var scene_routes := get_node_or_null("/root/NpcSceneRoutes")
 	social_view_model.configure(relationships, locations)
+	map_view_model.configure(
+		locations,
+		world_simulation,
+		relationships,
+		player_runtime,
+		world_time,
+		scene_routes
+	)
 	_save_system = get_node_or_null("/root/SaveSystem")
 	_game_settings = get_node_or_null("/root/GameSettings")
 
@@ -262,6 +490,7 @@ func _bind_default_services() -> void:
 func _connect_controls() -> void:
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())
 	characters_button.pressed.connect(show_characters_page)
+	map_button.pressed.connect(show_map_page)
 	save_button.pressed.connect(show_save_page)
 	load_button.pressed.connect(show_load_page)
 	options_button.pressed.connect(show_options_page)
@@ -273,18 +502,35 @@ func _connect_controls() -> void:
 	recent_changes_toggle.toggled.connect(_on_recent_changes_toggled)
 	master_volume_slider.value_changed.connect(_on_master_volume_changed)
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
+	if map_canvas != null:
+		map_canvas.set_external_left_navigation_target(map_button)
+		map_canvas.scene_node_selected.connect(select_map_node)
+		map_canvas.character_selected.connect(select_map_character)
+		map_canvas.character_activated.connect(_on_map_character_activated)
+		map_canvas.zoom_changed.connect(_on_map_zoom_changed)
+	if map_zoom_out_button != null:
+		map_zoom_out_button.pressed.connect(zoom_map_out)
+	if map_zoom_reset_button != null:
+		map_zoom_reset_button.pressed.connect(toggle_map_zoom_on_selected)
+	if map_zoom_in_button != null:
+		map_zoom_in_button.pressed.connect(zoom_map_in)
+	if map_open_profile_button != null:
+		map_open_profile_button.pressed.connect(_on_map_open_profile_pressed)
 
 
 func _show_page(page: StringName, focus_navigation: bool = true) -> void:
 	current_page = page
 	landing_view.visible = page == PAGE_LANDING
 	characters_view.visible = page == PAGE_CHARACTERS
+	map_view.visible = page == PAGE_MAP
 	save_view.visible = page == PAGE_SAVE
 	load_view.visible = page == PAGE_LOAD
 	options_view.visible = page == PAGE_OPTIONS
 	match page:
 		PAGE_CHARACTERS:
 			page_title.text = "Characters"
+		PAGE_MAP:
+			page_title.text = "Village Map"
 		PAGE_SAVE:
 			page_title.text = "Save"
 		PAGE_LOAD:
@@ -316,6 +562,8 @@ func _focus_page_navigation(page: StringName) -> void:
 	match page:
 		PAGE_CHARACTERS:
 			_defer_focus(characters_button)
+		PAGE_MAP:
+			_defer_focus(map_button)
 		PAGE_SAVE:
 			_defer_focus(save_button)
 		PAGE_LOAD:
@@ -324,6 +572,123 @@ func _focus_page_navigation(page: StringName) -> void:
 			_defer_focus(options_button)
 		_:
 			_defer_focus(resume_button)
+
+
+func _refresh_map() -> void:
+	social_view_model.refresh()
+	map_view_model.refresh(get_tree())
+	if map_clock_label != null:
+		map_clock_label.text = map_view_model.get_world_clock_summary()
+
+	if selected_map_node_id.is_empty():
+		selected_map_node_id = map_view_model.get_player_node_id()
+	if not selected_map_actor_id.is_empty() and map_view_model.get_character(selected_map_actor_id).is_empty():
+		selected_map_actor_id = ""
+
+	if map_canvas != null:
+		map_canvas.render_map(
+			map_view_model.get_map_nodes(),
+			map_view_model.get_corridors(),
+			map_view_model.get_exit_markers(),
+			map_view_model.get_all_characters(),
+			selected_map_node_id,
+			selected_map_actor_id
+		)
+
+	_sync_map_zoom_controls()
+	_refresh_map_detail()
+
+
+func _on_map_zoom_changed(_zoom_level: float) -> void:
+	_sync_map_zoom_controls()
+
+
+func _sync_map_zoom_controls() -> void:
+	var z := get_map_zoom_level()
+	if map_zoom_reset_button != null:
+		map_zoom_reset_button.text = "%d%%" % roundi(z * 100.0)
+	if map_zoom_out_button != null:
+		map_zoom_out_button.disabled = z <= VillageMapCanvas.MIN_ZOOM + 0.01
+	if map_zoom_in_button != null:
+		map_zoom_in_button.disabled = z >= VillageMapCanvas.MAX_ZOOM - 0.01
+
+
+func _refresh_map_detail() -> void:
+	if map_detail_title == null or map_detail_status == null or map_detail_subtext == null:
+		return
+
+	if not selected_map_actor_id.is_empty():
+		var char_entry := map_view_model.get_character(selected_map_actor_id)
+		if not char_entry.is_empty():
+			var name_upper := String(char_entry.get("display_name", selected_map_actor_id)).to_upper()
+			var badge := String(char_entry.get("status_badge", ""))
+			var node_title := String(char_entry.get("node_title", ""))
+			var sub_loc := String(char_entry.get("sub_location_label", ""))
+			map_detail_title.text = "%s [%s]  •  %s" % [name_upper, badge, node_title]
+			map_detail_status.text = String(char_entry.get("activity_summary", ""))
+			var scene_file := String(char_entry.get("scene_path", "")).get_file()
+			map_detail_subtext.text = "%s (%s)  •  Click other character buttons or scenes on map" % [
+				sub_loc,
+				scene_file if not scene_file.is_empty() else "Village 1",
+			]
+			var can_open_profile := (
+				not bool(char_entry.get("is_player", false))
+				and social_view_model.get_known_owner_ids().has(selected_map_actor_id)
+			)
+			if map_open_profile_button != null:
+				map_open_profile_button.visible = can_open_profile
+				map_open_profile_button.disabled = not can_open_profile
+			return
+
+	var target_node_id := selected_map_node_id if not selected_map_node_id.is_empty() else map_view_model.get_player_node_id()
+	var node_info := map_view_model.get_map_node(target_node_id)
+	if node_info.is_empty():
+		map_detail_title.text = "VILLAGE 1 MAP"
+		map_detail_status.text = "Select a scene or character button to inspect."
+		map_detail_subtext.text = ""
+		if map_open_profile_button != null:
+			map_open_profile_button.visible = false
+		return
+
+	var player_tag := "  •  CURRENT SCENE" if bool(node_info.get("is_player_here", false)) else ""
+	map_detail_title.text = "[%s] %s  •  %s%s" % [
+		String(node_info.get("node_id", "")),
+		String(node_info.get("title", "")),
+		String(node_info.get("zone_label", "")),
+		player_tag,
+	]
+
+	var chars_here := map_view_model.get_characters_in_node(target_node_id)
+	if chars_here.is_empty():
+		map_detail_status.text = "Characters present: None  |  %s" % String(node_info.get("spot_summary", ""))
+	else:
+		var labels: Array[String] = []
+		for item in chars_here:
+			var c_name := String(item.get("display_name", ""))
+			var c_state := String(item.get("state_name", ""))
+			var c_sim := " [Sim]" if not bool(item.get("is_live", false)) else ""
+			labels.append("%s (%s%s)" % [c_name, c_state, c_sim])
+		map_detail_status.text = "Here: %s" % ", ".join(labels)
+
+	map_detail_subtext.text = "%s  •  %s" % [
+		String(node_info.get("spot_summary", "")),
+		String(node_info.get("primary_scene_path", "")).get_file(),
+	]
+	if map_open_profile_button != null:
+		map_open_profile_button.visible = false
+
+
+func _on_map_character_activated(actor_id: String) -> void:
+	if social_view_model.get_known_owner_ids().has(actor_id):
+		selected_owner_id = actor_id
+		show_characters_page()
+		select_owner(actor_id)
+
+
+func _on_map_open_profile_pressed() -> void:
+	if selected_map_actor_id.is_empty():
+		return
+	_on_map_character_activated(selected_map_actor_id)
 
 
 func _refresh_characters() -> void:
@@ -687,12 +1052,14 @@ func _configure_focus_cues() -> void:
 	for button in [
 		resume_button,
 		characters_button,
+		map_button,
 		save_button,
 		load_button,
 		options_button,
 		title_button,
 		fullscreen_toggle,
 		recent_changes_toggle,
+		map_open_profile_button,
 		cancel_title_button,
 		confirm_title_button,
 	]:
@@ -780,6 +1147,12 @@ func _focus_page_content() -> bool:
 			if not owner_buttons.is_empty():
 				_defer_focus(owner_buttons[0])
 				return true
+		PAGE_MAP:
+			if map_canvas != null:
+				var target := map_canvas.get_first_focusable_button()
+				if target != null:
+					_defer_focus(target)
+					return true
 		PAGE_SAVE:
 			if not save_slot_buttons.is_empty():
 				_defer_focus(save_slot_buttons[0])
@@ -799,6 +1172,8 @@ func _get_page_navigation_button() -> Button:
 	match current_page:
 		PAGE_CHARACTERS:
 			return characters_button
+		PAGE_MAP:
+			return map_button
 		PAGE_SAVE:
 			return save_button
 		PAGE_LOAD:
@@ -813,6 +1188,7 @@ func _is_navigation_control(control: Control) -> bool:
 	return control in [
 		resume_button,
 		characters_button,
+		map_button,
 		save_button,
 		load_button,
 		options_button,

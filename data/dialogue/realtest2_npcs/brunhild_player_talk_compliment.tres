@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2nbrun034"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"blend"
+text = "Accept the compliment."
+next_node_id = &"blend"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "You... like the tea? The BLEND? Brunhild worked on it three seasons. The pinch of mint was mother's idea— mother's herd wisdom, rest her big heart. ...You have mother's eye for blends. This is the highest compliment Brunhild can give. Please take it. It is heavy."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_blend"]
+script = ExtResource("2_node")
+node_id = &"blend"
+speaker_id = &"npc"
+speaker_text = "Then it is yours. The compliment AND the tea. The cup too— no, Brunhild keeps the cup, the cup is reinforced, the cup is the only one that survives Brunhild's joy. You understand."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"brunhild_player_talk_compliment"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_blend")])

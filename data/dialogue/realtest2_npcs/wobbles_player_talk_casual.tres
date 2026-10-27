@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=9 format=3 uid="uid://r2nwobb153"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"fourteen"
+text = "Ask if fourteen turns is a lot."
+next_node_id = &"fourteen"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"trade"
+text = "Ask about the button trade."
+next_node_id = &"trade"
+
+[sub_resource type="Resource" id="C_1_0"]
+script = ExtResource("3_choice")
+choice_id = &"ditch"
+text = "Ask about the ditch."
+next_node_id = &"ditch"
+
+[sub_resource type="Resource" id="C_3_0"]
+script = ExtResource("3_choice")
+choice_id = &"rates"
+text = "Check the exchange rates."
+next_node_id = &"rates"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "*click click* Hello! Wobbles is: WOUND! Fully! It happened TODAY! A stranger with... with click click... KIND HANDS... wound Wobbles at the market! Fourteen turns! FOURTEEN!"
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_fourteen"]
+script = ExtResource("2_node")
+node_id = &"fourteen"
+speaker_id = &"npc"
+speaker_text = "Personal record is SEVENTEEN. At seventeen, Wobbles does not walk. Wobbles BECOMES THE DITCH. Fourteen is... *click*... sporty but survivable. Wobbles calls it 'the fun zone.'"
+choices = Array[ExtResource("3_choice")]([SubResource("C_1_0")])
+
+[sub_resource type="Resource" id="Node_ditch"]
+script = ExtResource("2_node")
+node_id = &"ditch"
+speaker_id = &"npc"
+speaker_text = "Tuesday. Windy day. Wobbles vibrated DOWNHILL for one hundred steps. Found seventeen buttons in the mud! The ditch GAVE BACK. Wobbles apologizes to no ditch."
+terminal = true
+
+[sub_resource type="Resource" id="Node_trade"]
+script = ExtResource("2_node")
+node_id = &"trade"
+speaker_id = &"npc"
+speaker_text = "Buttons are money! One small button = one winding, courtesy of friendly strangers. One LARGE button = three windings PLUS protection from pebbles. Wobbles has never needed protection from pebbles. Wobbles keeps the option OPEN."
+choices = Array[ExtResource("3_choice")]([SubResource("C_3_0")])
+
+[sub_resource type="Resource" id="Node_rates"]
+script = ExtResource("2_node")
+node_id = &"rates"
+speaker_id = &"npc"
+speaker_text = "Today's rates: shiny button— two windings. Bootlace— one winding, must be returned to the toy Lila, she counts them. Spoon— *click*— spoon is NOT currency. Spoon is Bumble's. Wobbles learned this at GREAT personal vibration."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"wobbles_player_talk_casual"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_fourteen"), SubResource("Node_ditch"), SubResource("Node_trade"), SubResource("Node_rates")])

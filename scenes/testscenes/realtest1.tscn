@@ -42,6 +42,9 @@
 [ext_resource type="PackedScene" path="res://scenes/creatures/bob_npc.tscn" id="39_bob_npc"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_dad_workplace.tres" id="40_yard_dad_work_route"]
 [ext_resource type="PackedScene" path="res://scenes/things/dad_training_spot.tscn" id="41_dad_training_spot"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_path_to_jungle.tres" id="59_yard_to_path_to_jungle"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realtest2.tres" id="60_yard_to_realtest2"]
+[ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="61_scene_boundary"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
 texture = ExtResource("28_gmeiq")
@@ -342,6 +345,100 @@ starts_moving_right = false
 
 [node name="BobNpc" parent="." instance=ExtResource("39_bob_npc")]
 position = Vector2(2100, 384)
+
+[node name="PathToJungleBoundary" parent="." instance=ExtResource("61_scene_boundary")]
+position = Vector2(-4396, 384)
+target_scene_path = "res://scenes/testscenes/path_to_jungle.tscn"
+target_spawn_id = &"from_realtest1"
+npc_arrival_offset = Vector2(136, 0)
+route_edge = ExtResource("59_yard_to_path_to_jungle")
+interaction_prompt = "To Path to Jungle"
+auto_trigger_for_player = true
+hide_door_visual = true
+owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
+
+[node name="PathToJungleEdgeSign" type="Node2D" parent="."]
+position = Vector2(-4300, 384)
+z_index = -6
+
+[node name="Post" type="Polygon2D" parent="PathToJungleEdgeSign"]
+color = Color(0.41, 0.27, 0.15, 1)
+polygon = PackedVector2Array(-4, 0, 4, 0, 4, -52, -4, -52)
+
+[node name="Board" type="Polygon2D" parent="PathToJungleEdgeSign"]
+color = Color(0.58, 0.4, 0.22, 1)
+polygon = PackedVector2Array(-68, -61, -54, -74, 58, -74, 58, -48, -54, -48)
+
+[node name="Label" type="Label" parent="PathToJungleEdgeSign"]
+offset_left = -56.0
+offset_top = -73.0
+offset_right = 56.0
+offset_bottom = -49.0
+theme_override_colors/font_color = Color(0.98, 0.95, 0.86, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "← PATH TO JUNGLE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlayerSpawnFromPathToJungle" type="Marker2D" parent="."]
+position = Vector2(-4260, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_path_to_jungle"
+
+[node name="CompanionSpawnFromPathToJungle" type="Marker2D" parent="." groups=["companion_spawn"]]
+position = Vector2(-4196, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_path_to_jungle"
+
+[node name="RealTest2Boundary" parent="." instance=ExtResource("61_scene_boundary")]
+position = Vector2(2792, 384)
+target_scene_path = "res://scenes/testscenes/realtest2.tscn"
+target_spawn_id = &"from_realtest1"
+npc_arrival_offset = Vector2(-132, 0)
+route_edge = ExtResource("60_yard_to_realtest2")
+interaction_prompt = "To East Street"
+auto_trigger_for_player = true
+hide_door_visual = true
+owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
+
+[node name="RealTest2EdgeSign" type="Node2D" parent="."]
+position = Vector2(2716, 384)
+z_index = -6
+
+[node name="Post" type="Polygon2D" parent="RealTest2EdgeSign"]
+color = Color(0.41, 0.27, 0.15, 1)
+polygon = PackedVector2Array(-4, 0, 4, 0, 4, -52, -4, -52)
+
+[node name="Board" type="Polygon2D" parent="RealTest2EdgeSign"]
+color = Color(0.58, 0.4, 0.22, 1)
+polygon = PackedVector2Array(-58, -74, 52, -74, 66, -61, 52, -48, -58, -48)
+
+[node name="Label" type="Label" parent="RealTest2EdgeSign"]
+offset_left = -56.0
+offset_top = -73.0
+offset_right = 54.0
+offset_bottom = -49.0
+theme_override_colors/font_color = Color(0.98, 0.95, 0.86, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "EAST STREET →"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlayerSpawnFromRealTest2" type="Marker2D" parent="."]
+position = Vector2(2660, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_realtest2"
+
+[node name="CompanionSpawnFromRealTest2" type="Marker2D" parent="." groups=["companion_spawn"]]
+position = Vector2(2596, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_realtest2"
 
 [node name="ground" type="TileMapLayer" parent="." unique_id=1304660112]
 tile_map_data = PackedByteArray("AAAsAAUAAAACAAAAAAAsAAQAAAACAAAAAAAsAAMAAAACAAAAAAAsAAIAAAACAAAAAAAsAAEAAAACAAAAAAAsAAAAAAACAAAAAAAsAP//AAACAAAAAAAsAP7/AAACAAAAAAAsAP3/AAACAAAAAAAsAPz/AAACAAAAAAAsAPv/AAACAAAAAAAsAPr/AAACAAAAAAAsAPn/AAACAAAAAAAsAPj/AAACAAAAAAAsAPf/AAACAAAAAAAsAPb/AAACAAAAAAAsAPX/AAACAAAAAAAsAPT/AAACAAAAAAAsAPP/AAACAAAAAAAsAPL/AAACAAAAAAAsAPH/AAACAAAAAAAsAPD/AAACAAAAAAAsAO//AAACAAAAAAAsAO7/AAACAAAAAAAsAO3/AAACAAAAAAAsAOz/AAACAAAAAAAsAOv/AAACAAAAAAAsAOr/AAACAAAAAAAsAOn/AAACAAAAAAAsAOj/AAACAAAAAAAsAOf/AAACAAAAAAAsAOb/AAACAAAAAAAsAOX/AAACAAAAAAAsAOT/AAACAAAAAAC7/9//AAACAAAAAAC8/9//AAACAAAAAAC9/9//AAACAAAAAAC+/9//AAACAAAAAAC//9//AAACAAAAAADA/9//AAACAAAAAADB/9//AAACAAAAAADC/9//AAACAAAAAADD/9//AAACAAAAAADE/9//AAACAAAAAADF/9//AAACAAAAAADG/9//AAACAAAAAADH/9//AAACAAAAAADI/9//AAACAAAAAADJ/9//AAACAAAAAADK/9//AAACAAAAAADL/9//AAACAAAAAADM/9//AAACAAAAAADN/9//AAACAAAAAADO/9//AAACAAAAAADP/9//AAACAAAAAADQ/9//AAACAAAAAADR/9//AAACAAAAAADS/9//AAACAAAAAADT/9//AAACAAAAAADU/9//AAACAAAAAADV/9//AAACAAAAAADW/9//AAACAAAAAADX/9//AAACAAAAAADY/9//AAACAAAAAADZ/9//AAACAAAAAADa/9//AAACAAAAAADb/9//AAACAAAAAADc/9//AAACAAAAAADd/9//AAACAAAAAADe/9//AAACAAAAAADf/9//AAACAAAAAADg/9//AAACAAAAAADh/9//AAACAAAAAADi/9//AAACAAAAAADj/9//AAACAAAAAADk/9//AAACAAAAAADl/9//AAACAAAAAADm/9//AAACAAAAAADn/9//AAACAAAAAADo/9//AAACAAAAAADp/9//AAACAAAAAADq/9//AAACAAAAAADr/9//AAACAAAAAADs/9//AAACAAAAAADt/9//AAACAAAAAADu/9//AAACAAAAAADv/9//AAACAAAAAADw/9//AAACAAAAAADx/9//AAACAAAAAADy/9//AAACAAAAAADz/9//AAACAAAAAAD0/9//AAACAAAAAAD1/9//AAACAAAAAAD2/9//AAACAAAAAAD3/9//AAACAAAAAAD4/9//AAACAAAAAAD5/9//AAACAAAAAAD6/9//AAACAAAAAAD7/9//AAACAAAAAAD8/9//AAACAAAAAAD9/9//AAACAAAAAAD+/9//AAACAAAAAAD//9//AAACAAAAAAAAAN//AAACAAAAAAABAN//AAACAAAAAAACAN//AAACAAAAAAADAN//AAACAAAAAAAEAN//AAACAAAAAAAFAN//AAACAAAAAAAGAN//AAACAAAAAAAHAN//AAACAAAAAAAIAN//AAACAAAAAAAJAN//AAACAAAAAAAKAN//AAACAAAAAAALAN//AAACAAAAAAAMAN//AAACAAAAAAANAN//AAACAAAAAAAOAN//AAACAAAAAAAPAN//AAACAAAAAAAQAN//AAACAAAAAAARAN//AAACAAAAAAASAN//AAACAAAAAAATAN//AAACAAAAAAAUAN//AAACAAAAAAAVAN//AAACAAAAAAAWAN//AAACAAAAAAAXAN//AAACAAAAAAAYAN//AAACAAAAAAAZAN//AAACAAAAAAAaAN//AAACAAAAAAAbAN//AAACAAAAAAAcAN//AAACAAAAAAAdAN//AAACAAAAAAAeAN//AAACAAAAAAAfAN//AAACAAAAAAAgAN//AAACAAAAAAAhAN//AAACAAAAAAAiAN//AAACAAAAAAAjAN//AAACAAAAAAAkAN//AAACAAAAAAAlAN//AAACAAAAAAAmAN//AAACAAAAAAAnAN//AAACAAAAAAAoAN//AAACAAAAAAApAN//AAACAAAAAAAqAN//AAACAAAAAAArAN//AAACAAAAAAAsAN//AAACAAAAAAAsAOD/AAACAAAAAAAsAOH/AAACAAAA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")

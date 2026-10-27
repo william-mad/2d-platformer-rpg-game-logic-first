@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="NpcCharacterProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_character_profile.gd" id="1_profile"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/realtest2_npcs/marlow_portrait.png" id="2_portrait"]
+
+[resource]
+script = ExtResource("1_profile")
+display_name = "Marlow"
+subtitle = "Night watch"
+description = "A reserved guard who keeps watch after dark and is more comfortable behind a closed visor."
+portrait = ExtResource("2_portrait")
+accent_color = Color(0.41, 0.50, 0.61, 1.0)

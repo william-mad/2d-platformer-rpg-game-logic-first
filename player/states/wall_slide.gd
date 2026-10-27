@@ -12,7 +12,6 @@ const ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
 @export_range(0.0, 2000.0, 5.0, "suffix:px/s") var max_slide_fall_speed: float = 150.0
 @export_range(0.0, 500.0, 5.0, "suffix:px/s") var wall_press_speed: float = 60.0
 @export_range(1.0, 32.0, 0.5, "suffix:px") var wall_probe_distance: float = 6.0
-@export_range(0.0, 1.0, 0.01) var wall_slide_pose_time: float = 0.65
 
 @export_group("Wall Jump")
 @export var wall_jump_enabled: bool = true
@@ -35,9 +34,7 @@ func enter() -> void:
 		using_running_profile = not player.use_walk_locomotion
 	wall_side = signf(player.direction.x)
 	player.gravity_multiplier = slide_gravity_multiplier
-	player.animation_player.play(&"jump")
-	player.animation_player.pause()
-	player.seek_animation_pose(wall_slide_pose_time)
+	player.animation_player.play(&"wall_slide")
 	next_state = null
 
 

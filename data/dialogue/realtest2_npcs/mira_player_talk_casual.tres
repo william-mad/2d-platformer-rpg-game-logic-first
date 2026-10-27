@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=9 format=3 uid="uid://r2nmira153"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"coin2"
+text = "Ask where the coin went."
+next_node_id = &"coin2"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"magic"
+text = "Ask about the magic."
+next_node_id = &"magic"
+
+[sub_resource type="Resource" id="C_1_0"]
+script = ExtResource("3_choice")
+choice_id = &"mail"
+text = "Ask about the anonymous mail."
+next_node_id = &"mail"
+
+[sub_resource type="Resource" id="C_3_0"]
+script = ExtResource("3_choice")
+choice_id = &"ham"
+text = "Ask about the guilty ham."
+next_node_id = &"ham"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Pick a card— no wait, wrong bit. Watch the coin. Coin goes up... coin is gone. Coin is behind your ear— no, OTHER ear— okay the coin is just gone, it's a whole thing, I'm workshopping it. Mira. Magician. Semi-retired. The 'semi' is doing forty percent of the work."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_coin2"]
+script = ExtResource("2_node")
+node_id = &"coin2"
+speaker_id = &"npc"
+speaker_text = "Funny story. There's a coin shortage in my act because there's a coin shortage in my HISTORY. Every coin I've ever vanished stayed vanished. Old habits. The 'semi-retired' part is me returning them by mail. Anonymous mail. Very legal."
+choices = Array[ExtResource("3_choice")]([SubResource("C_1_0")])
+
+[sub_resource type="Resource" id="Node_mail"]
+script = ExtResource("2_node")
+node_id = &"mail"
+speaker_id = &"npc"
+speaker_text = "Plain wrapping, no return address, one coin, one note that says 'found this.' Ninety-two sent, ninety-two delivered. The postman asks no questions. The postman has also lost coins. We have an understanding."
+terminal = true
+
+[sub_resource type="Resource" id="Node_magic"]
+script = ExtResource("2_node")
+node_id = &"magic"
+speaker_id = &"npc"
+speaker_text = "Real magic or sleeve magic? Yes. ...Fine, sleeve, mostly. But ONE trick is real: I can tell what a person's holding from across the market. Watches, coins, one very guilty ham. It's not a gift. It's a symptom of my previous career."
+choices = Array[ExtResource("3_choice")]([SubResource("C_3_0")])
+
+[sub_resource type="Resource" id="Node_ham"]
+script = ExtResource("2_node")
+node_id = &"ham"
+speaker_id = &"npc"
+speaker_text = "Pressed against a coat, warm, heart-shaped lump, glancing at the butcher every four seconds. That ham had PLANS. I said nothing. Even semi-retirement has professional ethics."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"mira_player_talk_casual"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_coin2"), SubResource("Node_mail"), SubResource("Node_magic"), SubResource("Node_ham")])

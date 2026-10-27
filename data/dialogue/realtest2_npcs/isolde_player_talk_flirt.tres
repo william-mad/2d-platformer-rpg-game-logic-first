@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2nisol576"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"score"
+text = "Accept that there will be a score."
+next_node_id = &"score"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Ah— a challenge! Wits at dawn? Hearts at dusk? State your preferred blade. Mine is candor— short reach, devastating. Warning: I count EVERYTHING. Flirtation included. There will be a score. There is always a score."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_score"]
+script = ExtResource("2_node")
+node_id = &"score"
+speaker_id = &"npc"
+speaker_text = "Excellent. Current standing: you, one. Me— alarmingly— also one. That's never happened. I'm citing equipment irregularities. My heart rate is NOT regulation. Rematch tomorrow. Bring your best line. I'll bring my best counter. The record books will blush."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"isolde_player_talk_flirt"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_score")])

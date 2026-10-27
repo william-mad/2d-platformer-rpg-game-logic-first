@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/yolanda_npc.tscn" id="1_yolanda"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/bumble_npc.tscn" id="2_bumble"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/grim_npc.tscn" id="3_grim"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/rosa_npc.tscn" id="4_rosa"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/fenwick_npc.tscn" id="5_fenwick"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/cactuspete_npc.tscn" id="6_cactuspete"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/corvin_npc.tscn" id="7_corvin"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/poppy_npc.tscn" id="8_poppy"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/lila_npc.tscn" id="9_lila"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/marlow_npc.tscn" id="10_marlow"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/wobbles_npc.tscn" id="11_wobbles"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/echo_npc.tscn" id="12_echo"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/garrick_npc.tscn" id="13_garrick"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/mira_npc.tscn" id="14_mira"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/doe_npc.tscn" id="15_doe"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/nyx_npc.tscn" id="16_nyx"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/brunhild_npc.tscn" id="17_brunhild"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/isolde_npc.tscn" id="18_isolde"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/aldwin_npc.tscn" id="19_aldwin"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/shade_npc.tscn" id="20_shade"]
+
+[node name="RealTest2NpcGallery" type="Node2D"]
+
+[node name="YolandaNpc" parent="." instance=ExtResource("1_yolanda")]
+position = Vector2(-2280, 384)
+starts_moving_right = true
+
+[node name="BumbleNpc" parent="." instance=ExtResource("2_bumble")]
+position = Vector2(-2150, 384)
+starts_moving_right = true
+
+[node name="GrimNpc" parent="." instance=ExtResource("3_grim")]
+position = Vector2(-1980, 384)
+starts_moving_right = false
+
+[node name="RosaNpc" parent="." instance=ExtResource("4_rosa")]
+position = Vector2(-1400, 384)
+starts_moving_right = true
+
+[node name="FenwickNpc" parent="." instance=ExtResource("5_fenwick")]
+position = Vector2(-980, 384)
+starts_moving_right = false
+
+[node name="CactuspeteNpc" parent="." instance=ExtResource("6_cactuspete")]
+position = Vector2(-700, 384)
+starts_moving_right = false
+
+[node name="CorvinNpc" parent="." instance=ExtResource("7_corvin")]
+position = Vector2(-420, 384)
+starts_moving_right = true
+
+[node name="PoppyNpc" parent="." instance=ExtResource("8_poppy")]
+position = Vector2(-80, 384)
+starts_moving_right = true
+
+[node name="LilaNpc" parent="." instance=ExtResource("9_lila")]
+position = Vector2(380, 384)
+starts_moving_right = false
+
+[node name="MarlowNpc" parent="." instance=ExtResource("10_marlow")]
+position = Vector2(520, 384)
+starts_moving_right = false
+
+[node name="WobblesNpc" parent="." instance=ExtResource("11_wobbles")]
+position = Vector2(780, 384)
+starts_moving_right = true
+
+[node name="EchoNpc" parent="." instance=ExtResource("12_echo")]
+position = Vector2(1150, 384)
+starts_moving_right = false
+
+[node name="GarrickNpc" parent="." instance=ExtResource("13_garrick")]
+position = Vector2(1330, 384)
+starts_moving_right = false
+
+[node name="MiraNpc" parent="." instance=ExtResource("14_mira")]
+position = Vector2(1700, 384)
+starts_moving_right = true
+
+[node name="DoeNpc" parent="." instance=ExtResource("15_doe")]
+position = Vector2(2040, 384)
+starts_moving_right = true
+
+[node name="NyxNpc" parent="." instance=ExtResource("16_nyx")]
+position = Vector2(2140, 384)
+starts_moving_right = false
+
+[node name="BrunhildNpc" parent="." instance=ExtResource("17_brunhild")]
+position = Vector2(2480, 384)
+starts_moving_right = true
+
+[node name="IsoldeNpc" parent="." instance=ExtResource("18_isolde")]
+position = Vector2(2760, 384)
+starts_moving_right = true
+
+[node name="AldwinNpc" parent="." instance=ExtResource("19_aldwin")]
+position = Vector2(3120, 384)
+starts_moving_right = false
+
+[node name="ShadeNpc" parent="." instance=ExtResource("20_shade")]
+position = Vector2(3340, 384)
+starts_moving_right = false

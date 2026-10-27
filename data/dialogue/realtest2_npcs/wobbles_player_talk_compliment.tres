@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2nwobb034"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"moment"
+text = "Give Wobbles a moment."
+next_node_id = &"moment"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "*click click click* (that is fast clicking. that is JOY clicking.) Wobbles has been called: sturdy, windup, and 'please slow down.' NOBODY has called Wobbles RELIABLE. Until today. Wobbles needs... one moment."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_moment"]
+script = ExtResource("2_node")
+node_id = &"moment"
+speaker_id = &"npc"
+speaker_text = "...Wobbles has filed the moment under 'best.' The 'best' file has: today, the ditch, and the first winding. You are IN THE FILE. The file is LOAD-BEARING."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"wobbles_player_talk_compliment"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_moment")])

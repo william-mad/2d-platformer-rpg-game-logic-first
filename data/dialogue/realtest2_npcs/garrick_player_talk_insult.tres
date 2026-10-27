@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=7 format=3 uid="uid://r2ngarr399"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"louder"
+text = "Say it louder."
+next_node_id = &"louder"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"apologize"
+text = "Apologize quickly."
+next_node_id = &"apologize"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Insults! By the gods, finally someone honest. Everyone out here tiptoes. Say it louder and stand by it—"
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_louder"]
+script = ExtResource("2_node")
+node_id = &"louder"
+speaker_id = &"npc"
+speaker_text = "THAT'S THE SPIRIT! Wrong, but spirited. Report to the training dummy east of the houses and take it out on the wood, not the veterans."
+terminal = true
+
+[sub_resource type="Resource" id="Node_apologize"]
+script = ExtResource("2_node")
+node_id = &"apologize"
+speaker_id = &"npc"
+speaker_text = "Never apologize for meaning it, recruit. Apologize for getting caught. That was a joke. Mostly. Fall out."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"garrick_player_talk_insult"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_louder"), SubResource("Node_apologize")])

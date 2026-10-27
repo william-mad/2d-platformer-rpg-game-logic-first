@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=7 format=3 uid="uid://r2ngrim889"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"checked"
+text = "Ask why he checked."
+next_node_id = &"checked"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"more"
+text = "Ask what else the ground says."
+next_node_id = &"more"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Skeletons hear things. Mostly the ground. Footsteps at night, east ridge: one set, heavy, armored. That's your knight-in-full-plate, Marlow. Sleeps standing up. I've checked. Twice."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_checked"]
+script = ExtResource("2_node")
+node_id = &"checked"
+speaker_id = &"npc"
+speaker_text = "Professional curiosity. I was a barracks man. Someone standing asleep in full plate is either cursed, devoted, or hiding their face from an old song. All three are good stories."
+terminal = true
+
+[sub_resource type="Resource" id="Node_more"]
+script = ExtResource("2_node")
+node_id = &"more"
+speaker_id = &"npc"
+speaker_text = "The ground says the duelist, Isolde, practices her hundredth win speech before breakfast. To a scarecrow. The scarecrow has lost ninety-nine times. It takes it well."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"grim_player_talk_gossip"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_checked"), SubResource("Node_more")])

@@ -11,6 +11,8 @@ class_name NpcTravelDoor extends Area2D
 @export var route_edge: NpcSceneRouteEdge
 @export var interaction_priority: int = 35
 @export var interaction_prompt: String = "Travel"
+@export var auto_trigger_for_player: bool = false
+@export var hide_door_visual: bool = false
 
 @export_group("Owners")
 @export var owner_ids: Array[StringName] = []
@@ -47,6 +49,11 @@ func _has_player_story_lock() -> bool:
 
 
 func _ready() -> void:
+	if hide_door_visual:
+		for visual_name in ["Visual", "DoorVisual", "DoorKnob"]:
+			var door_visual := get_node_or_null(visual_name) as CanvasItem
+			if door_visual != null:
+				door_visual.visible = false
 	_validate_route_configuration()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
@@ -78,12 +85,13 @@ func load_target_scene() -> bool:
 		if not scene_loader.has_method("request_player_scene_transition"):
 			_log_player_transition_result(false, &"transaction_api_unavailable")
 			return false
+		var transition_reason := &"scene_boundary" if auto_trigger_for_player else &"npc_travel_door"
 		var result: Dictionary = scene_loader.call(
 			"request_player_scene_transition",
 			player,
 			target_scene_path,
 			target_spawn_id,
-			&"npc_travel_door"
+			transition_reason
 		)
 		player_transition_accepted = bool(result.get("accepted", false))
 		if (
@@ -104,6 +112,8 @@ func load_target_scene() -> bool:
 
 
 func can_interact(actor: Node) -> bool:
+	if auto_trigger_for_player:
+		return false
 	return (
 		actor != null
 		and is_instance_valid(actor)
@@ -151,9 +161,12 @@ func _on_body_entered(body: Node2D) -> void:
 			return
 		player_inside = true
 		active_player = body
+		_preload_target_scene()
+		if auto_trigger_for_player:
+			call_deferred("load_target_scene")
+			return
 		if body.has_method("register_interaction_candidate"):
 			body.call("register_interaction_candidate", self)
-		_preload_target_scene()
 		return
 
 	if not _is_traveller(body):

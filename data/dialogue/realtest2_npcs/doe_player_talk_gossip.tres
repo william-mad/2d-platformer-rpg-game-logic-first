@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2ndoe081"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"greave"
+text = "Ask why no charge."
+next_node_id = &"greave"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Healer's privilege: everyone tells me everything eventually. The armored one, Marlow— armor never comes off, we established that. But the left greave rattles loose, and every fortnight, at my door, pre-dawn, they hold it out THROUGH the dark and say nothing while I tighten it. That's the whole appointment. I've stopped charging for it."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_greave"]
+script = ExtResource("2_node")
+node_id = &"greave"
+speaker_id = &"npc"
+speaker_text = "Some payments aren't stories. Some payments are being trusted at pre-dawn with the one piece that could come off. ...The book stays locked. But THAT page— I wrote it in pencil."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"doe_player_talk_gossip"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_greave")])

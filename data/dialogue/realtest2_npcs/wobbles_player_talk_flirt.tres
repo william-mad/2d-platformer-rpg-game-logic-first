@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2nwobb576"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"friend"
+text = "Accept the friend discount."
+next_node_id = &"friend"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "*click* Wobbles is FLATTERED but Wobbles is MARRIED. To ADVENTURE. Also to the ditch, platonically, after the divorce from standing still. You are very kind! Wobbles gives you the friend discount! It is one winding! Come by anytime!"
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_friend"]
+script = ExtResource("2_node")
+node_id = &"friend"
+speaker_id = &"npc"
+speaker_text = "*CLICK* Friendship logged! Ledger updated! The ledger is a rock Wobbles keeps the shiny button under. Same thing!"
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"wobbles_player_talk_flirt"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_friend")])

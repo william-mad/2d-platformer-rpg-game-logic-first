@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NpcAutonomousDialogueProfile" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/npc_autonomous_dialogue_profile.gd" id="1_profile"]
+[ext_resource type="Resource" path="res://data/dialogue/realtest2_npcs/bumble_autonomous_1.tres" id="c0"]
+[ext_resource type="Resource" path="res://data/dialogue/realtest2_npcs/bumble_autonomous_2.tres" id="c1"]
+
+[resource]
+script = ExtResource("1_profile")
+speaker_id = &"npc"
+speaker_name = "Bumble"
+player_speaker_id = &"player"
+player_speaker_name = "Player"
+conversations = Array[ExtResource("c0")]([ExtResource("c0"), ExtResource("c1")])

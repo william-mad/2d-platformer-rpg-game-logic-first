@@ -54,6 +54,8 @@ class LocationStub:
 	extends RefCounted
 
 	var records: Dictionary = {}
+	var active_scene_path: String = "res://scenes/testscenes/realtest1.tscn"
+	var live_ids: Dictionary = {}
 
 	func synchronize_live_records() -> void:
 		pass
@@ -64,8 +66,8 @@ class LocationStub:
 	func get_record_snapshot(actor_id: String) -> Dictionary:
 		return (records.get(actor_id, {}) as Dictionary).duplicate(true)
 
-	func is_npc_live(_actor_id: String) -> bool:
-		return false
+	func is_npc_live(actor_id: String) -> bool:
+		return bool(live_ids.get(actor_id, false))
 
 
 class SaveStub:
@@ -176,6 +178,19 @@ func test_escape_toggles_real_menu_and_respects_other_modal_pause() -> void:
 	pause_system.call("_unhandled_input", pause_event)
 	assert_true(paused, "Escape does not unpause another modal owner")
 	assert_false(bool(pause_system.call("is_pause_menu_open")), "manual menu stays hidden behind another modal")
+	pause_system.call("set_paused", false, false)
+
+	var map_event := InputEventAction.new()
+	map_event.action = &"map"
+	map_event.pressed = true
+	pause_system.call("_unhandled_input", map_event)
+	assert_true(paused, "M key pauses the SceneTree during gameplay")
+	assert_true(bool(pause_system.call("is_pause_menu_open")), "M key opens the pause menu")
+	var live_menu: PauseMenu = pause_system.call("get_pause_menu")
+	assert_eq(live_menu.get_current_page(), PauseMenu.PAGE_MAP, "M key opens directly on the Map page")
+	pause_system.call("_unhandled_input", map_event)
+	assert_false(paused, "pressing M again while on Map page resumes gameplay")
+	assert_false(bool(pause_system.call("is_pause_menu_open")), "pressing M again closes the pause menu")
 
 
 func test_character_page_has_player_first_explicit_direction_and_no_opinion_state() -> void:
@@ -250,6 +265,163 @@ func test_save_and_load_slot_pages_refresh_from_save_system() -> void:
 	assert_false(menu.load_slot_buttons[0].disabled, "freshly saved slot becomes loadable")
 	assert_false(menu.load_slot_buttons[1].disabled, "existing valid slot remains loadable")
 	assert_true(menu.load_slot_buttons[2].disabled, "empty slot cannot be loaded")
+
+
+func test_map_page_displays_scenes_and_character_buttons_for_live_and_simulated_locations() -> void:
+	var relationships := RelationshipStub.new()
+	relationships.rows = {
+		"mom": {"__player__": _row("mom", "__player__")},
+		"dad": {"__player__": _row("dad", "__player__")},
+	}
+	relationships.names = {
+		"__player__": "Player",
+		"mom": "Mom",
+		"dad": "Dad",
+	}
+
+	var locations := LocationStub.new()
+	locations.active_scene_path = "res://scenes/testscenes/realtest1.tscn"
+	locations.live_ids = {"bob": true}
+
+	var mom_rec := _record("Mom")
+	mom_rec["scene_path"] = "res://scenes/testscenes/mom_bedroom.tscn"
+	mom_rec["activity"] = {"state_name": "Sleep", "spot_id": "mom_bed"}
+
+	var dad_rec := _record("Dad")
+	dad_rec["scene_path"] = "res://scenes/simulated/dad_workplace.tscn"
+	dad_rec["activity"] = {"state_name": "Work", "spot_id": "dad_workplace_work"}
+
+	var maid_rec := _record("Maid")
+	maid_rec["scene_path"] = "res://scenes/simulated/maid_room.tscn"
+	maid_rec["activity"] = {"state_name": "Sleep", "spot_id": "maid_room_sleep"}
+
+	var bob_rec := _record("Bob")
+	bob_rec["scene_path"] = "res://scenes/testscenes/path_to_jungle.tscn"
+	bob_rec["pending_travel"] = {
+		"target_scene_path": "res://scenes/testscenes/realtest1.tscn",
+		"requested_state_name": "Work",
+	}
+
+	locations.records = {
+		"mom": mom_rec,
+		"dad": dad_rec,
+		"maid": maid_rec,
+		"bob": bob_rec,
+	}
+
+	var menu := _menu(relationships, locations)
+	menu.show_menu()
+	menu.map_button.pressed.emit()
+	assert_eq(menu.get_current_page(), PauseMenu.PAGE_MAP, "Map button switches to Map page")
+	assert_true(menu.map_view.visible, "Map view is visible")
+	assert_eq(menu.map_canvas.get_scene_button_count(), 14, "All 14 Village 1 topology scenes are rendered")
+	assert_eq(menu.map_canvas.get_character_button_count(), 5, "Player and all 4 NPCs render as character buttons")
+
+	var player_btn := menu.get_map_character_button("__player__")
+	var mom_btn := menu.get_map_character_button("mom")
+	var dad_btn := menu.get_map_character_button("dad")
+	var maid_btn := menu.get_map_character_button("maid")
+	var bob_btn := menu.get_map_character_button("bob")
+
+	assert_true(player_btn != null and String(player_btn.get_meta("map_node_id")) == "2", "Player button is in [2] REALTEST")
+	assert_true(mom_btn != null and String(mom_btn.get_meta("map_node_id")) == "1", "Mom in mom_bedroom maps to [1] REALHOMETEST")
+	assert_true(maid_btn != null and String(maid_btn.get_meta("map_node_id")) == "1", "Maid in simulated maid_room maps to [1] REALHOMETEST")
+	assert_true(dad_btn != null and String(dad_btn.get_meta("map_node_id")) == "3", "Dad in simulated dad_workplace maps to [3] NEIGHBOR 1")
+	assert_true(bob_btn != null and String(bob_btn.get_meta("map_node_id")) == "5", "Bob in path_to_jungle maps to [5] PATH TO JUNGLE")
+	assert_eq(bob_btn.text, "BOB→", "Travelling character button shows route arrow indicator")
+
+	dad_btn.pressed.emit()
+	assert_eq(menu.get_selected_map_actor_id(), "dad", "Clicking Dad's character button selects Dad on the map")
+	assert_true("DAD" in menu.get_map_detail_title_text(), "Map detail title shows selected character")
+	assert_true("Dad Workplace Work" in menu.get_map_detail_status_text(), "Map detail status shows simulated spot activity")
+	assert_true(menu.map_open_profile_button.visible, "Known character shows profile jump button")
+
+	assert_eq(menu.get_map_zoom_level(), 1.0, "Map starts at 100% overview zoom")
+	var base_scene_3_size := menu.get_map_scene_button("3").size
+	menu.map_zoom_in_button.pressed.emit()
+	assert_eq(menu.get_map_zoom_level(), 1.5, "Zoom in button increases zoom to 150%")
+	assert_eq(menu.map_zoom_reset_button.text, "150%", "Zoom reset button displays current zoom percentage")
+	assert_true(menu.get_map_scene_button("3").size.x > base_scene_3_size.x, "Zooming in enlarges selected scene button")
+	assert_true(menu.map_canvas.get_view_origin().length() > 0.0, "Zooming in pans view toward selected part of map")
+
+	menu.map_zoom_reset_button.pressed.emit()
+	assert_eq(menu.get_map_zoom_level(), 1.0, "Reset button returns zoom to 100%")
+
+	var c_event := InputEventKey.new()
+	c_event.pressed = true
+	c_event.keycode = KEY_C
+	c_event.physical_keycode = KEY_C
+	dad_btn.grab_focus()
+	assert_eq(menu.get_viewport().gui_get_focus_owner(), dad_btn, "Dad button has GUI focus before zooming")
+	menu._unhandled_input(c_event)
+	assert_eq(menu.get_map_zoom_level(), 1.5, "Pressing C zooms in on the map")
+	assert_eq(menu.get_viewport().gui_get_focus_owner(), dad_btn, "Pressing C preserves GUI focus on the active map button")
+
+	var x_event := InputEventKey.new()
+	x_event.pressed = true
+	x_event.keycode = KEY_X
+	x_event.physical_keycode = KEY_X
+	menu._unhandled_input(x_event)
+	assert_eq(menu.get_map_zoom_level(), 1.0, "Pressing X zooms out on the map")
+	assert_eq(menu.get_viewport().gui_get_focus_owner(), dad_btn, "Pressing X preserves GUI focus on the active map button")
+
+	# Pressing X again at 100% zoom must also keep focus and arrow navigation intact.
+	menu._unhandled_input(x_event)
+	assert_eq(menu.get_viewport().gui_get_focus_owner(), dad_btn, "Pressing X at minimum zoom keeps GUI focus on the map")
+
+	var right_event := InputEventAction.new()
+	right_event.action = &"ui_right"
+	right_event.pressed = true
+	menu._unhandled_input(right_event)
+	assert_eq(menu.get_selected_map_node_id(), "6", "Right arrow after zooming out with X navigates to [6] NEIGHBOR 2")
+	assert_eq(menu.get_viewport().gui_get_focus_owner(), menu.get_map_scene_button("6"), "GUI focus moves to SceneButton_6")
+
+	var down_event := InputEventAction.new()
+	down_event.action = &"ui_down"
+	down_event.pressed = true
+	menu._unhandled_input(down_event)
+	assert_eq(menu.get_selected_map_node_id(), "4", "Down arrow navigates from [6] NEIGHBOR 2 to [4] REALTEST 2")
+
+	var left_event := InputEventAction.new()
+	left_event.action = &"ui_left"
+	left_event.pressed = true
+	menu._unhandled_input(left_event)
+	assert_eq(menu.get_selected_map_node_id(), "2", "Left arrow navigates from [4] REALTEST 2 to [2] REALTEST")
+
+	dad_btn.pressed.emit()
+	assert_eq(menu.title_button.theme_type_variation, &"", "Return to Title button is not tinted red when unselected")
+
+	menu.map_open_profile_button.pressed.emit()
+	assert_eq(menu.get_current_page(), PauseMenu.PAGE_CHARACTERS, "Profile button jumps to Characters page")
+	assert_eq(menu.get_selected_owner_id(), "dad", "Characters page selects the clicked map character")
+
+
+func test_open_space_scene_boundaries_have_no_door_visuals_or_prompts() -> void:
+	var r1: Node = load("res://scenes/testscenes/realtest1.tscn").instantiate()
+	var r2: Node = load("res://scenes/testscenes/realtest2.tscn").instantiate()
+	var pj: Node = load("res://scenes/testscenes/path_to_jungle.tscn").instantiate()
+
+	var r1_west := r1.get_node_or_null("PathToJungleBoundary") as SceneBoundary
+	var r1_east := r1.get_node_or_null("RealTest2Boundary") as SceneBoundary
+	var r2_west := r2.get_node_or_null("RealTest1Boundary") as SceneBoundary
+	var pj_east := pj.get_node_or_null("RealTest1Boundary") as SceneBoundary
+
+	for boundary: SceneBoundary in [r1_west, r1_east, r2_west, pj_east]:
+		assert_true(boundary != null, "Open-space edge uses SceneBoundary instead of a physical door")
+		assert_true(boundary.auto_trigger_for_player, "SceneBoundary auto-triggers on crossing")
+		assert_true(boundary.get_node_or_null("DoorVisual") == null, "SceneBoundary has no DoorVisual polygon")
+		assert_true(boundary.get_node_or_null("DoorKnob") == null, "SceneBoundary has no DoorKnob polygon")
+		assert_false(boundary.can_interact(null), "SceneBoundary does not expose a press-up door interaction")
+
+	var n2_door := r2.get_node_or_null("Neighbor2Door") as NpcTravelDoor
+	assert_true(n2_door != null and n2_door.hide_door_visual, "Neighbor2Door uses custom facade with hide_door_visual")
+	n2_door._ready()
+	assert_false((n2_door.get_node("DoorVisual") as CanvasItem).visible, "hide_door_visual hides DoorVisual")
+	assert_false((n2_door.get_node("DoorKnob") as CanvasItem).visible, "hide_door_visual hides DoorKnob")
+
+	r1.free()
+	r2.free()
+	pj.free()
 
 
 func _menu(

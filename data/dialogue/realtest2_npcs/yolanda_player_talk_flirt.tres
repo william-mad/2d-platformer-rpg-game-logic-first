@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=7 format=3 uid="uid://r2nyola902"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"sit"
+text = "Ask about the suitor."
+next_node_id = &"sit"
+
+[sub_resource type="Resource" id="C_0_1"]
+script = ExtResource("3_choice")
+choice_id = &"persist"
+text = "Remain undeterred."
+next_node_id = &"persist"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "Ohh. Ohh no. Small warm one. Yolanda is four hundred winters old and once sat on a suitor. By accident. The courtship ended in the spring thaw. It was beautiful and terrible."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0"), SubResource("C_0_1")])
+
+[sub_resource type="Resource" id="Node_sit"]
+script = ExtResource("2_node")
+node_id = &"sit"
+speaker_id = &"npc"
+speaker_text = "He said 'I feel like you're not hearing me.' Yolanda WAS not hearing him. She was sitting on him. We laugh now. Alone. Separately."
+terminal = true
+
+[sub_resource type="Resource" id="Node_persist"]
+script = ExtResource("2_node")
+node_id = &"persist"
+speaker_id = &"npc"
+speaker_text = "Persistence! Like an avalanche. ...Fine. One compliment-free cone, on the house. This is not a date. It is customer relations."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"yolanda_player_talk_flirt"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_sit"), SubResource("Node_persist")])

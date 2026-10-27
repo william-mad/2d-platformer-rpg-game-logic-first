@@ -1,0 +1,24 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+WARNING: NPC animation rejected: npc=StatefulSocialNpc(bound_a) animation=idle reason=AnimationPlayer_missing
+   at: push_warning (core/variant/variant_utility.cpp:1034)
+   GDScript backtrace (most recent call first):
+       [0] _warn_missing_animation_player_once (res://scenes/creatures/npc/npc_animation_controller.gd:641)
+       [1] request_animation (res://scenes/creatures/npc/npc_animation_controller.gd:129)
+       [2] play_animation (res://scenes/creatures/npc/npc_state_machine.gd:5498)
+       [3] play_animation (res://scenes/creatures/npc/npc_state.gd:153)
+       [4] enter (res://scenes/creatures/npc/npc_state.gd:25)
+       [5] enter (res://scenes/creatures/npc/states/idle.gd:22)
+       [6] _commit_state_change (res://scenes/creatures/npc/npc_state_machine.gd:1335)
+       [7] _request_state_direct (res://scenes/creatures/npc/npc_state_machine.gd:1591)
+       [8] request_state (res://scenes/creatures/npc/npc_state_machine.gd:1380)
+       [9] _ready (res://scenes/creatures/npc/npc_state_machine.gd:578)
+       [10] add_child_autofree (res://test/native_scene_tree_test.gd:40)
+       [11] test_live_binding_reconnects_after_loading_in_the_same_scene (res://test_npc_memory_persistence_runtime.gd:224)
+       [12] _initialize (res://test_npc_memory_persistence_runtime.gd:33)
+       [13] test_actual_save_load_restores_clock_before_memory_and_clears_legacy_slot (res://test_npc_memory_persistence_runtime.gd:104)
+       [14] _apply_pending_save_data (res://scripts/systems/save_system.gd:316)
+ERROR: test_actual_save_load_restores_clock_before_memory_and_clears_legacy_slot: save declares memory schema integration (expected 6, got 7)
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] _initialize (res://test_npc_memory_persistence_runtime.gd:38)

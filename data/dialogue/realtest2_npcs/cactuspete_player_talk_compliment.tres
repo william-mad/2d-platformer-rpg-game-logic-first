@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2ncact301"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"majestic"
+text = "Confirm: majestic."
+next_node_id = &"majestic"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "...Say that again. Slower. About the needles. Are they MAJESTIC? Structurally intimidating? I've been called 'hazardous' and 'a lawsuit' but never majestic."
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_majestic"]
+script = ExtResource("2_node")
+node_id = &"majestic"
+speaker_id = &"npc"
+speaker_text = "Majestic. MAJESTIC. The desert doesn't lie and neither do you. You may stand within four feet of me. That's the inner circle. Mind the grimace zones."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"cactuspete_player_talk_compliment"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_majestic")])

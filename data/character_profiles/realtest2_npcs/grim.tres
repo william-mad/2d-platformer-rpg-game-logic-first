@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="NpcCharacterProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_character_profile.gd" id="1_profile"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/realtest2_npcs/grim_portrait.png" id="2_portrait"]
+
+[resource]
+script = ExtResource("1_profile")
+display_name = "Grim"
+subtitle = "Skeleton groundskeeper"
+description = "A friendly skeleton who sweeps the roads, tends the grounds, and hums while he works."
+portrait = ExtResource("2_portrait")
+accent_color = Color(0.65, 0.65, 0.69, 1.0)

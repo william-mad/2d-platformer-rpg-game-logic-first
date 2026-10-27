@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3 uid="uid://r2nshad576"]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="C_0_0"]
+script = ExtResource("3_choice")
+choice_id = &"eyes"
+text = "Ask what the eyes are saying."
+next_node_id = &"eyes"
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"npc"
+speaker_text = "(The grey figure freezes mid-gesture. Slowly, they pull their scarf up— higher, higher, until only the eyes remain. The eyes say a great deal. Most of it is panic. A little of it is not.)"
+choices = Array[ExtResource("3_choice")]([SubResource("C_0_0")])
+
+[sub_resource type="Resource" id="Node_eyes"]
+script = ExtResource("2_node")
+node_id = &"eyes"
+speaker_id = &"npc"
+speaker_text = "(Shade mimes: writing on an invisible scroll, sealing it, and launching it into the sea. Then they shrug with their entire body. Translation, as near as anyone can tell: 'my feelings are a message in a bottle, and the sea is large.' Then, very quietly, they point one finger at you and hold it there. For a long time.)"
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"shade_player_talk_flirt"
+entry_node_id = &"entry"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_entry"), SubResource("Node_eyes")])
