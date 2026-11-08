@@ -1,16 +1,8 @@
 extends Node
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-const NpcIdentityPersistence = preload(
-	"res://scripts/systems/npc_identity_persistence.gd"
-)
-
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
 const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
 const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
-const NpcRouteLocationCoordinator = preload(
-	"res://scripts/systems/npc_route_location_coordinator.gd"
-)
 
 signal npc_registered(npc_id: String, npc: Node, scene_path: String)
 signal npc_travelled(npc_id: String, from_scene_path: String, to_scene_path: String)
@@ -425,7 +417,7 @@ func resume_pending_scheduled_travel(npc_id: String, departure_door: Node2D) -> 
 
 func _request_pending_travel_movement(
 	machine: Node,
-	npc_id: String,
+	_npc_id: String,
 	pending_travel: Dictionary,
 	departure_door: Node2D,
 	record: Dictionary
@@ -1424,8 +1416,8 @@ func transition_scheduled_activity(
 	if relocate_npc:
 		if target_scene_path.is_empty() or not (target_position is Vector2):
 			return {"accepted": false, "reason": "invalid_relocation_destination"}
-		var live_npc := get_live_npc(npc_key)
-		if live_npc != null and not _capture_live_npc_into_record(npc_key, live_npc, updated_record):
+		var capture_npc := get_live_npc(npc_key)
+		if capture_npc != null and not _capture_live_npc_into_record(npc_key, capture_npc, updated_record):
 			return {"accepted": false, "reason": "live_npc_capture_failed"}
 		# Capture refreshes the action descriptor; restore the validated transition copy.
 		updated_record["activity"] = updated_activity

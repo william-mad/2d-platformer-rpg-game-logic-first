@@ -74,8 +74,8 @@ func _beast_physics(_delta: float) -> void:
 		if _buried_timer > 0.0:
 			heal(reburrow_heal * _delta / maxf(reburrow_seconds, 0.1))
 			return
-		var distance := distance_to_target()
-		if distance != INF and distance <= ambush_trigger_distance:
+		var ambush_distance := distance_to_target()
+		if ambush_distance != INF and ambush_distance <= ambush_trigger_distance:
 			buried = false
 			if beast_sprite != null:
 				beast_sprite.modulate = Color.WHITE

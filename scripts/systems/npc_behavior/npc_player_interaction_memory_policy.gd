@@ -43,7 +43,7 @@ func evaluate_actor(
 		StringName(remembering_npc_id),
 		&"Harm"
 	)
-	var newest: NpcMemoryEvent
+	var newest: NpcMemoryEvent = null
 	for candidate in candidates:
 		if candidate == null or candidate.resolved:
 			continue

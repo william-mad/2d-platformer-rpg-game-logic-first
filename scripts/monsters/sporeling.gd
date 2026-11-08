@@ -595,7 +595,7 @@ func _get_slam_leap_horizontal_speed(direction: float) -> float:
 	return horizontal_speed * direction
 
 
-func _process_slam_active(delta: float) -> void:
+func _process_slam_active(_delta: float) -> void:
 	if not is_on_floor():
 		_apply_visual_squish(0.85, 1.18, windup_color)
 		return

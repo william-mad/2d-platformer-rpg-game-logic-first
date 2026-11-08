@@ -605,11 +605,11 @@ func _spawn_melee_swing_visual(
 	var visual_direction := Vector2(signf(swing_direction.x), 0.0)
 	if is_zero_approx(visual_direction.x):
 		visual_direction = Vector2.RIGHT
-	var animation_name := close_animation_names[animation_index]
+	var close_anim_name := close_animation_names[animation_index]
 	var strike_origin := body_center + visual_direction * maxf(melee_visual_origin_distance, 0.0)
 	strike_origin.y -= 4.0
 	var pixel_origin_offset: Vector2 = MELEE_VISUAL_ORIGIN_OFFSETS.get(
-		animation_name,
+		close_anim_name,
 		Vector2.ZERO
 	)
 	# Correct each sheet's transparent padding so the visible first-frame pixels
@@ -618,18 +618,18 @@ func _spawn_melee_swing_visual(
 		pixel_origin_offset.x * visual_direction.x,
 		pixel_origin_offset.y
 	)
-	if MOM_ATTACK_FRAMES.has_animation(animation_name):
+	if MOM_ATTACK_FRAMES.has_animation(close_anim_name):
 		# Spawn each effect with its damage swing. Faster playback keeps the three
 		# staggered hits readable without trailing behind the actual fight.
 		_spawn_mom_attack_sprite(
-			animation_name,
+			close_anim_name,
 			visual_anchor,
 			visual_direction.x < 0.0,
 			"MomCloseAttack_%d" % (animation_index + 1)
 		)
 		if (
 			active_attack_mode == MomAttackMode.STRAIGHT_HIT_MELEE
-			and animation_name == &"close_2"
+			and close_anim_name == &"close_2"
 		):
 			# Reuse the exact same anchor for the second close-2 pass so the pair
 			# reads as -> -> with a quick beat between the two passes.
@@ -666,17 +666,17 @@ func _spawn_melee_swing_visual(
 
 
 func _spawn_mom_attack_sprite(
-	animation_name: StringName,
+	attack_animation_name: StringName,
 	global_anchor: Vector2,
 	flip_h: bool,
 	sprite_name: String
 ) -> void:
-	if npc == null or not is_instance_valid(npc) or not MOM_ATTACK_FRAMES.has_animation(animation_name):
+	if npc == null or not is_instance_valid(npc) or not MOM_ATTACK_FRAMES.has_animation(attack_animation_name):
 		return
 	var attack_sprite := AnimatedSprite2D.new()
 	attack_sprite.name = sprite_name
 	attack_sprite.sprite_frames = MOM_ATTACK_FRAMES
-	attack_sprite.animation = animation_name
+	attack_sprite.animation = attack_animation_name
 	attack_sprite.centered = true
 	attack_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	attack_sprite.z_index = 20
@@ -784,17 +784,17 @@ func _spawn_contact_visual(contact_position: Vector2) -> void:
 
 func _spawn_mom_attack_sprite_on_parent(
 	parent: Node,
-	animation_name: StringName,
+	attack_animation_name: StringName,
 	global_anchor: Vector2,
 	flip_h: bool,
 	sprite_name: String
 ) -> AnimatedSprite2D:
-	if parent == null or not MOM_ATTACK_FRAMES.has_animation(animation_name):
+	if parent == null or not MOM_ATTACK_FRAMES.has_animation(attack_animation_name):
 		return null
 	var attack_sprite := AnimatedSprite2D.new()
 	attack_sprite.name = sprite_name
 	attack_sprite.sprite_frames = MOM_ATTACK_FRAMES
-	attack_sprite.animation = animation_name
+	attack_sprite.animation = attack_animation_name
 	attack_sprite.centered = true
 	attack_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	attack_sprite.z_index = 21

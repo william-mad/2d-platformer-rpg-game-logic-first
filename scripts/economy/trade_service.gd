@@ -40,6 +40,7 @@ static func _exchange(
 		return InventoryResult.failed(InventoryResult.Code.INVALID_ITEM_ID, "Gold cannot be traded as an ordinary item.", item_id, quantity)
 	if quantity <= 0 or unit_price <= 0:
 		return InventoryResult.failed(InventoryResult.Code.INVALID_QUANTITY, "Trade quantity and unit price must be positive.", item_id, quantity)
+	@warning_ignore("integer_division")
 	if quantity > MAX_INT / unit_price:
 		return InventoryResult.failed(InventoryResult.Code.INVALID_QUANTITY, "Trade total exceeds the supported integer range.", item_id, quantity)
 	var total_price := quantity * unit_price

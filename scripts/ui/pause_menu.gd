@@ -458,10 +458,10 @@ func select_owner(owner_id: String) -> void:
 	_refresh_character_detail()
 
 
-func browse_subject(offset: int) -> void:
-	if subject_ids.size() <= 1 or offset == 0:
+func browse_subject(step_offset: int) -> void:
+	if subject_ids.size() <= 1 or step_offset == 0:
 		return
-	subject_index = wrapi(subject_index + offset, 0, subject_ids.size())
+	subject_index = wrapi(subject_index + step_offset, 0, subject_ids.size())
 	_refresh_character_detail()
 
 

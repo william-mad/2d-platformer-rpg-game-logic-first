@@ -2,17 +2,12 @@ class_name NpcStateMachine extends Node
 
 const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
 
-const NpcActivityIdentity = preload("res://scripts/systems/npc_activity_identity.gd")
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialWriteRouter = preload(
 	"res://scripts/systems/npc_social_write_router.gd"
 )
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
-)
-const NpcBehaviorFeedbackFormatter = preload(
-	"res://scripts/systems/npc_behavior/npc_behavior_feedback_formatter.gd"
 )
 const NpcSocialMemoryPolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_social_memory_policy.gd"
@@ -23,14 +18,8 @@ const NpcSocialCandidateScorerModel = preload(
 const NpcSocialAcceptancePolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_social_acceptance_policy.gd"
 )
-const NpcSocialConfigurationValidator = preload(
-	"res://scripts/systems/npc_behavior/npc_social_configuration_validator.gd"
-)
 const NpcTargetMemoryPolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_target_memory_policy.gd"
-)
-const NpcActivitySocialAffinityPolicy = preload(
-	"res://scripts/systems/npc_behavior/npc_activity_social_affinity_policy.gd"
 )
 const NpcPlayerInteractionMemoryPolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_player_interaction_memory_policy.gd"
@@ -1657,9 +1646,9 @@ func _build_behavior_candidate(
 	if requested_state == null or behavior_controller == null:
 		return null
 
-	var primary_state := StringName(requested_state.name)
-	var logical_action := primary_state
-	if primary_state == &"MoveToTarget":
+	var requested_primary_state := StringName(requested_state.name)
+	var logical_action := requested_primary_state
+	if requested_primary_state == &"MoveToTarget":
 		logical_action = StringName(String(request_context.get(
 			"destination_action_kind",
 			state_after_move if state_after_move != &"" else &"MoveToTarget"
@@ -1679,7 +1668,7 @@ func _build_behavior_candidate(
 			if explicit_margin <= 0:
 				explicit_margin = behavior_controller.autonomous_interruption_margin
 		return explicit_behavior_intent.refreshed_copy({
-			"requested_primary_state": primary_state,
+			"requested_primary_state": requested_primary_state,
 			"logical_action_kind": (
 				explicit_behavior_intent.logical_action_kind
 				if explicit_behavior_intent.logical_action_kind != &""
@@ -1694,7 +1683,7 @@ func _build_behavior_candidate(
 			"interrupt_priority_margin": explicit_margin,
 			"lifecycle_only": (
 				explicit_behavior_intent.lifecycle_only
-				or _request_is_lifecycle_only(primary_state, reason, request_context)
+				or _request_is_lifecycle_only(requested_primary_state, reason, request_context)
 			),
 			"metadata": explicit_metadata,
 		})
@@ -1743,7 +1732,7 @@ func _build_behavior_candidate(
 	if source == &"":
 		source = _get_action_source(reason, actor, logical_action)
 		legacy_derived = true
-		_record_legacy_behavior_request(primary_state, logical_action, reason)
+		_record_legacy_behavior_request(requested_primary_state, logical_action, reason)
 	source = _canonical_behavior_source(source)
 	var autonomous := NpcBehaviorIntentModel.is_autonomous_source(source)
 	var commitment_seconds := (
@@ -1769,7 +1758,7 @@ func _build_behavior_candidate(
 	if request_context.has("arrival_state"):
 		metadata["arrival_state"] = String(request_context["arrival_state"])
 	return NpcBehaviorIntentModel.create(
-		primary_state,
+		requested_primary_state,
 		logical_action,
 		source,
 		reason,
@@ -1782,7 +1771,7 @@ func _build_behavior_candidate(
 		reason_code,
 		feedback_text,
 		origin_value,
-		_request_is_lifecycle_only(primary_state, reason, request_context)
+		_request_is_lifecycle_only(requested_primary_state, reason, request_context)
 	)
 
 
@@ -1841,13 +1830,13 @@ func _canonical_behavior_source(source: StringName) -> StringName:
 
 
 func _request_is_lifecycle_only(
-	primary_state: StringName,
+	requested_primary_state: StringName,
 	reason: String,
 	request_context: Dictionary
 ) -> bool:
 	if bool(request_context.get("internal_lifecycle_transition", false)):
 		return true
-	if primary_state == &"Idle" and not bool(
+	if requested_primary_state == &"Idle" and not bool(
 		request_context.get("explicit_goal_intent", false)
 	):
 		return true
@@ -1860,12 +1849,12 @@ func _request_is_lifecycle_only(
 
 
 func _record_legacy_behavior_request(
-	primary_state: StringName,
+	requested_primary_state: StringName,
 	logical_action: StringName,
 	reason: String
 ) -> void:
 	var signature := "%s|%s|%s" % [
-		String(primary_state), String(logical_action), reason
+		String(requested_primary_state), String(logical_action), reason
 	]
 	_legacy_behavior_request_counts[signature] = int(
 		_legacy_behavior_request_counts.get(signature, 0)

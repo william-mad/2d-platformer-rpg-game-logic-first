@@ -41,7 +41,7 @@ func configure(
 		price: int = 0,
 		is_locked: bool = false,
 		new_lock_reason: String = "",
-		is_disabled: bool = false
+		slot_disabled: bool = false
 ) -> void:
 	item_id = new_item_id
 	definition = new_definition
@@ -51,7 +51,7 @@ func configure(
 	unit_price = price
 	locked = is_locked
 	lock_reason = new_lock_reason
-	visually_disabled = is_disabled
+	visually_disabled = slot_disabled
 	tooltip_text = definition.display_name if definition != null else String(item_id)
 	_refresh_visuals()
 

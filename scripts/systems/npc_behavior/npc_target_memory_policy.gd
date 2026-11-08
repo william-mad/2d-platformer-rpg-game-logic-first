@@ -54,7 +54,7 @@ func evaluate_snapshot(
 	var remembering_npc_id := String(
 		context.get("remembering_npc_id", "")
 	).strip_edges()
-	var matching_memory: NpcMemoryEvent
+	var matching_memory: NpcMemoryEvent = null
 	var matching_retry_delay := 0.0
 	for event_type in [
 		MemoryPolicy.EVENT_TARGET_UNAVAILABLE,
@@ -80,10 +80,10 @@ func evaluate_snapshot(
 			var retry_delay := _retry_delay_for(event_type, context)
 			if retry_delay <= 0.0:
 				continue
-			var retry_game_hours := (
+			var candidate_retry_game_hours := (
 				failure.last_updated_game_hours + retry_delay
 			)
-			if retry_game_hours <= now_game_hours:
+			if candidate_retry_game_hours <= now_game_hours:
 				continue
 			if (
 				matching_memory == null

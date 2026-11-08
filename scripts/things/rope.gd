@@ -1,6 +1,7 @@
 extends Node2D
 class_name Rope
 
+@warning_ignore("unused_signal")
 signal rope_snapped(world_midpoint: Vector2, tension: float)
 
 const ATTACHED_ROPES_META: StringName = &"_attached_rope_constraints"
@@ -540,7 +541,7 @@ func find_closest_attachable(excluded_body = null) -> Node2D:
 		_configured_start_body
 	)
 	var valid_attachables: Array[Node2D] = []
-	var closest: Node2D
+	var closest: Node2D = null
 	var closest_distance_squared := INF
 
 	for candidate in _nearby_attachables:

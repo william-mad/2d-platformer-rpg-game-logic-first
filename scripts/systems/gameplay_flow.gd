@@ -1,7 +1,5 @@
 extends Node
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-
 signal world_progression_lock_changed(locked: bool)
 signal world_progression_unlocked()
 signal npc_control_claim_changed(npc: Node, claimed: bool, token_id: int)
@@ -32,12 +30,12 @@ func _process(_delta: float) -> void:
 	_cleanup_orphaned_player_control_claims()
 
 
-func acquire_world_progression_lock(owner: Object, reason: StringName) -> int:
+func acquire_world_progression_lock(lock_owner: Object, reason: StringName) -> int:
 	var was_locked := is_world_progression_locked()
 	var token_id := _take_next_world_progression_lock_token()
 	_world_progression_locks[token_id] = {
 		"token_id": token_id,
-		"owner": weakref(owner),
+		"owner": weakref(lock_owner),
 		"reason": reason,
 	}
 
@@ -175,12 +173,12 @@ func _emit_world_progression_unlocked_if_needed() -> void:
 
 
 func acquire_npc_control_claim(
-	owner: Object,
+	claim_owner: Object,
 	npc: Node,
 	reason: StringName,
 	allow_emergency_interrupts: bool = false
 ) -> int:
-	if owner == null or not is_instance_valid(owner) or npc == null or not is_instance_valid(npc):
+	if claim_owner == null or not is_instance_valid(claim_owner) or npc == null or not is_instance_valid(npc):
 		return 0
 
 	var npc_instance_id := int(npc.get_instance_id())
@@ -191,7 +189,7 @@ func acquire_npc_control_claim(
 		var existing_owner: Object = (
 			existing_owner_ref.get_ref() if existing_owner_ref != null else null
 		)
-		if existing_owner == owner:
+		if existing_owner == claim_owner:
 			return existing_token
 		_warn_npc_control_claim_rejected(npc, existing_token)
 		return 0
@@ -199,7 +197,7 @@ func acquire_npc_control_claim(
 	var token_id := _take_next_npc_control_claim_token()
 	_npc_control_claims[token_id] = {
 		"token_id": token_id,
-		"owner": weakref(owner),
+		"owner": weakref(claim_owner),
 		"npc": weakref(npc),
 		"npc_instance_id": npc_instance_id,
 		"npc_persistent_id": _get_npc_persistent_id(npc),
@@ -342,7 +340,7 @@ func _get_npc_persistent_id(npc: Node) -> StringName:
 
 
 func acquire_player_control_claim(
-	owner: Object,
+	claim_owner: Object,
 	player: Node,
 	reason: StringName,
 	control_mode: StringName = &"ui_only"
@@ -351,8 +349,8 @@ func acquire_player_control_claim(
 		_warn_unknown_player_control_mode(control_mode)
 		return 0
 	if (
-		owner == null
-		or not is_instance_valid(owner)
+		claim_owner == null
+		or not is_instance_valid(claim_owner)
 		or player == null
 		or not is_instance_valid(player)
 	):
@@ -368,7 +366,7 @@ func acquire_player_control_claim(
 		var existing_owner: Object = (
 			existing_owner_ref.get_ref() if existing_owner_ref != null else null
 		)
-		if existing_owner == owner:
+		if existing_owner == claim_owner:
 			return existing_token
 		_warn_player_control_claim_rejected(player, existing_token)
 		return 0
@@ -391,7 +389,7 @@ func acquire_player_control_claim(
 	var token_id := _take_next_player_control_claim_token()
 	_player_control_claims[token_id] = {
 		"token_id": token_id,
-		"owner": weakref(owner),
+		"owner": weakref(claim_owner),
 		"player": weakref(player),
 		"player_instance_id": player_instance_id,
 		"reason": reason,

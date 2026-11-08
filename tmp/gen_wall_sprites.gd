@@ -43,6 +43,7 @@ func _initialize() -> void:
 
 
 func _frame_origin(frame: int) -> Vector2i:
+	@warning_ignore("integer_division")
 	return Vector2i((frame % 4) * 100, (frame / 4) * 100)
 
 

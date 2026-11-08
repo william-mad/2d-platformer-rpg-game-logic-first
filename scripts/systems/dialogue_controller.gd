@@ -207,12 +207,12 @@ func begin_dialogue(player: Node, npc: Node, definition: Resource) -> Dictionary
 ## Scripted callers may omit player; in-world modal interactions pass one so the
 ## dialogue owns the same ui_only Player control claim as NPC dialogue.
 func begin_modal_dialogue(
-	owner: Object,
+	dialogue_owner: Object,
 	definition: Resource,
 	speaker_names: Dictionary = {},
 	player: Node2D = null
 ) -> Dictionary:
-	var rejection_reason := _get_modal_begin_rejection_reason(owner, definition, player)
+	var rejection_reason := _get_modal_begin_rejection_reason(dialogue_owner, definition, player)
 	if not rejection_reason.is_empty():
 		_debug_log("Dialogue rejected: reason=%s" % rejection_reason)
 		return _dialogue_result(false, rejection_reason)
@@ -225,7 +225,7 @@ func begin_modal_dialogue(
 	choice_committed = false
 	current_session_mode = SESSION_MODE_MODAL
 	selected_choice_ids.clear()
-	_modal_owner_ref = weakref(owner)
+	_modal_owner_ref = weakref(dialogue_owner)
 	_speaker_names = speaker_names.duplicate()
 	_cleanup_in_progress = false
 
@@ -267,7 +267,7 @@ func begin_modal_dialogue(
 ## Presents dialogue for a live autonomous Talk without claiming scripted NPC
 ## control. The Talk overlay remains the social-action authority throughout.
 func begin_autonomous_talk_dialogue(
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource,
@@ -276,7 +276,7 @@ func begin_autonomous_talk_dialogue(
 ) -> Dictionary:
 	return _begin_talk_owned_dialogue(
 		SESSION_MODE_AUTONOMOUS_TALK,
-		owner,
+		dialogue_owner,
 		player,
 		npc,
 		definition,
@@ -288,7 +288,7 @@ func begin_autonomous_talk_dialogue(
 ## Player-selected dialogue uses the same modal presentation while its existing
 ## Talk overlay remains the authority for approach, cancellation, and rewards.
 func begin_player_talk_dialogue(
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource,
@@ -297,7 +297,7 @@ func begin_player_talk_dialogue(
 ) -> Dictionary:
 	return _begin_talk_owned_dialogue(
 		SESSION_MODE_PLAYER_TALK,
-		owner,
+		dialogue_owner,
 		player,
 		npc,
 		definition,
@@ -308,7 +308,7 @@ func begin_player_talk_dialogue(
 
 func _begin_talk_owned_dialogue(
 	session_mode: StringName,
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource,
@@ -316,7 +316,7 @@ func _begin_talk_owned_dialogue(
 	portrait_presentation: Dictionary
 ) -> Dictionary:
 	var rejection_reason := _get_talk_owned_begin_rejection_reason(
-		owner, player, npc, definition
+		dialogue_owner, player, npc, definition
 	)
 	if not rejection_reason.is_empty():
 		_debug_log("Talk-owned dialogue rejected: reason=%s" % rejection_reason)
@@ -330,7 +330,7 @@ func _begin_talk_owned_dialogue(
 	choice_committed = false
 	current_session_mode = session_mode
 	selected_choice_ids.clear()
-	_modal_owner_ref = weakref(owner)
+	_modal_owner_ref = weakref(dialogue_owner)
 	_speaker_names = speaker_names.duplicate()
 	_cleanup_in_progress = false
 
@@ -578,15 +578,15 @@ func _get_begin_rejection_reason(player: Node, npc: Node, definition: Resource) 
 
 
 func _get_modal_begin_rejection_reason(
-	owner: Object,
+	dialogue_owner: Object,
 	definition: Resource,
 	player: Node2D = null
 ) -> String:
 	if is_dialogue_active():
 		return "dialogue_already_active"
-	if owner == null or not is_instance_valid(owner):
+	if dialogue_owner == null or not is_instance_valid(dialogue_owner):
 		return "invalid_modal_owner"
-	if owner is Node and not (owner as Node).is_inside_tree():
+	if dialogue_owner is Node and not (dialogue_owner as Node).is_inside_tree():
 		return "modal_owner_outside_tree"
 	var dialogue_definition := definition as DialogueDefinition
 	if dialogue_definition == null:
@@ -610,16 +610,16 @@ func _get_modal_begin_rejection_reason(
 
 
 func _get_talk_owned_begin_rejection_reason(
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource
 ) -> String:
 	if is_dialogue_active():
 		return "dialogue_already_active"
-	if owner == null or not is_instance_valid(owner):
+	if dialogue_owner == null or not is_instance_valid(dialogue_owner):
 		return "invalid_talk_owner"
-	if owner is Node and not (owner as Node).is_inside_tree():
+	if dialogue_owner is Node and not (dialogue_owner as Node).is_inside_tree():
 		return "talk_owner_outside_tree"
 	if not _participant_is_live(player):
 		return "invalid_player"
@@ -900,10 +900,10 @@ func _weak_ref_matches(value, expected: Object) -> bool:
 func _modal_owner_is_live() -> bool:
 	if _modal_owner_ref == null:
 		return false
-	var owner: Object = _modal_owner_ref.get_ref()
-	if owner == null or not is_instance_valid(owner):
+	var modal_owner: Object = _modal_owner_ref.get_ref()
+	if modal_owner == null or not is_instance_valid(modal_owner):
 		return false
-	return not (owner is Node) or (owner as Node).is_inside_tree()
+	return not (modal_owner is Node) or (modal_owner as Node).is_inside_tree()
 
 
 func _get_gameplay_flow() -> Node:
@@ -1011,12 +1011,12 @@ func _get_current_speaker_display_name() -> String:
 func _talk_owned_session_is_live() -> bool:
 	if not _participant_is_live(current_npc) or not _participant_is_live(current_player):
 		return false
-	var owner: Object = _modal_owner_ref.get_ref() if _modal_owner_ref != null else null
-	if owner == null or not is_instance_valid(owner):
+	var modal_owner: Object = _modal_owner_ref.get_ref() if _modal_owner_ref != null else null
+	if modal_owner == null or not is_instance_valid(modal_owner):
 		return false
-	if not owner.has_method("is_talking_with"):
+	if not modal_owner.has_method("is_talking_with"):
 		return false
-	return bool(owner.call("is_talking_with", current_player))
+	return bool(modal_owner.call("is_talking_with", current_player))
 
 
 func _get_participant_display_name(participant: Node, fallback: String) -> String:

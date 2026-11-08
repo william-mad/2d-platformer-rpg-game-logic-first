@@ -19,7 +19,7 @@ func enter() -> void:
 	_capture_air_profile()
 	if player.previous_state != crouch:
 		player.ledgedetec.enabled = true
-	player.animation_player.play("jump")
+	player.animation_player.play("fall")
 	player.animation_player.pause()
 	#fall faster
 	if player.gravity_multiplier < fall_gravity_multiplier:
@@ -106,10 +106,20 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 
 
 func set_jump_frame() -> void:
-	# Preserve the second-half velocity mapping, including rising motion after
-	# an aerial attack. Frame 7 at 1.0 is reserved for actual floor contact.
+	# Use the rising sheet while an interrupted jump still has upward velocity;
+	# switch to the dedicated three-frame fall animation at the apex.
+	if player.velocity.y < 0.0:
+		if player.animation_player.assigned_animation != &"jump":
+			player.animation_player.play("jump")
+			player.animation_player.pause()
+		jump.set_jump_frame()
+		return
+
+	if player.animation_player.assigned_animation != &"fall":
+		player.animation_player.play("fall")
+		player.animation_player.pause()
 	var frame_time := remap(player.velocity.y, 0.0, 1000.0, 0.5, 1.0)
-	player.seek_animation_pose(clampf(frame_time, 0.05, 0.999))
+	player.seek_animation_pose(clampf(frame_time, 0.5, 0.999))
 
 
 func get_air_movement_speed() -> float:

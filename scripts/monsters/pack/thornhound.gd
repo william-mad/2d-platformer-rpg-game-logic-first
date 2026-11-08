@@ -135,7 +135,7 @@ func _process_pounce() -> bool:
 
 
 func _apply_pounce_landing() -> void:
-	var hit_any := false
+	var _hit_any := false
 	for group_name in target_groups:
 		for candidate in get_tree().get_nodes_in_group(String(group_name)):
 			var candidate_node := candidate as Node2D
@@ -144,7 +144,7 @@ func _apply_pounce_landing() -> void:
 			if global_position.distance_squared_to(candidate_node.global_position) > pounce_land_radius * pounce_land_radius:
 				continue
 			candidate_node.call("take_damage", pounce_damage, global_position, self, 14.0)
-			hit_any = true
+			_hit_any = true
 	squash(1.3, 0.7)
 
 

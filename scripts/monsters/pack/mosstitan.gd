@@ -125,7 +125,7 @@ func _process_stomp(delta: float) -> bool:
 	_stomp_radius = stomp_radius * (1.0 - pow(1.0 - _stomp_progress, 2.0))
 	squash(1.2, 0.8)
 	# The wave front is the damage line, exactly like the sporeling's slam.
-	var radius_squared := _stomp_radius * _stomp_radius
+	var _radius_squared := _stomp_radius * _stomp_radius
 	for group_name in target_groups:
 		for candidate in get_tree().get_nodes_in_group(String(group_name)):
 			var candidate_node := candidate as Node2D
@@ -145,10 +145,10 @@ func _fire_boulder() -> void:
 	var muzzle := global_position + Vector2(idle_direction * 16.0, -46.0)
 	var aim: Vector2 = focus_target.get_attack_aim_position() if focus_target != null and is_instance_valid(focus_target) and focus_target.has_method("get_attack_aim_position") else global_position + Vector2(idle_direction * 260.0, 0.0)
 	var flight_time := clampf(absf(aim.x - muzzle.x) / 420.0, 0.55, 1.2)
-	var velocity := solve_arc_velocity(muzzle, aim, flight_time, 1300.0)
+	var bolt_velocity := solve_arc_velocity(muzzle, aim, flight_time, 1300.0)
 	spawn_bolt(
 		Vector2(idle_direction * 16.0, -46.0),
-		velocity,
+		bolt_velocity,
 		boulder_damage,
 		18.0,
 		{

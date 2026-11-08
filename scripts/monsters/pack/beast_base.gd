@@ -407,7 +407,7 @@ func _get_hop_velocity() -> Vector2:
 
 ## Shared hop cycle with windup/landing recovery. Walk-style beasts override
 ## _process_beast_movement and never call this.
-func _process_hop_cycle(delta: float, windup_seconds: float) -> void:
+func _process_hop_cycle(delta: float, _windup_seconds: float) -> void:
 	if state_transition_timer > 0.0:
 		state_transition_timer = maxf(state_transition_timer - delta, 0.0)
 		velocity.x = move_toward(velocity.x, 0.0, walk_acceleration * delta)
@@ -591,7 +591,7 @@ func _get_state_animation() -> StringName:
 ## Shared ranged attack: fires a beast_bolt with arc or straight flight.
 func spawn_bolt(
 	muzzle_offset: Vector2,
-	velocity: Vector2,
+	bolt_velocity: Vector2,
 	damage: float,
 	knockout_damage: float,
 	options: Dictionary = {}
@@ -617,7 +617,7 @@ func spawn_bolt(
 	var parent := get_tree().current_scene if get_tree() != null and get_tree().current_scene != null else get_parent()
 	parent.add_child(bolt)
 	bolt.global_position = global_position + muzzle_offset
-	bolt.launch(velocity, self)
+	bolt.launch(bolt_velocity, self)
 	return bolt
 
 

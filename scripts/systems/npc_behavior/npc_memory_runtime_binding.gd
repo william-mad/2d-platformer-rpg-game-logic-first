@@ -48,8 +48,8 @@ func restore_after_save_load() -> void:
 	# unowned ID or our own registration can be rebound by this completion hook.
 	var repository := get_node_or_null(REPOSITORY_PATH)
 	if repository != null and not _npc_id.is_empty():
-		var owner: Dictionary = repository.call("get_live_owner_descriptor", _npc_id)
-		if not owner.is_empty() and String(owner.get("ownership_token", "")) != ownership_token:
+		var live_owner: Dictionary = repository.call("get_live_owner_descriptor", _npc_id)
+		if not live_owner.is_empty() and String(live_owner.get("ownership_token", "")) != ownership_token:
 			return
 	_register_if_possible()
 

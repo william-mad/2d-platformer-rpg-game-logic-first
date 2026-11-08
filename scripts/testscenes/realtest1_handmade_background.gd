@@ -98,8 +98,8 @@ static func brightness_for_hour(hour: float) -> float:
 func sky_tint_for_brightness(brightness: float) -> Color:
 	# Night blue -> dusk warm -> day white: hue and darkness in one tint.
 	if brightness >= 0.5:
-		var t := smoothstep(0.0, 1.0, (brightness - 0.5) / 0.5)
-		return dusk_sky_tint.lerp(day_sky_tint, t)
+		var day_t := smoothstep(0.0, 1.0, (brightness - 0.5) / 0.5)
+		return dusk_sky_tint.lerp(day_sky_tint, day_t)
 	var t := smoothstep(0.0, 1.0, brightness / 0.5)
 	var tint := night_sky_tint.lerp(dusk_sky_tint, t)
 	return Color(
@@ -112,8 +112,8 @@ func sky_tint_for_brightness(brightness: float) -> Color:
 
 func overlay_tint_for_brightness(brightness: float) -> Color:
 	if brightness >= 0.5:
-		var t := smoothstep(0.0, 1.0, (brightness - 0.5) / 0.5)
-		return dusk_overlay_tint.lerp(day_overlay_tint, t)
+		var day_t := smoothstep(0.0, 1.0, (brightness - 0.5) / 0.5)
+		return dusk_overlay_tint.lerp(day_overlay_tint, day_t)
 	var t := smoothstep(0.0, 1.0, brightness / 0.5)
 	return night_overlay_tint.lerp(dusk_overlay_tint, t)
 

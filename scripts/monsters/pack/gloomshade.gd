@@ -20,7 +20,6 @@ const Backslash := &"slash"
 
 var _recent_hit_times: Array[float] = []
 var _blink_reposition_timer: float = 0.0
-var _blink_destination: Vector2 = Vector2.ZERO
 
 
 func _beast_ready() -> void:

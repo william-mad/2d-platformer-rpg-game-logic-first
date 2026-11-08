@@ -203,14 +203,14 @@ func _create_fixture() -> Dictionary:
 	var world := Node2D.new()
 	world.name = "NpcPlatformTraversalTestWorld"
 	root.add_child(world)
-	var floor := StaticBody2D.new()
-	floor.position = Vector2(0.0, 10.0)
+	var floor_body := StaticBody2D.new()
+	floor_body.position = Vector2(0.0, 10.0)
 	var floor_shape := CollisionShape2D.new()
 	var floor_rectangle := RectangleShape2D.new()
 	floor_rectangle.size = Vector2(5000.0, 20.0)
 	floor_shape.shape = floor_rectangle
-	floor.add_child(floor_shape)
-	world.add_child(floor)
+	floor_body.add_child(floor_shape)
+	world.add_child(floor_body)
 
 	var npc := CharacterBody2D.new()
 	npc.name = "TraversalNpc"

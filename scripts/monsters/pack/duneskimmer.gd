@@ -95,10 +95,10 @@ func _process_attack_active(_delta: float) -> bool:
 func _fire_sand_bolt() -> void:
 	var muzzle := global_position + Vector2(idle_direction * 18.0, -18.0)
 	var aim: Vector2 = focus_target.get_attack_aim_position() if focus_target != null and is_instance_valid(focus_target) and focus_target.has_method("get_attack_aim_position") else global_position + Vector2(idle_direction * 260.0, -10.0)
-	var velocity := solve_arc_velocity(muzzle, aim, 0.5, 700.0)
+	var bolt_velocity := solve_arc_velocity(muzzle, aim, 0.5, 700.0)
 	spawn_bolt(
 		Vector2(idle_direction * 18.0, -18.0),
-		velocity,
+		bolt_velocity,
 		spit_damage,
 		6.0,
 		{

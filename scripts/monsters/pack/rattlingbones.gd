@@ -98,10 +98,10 @@ func _throw_boomerang() -> void:
 	face_towards(direction_to_target())
 	var muzzle := global_position + Vector2(idle_direction * 10.0, -22.0)
 	var aim: Vector2 = focus_target.get_attack_aim_position() if focus_target != null and is_instance_valid(focus_target) and focus_target.has_method("get_attack_aim_position") else global_position + Vector2(idle_direction * 260.0, -8.0)
-	var velocity := (aim - muzzle).normalized() * boomerang_speed
+	var bolt_velocity := (aim - muzzle).normalized() * boomerang_speed
 	spawn_bolt(
 		Vector2(idle_direction * 10.0, -22.0),
-		velocity,
+		bolt_velocity,
 		boomerang_damage,
 		10.0,
 		{

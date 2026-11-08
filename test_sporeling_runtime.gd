@@ -24,7 +24,7 @@ func _initialize() -> void:
 	await _test_hurt_cancels_windup(world)
 	await _test_death_loot_and_drop(world)
 	await _test_hourly_spawner(world)
-	await _test_item_catalog_and_loot_table()
+	_test_item_catalog_and_loot_table()
 
 	world.queue_free()
 	await process_frame

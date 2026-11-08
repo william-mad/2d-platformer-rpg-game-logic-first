@@ -21,7 +21,6 @@ var _phased_timer: float = 0.0
 var _wander_direction: float = 1.0
 var _zap_origin: Vector2 = Vector2.ZERO
 var _zap_target: Vector2 = Vector2.ZERO
-var _zap_fired: bool = false
 
 
 func _beast_ready() -> void:

@@ -9,14 +9,14 @@ var window_size := 30
 var _values: Array[float] = []
 
 
-func _init(initial_values: Array = [], size: int = 30) -> void:
-	setup(initial_values, size)
+func _init(initial_values: Array = [], max_window_size: int = 30) -> void:
+	setup(initial_values, max_window_size)
 
 
 ## Replaces the window contents with an exact copy of `initial_values`
 ## (same order, oldest first), truncated to the last `size` values if longer.
-func setup(initial_values: Array, size: int) -> void:
-	window_size = maxi(1, size)
+func setup(initial_values: Array, max_window_size: int) -> void:
+	window_size = maxi(1, max_window_size)
 	_values.clear()
 	for v in initial_values:
 		_values.append(float(v))

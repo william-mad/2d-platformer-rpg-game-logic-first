@@ -88,7 +88,9 @@ func get_ground_movement_state() -> PlayerState:
 func get_ground_movement_state_for_profile(use_running_profile: bool) -> PlayerState:
 	if is_zero_approx(player.direction.x):
 		return idle
-	return run if use_running_profile else walk
+	if use_running_profile:
+		return run
+	return walk
 
 
 func get_profile_movement_speed(_use_running_profile: bool) -> float:

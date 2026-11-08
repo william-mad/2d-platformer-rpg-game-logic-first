@@ -118,7 +118,7 @@ func collect_into(destination: InventoryModel) -> InventoryResult:
 	if destination == null:
 		return InventoryResult.failed(InventoryResult.Code.INVALID_SAVE_DATA, "Destination inventory is required.")
 	_collection_in_progress = true
-	var first_failure: InventoryResult
+	var first_failure: InventoryResult = null
 	var quantities := _inventory.get_all_quantities()
 	var item_ids: Array = quantities.keys()
 	item_ids.sort()

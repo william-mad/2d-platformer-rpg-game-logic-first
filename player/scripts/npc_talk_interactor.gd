@@ -13,7 +13,6 @@ const DEFAULT_DIALOGUE_METADATA := &"default_dialogue_definition"
 const DEFAULT_PLAYER_TALK_PROFILE := preload(
 	"res://data/dialogue/generic_player_talk_dialogue_profile.tres"
 )
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialStateSchema = preload(
 	"res://scripts/systems/npc_social_state_schema.gd"
 )
@@ -920,7 +919,7 @@ func _on_player_talk_dialogue_finished(result: Dictionary) -> void:
 	var talk_state := _get_active_player_talk_state()
 	var target_npc := _get_active_player_talk_target()
 	var talk_session_id := String(_active_player_talk.get("talk_session_id", ""))
-	var interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
+	var active_interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
 	var profile := _active_player_talk.get("profile") as NpcPlayerTalkDialogueProfile
 	var insult_action := StringName(_active_player_talk.get("insult_action", &""))
 	var effect_delta: Dictionary = _active_player_talk.get("effect_delta", {}).duplicate(true)
@@ -947,14 +946,14 @@ func _on_player_talk_dialogue_finished(result: Dictionary) -> void:
 
 	if bool(result.get("completed", false)) and talk_is_current:
 		_apply_interaction_effects(
-			target_npc, effect_delta, effect_set_values, interaction_id
+			target_npc, effect_delta, effect_set_values, active_interaction_id
 		)
 		if not gossip_subject.is_empty():
 			_call_gossip_hook(target_npc, gossip_subject, effect_delta)
 		var insult_fight_trigger := _get_completed_insult_fight_trigger(
 			target_npc,
 			profile,
-			interaction_id,
+			active_interaction_id,
 			insult_action
 		)
 		if insult_fight_trigger != &"":
@@ -967,12 +966,12 @@ func _on_player_talk_dialogue_finished(result: Dictionary) -> void:
 				interaction_blocked.emit(
 					player,
 					target_npc,
-					interaction_id,
+					active_interaction_id,
 					"player_insult_fight_unavailable"
 				)
 		else:
 			talk_state.complete_talk_with(player, "player_dialogue_completed")
-		interaction_applied.emit(player, target_npc, interaction_id)
+		interaction_applied.emit(player, target_npc, active_interaction_id)
 	elif talk_is_current:
 		talk_state.cancel_talk_session(
 			"dialogue_%s" % String(result.get("reason", "cancelled"))
@@ -991,7 +990,7 @@ func _on_player_talk_cancelled(
 	if _active_player_talk.is_empty():
 		return
 	var target_npc := _get_active_player_talk_target()
-	var interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
+	var active_interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
 	var dialogue_session_id := StringName(
 		_active_player_talk.get("dialogue_session_id", &"")
 	)
@@ -1004,7 +1003,7 @@ func _on_player_talk_cancelled(
 			"talk_cancelled_%s" % reason
 		)
 	if target_npc != null and is_instance_valid(target_npc):
-		interaction_blocked.emit(player, target_npc, interaction_id, reason)
+		interaction_blocked.emit(player, target_npc, active_interaction_id, reason)
 		_start_target_interaction_cooldown(target_npc)
 	cooldown = cooldown_seconds
 
@@ -1012,12 +1011,12 @@ func _on_player_talk_cancelled(
 func _fail_active_player_talk(reason: String) -> void:
 	var talk_state := _get_active_player_talk_state()
 	var target_npc := _get_active_player_talk_target()
-	var interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
+	var active_interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
 	_clear_active_player_talk()
 	if talk_state != null:
 		talk_state.cancel_talk_session(reason)
 	if target_npc != null and is_instance_valid(target_npc):
-		interaction_blocked.emit(player, target_npc, interaction_id, reason)
+		interaction_blocked.emit(player, target_npc, active_interaction_id, reason)
 		_start_target_interaction_cooldown(target_npc)
 	cooldown = cooldown_seconds
 

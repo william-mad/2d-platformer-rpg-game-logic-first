@@ -1,7 +1,5 @@
 class_name NpcPlayerRelationshipPresentation extends RefCounted
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-
 var _owner_ref: WeakRef
 var _relationships: Node
 var _owner_id: String = ""

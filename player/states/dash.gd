@@ -1,7 +1,5 @@
 class_name PlayerStateDash extends PlayerState
 
-const ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
-
 @export_group("Dash Feel")
 @export var dash_speed: float = 1650.0
 @export var dash_duration: float = 0.16

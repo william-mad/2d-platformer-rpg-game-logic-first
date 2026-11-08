@@ -36,6 +36,7 @@ func _on_skill_xp_changed(domain_id: StringName, xp: int, delta: int, source: St
 	if delta <= 0 or source == &"set" or source == &"reset" or _rank_notice:
 		return
 	var interval := maxi(xp_notice_interval, 1)
+	@warning_ignore("integer_division")
 	if xp / interval == (xp - delta) / interval:
 		return
 	_present(domain_id, false)

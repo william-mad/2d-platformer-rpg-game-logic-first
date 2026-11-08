@@ -1,7 +1,5 @@
 class_name NpcThrownAttack extends Area2D
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
-
 signal victim_hit(victim: Node, intended_target_hit: bool, contact_position: Vector2)
 
 @export var damage: float = 3.0

@@ -96,10 +96,10 @@ func _fire_grab() -> void:
 		return
 	var muzzle := global_position + Vector2(idle_direction * 16.0, -30.0)
 	var aim: Vector2 = focus_target.get_attack_aim_position() if focus_target.has_method("get_attack_aim_position") else focus_target.global_position
-	var velocity := solve_arc_velocity(muzzle, aim, 0.42, seed_gravity * 0.4)
+	var bolt_velocity := solve_arc_velocity(muzzle, aim, 0.42, seed_gravity * 0.4)
 	spawn_bolt(
 		Vector2(idle_direction * 16.0, -30.0),
-		velocity,
+		bolt_velocity,
 		grab_damage,
 		10.0,
 		{
@@ -116,12 +116,12 @@ func _fire_grab() -> void:
 func _fire_seeds() -> void:
 	var muzzle := global_position + Vector2(idle_direction * 14.0, -26.0)
 	var aim: Vector2 = focus_target.get_attack_aim_position() if focus_target != null and is_instance_valid(focus_target) and focus_target.has_method("get_attack_aim_position") else global_position + Vector2(idle_direction * 200.0, -20.0)
-	var velocity := solve_arc_velocity(muzzle, aim, 0.6, seed_gravity)
+	var bolt_velocity := solve_arc_velocity(muzzle, aim, 0.6, seed_gravity)
 	for index in range(spit_seed_count):
 		var spread := Vector2(0.0, (float(index) - float(spit_seed_count - 1) / 2.0) * 46.0)
 		spawn_bolt(
 			Vector2(idle_direction * 14.0, -26.0),
-			velocity + spread,
+			bolt_velocity + spread,
 			spit_seed_damage,
 			6.0,
 			{

@@ -293,7 +293,7 @@ func _test_scene_integration() -> void:
 	tool_ui._gen_weighted_check.button_pressed = true
 
 	# Auto generation: each value's t is added to Favor before the next one.
-	var favor_before_auto: float = tool_ui.get_favor()
+	var _favor_before_auto: float = tool_ui.get_favor()
 	var window_pre_auto: Array[float] = tool_ui.get_current_values()
 	tool_ui.start_auto()
 	_check(tool_ui._auto_running, "auto mode starts")

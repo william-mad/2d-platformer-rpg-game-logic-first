@@ -1,6 +1,5 @@
 class_name DialogueRelationshipChangeCue extends Control
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const HEART_FRAME_SECONDS: float = 0.09
 const HEART_FRAMES: Array[Texture2D] = [
 	preload("res://images/sprites/assets/ui graphics/beating_heart_64px1.png"),

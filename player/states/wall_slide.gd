@@ -1,7 +1,5 @@
 class_name PlayerStateWallSlide extends PlayerState
 
-const ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
-
 # Optional, self-contained state: only Fall offers entry (see
 # Fall.physics_update_after_move) and Jump only reads it for the reduced
 # wall-jump strength. Deleting the WallSlide node from player.tscn disables the

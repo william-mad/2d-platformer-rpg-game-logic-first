@@ -45,6 +45,7 @@
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_path_to_jungle.tres" id="59_yard_to_path_to_jungle"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realtest2.tres" id="60_yard_to_realtest2"]
 [ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="61_scene_boundary"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/pinkgirl_npc.tscn" id="62_pinkgirl_npc"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
 texture = ExtResource("28_gmeiq")
@@ -301,6 +302,9 @@ position = Vector2(2100, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)
+
+[node name="PinkGirlNpc" parent="." instance=ExtResource("62_pinkgirl_npc")]
+position = Vector2(1050, 384)
 
 [node name="ScriptedEventSmokeDestination" type="Marker2D" parent="." unique_id=27045210]
 position = Vector2(180, 368)

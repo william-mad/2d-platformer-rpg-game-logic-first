@@ -170,6 +170,7 @@ func _update_readout(daylight: bool, daylight_progress: float, time_of_day: floa
 		return
 
 	var total_minutes := int(floor(time_of_day * 60.0)) % (24 * 60)
+	@warning_ignore("integer_division")
 	var hour := int(total_minutes / 60)
 	var minute := int(total_minutes % 60)
 	var sun_line := "sun: %.0f%% daylight arc" % (daylight_progress * 100.0)

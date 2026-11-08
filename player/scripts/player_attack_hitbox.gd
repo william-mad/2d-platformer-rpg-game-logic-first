@@ -1,7 +1,6 @@
 class_name PlayerAttackHitbox
 extends Area2D
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 const PunchImpact := preload("res://player/scripts/punch_impact.gd")
 
 signal contact_registered(victim: Node, contact_position: Vector2)

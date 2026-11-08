@@ -66,7 +66,7 @@ func _process_beast_movement(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, direction_to_target() * chase_walk_speed * _current_speed_mult(), walk_acceleration * delta)
 
 
-func _beast_physics(delta: float) -> void:
+func _beast_physics(_delta: float) -> void:
 	if _dizzy_timer > 0.0 or _curled:
 		return
 	var distance := distance_to_target()
@@ -90,7 +90,7 @@ func _beast_physics(delta: float) -> void:
 		start_attack(ShellCharge, charge_windup_seconds)
 
 
-func _process_attack_windup(delta: float) -> void:
+func _process_attack_windup(_delta: float) -> void:
 	match attack_id:
 		ShellCharge:
 			velocity.x = 0.0
@@ -166,7 +166,7 @@ func is_attack_committed() -> bool:
 	return attack_id == ShellCharge and attack_phase != AttackPhase.WINDUP
 
 
-func _on_beast_damaged(_damage: float, source_position: Vector2, source: Node) -> void:
+func _on_beast_damaged(_damage: float, _source_position: Vector2, source: Node) -> void:
 	if _curled:
 		# The curl shakes off melee: shove the attacker away from the shell.
 		var attacker := source as CharacterBody2D

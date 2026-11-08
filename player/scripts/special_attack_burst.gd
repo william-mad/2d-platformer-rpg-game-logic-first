@@ -1,6 +1,5 @@
 class_name PlayerSpecialAttackBurst extends Area2D
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 const GROUND_SHEET := preload("res://images/sprites/effects/earth/quake.png")
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")

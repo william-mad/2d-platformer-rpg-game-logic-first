@@ -8,6 +8,7 @@ var _failures: Array[String] = []
 class EquipmentPlayerStub:
 	extends Node2D
 
+	@warning_ignore("unused_signal")
 	signal hunger_changed(current_hunger: float, changed_by: float)
 
 	var hunger: float = 20.0
@@ -110,10 +111,10 @@ func _test_equip_unequip_and_replacement() -> void:
 	_expect(inventory.get_available_quantity(&"test_blade") == 0, "replacement reserves new weapon")
 
 	_expect(bool(equipment.equip(&"wooden_sword").get("success")), "Wooden Sword can be re-equipped")
-	var mutate_on_release := true
+	var mutate_on_release := [true]
 	inventory.reservation_changed.connect(func(reservation_id: StringName, reason: StringName) -> void:
-		if mutate_on_release and reservation_id == PlayerEquipmentComponent.WEAPON_RESERVATION_ID and reason == &"release_reservation":
-			mutate_on_release = false
+		if mutate_on_release[0] and reservation_id == PlayerEquipmentComponent.WEAPON_RESERVATION_ID and reason == &"release_reservation":
+			mutate_on_release[0] = false
 			inventory.remove(&"test_blade", 1)
 	)
 	var failed_replace := equipment.equip(&"test_blade")

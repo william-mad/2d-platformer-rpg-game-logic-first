@@ -90,9 +90,9 @@ func _blink_back_away_from(source_position: Vector2, attacker: Node) -> void:
 	var threat_position := source_position
 	if source_position == Vector2.ZERO and attacker is Node2D:
 		threat_position = (attacker as Node2D).global_position
-	var direction := signf(global_position.x - threat_position.x)
-	if is_zero_approx(direction):
-		direction = 1.0
+	var blink_dir := signf(global_position.x - threat_position.x)
+	if is_zero_approx(blink_dir):
+		blink_dir = 1.0
 
 	var sprite := get_node_or_null("BodyVisual/DadSprite") as Sprite2D
 	var ghost_parent: Node = get_tree().current_scene
@@ -102,7 +102,7 @@ func _blink_back_away_from(source_position: Vector2, attacker: Node) -> void:
 		return
 
 	# Shorten the blink if a wall is in the way instead of clipping through it.
-	var movement := Vector2(direction * blink_distance, 0.0)
+	var movement := Vector2(blink_dir * blink_distance, 0.0)
 	while absf(movement.x) > 8.0 and test_move(global_transform, movement):
 		movement.x *= 0.5
 

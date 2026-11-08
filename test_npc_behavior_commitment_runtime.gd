@@ -265,7 +265,7 @@ func _test_explicit_provenance_and_lifecycle() -> void:
 	_free_fixture(explicit_fixture)
 
 	var social_fixture := _make_fixture()
-	var social_machine: NpcStateMachine = social_fixture["machine"]
+	var _social_machine: NpcStateMachine = social_fixture["machine"]
 	var social_controller: NpcBehaviorController = social_fixture["controller"]
 	var social_npc: Node2D = social_fixture["npc"]
 	var social_target := TestNpc.new()
@@ -466,10 +466,10 @@ func _test_request_boundary_and_same_session_arrival() -> void:
 	var original_intent_id := controller.current_intent.intent_id
 	var original_created_at := controller.current_intent.created_at_usec
 	var original_accepted_at := controller.accepted_at_usec
-	var replaced_count := 0
+	var replaced_count := [0]
 	controller.intention_replaced.connect(
 		func(_previous: NpcBehaviorIntent, _current: NpcBehaviorIntent) -> void:
-			replaced_count += 1
+			replaced_count[0] += 1
 	)
 	_expect(
 		int(simulator.spot_claim_counts.get(&"behavior_table_a", 0)) == 1,
@@ -532,7 +532,7 @@ func _test_request_boundary_and_same_session_arrival() -> void:
 		controller.current_intent.intent_id == original_intent_id
 		and controller.current_intent.created_at_usec == original_created_at
 		and controller.accepted_at_usec == original_accepted_at
-		and replaced_count == 0,
+		and replaced_count[0] == 0,
 		"same-session arrival preserves identity and commitment without replacement"
 	)
 	var stale_refresh := controller.current_intent.refreshed_copy({

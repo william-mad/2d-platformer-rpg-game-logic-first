@@ -1,6 +1,5 @@
 class_name CharacterStatsOverlay extends CanvasLayer
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialStateSchema = preload("res://scripts/systems/npc_social_state_schema.gd")
 
 @export var toggle_action: StringName = &"stats"

@@ -77,7 +77,7 @@ func _apply_poison_tick() -> void:
 		candidate.call("take_damage", damage_per_tick, global_position, self, knockout_damage_per_tick)
 
 
-func _wobble_visuals(delta: float) -> void:
+func _wobble_visuals(_delta: float) -> void:
 	var thinning := clampf(_remaining_seconds / maxf(cloud_duration_seconds, 0.2), 0.0, 1.0)
 	for index in haze_polys.size():
 		var polygon := haze_polys[index]

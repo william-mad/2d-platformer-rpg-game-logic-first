@@ -54,7 +54,7 @@ func _on_relationship_graph_replaced() -> void:
 
 
 func _on_favor_changed(
-	owner: Node,
+	rel_owner: Node,
 	subject: Node,
 	favor: float,
 	delta: float,
@@ -70,8 +70,8 @@ func _on_favor_changed(
 
 	var owner_id := String(relationship.get("owner_id", "")).strip_edges()
 	var subject_id := String(relationship.get("other_id", "")).strip_edges()
-	if owner_id.is_empty() and _relationships != null and owner != null:
-		owner_id = String(_relationships.call("get_relationship_id", owner)).strip_edges()
+	if owner_id.is_empty() and _relationships != null and rel_owner != null:
+		owner_id = String(_relationships.call("get_relationship_id", rel_owner)).strip_edges()
 	if subject_id.is_empty() and _relationships != null and subject != null:
 		subject_id = String(_relationships.call("get_relationship_id", subject)).strip_edges()
 	if (
@@ -305,7 +305,7 @@ func _set_favor_internal(
 	subject_id: String,
 	value: float,
 	reason: String,
-	owner: Node,
+	rel_owner: Node,
 	subject: Node
 ) -> float:
 	if _relationships == null or not is_instance_valid(_relationships):
@@ -316,8 +316,8 @@ func _set_favor_internal(
 		"source": "favor_variability_system",
 		INTERNAL_CONTEXT_KEY: true,
 	}
-	if owner != null and is_instance_valid(owner):
-		context["relationship_owner"] = owner
+	if rel_owner != null and is_instance_valid(rel_owner):
+		context["relationship_owner"] = rel_owner
 	if subject != null and is_instance_valid(subject):
 		context["other"] = subject
 	return float(_relationships.call(

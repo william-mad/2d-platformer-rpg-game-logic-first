@@ -1,7 +1,5 @@
 class_name NpcStateEat extends NpcState
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-
 @export var eat_target_path: NodePath
 @export var eat_duration: float = -1.0
 @export var eat_value_name: StringName = &"hunger"

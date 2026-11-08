@@ -128,7 +128,7 @@ func physics_process(_delta: float) -> PlayerState:
 
 
 func do_special_attack() -> void:
-	var animation_name: StringName = [&"cast_rock", &"cast_wall", &"cast_quake"][clampi(attack_tier - 1, 0, 2)]
+	var animation_name: StringName = [&"player_special1", &"cast_wall", &"cast_quake"][clampi(attack_tier - 1, 0, 2)]
 	player.animation_player.play(animation_name)
 	player.animation_player.advance(0.0)
 	player.animation_player.pause()

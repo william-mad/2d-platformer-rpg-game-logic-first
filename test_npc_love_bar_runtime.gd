@@ -1,7 +1,5 @@
 extends SceneTree
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-
 var _failures: Array[String] = []
 
 

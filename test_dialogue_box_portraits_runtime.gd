@@ -71,19 +71,19 @@ func _run() -> void:
 	isolated_controller.free()
 
 	var sample := definition.nodes[0].duplicate() as DialogueNode
-	sample.portrait_side = 1
+	sample.portrait_side = 1 as DialogueNode.BoxPortraitSide
 	ui.display_node(&"preview", "Mom", sample)
 	ui._process(100.0)
 	await _settle()
 	_check_layout(ui, true)
-	sample.portrait_side = 3
+	sample.portrait_side = 3 as DialogueNode.BoxPortraitSide
 	ui.display_node(&"preview", "Mom", sample)
 	ui._process(100.0)
 	await _settle()
 	_expect(not ui.box_portrait.visible and ui.box_portrait.image.texture == null, "line override removes the portrait without stale art")
 	var text_only_width := ui.dialogue_label.size.x
 	await _capture("portrait-hidden")
-	sample.portrait_side = 2
+	sample.portrait_side = 2 as DialogueNode.BoxPortraitSide
 	ui.display_node(&"preview", "Mom", sample)
 	await _settle()
 	_expect(ui.dialogue_label.size.x < text_only_width, "hidden portrait returns its space to the text")

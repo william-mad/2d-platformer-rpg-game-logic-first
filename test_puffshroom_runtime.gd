@@ -25,7 +25,7 @@ func _initialize() -> void:
 	await _test_death_before_detonation(world)
 	await _test_poison_cloud(world)
 	await _test_hourly_spawner(world)
-	await _test_item_catalog_and_loot_table()
+	_test_item_catalog_and_loot_table()
 
 	world.queue_free()
 	await process_frame

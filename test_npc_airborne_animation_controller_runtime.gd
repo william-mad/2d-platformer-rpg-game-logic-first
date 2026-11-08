@@ -310,7 +310,7 @@ func _test_mom_damage_hop_uses_and_restores_airborne_animation() -> void:
 	await process_frame
 
 
-func _make_empty_animation(loop_mode: int = Animation.LOOP_NONE) -> Animation:
+func _make_empty_animation(loop_mode: Animation.LoopMode = Animation.LOOP_NONE) -> Animation:
 	var animation := Animation.new()
 	animation.length = 1.0
 	animation.loop_mode = loop_mode

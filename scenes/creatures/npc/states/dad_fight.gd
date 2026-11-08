@@ -719,14 +719,14 @@ func _hide_arcs() -> void:
 		_slash_heavy.visible = false
 
 
-func _play_combat_animation(animation_name: StringName) -> void:
+func _play_combat_animation(combat_animation_name: StringName) -> void:
 	if _animation_controller == null and npc != null:
 		_animation_controller = npc.get_node_or_null("NpcAnimationController")
 	if _animation_controller == null:
 		return
 	if _animation_controller.has_method("resolve_animation_name"):
-		if StringName(_animation_controller.call("resolve_animation_name", animation_name)) == &"":
+		if StringName(_animation_controller.call("resolve_animation_name", combat_animation_name)) == &"":
 			# Optional art slots do not exist yet; don't clear the active walk intent.
 			return
 	if _animation_controller.has_method("request_animation"):
-		_animation_controller.call("request_animation", animation_name, false)
+		_animation_controller.call("request_animation", combat_animation_name, false)

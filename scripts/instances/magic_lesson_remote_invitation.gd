@@ -202,7 +202,7 @@ func is_invitation_pending_for(mom: Node2D, player: Node2D) -> bool:
 	return state == STATE_INVITING and mom == active_mom and player == active_player
 
 
-func is_lesson_active_for(mom: Node2D, player: Node2D) -> bool:
+func is_lesson_active_for(_mom: Node2D, _player: Node2D) -> bool:
 	return false
 
 

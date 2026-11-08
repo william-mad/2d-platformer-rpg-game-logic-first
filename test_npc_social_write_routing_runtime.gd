@@ -461,11 +461,11 @@ func test_one_damage_event_commits_all_attacker_opinions_once() -> void:
 	var changed_callback := func(
 		relationship_owner: Node,
 		other: Node,
-		changed_values: Dictionary,
+		emitted_changed_values: Dictionary,
 		_relationship: Dictionary
 	) -> void:
 		if relationship_owner == npc and other == player:
-			emitted_changes.append(changed_values.duplicate(true))
+			emitted_changes.append(emitted_changed_values.duplicate(true))
 	_relationships().relationship_changed.connect(changed_callback)
 
 	npc.take_damage(10.0, player.global_position, player)

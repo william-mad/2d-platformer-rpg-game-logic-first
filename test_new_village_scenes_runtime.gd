@@ -46,7 +46,7 @@ func _test_route_planning(routes: Node) -> void:
 	)
 
 
-func _test_edge_doors_and_scenes(routes: Node) -> void:
+func _test_edge_doors_and_scenes(_routes: Node) -> void:
 	var rt1 := _instantiate(REALTEST1_SCENE)
 	var jungle := _instantiate(PATH_TO_JUNGLE_SCENE)
 	var rt2 := _instantiate(REALTEST2_SCENE)

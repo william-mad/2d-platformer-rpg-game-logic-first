@@ -247,6 +247,7 @@ func _refresh_presentation() -> void:
 		if is_instance_valid(_dummy) and _dummy.player_practice_active and is_instance_valid(_player) and _player.global_position.distance_to(_dummy.global_position) < 300.0:
 			if watching:
 				var witnessed := get_witnessed_hits()
+				@warning_ignore("integer_division")
 				var next := mini((witnessed / 100 + 1) * 100, 500)
 				var status := "Dad watched %d/%d" % [witnessed, next] if witnessed < 500 else "Dad watched %d" % witnessed
 				presentation.set_message("Training session: %d hits • %s" % [get_total_hits(), status])

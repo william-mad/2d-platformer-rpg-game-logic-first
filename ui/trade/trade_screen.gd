@@ -382,8 +382,8 @@ func _on_inventory_reset() -> void:
 		_refresh()
 
 
-func _on_favor_changed(owner: Node, other: Node, _favor: float, _delta: float, _relationship: Dictionary) -> void:
-	if visible and _merchant != null and owner == _merchant.get_parent() and other == _merchant.get_trade_player():
+func _on_favor_changed(rel_owner: Node, other: Node, _favor: float, _delta: float, _relationship: Dictionary) -> void:
+	if visible and _merchant != null and rel_owner == _merchant.get_parent() and other == _merchant.get_trade_player():
 		_refresh()
 
 

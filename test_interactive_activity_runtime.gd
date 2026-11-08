@@ -464,16 +464,16 @@ func _action_event(action: StringName, pressed: bool) -> InputEventAction:
 
 
 func _add_floor(world: Node2D) -> void:
-	var floor := StaticBody2D.new()
-	floor.name = "Floor"
-	floor.collision_layer = 1
+	var floor_body := StaticBody2D.new()
+	floor_body.name = "Floor"
+	floor_body.collision_layer = 1
 	var collision := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(800.0, 20.0)
 	collision.shape = shape
 	collision.position = Vector2(0.0, 10.0)
-	floor.add_child(collision)
-	world.add_child(floor)
+	floor_body.add_child(collision)
+	world.add_child(floor_body)
 
 
 func _settle_player(player: CharacterBody2D) -> void:

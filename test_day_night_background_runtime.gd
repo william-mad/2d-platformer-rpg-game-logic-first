@@ -164,7 +164,7 @@ func _test_realtest1_still_loads() -> void:
 	await process_frame
 
 
-func _await_poll(background: RealTest1HandmadeBackground) -> void:
+func _await_poll(_background: RealTest1HandmadeBackground) -> void:
 	# The background refreshes on a 0.25s poll; wait past one full cycle.
 	for index in 30:
 		await physics_frame

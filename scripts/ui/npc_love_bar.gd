@@ -1,6 +1,5 @@
 class_name NpcLoveBar extends Control
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const HEART_TEXTURE := preload(
 	"res://images/sprites/assets/ui graphics/heart_16px.png"
 )

@@ -92,12 +92,12 @@ func _spawn_minis() -> void:
 	if scene == null:
 		return
 	for side in [-1.0, 1.0]:
-		var mini := scene.instantiate() as Mudspawn
-		if mini == null:
+		var mini_spawn := scene.instantiate() as Mudspawn
+		if mini_spawn == null:
 			continue
-		mini.is_mini = true
+		mini_spawn.is_mini = true
 		var parent := get_tree().current_scene if get_tree() != null else get_parent()
-		parent.add_child(mini)
-		mini.global_position = global_position + Vector2(side * 14.0, -12.0)
-		mini.velocity = Vector2(side * 120.0, -180.0)
-		mini.idle_direction = side
+		parent.add_child(mini_spawn)
+		mini_spawn.global_position = global_position + Vector2(side * 14.0, -12.0)
+		mini_spawn.velocity = Vector2(side * 120.0, -180.0)
+		mini_spawn.idle_direction = side

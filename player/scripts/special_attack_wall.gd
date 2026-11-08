@@ -4,7 +4,6 @@ const WALL_SHEET := preload("res://images/sprites/effects/earth/wall.png")
 const DUST_SHEET := preload("res://images/sprites/effects/earth/dust.png")
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
 const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 
 @export var damage: float = 25.0

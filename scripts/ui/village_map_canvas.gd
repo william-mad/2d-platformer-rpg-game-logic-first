@@ -243,6 +243,7 @@ func find_next_focus_control(from_control: Control, direction: Vector2) -> Contr
 		var char_idx := scene_chars.find(from_btn)
 		if char_idx >= 0:
 			var col := char_idx % 2
+			@warning_ignore("integer_division")
 			var row := char_idx / 2
 			if dir_norm.x < -0.5 and col > 0 and char_idx - 1 >= 0:
 				return scene_chars[char_idx - 1]
@@ -678,6 +679,7 @@ func _populate_scene_card_contents(
 		var entry: Dictionary = char_entry_val
 		var actor_id := String(entry.get("actor_id", ""))
 		var col := idx % 2
+		@warning_ignore("integer_division")
 		var row := idx / 2
 		var char_world_pos := world_rect.position + Vector2(
 			18.0 + float(col) * 30.0,

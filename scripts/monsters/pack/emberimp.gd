@@ -122,10 +122,10 @@ func _fire_fireball() -> void:
 	var muzzle := global_position + Vector2(idle_direction * 12.0, -6.0)
 	var aim: Vector2 = focus_target.get_attack_aim_position() if focus_target != null and is_instance_valid(focus_target) and focus_target.has_method("get_attack_aim_position") else global_position + Vector2(idle_direction * 240.0, 40.0)
 	var flight_time := clampf(absf(aim.x - muzzle.x) / 330.0, 0.5, 1.0)
-	var velocity := solve_arc_velocity(muzzle, aim, flight_time, 900.0)
+	var bolt_velocity := solve_arc_velocity(muzzle, aim, flight_time, 900.0)
 	spawn_bolt(
 		Vector2(idle_direction * 12.0, -6.0),
-		velocity,
+		bolt_velocity,
 		fireball_damage,
 		10.0,
 		{

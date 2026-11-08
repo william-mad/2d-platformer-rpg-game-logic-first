@@ -52,13 +52,13 @@ func _run() -> void:
 		_expect(npc != null, "%s is spawned once by its stable identity" % npc_id)
 		if npc == null:
 			continue
-		var machine := npc.get_node("NpcStateMachine")
-		_expect(machine.current_state.name == &"ScriptedHold", "%s stays at breakfast" % npc_id)
+		var npc_machine := npc.get_node("NpcStateMachine")
+		_expect(npc_machine.current_state.name == &"ScriptedHold", "%s stays at breakfast" % npc_id)
 		_expect(absf(npc.global_position.x - opening._seat_position(npc_id).x) < 1.0, "%s is at its seat" % npc_id)
-		var before: Dictionary = machine.values.duplicate(true)
-		machine._physics_process(30.0)
-		machine._update_passive_needs(30.0)
-		_expect(machine.values == before, "%s needs do not change while held" % npc_id)
+		var before: Dictionary = npc_machine.values.duplicate(true)
+		npc_machine._physics_process(30.0)
+		npc_machine._update_passive_needs(30.0)
+		_expect(npc_machine.values == before, "%s needs do not change while held" % npc_id)
 	var hunger := player.hunger
 	var sleep_need := player.sleep_need
 	var time_before: float = clock.get_total_hours()

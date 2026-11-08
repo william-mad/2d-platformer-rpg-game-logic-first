@@ -321,7 +321,7 @@ func _get_first_choice_button() -> Button:
 func _reveal_choices_if_text_finished() -> void:
 	if choice_container == null or not _is_text_fully_revealed():
 		return
-	var first_button: Button
+	var first_button: Button = null
 	for child in choice_container.get_children():
 		var button := child as Button
 		if button == null:

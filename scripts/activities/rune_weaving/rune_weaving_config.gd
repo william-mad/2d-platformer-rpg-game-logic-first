@@ -98,6 +98,7 @@ func get_grid_capacity() -> int:
 
 
 func get_difficulty_level(completed_runes: int) -> int:
+	@warning_ignore("integer_division")
 	return maxi(completed_runes, 0) / maxi(difficulty_increase_interval, 1)
 
 

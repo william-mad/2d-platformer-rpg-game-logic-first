@@ -113,8 +113,8 @@ func _queue_body_notification(body: Node2D, reason: StringName) -> void:
 		return
 	for index in range(_pending_notifications.size()):
 		var pending: Dictionary = _pending_notifications[index]
-		var reference := pending.get("body") as WeakRef
-		if reference != null and reference.get_ref() == body:
+		var body_ref := pending.get("body") as WeakRef
+		if body_ref != null and body_ref.get_ref() == body:
 			pending["reason"] = reason
 			_pending_notifications[index] = pending
 			return
@@ -130,8 +130,8 @@ func _deliver_queued_notifications() -> void:
 	_is_delivering_notifications = true
 	while not _pending_notifications.is_empty():
 		var pending: Dictionary = _pending_notifications.pop_front()
-		var reference := pending.get("body") as WeakRef
-		var body := reference.get_ref() as Node2D if reference != null else null
+		var body_ref := pending.get("body") as WeakRef
+		var body := body_ref.get_ref() as Node2D if body_ref != null else null
 		if _node_is_valid(body) and body.has_method(BODY_CALLBACK):
 			body.call(
 				BODY_CALLBACK,

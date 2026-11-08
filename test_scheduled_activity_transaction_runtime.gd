@@ -507,7 +507,7 @@ func _test_resume_replacement_keeps_committed_activity(
 	simulator: Node,
 	machine: NpcStateMachine,
 	npc: TestNpc,
-	spot: TestSpot,
+	_spot: TestSpot,
 	idle_state: NpcState
 ) -> void:
 	_clear_active_action(machine, "resume_replacement_fixture_reset")
@@ -663,7 +663,7 @@ func _test_stale_resume_rejects_replaced_live_body(
 	simulator: Node,
 	machine: NpcStateMachine,
 	stale_npc: TestNpc,
-	spot: TestSpot,
+	_spot: TestSpot,
 	idle_state: NpcState
 ) -> void:
 	_clear_active_action(machine, "stale_resume_fixture_reset")

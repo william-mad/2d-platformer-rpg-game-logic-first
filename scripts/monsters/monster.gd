@@ -139,7 +139,9 @@ func get_attack_aim_position() -> Vector2:
 
 
 func get_rope_attach_point() -> Node2D:
-	return rope_attach_point if rope_attach_point != null else self
+	if rope_attach_point != null:
+		return rope_attach_point
+	return self
 
 
 func get_rope_weight() -> float:

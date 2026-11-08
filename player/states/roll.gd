@@ -14,8 +14,8 @@ class_name PlayerStateRoll extends PlayerState
 @export_range(1, 32, 1) var monster_collision_layer: int = 3
 
 @export_group("Visuals")
-@export var animation_name: StringName = &"crouch_hold"
-@export_range(0.0, 2.0, 0.05) var visual_turns: float = 1.0
+@export var animation_name: StringName = &"slide"
+@export_range(0.0, 2.0, 0.05) var visual_turns: float = 0.0
 
 var roll_direction: float = 1.0
 var entry_speed: float = 0.0

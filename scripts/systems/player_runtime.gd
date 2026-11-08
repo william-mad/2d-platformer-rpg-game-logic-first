@@ -1,8 +1,5 @@
 extends Node
 
-const NpcRouteLocationCoordinator = preload(
-	"res://scripts/systems/npc_route_location_coordinator.gd"
-)
 const COMPANION_RESTORE_RETRY_SECONDS: float = 0.05
 const COMPANION_RESTORE_MAX_ATTEMPTS: int = 20
 var pending_player_data: Dictionary = {}

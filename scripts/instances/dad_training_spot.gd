@@ -50,8 +50,8 @@ static func complete_breakfast_departure(dad: Node2D, departure_door: NpcTravelD
 	if not dad.is_inside_tree() or not departure_door.is_inside_tree():
 		return false
 	var locations := dad.get_node_or_null("/root/NpcLocations")
-	var machine := dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
-	if locations == null or machine == null or machine.has_scripted_control_claim():
+	var dad_machine := dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
+	if locations == null or dad_machine == null or dad_machine.has_scripted_control_claim():
 		return false
 	if String(locations.call("get_npc_id", dad)) != "dad":
 		return false
@@ -59,7 +59,7 @@ static func complete_breakfast_departure(dad: Node2D, departure_door: NpcTravelD
 		return false
 	if departure_door.target_scene_path != TRAINING_DEFINITION.scene_path:
 		return false
-	if absf(dad.global_position.x - departure_door.global_position.x) > maxf(machine.stop_distance, 24.0):
+	if absf(dad.global_position.x - departure_door.global_position.x) > maxf(dad_machine.stop_distance, 24.0):
 		return false
 	if not bool(locations.call("request_travel", dad, TRAINING_DEFINITION.scene_path)):
 		return false

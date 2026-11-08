@@ -1164,23 +1164,23 @@ func _test_elastic_give_is_smooth_and_never_moves_positions_directly() -> void:
 	var sample_distances := [99.0, 105.0, 110.0, 115.0]
 	var reductions: Array[float] = []
 	for distance in sample_distances:
-		var start := _make_body(Vector2.ZERO, 1.0)
-		var end := _make_body(Vector2(100.0, 0.0), 1.0)
-		var rope := _make_rope(start, end, 20.0, 0.0)
+		var sample_start := _make_body(Vector2.ZERO, 1.0)
+		var sample_end := _make_body(Vector2(100.0, 0.0), 1.0)
+		var sample_rope := _make_rope(sample_start, sample_end, 20.0, 0.0)
 		_expect_close(
-			rope.get_hard_length() - rope.get_rest_length(),
-			rope.elasticity,
+			sample_rope.get_hard_length() - sample_rope.get_rest_length(),
+			sample_rope.elasticity,
 			0.001,
 			"editable elasticity is the rope's available give distance"
 		)
-		end.position.x = distance
+		sample_end.position.x = distance
 		var solved_end := Rope.constrain_attached_velocity(
-			end,
+			sample_end,
 			Vector2(60.0, 0.0),
 			STEP
 		)
 		reductions.append(60.0 - solved_end.x)
-		rope.detach()
+		sample_rope.detach()
 		_clear_fixture()
 
 	_expect_close(reductions[0], 0.0, 0.001, "slack rope applies no tension")
@@ -1498,10 +1498,10 @@ func _test_npc_rope_status_notifications() -> void:
 
 	var actor_position := actor.position
 	var npc_position := npc.position
-	var snap_count := 0
+	var snap_count := [0]
 	rope.rope_snapped.connect(
 		func(_midpoint: Vector2, _tension: float) -> void:
-			snap_count += 1
+			snap_count[0] += 1
 	)
 	_expect(
 		not npc.try_break_free_from_rope() and rope.active,
@@ -1527,7 +1527,7 @@ func _test_npc_rope_status_notifications() -> void:
 		"an NPC-requested release never snaps the NPC position"
 	)
 	_expect(
-		snap_count == 0,
+		snap_count[0] == 0,
 		"an NPC-requested release is not reported as a tension snap"
 	)
 

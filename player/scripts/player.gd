@@ -23,9 +23,11 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var combat_sprite: Sprite2D = $CombatSprite
 @onready var sword_sprite: Sprite2D = $SwordSprite
 @onready var cast_sprite: Sprite2D = $CastSprite
-@onready var air_sprite: PlayerAirVisual = $AirSprite
+@onready var special1_sprite: Sprite2D = $Special1Sprite
+@onready var air_sprite: Sprite2D = $AirSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
 @onready var wall_sprite: Sprite2D = $WallSprite
+@onready var slide_sprite: Sprite2D = $SlideSprite
 
 # PC integration: import the authored animation poses at the existing player
 # scale; movement, collisions and rope physics retain their desktop contracts.
@@ -172,7 +174,6 @@ func _ready() -> void:
 	var animation_callback := Callable(self, "_on_player_animation_started")
 	if not animation_player.animation_started.is_connected(animation_callback):
 		animation_player.animation_started.connect(animation_callback)
-	air_sprite.landing_finished.connect(_on_landing_pose_finished)
 	animation_player.animation_finished.connect(_on_player_animation_finished)
 	_sync_player_animation_visual(animation_player.current_animation)
 	# PC integration: keep the original rope detector, charge/tap activation and
@@ -417,7 +418,9 @@ func _on_equipment_moveset_changed(_slot: StringName, _previous: StringName, _ne
 	# switching/unequipping cannot leave a sword hitbox or buffered combo behind.
 	# Mana charge, spells, rope and ordinary locomotion are deliberately untouched.
 	if not states.is_empty() and current_state is PlayerComboAttackState:
-		var recovery: PlayerState = current_state.idle if is_on_floor() else current_state.fall
+		var recovery: PlayerState = current_state.fall
+		if is_on_floor():
+			recovery = current_state.idle
 		change_state(recovery)
 
 
@@ -603,9 +606,7 @@ func _physics_process(_delta: float) -> void:
 			direction.x,
 			_delta
 		)
-	var was_airborne := not is_on_floor()
 	_move_and_slide_with_rope(_delta)
-	var just_landed := was_airborne and is_on_floor()
 	var bounced_on_trampoline := _trampoline_bounce_pending_state_frame
 	if bounced_on_trampoline:
 		# Keep the airborne state selected by the trampoline instead of letting
@@ -613,9 +614,6 @@ func _physics_process(_delta: float) -> void:
 		_trampoline_bounce_pending_state_frame = false
 	else:
 		change_state(current_state.physics_update_after_move(_delta))
-	if just_landed and not bounced_on_trampoline and _can_show_landing_pose():
-		air_sprite.show_landing()
-		_sync_player_animation_visual(animation_player.current_animation)
 	pass
 
 
@@ -748,9 +746,11 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	combat_sprite.flip_h = is_facing_left
 	sword_sprite.flip_h = is_facing_left
 	cast_sprite.flip_h = is_facing_left
+	special1_sprite.flip_h = is_facing_left
 	air_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
 	wall_sprite.flip_h = is_facing_left
+	slide_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
@@ -759,6 +759,10 @@ func apply_facing_left(is_facing_left: bool) -> void:
 func get_active_visual_sprite() -> Sprite2D:
 	if sword_sprite != null and sword_sprite.visible:
 		return sword_sprite
+	if special1_sprite != null and special1_sprite.visible:
+		return special1_sprite
+	if slide_sprite != null and slide_sprite.visible:
+		return slide_sprite
 	if stance_sprite != null and stance_sprite.visible:
 		return stance_sprite
 	if wall_sprite != null and wall_sprite.visible:
@@ -865,26 +869,25 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
-	# Landing only covers grounded locomotion. Another jump, spell, attack, dash,
-	# ledge grab or hidden/downed state replaces it immediately through this hook.
-	if air_sprite.is_landing() and (
-		not _can_show_landing_pose()
-		or animation_name not in [&"idle", &"walk", &"run", &"crouch", &"crouch_hold"]
-	):
-		air_sprite.cancel_landing()
-	var uses_air_sprite := animation_name == &"jump" or air_sprite.is_landing()
+	var uses_air_sprite := animation_name in [&"jump", &"fall"]
 	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name) and not uses_air_sprite
 	var uses_idle_sprite := animation_name == &"idle" and not uses_air_sprite
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
 	# A padded canvas gives the blade room without scaling or moving PC body art.
 	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
-	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"] and not uses_air_sprite
-	# Wall poses (slide + ledge hang) live on their own sprite so the art can
-	# reach past the body toward the wall or grip above the head.
-	var uses_wall_sprite := animation_name in [&"wall_slide", &"ledge_grab", &"ledge_hold"] and not uses_air_sprite
+	var uses_special1_sprite := animation_name == &"player_special1"
+	var uses_slide_sprite := animation_name == &"slide"
+	var uses_stance_sprite := animation_name in [
+		&"crouch", &"crouch_hold", &"ledge_grab", &"ledge_hold"
+	] and not uses_air_sprite
+	# Wall-slide art remains separate; ledge hangs use the matching poses on
+	# StanceSprite alongside the static crouch pose.
+	var uses_wall_sprite := animation_name == &"wall_slide" and not uses_air_sprite
 	var visual_hidden := _player_visual_is_hidden()
 	stance_sprite.visible = uses_stance_sprite and not visual_hidden
+	slide_sprite.visible = uses_slide_sprite and not visual_hidden
+	special1_sprite.visible = uses_special1_sprite and not visual_hidden
 	wall_sprite.visible = uses_wall_sprite and not visual_hidden
 	air_sprite.visible = uses_air_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
@@ -894,21 +897,11 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	sword_sprite.visible = uses_sword_sprite and not visual_hidden
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
-		and not uses_sword_sprite and not uses_cast_sprite and not uses_air_sprite
-		and not uses_stance_sprite and not uses_wall_sprite and not visual_hidden
+		and not uses_sword_sprite and not uses_cast_sprite and not uses_special1_sprite
+		and not uses_air_sprite
+		and not uses_stance_sprite and not uses_wall_sprite and not uses_slide_sprite
+		and not visual_hidden
 	)
-
-
-func _can_show_landing_pose() -> bool:
-	return (
-		is_on_floor() and not states.is_empty()
-		and (current_state is PlayerStateIdle or current_state is PlayerStateWalk
-			or current_state is PlayerStateRun or current_state is PlayerStateCrouch)
-	)
-
-
-func _on_landing_pose_finished() -> void:
-	_sync_player_animation_visual(animation_player.current_animation)
 
 
 func _player_visual_is_hidden() -> bool:
@@ -1100,7 +1093,7 @@ func receive_practice_knockdown(source_position: Vector2) -> void:
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, air_sprite, stance_sprite, wall_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, air_sprite, stance_sprite, wall_sprite, slide_sprite, special1_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

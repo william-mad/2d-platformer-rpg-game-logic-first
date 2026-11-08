@@ -269,7 +269,7 @@ func get_debug_description() -> String:
 	var focused := snapshot.get("focused_interactable") as Node
 	return "interaction_allowed=%s focused=%s blocked=%s last_consumed=%s" % [
 		str(bool(snapshot.get("world_interaction_permitted", false))),
-		focused.name if focused != null else "none",
+		String(focused.name) if focused != null else "none",
 		String(snapshot.get("current_block_reason", &"")),
 		str(bool(snapshot.get("last_interaction_consumed", false))),
 	]
@@ -279,7 +279,7 @@ func _find_best_candidate(
 	minimum_priority: int = -2147483648,
 	required_action: StringName = &""
 ) -> Node:
-	var best_candidate: Node
+	var best_candidate: Node = null
 	var best_priority := -2147483648
 	var best_distance := INF
 	var best_instance_id := 9223372036854775807

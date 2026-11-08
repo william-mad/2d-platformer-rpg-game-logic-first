@@ -5,12 +5,12 @@ var window_size: int = 30
 var _values: Array[float] = []
 
 
-func _init(initial_values: Array = [], size: int = 30) -> void:
-	setup(initial_values, size)
+func _init(initial_values: Array = [], max_window_size: int = 30) -> void:
+	setup(initial_values, max_window_size)
 
 
-func setup(initial_values: Array, size: int) -> void:
-	window_size = maxi(size, 1)
+func setup(initial_values: Array, max_window_size: int) -> void:
+	window_size = maxi(max_window_size, 1)
 	_values.clear()
 	for value in initial_values:
 		var numeric := float(value)

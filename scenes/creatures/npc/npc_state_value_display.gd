@@ -1,7 +1,6 @@
 class_name NpcStateValueDisplay extends Label
 
 const SocialStateSchema = preload("res://scripts/systems/npc_social_state_schema.gd")
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 
 @export var target_npc_path: NodePath
 @export var display_title: String = "NPC State Machine"
