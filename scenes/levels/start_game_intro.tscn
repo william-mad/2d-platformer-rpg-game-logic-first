@@ -22,6 +22,32 @@
 [ext_resource type="AudioStream" uid="uid://c4066gjx0e3qs" path="res://sounds/answer_phone.mp3" id="16_answer_feedback"]
 [ext_resource type="Script" path="res://scripts/instances/intro_caller_portrait_presenter.gd" id="17_portrait_presenter"]
 [ext_resource type="Resource" path="res://data/dialogue/intro_phone_call.tres" id="18_intro_dialogue"]
+[ext_resource type="Texture2D" uid="uid://bxslsilcbc1ps" path="res://images/backgrounds/intro/fullscreen_illustration_intro1_n.png" id="23_intro_frame_1_n"]
+[ext_resource type="Texture2D" uid="uid://xc38wo7pf4ga" path="res://images/backgrounds/intro/fullscreen_illustration_intro2_n.png" id="24_intro_frame_2_n"]
+[ext_resource type="Texture2D" uid="uid://bawdqnd8ivwg0" path="res://images/backgrounds/intro/fullscreen_illustration_intro3_n.png" id="25_intro_frame_3_n"]
+[ext_resource type="Texture2D" uid="uid://cc0kf4ptxswom" path="res://images/backgrounds/intro/fullscreen_illustration_intro4_n.png" id="26_intro_frame_4_n"]
+[ext_resource type="Texture2D" uid="uid://dem4ap738hq84" path="res://images/backgrounds/intro/fullscreen_illustration_intro5_n.png" id="27_intro_frame_5_n"]
+[ext_resource type="Script" path="res://scripts/instances/intro_mouse_test_light.gd" id="28_mouse_light"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_1"]
+diffuse_texture = ExtResource("2_intro_frame_1")
+normal_texture = ExtResource("23_intro_frame_1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_2"]
+diffuse_texture = ExtResource("19_intro_frame_2")
+normal_texture = ExtResource("24_intro_frame_2_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_3"]
+diffuse_texture = ExtResource("20_intro_frame_3")
+normal_texture = ExtResource("25_intro_frame_3_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_4"]
+diffuse_texture = ExtResource("21_intro_frame_4")
+normal_texture = ExtResource("26_intro_frame_4_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_5"]
+diffuse_texture = ExtResource("22_intro_frame_5")
+normal_texture = ExtResource("27_intro_frame_5_n")
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_answer_handle"]
 atlas = ExtResource("3_phone_ready")
@@ -49,6 +75,12 @@ shader_parameter/blur_strength = 0.0
 shader = SubResource("Shader_phone_blur")
 shader_parameter/blur_strength = 3.0
 
+[sub_resource type="Shader" id="Shader_intro_normals"]
+code = "shader_type canvas_item;\n\nvoid fragment() {\n\tNORMAL_MAP = texture(NORMAL_TEXTURE, UV).rgb;\n}\n\nvoid light() {\n\tfloat cNdotL = max(0.0, dot(NORMAL, LIGHT_DIRECTION));\n\tvec3 half_vec = normalize(LIGHT_DIRECTION + vec3(0.0, 0.0, 1.0));\n\tfloat spec = pow(max(0.0, dot(NORMAL, half_vec)), 6.0) * cNdotL * 0.48;\n\tvec3 lit = (COLOR.rgb * 1.45 * cNdotL) + vec3(spec);\n\tLIGHT = vec4(lit * LIGHT_COLOR.rgb * LIGHT_ENERGY, LIGHT_COLOR.a * COLOR.a);\n}\n"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_intro_normals"]
+shader = SubResource("Shader_intro_normals")
+
 [node name="PhoneCallIntro" type="Node"]
 
 [node name="EstablishingLayer" type="CanvasLayer" parent="."]
@@ -64,6 +96,7 @@ mouse_filter = 2
 
 [node name="EstablishingIllustration" type="TextureRect" parent="EstablishingLayer/Screen"]
 unique_name_in_owner = true
+material = SubResource("ShaderMaterial_intro_normals")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -71,9 +104,20 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("2_intro_frame_1")
+texture = SubResource("CanvasTexture_intro_frame_1")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="MouseTestLight" type="PointLight2D" parent="EstablishingLayer"]
+unique_name_in_owner = true
+color = Color(1, 0.96, 0.88, 1)
+energy = 1.65
+range_layer_min = 0
+range_layer_max = 1
+texture_scale = 3.6
+height = 48.0
+script = ExtResource("28_mouse_light")
+follow_in_screen_space = true
 
 [node name="OpeningBlurLayer" type="CanvasLayer" parent="."]
 layer = 10
@@ -382,5 +426,5 @@ wait_time = 0.09
 unique_name_in_owner = true
 script = ExtResource("1_intro")
 next_scene_path = "res://scenes/levels/intro_walk_interlude.tscn"
-establishing_frames = Array[Texture2D]([ExtResource("2_intro_frame_1"), ExtResource("19_intro_frame_2"), ExtResource("20_intro_frame_3"), ExtResource("21_intro_frame_4"), ExtResource("22_intro_frame_5")])
+establishing_frames = Array[Texture2D]([SubResource("CanvasTexture_intro_frame_1"), SubResource("CanvasTexture_intro_frame_2"), SubResource("CanvasTexture_intro_frame_3"), SubResource("CanvasTexture_intro_frame_4"), SubResource("CanvasTexture_intro_frame_5")])
 dialogue_definition = ExtResource("18_intro_dialogue")

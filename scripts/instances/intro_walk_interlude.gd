@@ -12,11 +12,13 @@ const GRAYSCALE_SHADER := preload("res://scripts/instances/intro_player_grayscal
 const INTRO_WALK_SPRITESHEET: Texture2D = preload(
 	"res://images/sprites/characters/player/real_player_intro.png"
 )
+const INTRO_WALK_NORMAL_MAP: Texture2D = preload("res://images/sprites/characters/player/real_player intro_n.png")
 const INTRO_WALK_FRAME_COUNT := 7
 const INTRO_WALK_FRAME_DURATION := 1.0 / 6.0
 const INTRO_IDLE_SPRITESHEET: Texture2D = preload(
 	"res://images/sprites/characters/player/real_player_intro_idle.png"
 )
+const INTRO_IDLE_NORMAL_MAP: Texture2D = preload("res://images/sprites/characters/player/real_player_intro_idle_n.png")
 const INTRO_IDLE_FRAME_COUNT := 3
 const INTRO_IDLE_FRAME_DURATION := 1.1
 const FINAL_MEMORY_ZOOM_SHADER := preload(
@@ -158,6 +160,8 @@ var _hud_visibility_captured: bool = false
 var _original_walk_ratio := 0.9
 var _walking_elapsed := 0.0
 var _phone_feed_started := false
+var _street_lights: Array[PointLight2D] = []
+var _street_light_base_energies: Array[float] = []
 
 
 func _ready() -> void:
@@ -166,6 +170,8 @@ func _ready() -> void:
 	_birds_target_volume_db = birds.volume_db
 	street_ambience.visible = false
 	street_ambience.modulate.a = 1.0
+	_cache_street_lights()
+	_sync_street_lights()
 	city_loud.volume_db = silent_volume_db
 	hum.volume_db = hum_volume_db
 	birds.volume_db = silent_volume_db
@@ -212,6 +218,7 @@ func _process(delta: float) -> void:
 		camera_y
 	).round()
 	_snap_player_visuals_to_pixels()
+	_sync_street_lights()
 
 
 func _exit_tree() -> void:
@@ -261,6 +268,7 @@ func _configure_player_for_interlude() -> void:
 			_player_visual_base_positions.append(sprite.position)
 	_configure_hud_for_walkable_intro()
 	_snap_player_visuals_to_pixels()
+	_sync_street_lights()
 
 
 func _configure_intro_player_animations() -> void:
@@ -269,12 +277,12 @@ func _configure_intro_player_animations() -> void:
 	if movement_sprite == null or idle_sprite == null or player.animation_player == null:
 		return
 
-	movement_sprite.texture = INTRO_WALK_SPRITESHEET
+	movement_sprite.texture = _create_intro_canvas_texture(INTRO_WALK_SPRITESHEET, INTRO_WALK_NORMAL_MAP)
 	movement_sprite.hframes = INTRO_WALK_FRAME_COUNT
 	movement_sprite.vframes = 1
 	movement_sprite.frame = 0
 	movement_sprite.position.y = -100.0
-	idle_sprite.texture = INTRO_IDLE_SPRITESHEET
+	idle_sprite.texture = _create_intro_canvas_texture(INTRO_IDLE_SPRITESHEET, INTRO_IDLE_NORMAL_MAP)
 	idle_sprite.hframes = INTRO_IDLE_FRAME_COUNT
 	idle_sprite.vframes = 1
 	idle_sprite.frame = 0
@@ -300,6 +308,14 @@ func _configure_intro_player_animations() -> void:
 	)
 	player.animation_player.remove_animation_library(&"")
 	player.animation_player.add_animation_library(&"", intro_library)
+
+
+func _create_intro_canvas_texture(diffuse: Texture2D, normal: Texture2D) -> CanvasTexture:
+	var canvas_texture := CanvasTexture.new()
+	canvas_texture.diffuse_texture = diffuse
+	canvas_texture.normal_texture = normal
+	canvas_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return canvas_texture
 
 
 func _configure_intro_animation_frames(
@@ -356,6 +372,33 @@ func _snap_player_visuals_to_pixels() -> void:
 			sprite.position = _player_visual_base_positions[index] + pixel_compensation
 
 
+func _cache_street_lights() -> void:
+	_street_lights.clear()
+	_street_light_base_energies.clear()
+	if street_ambience == null:
+		return
+	for node in street_ambience.find_children("*", "PointLight2D", true, false):
+		var light := node as PointLight2D
+		if light != null:
+			_street_lights.append(light)
+			_street_light_base_energies.append(light.energy)
+
+
+func _sync_street_lights() -> void:
+	if street_ambience == null:
+		return
+	var visibility_factor := (
+		clampf(street_ambience.modulate.a, 0.0, 1.0) * clampf(world.modulate.a, 0.0, 1.0)
+		if street_ambience.visible and world.visible
+		else 0.0
+	)
+	for index in range(_street_lights.size()):
+		var light := _street_lights[index]
+		if light != null and is_instance_valid(light):
+			light.enabled = visibility_factor > 0.001
+			light.energy = _street_light_base_energies[index] * visibility_factor
+
+
 func _on_door_trigger_body_entered(body: Node2D) -> void:
 	if body != player or _door_sequence_started or player.direction.x <= 0.0:
 		return
@@ -392,6 +435,7 @@ func _on_door_closing_finished() -> void:
 		return
 	street_ambience.visible = true
 	street_ambience.modulate.a = 0.0
+	_sync_street_lights()
 	_ambience_tween = create_tween()
 	_ambience_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_ambience_tween.tween_property(
