@@ -40,6 +40,7 @@ DebugClockHud="*res://scripts/systems/debug_clock_hud.gd"
 PerformanceWatchdog="*res://scripts/systems/performance_watchdog.gd"
 GameOverScreen="*res://scripts/systems/game_over_screen.gd"
 PlayerRuntime="*res://scripts/systems/player_runtime.gd"
+MouseLight="*res://scripts/instances/intro_mouse_test_light.gd"
 
 [display]
 

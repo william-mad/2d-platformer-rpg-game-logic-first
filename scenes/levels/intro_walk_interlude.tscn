@@ -145,9 +145,9 @@ z_index = -30
 [node name="MoonGlow" type="PointLight2D" parent="World/StreetAmbience/MoonParallax"]
 position = Vector2(615, 126)
 color = Color(0.55, 0.72, 1, 1)
-energy = 0.12
+energy = 0.04
 texture = SubResource("LightFalloffTexture")
-texture_scale = 1.15
+texture_scale = 0.85
 height = 40.0
 
 [node name="Moon" type="Sprite2D" parent="World/StreetAmbience/MoonParallax"]
@@ -155,7 +155,7 @@ position = Vector2(615, 126)
 scale = Vector2(0.42, 0.42)
 texture = ExtResource("15_moon")
 texture_filter = 1
-modulate = Color(0.84, 0.87, 1, 0.92)
+modulate = Color(0.46, 0.5, 0.64, 0.55)
 
 [node name="DistantCityParallax" type="Parallax2D" parent="World/StreetAmbience"]
 scroll_scale = Vector2(0.12, 0)
@@ -212,113 +212,113 @@ z_index = -5
 
 [node name="LampHaloLeft" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(640, 120)
-scale = Vector2(1.45, 1.45)
+scale = Vector2(0.95, 0.95)
 texture = SubResource("HeadlightTexture")
-modulate = Color(1, 0.72, 0.38, 0.62)
+modulate = Color(1, 0.68, 0.36, 0.26)
 
 [node name="LampHaloMidLeft" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(1180, 120)
-scale = Vector2(1.45, 1.45)
+scale = Vector2(0.95, 0.95)
 texture = SubResource("HeadlightTexture")
-modulate = Color(1, 0.72, 0.38, 0.62)
+modulate = Color(1, 0.68, 0.36, 0.26)
 
 [node name="LampHaloCenter" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(1720, 120)
-scale = Vector2(1.45, 1.45)
+scale = Vector2(0.95, 0.95)
 texture = SubResource("HeadlightTexture")
-modulate = Color(1, 0.72, 0.38, 0.62)
+modulate = Color(1, 0.68, 0.36, 0.26)
 
 [node name="LampHaloRight" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(2260, 120)
-scale = Vector2(1.45, 1.45)
+scale = Vector2(0.95, 0.95)
 texture = SubResource("HeadlightTexture")
-modulate = Color(1, 0.72, 0.38, 0.62)
+modulate = Color(1, 0.68, 0.36, 0.26)
 
 [node name="LampHaloFarRight" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(2800, 120)
-scale = Vector2(1.45, 1.45)
+scale = Vector2(0.95, 0.95)
 texture = SubResource("HeadlightTexture")
-modulate = Color(1, 0.72, 0.38, 0.62)
+modulate = Color(1, 0.68, 0.36, 0.26)
 
 [node name="LampGlowLeft" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(640, 120)
 color = Color(1, 0.68, 0.38, 1)
-energy = 4.2
+energy = 1.25
 texture = SubResource("LightFalloffTexture")
-texture_scale = 3.6
-height = 48.0
+texture_scale = 2.2
+height = 46.0
 
 [node name="LampPoolLeft" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(640, 285)
 color = Color(1, 0.68, 0.38, 1)
-energy = 3.5
+energy = 1.1
 texture = SubResource("LightFalloffTexture")
-texture_scale = 2.6
-height = 42.0
+texture_scale = 1.85
+height = 40.0
 
 [node name="LampGlowMidLeft" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(1180, 120)
 color = Color(1, 0.68, 0.38, 1)
-energy = 4.2
+energy = 1.25
 texture = SubResource("LightFalloffTexture")
-texture_scale = 3.6
-height = 48.0
+texture_scale = 2.2
+height = 46.0
 
 [node name="LampPoolMidLeft" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(1180, 285)
 color = Color(1, 0.68, 0.38, 1)
-energy = 3.5
+energy = 1.1
 texture = SubResource("LightFalloffTexture")
-texture_scale = 2.6
-height = 42.0
+texture_scale = 1.85
+height = 40.0
 
 [node name="LampGlowCenter" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(1720, 120)
 color = Color(1, 0.68, 0.38, 1)
-energy = 4.2
+energy = 1.25
 texture = SubResource("LightFalloffTexture")
-texture_scale = 3.6
-height = 48.0
+texture_scale = 2.2
+height = 46.0
 
 [node name="LampPoolCenter" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(1720, 285)
 color = Color(1, 0.68, 0.38, 1)
-energy = 3.5
+energy = 1.1
 texture = SubResource("LightFalloffTexture")
-texture_scale = 2.6
-height = 42.0
+texture_scale = 1.85
+height = 40.0
 
 [node name="LampGlowRight" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(2260, 120)
 color = Color(1, 0.68, 0.38, 1)
-energy = 4.2
+energy = 1.25
 texture = SubResource("LightFalloffTexture")
-texture_scale = 3.6
-height = 48.0
+texture_scale = 2.2
+height = 46.0
 
 [node name="LampPoolRight" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(2260, 285)
 color = Color(1, 0.68, 0.38, 1)
-energy = 3.5
+energy = 1.1
 texture = SubResource("LightFalloffTexture")
-texture_scale = 2.6
-height = 42.0
+texture_scale = 1.85
+height = 40.0
 
 [node name="LampGlowFarRight" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(2800, 120)
 color = Color(1, 0.68, 0.38, 1)
-energy = 4.2
+energy = 1.25
 texture = SubResource("LightFalloffTexture")
-texture_scale = 3.6
-height = 48.0
+texture_scale = 2.2
+height = 46.0
 
 [node name="LampPoolFarRight" type="PointLight2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(2800, 285)
 color = Color(1, 0.68, 0.38, 1)
-energy = 3.5
+energy = 1.1
 texture = SubResource("LightFalloffTexture")
-texture_scale = 2.6
-height = 42.0
+texture_scale = 1.85
+height = 40.0
 
 [node name="StreetlightLeft" type="Sprite2D" parent="World/StreetAmbience/StreetlightParallax"]
 position = Vector2(640, 238)
@@ -416,11 +416,11 @@ use_walk_locomotion = true
 [node name="MouseTestLight" type="PointLight2D" parent="World"]
 unique_name_in_owner = true
 color = Color(1, 0.96, 0.88, 1)
-energy = 1.65
+energy = 1.9
 range_layer_min = 0
 range_layer_max = 0
-texture_scale = 3.6
-height = 48.0
+texture_scale = 1.4
+height = 38.0
 script = ExtResource("18_mouse_light")
 
 [node name="HeadlightLayer" type="CanvasLayer" parent="."]

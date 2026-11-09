@@ -111,11 +111,11 @@ stretch_mode = 6
 [node name="MouseTestLight" type="PointLight2D" parent="EstablishingLayer"]
 unique_name_in_owner = true
 color = Color(1, 0.96, 0.88, 1)
-energy = 1.65
+energy = 1.9
 range_layer_min = 0
 range_layer_max = 1
-texture_scale = 3.6
-height = 48.0
+texture_scale = 1.4
+height = 38.0
 script = ExtResource("28_mouse_light")
 follow_in_screen_space = true
 
