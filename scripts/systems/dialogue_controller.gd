@@ -641,7 +641,7 @@ func _get_talk_owned_begin_rejection_reason(
 		return "npc_state_machine_missing"
 	if not machine.has_method("is_talking_with") or not bool(machine.call("is_talking_with", player)):
 		return "autonomous_talk_not_active"
-	if not owner.has_method("is_talking_with") or not bool(owner.call("is_talking_with", player)):
+	if not dialogue_owner.has_method("is_talking_with") or not bool(dialogue_owner.call("is_talking_with", player)):
 		return "autonomous_talk_owner_mismatch"
 	if _get_gameplay_flow() == null:
 		return "gameplay_flow_missing"

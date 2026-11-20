@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="NpcCharacterProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_character_profile.gd" id="1_profile"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/mom_menu.png" id="2_portrait"]
+
+[resource]
+script = ExtResource("1_profile")
+display_name = "Mom"
+subtitle = "Household anchor"
+description = "Warm, sharp-eyed, and keeps the homestead running smoothly."
+portrait = ExtResource("2_portrait")
+accent_color = Color(0.86, 0.56, 0.24, 1.0)

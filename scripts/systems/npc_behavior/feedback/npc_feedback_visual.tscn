@@ -1,6 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/npc_behavior/feedback/npc_feedback_visual.gd" id="1_visual"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_panel"]
 content_margin_left = 5.0
@@ -20,20 +23,24 @@ corner_radius_bottom_left = 2
 
 [node name="NpcFeedbackVisual" type="Node2D"]
 z_index = 40
+material = SubResource("CanvasItemMaterial_unshaded")
 script = ExtResource("1_visual")
 
 [node name="Panel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
+use_parent_material = true
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBox_panel")
 
 [node name="Content" type="HBoxContainer" parent="Panel"]
+use_parent_material = true
 mouse_filter = 2
 theme_override_constants/separation = 3
 
 [node name="Icon" type="TextureRect" parent="Panel/Content"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(10, 10)
+use_parent_material = true
+custom_minimum_size = Vector2(16, 16)
 layout_mode = 2
 mouse_filter = 2
 texture_filter = 1
@@ -42,6 +49,7 @@ stretch_mode = 5
 
 [node name="Label" type="Label" parent="Panel/Content"]
 unique_name_in_owner = true
+use_parent_material = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)

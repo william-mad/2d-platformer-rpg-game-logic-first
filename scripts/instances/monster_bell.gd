@@ -6,6 +6,14 @@ signal rung(actor: Node, payload: Dictionary)
 @export_range(0.1, 2.0, 0.05, "suffix:s") var ring_sound_seconds: float = 0.65
 @export_range(0.0, 1.0, 0.01) var ring_sound_volume: float = 0.22
 
+@export_group("Swing")
+## Spring-mounted alarm bell: kicks away from a strike, then settles via damped oscillation.
+@export var swing_enabled: bool = true
+@export_range(10.0, 80.0, 1.0, "suffix:deg") var swing_angle_degrees: float = 38.0
+@export_range(0.4, 3.0, 0.05, "suffix:s") var swing_period_seconds: float = 1.0
+@export_range(1.0, 8.0, 0.1, "suffix:s") var swing_duration_seconds: float = 3.2
+@export_range(0.0, 15.0, 0.5, "suffix:deg") var contact_kick_degrees: float = 8.0
+
 @onready var bell_visual: Node2D = get_node_or_null("BellVisual") as Node2D
 @onready var event_emitter: NpcRadiusEventEmitter = (
 	get_node_or_null("NpcRadiusEventEmitter") as NpcRadiusEventEmitter
@@ -14,13 +22,49 @@ signal rung(actor: Node, payload: Dictionary)
 var ring_count: int = 0
 var _last_ring_msec: int = -1000000
 var _ring_audio: AudioStreamPlayer2D
-var _swing_tween: Tween
+var _visual_rest_rotation: float = 0.0
+var _swing_active := false
+var _swing_elapsed := 0.0
+var _swing_direction := -1.0
+var _swing_angle := 0.0
+var _swing_base_angle := 0.0
+var _contact_recoil := 0.0
 
 
 func _ready() -> void:
 	add_to_group(&"attack_target")
 	add_to_group(&"monster_bell")
+	if bell_visual != null:
+		_visual_rest_rotation = bell_visual.rotation
 	_setup_ring_audio()
+
+
+func _physics_process(delta: float) -> void:
+	if _is_gameplay_locked():
+		return
+	if not swing_enabled:
+		if _swing_active:
+			_stop_swing()
+		return
+	if not _swing_active or delta <= 0.0:
+		return
+
+	var duration := maxf(swing_duration_seconds, 0.1)
+	var period := maxf(swing_period_seconds, 0.1)
+	var offset := _initial_swing_phase()
+	var max_rad := deg_to_rad(swing_angle_degrees)
+	var remaining := minf(delta, duration - _swing_elapsed)
+	while remaining > 0.000001:
+		var step := minf(remaining, 0.02)
+		_swing_elapsed += step
+		remaining -= step
+		var envelope := pow(maxf(0.0, 1.0 - _swing_elapsed / duration), 1.5)
+		_swing_base_angle = _swing_direction * max_rad * envelope * sin(TAU * _swing_elapsed / period + offset)
+		_contact_recoil = move_toward(_contact_recoil, 0.0, deg_to_rad(80.0) * step)
+		var angle := clampf(_swing_base_angle + _contact_recoil, -max_rad, max_rad)
+		_apply_swing_pose(angle)
+	if _swing_elapsed >= duration - 0.000001:
+		_stop_swing()
 
 
 func take_damage(
@@ -56,8 +100,16 @@ func take_damage(
 		)
 	ring_count += 1
 	_play_ring_sound()
-	_play_swing()
+	_trigger_swing(damage_source_position)
 	rung.emit(actor, payload)
+
+
+func is_swinging() -> bool:
+	return _swing_active
+
+
+func get_swing_angle() -> float:
+	return _swing_angle
 
 
 func can_be_targeted_by_monster() -> bool:
@@ -71,6 +123,66 @@ func get_current_health() -> float:
 
 func get_attack_aim_position() -> Vector2:
 	return global_position + Vector2(0.0, -58.0)
+
+
+func _trigger_swing(source_position: Vector2) -> void:
+	if not swing_enabled or bell_visual == null:
+		return
+	var duration := maxf(swing_duration_seconds, 0.1)
+	if not _swing_active or _swing_elapsed >= duration * 0.55:
+		_start_swing(source_position)
+	else:
+		var max_rad := deg_to_rad(swing_angle_degrees)
+		_contact_recoil = deg_to_rad(contact_kick_degrees) * _swing_direction_for_hit(source_position)
+		_apply_swing_pose(clampf(_swing_base_angle + _contact_recoil, -max_rad, max_rad))
+
+
+func _start_swing(source_position: Vector2) -> void:
+	_swing_direction = _swing_direction_for_hit(source_position)
+	_swing_elapsed = 0.0
+	_swing_active = true
+	_contact_recoil = 0.0
+	_swing_base_angle = _swing_direction * deg_to_rad(swing_angle_degrees) * sin(_initial_swing_phase())
+	_apply_swing_pose(_swing_base_angle)
+
+
+func _away_direction(source_position: Vector2) -> float:
+	var direction := signf(global_position.x - source_position.x)
+	return direction if not is_zero_approx(direction) else 1.0
+
+
+func _swing_direction_for_hit(source_position: Vector2) -> float:
+	# BellVisual pivots at the top beam and hangs downward: negative rotation swings +X right.
+	return -_away_direction(source_position)
+
+
+func _initial_swing_phase() -> float:
+	return asin(clampf(contact_kick_degrees / maxf(swing_angle_degrees, 0.001), 0.0, 0.5))
+
+
+func _stop_swing() -> void:
+	_swing_active = false
+	_swing_elapsed = 0.0
+	_swing_base_angle = 0.0
+	_contact_recoil = 0.0
+	_apply_swing_pose(0.0)
+
+
+func _apply_swing_pose(angle: float) -> void:
+	_swing_angle = angle
+	if is_instance_valid(bell_visual):
+		bell_visual.rotation = _visual_rest_rotation + angle
+
+
+func _is_gameplay_locked() -> bool:
+	if not is_inside_tree():
+		return true
+	var flow := get_node_or_null("/root/GameplayFlow")
+	return get_tree().paused or (flow != null and flow.is_world_progression_locked())
+
+
+func _exit_tree() -> void:
+	_swing_active = false
 
 
 func _resolve_responsible_actor(damage_source: Node) -> Node:
@@ -124,18 +236,3 @@ func _play_ring_sound() -> void:
 			+ (sin(TAU * 2165.0 * time) * 0.2)
 		) * envelope * ring_sound_volume
 		playback.push_frame(Vector2(sample, sample))
-
-
-func _play_swing() -> void:
-	if bell_visual == null:
-		return
-	if _swing_tween != null and _swing_tween.is_valid():
-		_swing_tween.kill()
-	bell_visual.rotation = -0.2
-	_swing_tween = create_tween()
-	_swing_tween.set_trans(Tween.TRANS_SINE)
-	_swing_tween.set_ease(Tween.EASE_IN_OUT)
-	_swing_tween.tween_property(bell_visual, "rotation", 0.17, 0.09)
-	_swing_tween.tween_property(bell_visual, "rotation", -0.1, 0.11)
-	_swing_tween.tween_property(bell_visual, "rotation", 0.05, 0.12)
-	_swing_tween.tween_property(bell_visual, "rotation", 0.0, 0.14)

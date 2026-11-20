@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://data/dialogue/dad_autonomous_dialogue_profile.tres" id="2_autonomous_dialogue"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/characters/dad/dad_walk_1.png" id="5_walk"]
 [ext_resource type="Script" path="res://scripts/creatures/dad_npc.gd" id="6_dad_script"]
 [ext_resource type="Script" path="res://scenes/creatures/npc/states/dad_fight.gd" id="7_dad_fight"]
+[ext_resource type="Resource" path="res://data/character_profiles/dad.tres" id="8_character_profile"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_dad"]
 radius = 16.0
@@ -131,6 +132,7 @@ display_name = "Dad"
 npc_tags = Array[StringName]([&"dad", &"family"])
 location_id = &"dad"
 npc_scene_path = "res://scenes/creatures/dad_npc.tscn"
+character_profile = ExtResource("8_character_profile")
 autonomous_dialogue_profile = ExtResource("2_autonomous_dialogue")
 player_talk_dialogue_profile = ExtResource("3_player_talk_dialogue")
 

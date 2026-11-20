@@ -1,10 +1,22 @@
 [gd_scene format=3]
 
-[ext_resource type="Texture2D" path="res://images/sprites/assets/tree_streched.png" id="1_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/tree-Sheet.png" id="1_texture"]
+[ext_resource type="Script" path="res://scripts/visual/wind_sway_tree.gd" id="2_wind_sway"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/tree-Sheet_n.png" id="3_normal"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_tree"]
+diffuse_texture = ExtResource("1_texture")
+normal_texture = ExtResource("3_normal")
 
 [node name="Tree" type="Node2D"]
-texture_filter = 1
+texture_filter = 2
+script = ExtResource("2_wind_sway")
+wind_fps = 8.0
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(0, -200)
-texture = ExtResource("1_texture")
+texture_filter = 2
+position = Vector2(0, -210)
+scale = Vector2(0.7, 0.7)
+texture = SubResource("CanvasTexture_tree")
+hframes = 12
+frame = 0

@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/art/props/tree.tscn" id="1_tree"]
+[ext_resource type="PackedScene" path="res://scenes/art/props/flowering_bush.tscn" id="2_bush"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/weeds.tscn" id="3_weeds"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/barrel.tscn" id="4_barrel"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/boxes.tscn" id="5_boxes"]
@@ -11,23 +12,92 @@
 [node name="RealTest1Props" type="Node2D"]
 z_index = -10
 
-[node name="Tree" parent="." instance=ExtResource("1_tree")]
-position = Vector2(-3950, 385)
+[node name="BackTrees" type="Node2D" parent="."]
+z_index = -15
+z_as_relative = false
 
-[node name="Weeds" parent="." instance=ExtResource("3_weeds")]
-position = Vector2(-3440, 385)
+[node name="TreeWest1" parent="BackTrees" instance=ExtResource("1_tree")]
+position = Vector2(-4050, 385)
+idle_hold_min = 4.5
+idle_hold_max = 9.5
 
-[node name="Barrel" parent="." instance=ExtResource("4_barrel")]
-position = Vector2(-3000, 385)
+[node name="TreeWest2" parent="BackTrees" instance=ExtResource("1_tree")]
+position = Vector2(-3360, 385)
+scale = Vector2(0.95, 0.95)
+idle_hold_min = 6.0
+idle_hold_max = 12.0
 
-[node name="Boxes" parent="." instance=ExtResource("5_boxes")]
-position = Vector2(-2700, 385)
+[node name="TreeWest3" parent="BackTrees" instance=ExtResource("1_tree")]
+position = Vector2(-2620, 385)
+scale = Vector2(0.92, 0.92)
+idle_hold_min = 5.0
+idle_hold_max = 10.5
 
-[node name="SmallBox" parent="." instance=ExtResource("6_box_small")]
-position = Vector2(-2580, 385)
+[node name="TreeWest4" parent="BackTrees" instance=ExtResource("1_tree")]
+position = Vector2(-1780, 385)
+scale = Vector2(1.04, 1.04)
+idle_hold_min = 7.0
+idle_hold_max = 13.0
+
+[node name="TreeWestYard" parent="BackTrees" instance=ExtResource("1_tree")]
+position = Vector2(-1090, 385)
+scale = Vector2(0.96, 0.96)
+idle_hold_min = 5.5
+idle_hold_max = 11.0
+
+[node name="TreeEastYard" parent="BackTrees" instance=ExtResource("1_tree")]
+position = Vector2(485, 385)
+scale = Vector2(0.94, 0.94)
+idle_hold_min = 4.5
+idle_hold_max = 10.0
+
+[node name="FloweringBushWest1" parent="." instance=ExtResource("2_bush")]
+position = Vector2(-3620, 385)
+
+[node name="FloweringBushWest2" parent="." instance=ExtResource("2_bush")]
+position = Vector2(-2340, 385)
+
+[node name="FloweringBushWestYard" parent="." instance=ExtResource("2_bush")]
+position = Vector2(-970, 385)
+
+[node name="FloweringBushEastYard" parent="." instance=ExtResource("2_bush")]
+position = Vector2(405, 385)
+
+[node name="Weeds1" parent="." instance=ExtResource("3_weeds")]
+position = Vector2(-3940, 385)
+
+[node name="Weeds2" parent="." instance=ExtResource("3_weeds")]
+position = Vector2(-3280, 385)
+
+[node name="Weeds3" parent="." instance=ExtResource("3_weeds")]
+position = Vector2(-2540, 385)
+
+[node name="Weeds4" parent="." instance=ExtResource("3_weeds")]
+position = Vector2(-1710, 385)
+
+[node name="Weeds5" parent="." instance=ExtResource("3_weeds")]
+position = Vector2(555, 385)
+
+[node name="LampWestTrail" parent="." instance=ExtResource("7_lamp")]
+position = Vector2(-3100, 385)
+
+[node name="LampWestGate" parent="." instance=ExtResource("7_lamp")]
+position = Vector2(-1585, 385)
 
 [node name="Lamp" parent="." instance=ExtResource("7_lamp")]
-position = Vector2(720, 385)
+position = Vector2(1775, 385)
+
+[node name="Barrel" parent="." instance=ExtResource("4_barrel")]
+position = Vector2(2165, 385)
 
 [node name="Stand" parent="." instance=ExtResource("8_stand")]
-position = Vector2(1240, 385)
+position = Vector2(2310, 385)
+
+[node name="Boxes" parent="." instance=ExtResource("5_boxes")]
+position = Vector2(2460, 385)
+
+[node name="SmallBox" parent="." instance=ExtResource("6_box_small")]
+position = Vector2(2520, 385)
+
+[node name="LampMarket" parent="." instance=ExtResource("7_lamp")]
+position = Vector2(2600, 385)

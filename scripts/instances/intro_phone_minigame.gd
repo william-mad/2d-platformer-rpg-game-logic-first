@@ -14,13 +14,16 @@ signal answered
 @export_range(20.0, 300.0, 5.0, "suffix:px/s") var hand_speed: float = 105.0
 @export_range(0.1, 1.0, 0.05) var held_hand_speed_multiplier: float = 0.45
 @export_range(4.0, 64.0, 1.0, "suffix:px") var grab_radius: float = 28.0
-@export_range(24.0, 160.0, 1.0, "suffix:px") var slider_travel_pixels: float = 80.0
+@export_range(24.0, 160.0, 1.0, "suffix:px") var slider_travel_pixels: float = 88.0
 @export_range(0.5, 1.0, 0.01) var slider_success_threshold: float = 0.85
 @export_range(0.05, 1.0, 0.01, "suffix:s") var snap_back_duration: float = 0.18
 @export_range(0.0, 8.0, 0.25, "suffix:px") var held_shake_amplitude: float = 2.25
 @export var hand_start_position: Vector2 = Vector2(150.0, 105.0)
 @export_range(0.0, 2.0, 0.05, "suffix:s") var hand_reveal_delay: float = 0.85
 @export_range(0.0, 1.0, 0.05, "suffix:s") var hand_reveal_fade_duration: float = 0.3
+
+@export_category("Artwork")
+@export var answer_handle_frames: Array[Texture2D] = []
 
 @export_category("Blur")
 @export_range(0.5, 4.0, 0.1) var blur_strength: float = 2.6
@@ -33,8 +36,6 @@ signal answered
 @onready var phone_panel: Control = %PhoneInteractionPanel
 @onready var phone_background_frame_a: TextureRect = %PhoneBackgroundFrameA
 @onready var phone_background_frame_b: TextureRect = %PhoneBackgroundFrameB
-@onready var slider_track_frame_a: TextureRect = %SliderTrackFrameA
-@onready var slider_track_frame_b: TextureRect = %SliderTrackFrameB
 @onready var answer_handle: Sprite2D = %AnswerHandle
 @onready var hand_sprite: Sprite2D = %HandSprite
 @onready var blur_overlay: ColorRect = %PhoneBlurOverlay
@@ -277,8 +278,9 @@ func _on_phone_flash_timer_timeout() -> void:
 func _show_flash_frame_a(show_frame_a: bool) -> void:
 	phone_background_frame_a.visible = show_frame_a
 	phone_background_frame_b.visible = not show_frame_a
-	slider_track_frame_a.visible = show_frame_a
-	slider_track_frame_b.visible = not show_frame_a
+	# The chevrons are baked into each full phone illustration frame.
+	if answer_handle_frames.size() >= 2:
+		answer_handle.texture = answer_handle_frames[0] if show_frame_a else answer_handle_frames[1]
 
 
 func _schedule_next_blur() -> void:

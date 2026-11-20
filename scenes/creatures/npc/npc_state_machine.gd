@@ -518,6 +518,7 @@ var memory_observer: NpcMemoryObserver
 var memory_runtime_binding: NpcMemoryRuntimeBinding
 var feedback_presenter: Node
 var feedback_adapter: Node
+var mood_state_indicator: Node
 var _behavior_action_replacement_in_progress: bool = false
 var _social_memory_policy := NpcSocialMemoryPolicyModel.new()
 var _social_candidate_scorer := NpcSocialCandidateScorerModel.new()
@@ -6087,6 +6088,9 @@ func _cache_feedback_components() -> void:
 	feedback_adapter = get_node_or_null(
 		"NpcFeedbackAdapter"
 	)
+	mood_state_indicator = get_node_or_null(
+		"NpcMoodStateIndicator"
+	)
 	if feedback_presenter != null:
 		feedback_presenter.set(
 			"player_feedback_enabled",
@@ -6101,6 +6105,13 @@ func _cache_feedback_components() -> void:
 			short_term_memory,
 			feedback_presenter
 		)
+	if mood_state_indicator != null:
+		mood_state_indicator.set(
+			"indicator_enabled",
+			player_feedback_enabled
+		)
+		if mood_state_indicator.has_method("bind"):
+			mood_state_indicator.call("bind", self, feedback_presenter)
 
 
 func _on_memory_changed() -> void:

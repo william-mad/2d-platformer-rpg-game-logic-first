@@ -1,10 +1,15 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://images/sprites/assets/barrel.png" id="1_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/barrel_n.png" id="2_normal"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_barrel"]
+diffuse_texture = ExtResource("1_texture")
+normal_texture = ExtResource("2_normal")
 
 [node name="Barrel" type="Node2D"]
 texture_filter = 1
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(0, -30)
-texture = ExtResource("1_texture")
+texture = SubResource("CanvasTexture_barrel")

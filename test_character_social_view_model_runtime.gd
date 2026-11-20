@@ -1,6 +1,7 @@
 extends "res://test/native_scene_tree_test.gd"
 
 const ViewModel = preload("res://scripts/ui/character_social_view_model.gd")
+const NpcLocationsScript = preload("res://scripts/systems/npc_locations.gd")
 
 
 class RelationshipStub:
@@ -226,6 +227,82 @@ func test_owner_characteristics_keep_broad_mood_but_filter_legacy_opinions() -> 
 	assert_true(ids.has("anger"), "broad local anger remains a mood")
 	for directed_key in ["favor", "love", "trust", "suspicion"]:
 		assert_false(ids.has(directed_key), "legacy local %s is not presented as an opinion" % directed_key)
+
+
+func test_unspawned_npc_backfills_authored_portrait_and_profile_defaults() -> void:
+	var relationships := RelationshipStub.new()
+	relationships.rows = {
+		"maid": {"__player__": _row("maid", "__player__")},
+		"mom": {"__player__": _row("mom", "__player__")},
+	}
+	relationships.directory = {
+		"__player__": {"display_name": "Player"},
+		"maid": {"display_name": "Maid"},
+		"mom": {"display_name": "Mom"},
+	}
+	var locations := LocationStub.new()
+	locations.records = {
+		"mom": _record("Mom"),
+	}
+	var model := ViewModel.new(relationships, locations)
+	model.refresh()
+
+	var maid_profile: Dictionary = model.get_actor_profile("maid")
+	assert_eq(
+		String(maid_profile.get("portrait_path", "")),
+		"res://images/dialog/portraits/maid_menu.png",
+		"relationships-only offscreen maid still resolves authored menu portrait before spawning"
+	)
+	assert_eq(
+		String(maid_profile.get("subtitle", "")),
+		"Household attendant",
+		"offscreen maid backfills authored subtitle"
+	)
+	var mom_profile: Dictionary = model.get_actor_profile("mom")
+	assert_eq(
+		String(mom_profile.get("portrait_path", "")),
+		"res://images/dialog/portraits/mom_menu.png",
+		"record with empty portrait_path backfills authored menu portrait"
+	)
+
+	var real_locations := NpcLocationsScript.new()
+	root.add_child(real_locations)
+	real_locations.apply_simulated_record("maid", {
+		"scene_path": "res://scenes/testscenes/realtest1.tscn",
+		"display_name": "Maid",
+		"current_activity": "morning_tea",
+	})
+	var sim_record: Dictionary = real_locations.get_record_snapshot("maid")
+	var sim_profile: Dictionary = sim_record.get("character_profile", {}) as Dictionary
+	assert_eq(
+		String(sim_profile.get("portrait_path", "")),
+		"res://images/dialog/portraits/maid_menu.png",
+		"simulated opening record for unspawned maid populates authored portrait_path"
+	)
+	real_locations.apply_save_data({
+		"records": {
+			"maid": {
+				"npc_id": "maid",
+				"node_name": "Maid",
+				"scene_path": "res://scenes/testscenes/realtest1.tscn",
+				"character_profile": {
+					"display_name": "Maid",
+					"subtitle": "",
+					"description": "",
+					"portrait_path": "",
+				},
+			},
+		},
+	})
+	var loaded_record: Dictionary = real_locations.get_record_snapshot("maid")
+	var loaded_profile: Dictionary = loaded_record.get("character_profile", {}) as Dictionary
+	assert_eq(
+		String(loaded_profile.get("portrait_path", "")),
+		"res://images/dialog/portraits/maid_menu.png",
+		"loaded save record with empty portrait_path backfills authored maid portrait"
+	)
+	root.remove_child(real_locations)
+	real_locations.free()
 
 
 func _row(owner_id: String, other_id: String, met: bool = true) -> Dictionary:

@@ -18,8 +18,20 @@ var _machine: NpcStateMachine
 var _controller: NpcBehaviorController
 var _memory: NpcShortTermMemory
 var _presenter: Presenter
+var _gameplay_flow_ref: WeakRef
+var _world_sim_ref: WeakRef
 var _late_schedule_sessions_seen: Dictionary = {}
 var _overtime_schedule_sessions_seen: Dictionary = {}
+
+
+func _enter_tree() -> void:
+	if _presenter != null:
+		_bind_schedule_commit_signal()
+		_bind_control_claim_signal()
+
+
+func _exit_tree() -> void:
+	_unbind_autoload_signals()
 
 
 func bind(
@@ -104,24 +116,30 @@ func _bind_machine_signals() -> void:
 
 
 func _bind_control_claim_signal() -> void:
+	if not is_inside_tree():
+		return
 	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
 	if (
 		gameplay_flow == null
 		or not gameplay_flow.has_signal(&"npc_control_claim_changed")
 	):
 		return
+	_gameplay_flow_ref = weakref(gameplay_flow)
 	var callback := Callable(self, "_on_npc_control_claim_changed")
 	if not gameplay_flow.is_connected(&"npc_control_claim_changed", callback):
 		gameplay_flow.connect(&"npc_control_claim_changed", callback)
 
 
 func _bind_schedule_commit_signal() -> void:
+	if not is_inside_tree():
+		return
 	var simulator := get_node_or_null("/root/NpcWorldSimulation")
 	if (
 		simulator == null
 		or not simulator.has_signal(&"scheduled_activity_committed")
 	):
 		return
+	_world_sim_ref = weakref(simulator)
 	var callback := Callable(self, "_on_scheduled_activity_committed")
 	if not simulator.is_connected(&"scheduled_activity_committed", callback):
 		simulator.connect(&"scheduled_activity_committed", callback)
@@ -140,6 +158,25 @@ func _bind_schedule_commit_signal() -> void:
 			)
 
 
+func _unbind_autoload_signals() -> void:
+	var gameplay_flow := _gameplay_flow_ref.get_ref() as Object if _gameplay_flow_ref != null else null
+	if gameplay_flow != null and is_instance_valid(gameplay_flow):
+		var claim_cb := Callable(self, "_on_npc_control_claim_changed")
+		if gameplay_flow.has_signal(&"npc_control_claim_changed") and gameplay_flow.is_connected(&"npc_control_claim_changed", claim_cb):
+			gameplay_flow.disconnect(&"npc_control_claim_changed", claim_cb)
+	_gameplay_flow_ref = null
+
+	var simulator := _world_sim_ref.get_ref() as Object if _world_sim_ref != null else null
+	if simulator != null and is_instance_valid(simulator):
+		var commit_cb := Callable(self, "_on_scheduled_activity_committed")
+		if simulator.has_signal(&"scheduled_activity_committed") and simulator.is_connected(&"scheduled_activity_committed", commit_cb):
+			simulator.disconnect(&"scheduled_activity_committed", commit_cb)
+		var overtime_cb := Callable(self, "_on_scheduled_activity_entered_overtime")
+		if simulator.has_signal(&"scheduled_activity_entered_overtime") and simulator.is_connected(&"scheduled_activity_entered_overtime", overtime_cb):
+			simulator.disconnect(&"scheduled_activity_entered_overtime", overtime_cb)
+	_world_sim_ref = null
+
+
 func _on_intention_accepted(intent: NpcBehaviorIntent) -> void:
 	_submit_intention(intent)
 
@@ -155,7 +192,15 @@ func _on_scheduled_activity_committed(
 	npc_id: StringName,
 	activity: Dictionary
 ) -> void:
-	if _presenter == null or _machine == null or _machine.npc == null:
+	if (
+		not is_inside_tree()
+		or _presenter == null
+		or _machine == null
+		or _machine.npc == null
+		or not is_instance_valid(_machine.npc)
+		or _machine.npc.is_queued_for_deletion()
+		or not _machine.npc.is_inside_tree()
+	):
 		return
 	if String(ActionSession.get_persistent_id(_machine.npc)) != String(npc_id):
 		return
@@ -209,7 +254,15 @@ func _on_scheduled_activity_entered_overtime(
 	activity: Dictionary,
 	continuation_decision: Dictionary
 ) -> void:
-	if _presenter == null or _machine == null or _machine.npc == null:
+	if (
+		not is_inside_tree()
+		or _presenter == null
+		or _machine == null
+		or _machine.npc == null
+		or not is_instance_valid(_machine.npc)
+		or _machine.npc.is_queued_for_deletion()
+		or not _machine.npc.is_inside_tree()
+	):
 		return
 	if String(ActionSession.get_persistent_id(_machine.npc)) != String(npc_id):
 		return

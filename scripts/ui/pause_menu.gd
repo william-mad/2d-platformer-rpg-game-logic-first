@@ -100,6 +100,7 @@ var _save_system: Object
 var _game_settings: Object
 var _syncing_options := false
 var _services_overridden := false
+var _profile_text_scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -107,9 +108,58 @@ func _ready() -> void:
 	visible = false
 	_bind_default_services()
 	_connect_controls()
+	_configure_profile_panel()
 	_configure_static_focus_navigation()
 	_configure_focus_cues()
 	_show_page(PAGE_LANDING, false)
+
+
+func _configure_profile_panel() -> void:
+	if portrait == null:
+		return
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var frame := portrait.get_parent() as PanelContainer
+	if frame != null:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.862745, 0.796078, 0.619608, 0.78)
+		style.border_color = Color(0.501961, 0.4, 0.278431, 0.9)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(1.0)
+		frame.add_theme_stylebox_override(&"panel", style)
+
+	var profile_column := frame.get_parent() as VBoxContainer if frame != null else null
+	if profile_column == null or _profile_text_scroll != null:
+		return
+	profile_column.add_theme_constant_override(&"separation", 4)
+	var profile_margin := profile_column.get_parent() as MarginContainer
+	if profile_margin != null:
+		profile_margin.add_theme_constant_override(&"margin_top", 6)
+		profile_margin.add_theme_constant_override(&"margin_bottom", 6)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "ProfileTextScroll"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+
+	var text_column := VBoxContainer.new()
+	text_column.name = "ProfileTextColumn"
+	text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_column.add_theme_constant_override(&"separation", 3)
+	scroll.add_child(text_column)
+	profile_column.add_child(scroll)
+
+	for label: Label in [owner_subtitle, owner_runtime, owner_description]:
+		if label == null:
+			continue
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.reparent(text_column, false)
+
+	_profile_text_scroll = scroll
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -454,6 +504,8 @@ func select_owner(owner_id: String) -> void:
 	selected_owner_id = owner_id
 	subject_ids = social_view_model.get_subject_ids(selected_owner_id)
 	subject_index = 0
+	if _profile_text_scroll != null:
+		_profile_text_scroll.scroll_vertical = 0
 	_update_owner_button_states()
 	_refresh_character_detail()
 
@@ -730,6 +782,8 @@ func _show_empty_character_state() -> void:
 	owner_subtitle.text = ""
 	owner_runtime.text = ""
 	owner_description.text = "Meet someone before their character page becomes available."
+	if _profile_text_scroll != null:
+		_profile_text_scroll.scroll_vertical = 0
 	portrait.texture = null
 	portrait_placeholder.visible = true
 	direction_label.text = "OWNER  →  SUBJECT"

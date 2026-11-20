@@ -36,6 +36,75 @@
 [ext_resource type="Texture2D" uid="uid://dfl5bcey6nqim" path="res://images/sprites/characters/player/player_jump1.png" id="37_jump1"]
 [ext_resource type="Texture2D" uid="uid://bfvt341fb6iyf" path="res://images/sprites/characters/player/player_slide1.png" id="38_slide"]
 [ext_resource type="Texture2D" uid="uid://cvxl8m2b5lsn3" path="res://images/sprites/characters/player/player_special1.png" id="39_special1"]
+[ext_resource type="Texture2D" uid="uid://dutnor68erbfi" path="res://images/sprites/characters/player/player_specia1_effect.png" id="40_special1_effect"]
+[ext_resource type="Script" path="res://player/states/sit.gd" id="41_sit_state"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose.png" id="42_sit_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/finally some kind of player sprite_n.png" id="43_wodsf_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_edit1_n.png" id="44_bjvpn_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_idle_n.png" id="45_idle_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_attacks_n.png" id="46_combat_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_casts_n.png" id="47_casts_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_stances_n.png" id="48_stances_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_sword_attacks_n.png" id="49_sword_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_wall_n.png" id="50_wall_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_jump1_n.png" id="51_jump1_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_slide1_n.png" id="52_slide_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_special1_n.png" id="53_special1_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_specia1_effect_n.png" id="54_special1_effect_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose_n.png" id="55_sit_n"]
+[ext_resource type="Script" path="res://player/scripts/player_mood_state_indicator.gd" id="56_mood_indicator"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_wodsf"]
+diffuse_texture = ExtResource("3_wodsf")
+normal_texture = ExtResource("43_wodsf_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_movement"]
+diffuse_texture = ExtResource("22_bjvpn")
+normal_texture = ExtResource("44_bjvpn_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_idle"]
+diffuse_texture = ExtResource("28_idle")
+normal_texture = ExtResource("45_idle_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_combat"]
+diffuse_texture = ExtResource("29_combat")
+normal_texture = ExtResource("46_combat_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_casts"]
+diffuse_texture = ExtResource("30_casts")
+normal_texture = ExtResource("47_casts_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_stances"]
+diffuse_texture = ExtResource("33_stances")
+normal_texture = ExtResource("48_stances_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sword"]
+diffuse_texture = ExtResource("34_sword")
+normal_texture = ExtResource("49_sword_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_wall"]
+diffuse_texture = ExtResource("36_wall")
+normal_texture = ExtResource("50_wall_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_jump1"]
+diffuse_texture = ExtResource("37_jump1")
+normal_texture = ExtResource("51_jump1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_slide"]
+diffuse_texture = ExtResource("38_slide")
+normal_texture = ExtResource("52_slide_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_special1"]
+diffuse_texture = ExtResource("39_special1")
+normal_texture = ExtResource("53_special1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_special1_effect"]
+diffuse_texture = ExtResource("40_special1_effect")
+normal_texture = ExtResource("54_special1_effect_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sit"]
+diffuse_texture = ExtResource("42_sit_texture")
+normal_texture = ExtResource("55_sit_n")
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_wodsf"]
 radius = 35.0
@@ -185,7 +254,7 @@ tracks/0/keys = {
 
 [sub_resource type="Animation" id="Animation_player_special1"]
 resource_name = "player_special1"
-length = 0.45
+length = 0.54
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -193,10 +262,22 @@ tracks/0/path = NodePath("Special1Sprite:frame")
 tracks/0/interp = 0
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.18, 0.34),
+"times": PackedFloat32Array(0, 0.27, 0.36),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [0, 1, 2]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Special1EffectSprite:frame")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.09, 0.18, 0.27, 0.36, 0.45),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5]
 }
 
 [sub_resource type="Animation" id="Animation_cast_wall"]
@@ -458,6 +539,23 @@ tracks/0/keys = {
 "values": [0, 1, 2, 3]
 }
 
+[sub_resource type="Animation" id="Animation_sit"]
+resource_name = "sit"
+length = 0.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SitSprite:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [0]
+}
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_ebec5"]
 _data = {
 &"RESET": SubResource("Animation_boad6"),
@@ -477,6 +575,7 @@ _data = {
 &"ledge_hold": SubResource("Animation_ledge_hold"),
 &"run": SubResource("Animation_2ieo8"),
 &"player_special1": SubResource("Animation_player_special1"),
+&"sit": SubResource("Animation_sit"),
 &"slide": SubResource("Animation_slide"),
 &"sword_overhead": SubResource("Animation_sword_overhead"),
 &"sword_slash": SubResource("Animation_sword_slash"),
@@ -544,7 +643,7 @@ debug_color = Color(0.1, 0.8, 1, 0.24)
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=555104850]
 position = Vector2(-1, -57)
-texture = ExtResource("3_wodsf")
+texture = SubResource("CanvasTexture_wodsf")
 hframes = 8
 vframes = 4
 
@@ -624,6 +723,10 @@ script = ExtResource("35_wall_slide")
 unique_name_in_owner = true
 script = ExtResource("8_rgyib")
 
+[node name="Sit" type="Node" parent="States"]
+unique_name_in_owner = true
+script = ExtResource("41_sit_state")
+
 [node name="CrouchAttack" type="Node" parent="States" unique_id=1020047718]
 unique_name_in_owner = true
 script = ExtResource("4_hg6s5")
@@ -637,6 +740,7 @@ script = ExtResource("14_hidden")
 [node name="SpecialAttack1" type="Node" parent="States" unique_id=2023403129]
 unique_name_in_owner = true
 script = ExtResource("15_special")
+attack_duration = 0.54
 
 [node name="SpecialAttack2" type="Node" parent="States" unique_id=1762442711]
 unique_name_in_owner = true
@@ -693,7 +797,7 @@ target_position = Vector2(0, 11)
 [node name="MovementSprite" type="Sprite2D" parent="." unique_id=643543914]
 visible = false
 position = Vector2(0, -50)
-texture = ExtResource("22_bjvpn")
+texture = SubResource("CanvasTexture_movement")
 hframes = 6
 vframes = 4
 
@@ -701,14 +805,14 @@ vframes = 4
 visible = false
 texture_filter = 1
 position = Vector2(0, -50)
-texture = ExtResource("28_idle")
+texture = SubResource("CanvasTexture_idle")
 hframes = 6
 
 [node name="CombatSprite" type="Sprite2D" parent="." unique_id=917384641]
 visible = false
 texture_filter = 1
 position = Vector2(0, -50)
-texture = ExtResource("29_combat")
+texture = SubResource("CanvasTexture_combat")
 hframes = 6
 vframes = 4
 
@@ -716,7 +820,7 @@ vframes = 4
 visible = false
 texture_filter = 1
 position = Vector2(0, -50)
-texture = ExtResource("30_casts")
+texture = SubResource("CanvasTexture_casts")
 hframes = 6
 vframes = 3
 
@@ -724,14 +828,21 @@ vframes = 3
 visible = false
 texture_filter = 1
 position = Vector2(0, -100)
-texture = ExtResource("39_special1")
+texture = SubResource("CanvasTexture_special1")
 hframes = 3
+
+[node name="Special1EffectSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -100)
+texture = SubResource("CanvasTexture_special1_effect")
+hframes = 6
 
 [node name="SwordSprite" type="Sprite2D" parent="." unique_id=261159316]
 visible = false
 texture_filter = 1
 position = Vector2(0, -72)
-texture = ExtResource("34_sword")
+texture = SubResource("CanvasTexture_sword")
 hframes = 6
 vframes = 3
 
@@ -739,14 +850,14 @@ vframes = 3
 visible = false
 texture_filter = 1
 position = Vector2(0, -100)
-texture = ExtResource("37_jump1")
+texture = SubResource("CanvasTexture_jump1")
 hframes = 6
 
 [node name="StanceSprite" type="Sprite2D" parent="." unique_id=278285884]
 visible = false
 texture_filter = 1
 position = Vector2(0, -50)
-texture = ExtResource("33_stances")
+texture = SubResource("CanvasTexture_stances")
 hframes = 4
 vframes = 2
 frame = 4
@@ -755,13 +866,23 @@ frame = 4
 visible = false
 texture_filter = 1
 position = Vector2(0, -100)
-texture = ExtResource("38_slide")
+texture = SubResource("CanvasTexture_slide")
 hframes = 3
 
 [node name="WallSprite" type="Sprite2D" parent="." unique_id=663362864]
 visible = false
 texture_filter = 1
 position = Vector2(0, -50)
-texture = ExtResource("36_wall")
+texture = SubResource("CanvasTexture_wall")
 hframes = 4
 vframes = 2
+
+[node name="SitSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(-10, -71)
+texture = SubResource("CanvasTexture_sit")
+centered = false
+
+[node name="PlayerMoodStateIndicator" type="Node" parent="."]
+script = ExtResource("56_mood_indicator")

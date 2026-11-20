@@ -31,7 +31,25 @@ const STAR_GONE_ABOVE_BRIGHTNESS := 0.55
 
 @export_group("Mountain Parallax")
 @export_range(0.0, 1.0, 0.01) var mountain_parallax_factor: float = 0.02
+@export_range(0.0, 1.0, 0.01) var mountain_vertical_parallax_factor: float = 0.22
+@export_range(0.0, 200.0, 1.0) var mountain_max_vertical_drop: float = 82.0
+@export var fallback_ground_camera_y: float = 194.0
 @export var mountains_path: NodePath = ^"MountainLayer/MountainStrip"
+
+@export_group("Day Clouds")
+@export var cloud_layer_path: NodePath = ^"CloudLayer"
+@export var high_clouds_path: NodePath = ^"CloudLayer/HighClouds"
+@export var mid_clouds_path: NodePath = ^"CloudLayer/MidClouds"
+@export_range(400.0, 4000.0, 10.0) var high_cloud_repeat_width: float = 1800.0
+@export_range(400.0, 4000.0, 10.0) var mid_cloud_repeat_width: float = 2000.0
+@export_range(0.0, 60.0, 0.5) var high_cloud_drift_speed: float = 5.5
+@export_range(0.0, 60.0, 0.5) var mid_cloud_drift_speed: float = 10.5
+@export_range(0.0, 0.25, 0.002) var high_cloud_parallax_factor: float = 0.012
+@export_range(0.0, 0.25, 0.002) var mid_cloud_parallax_factor: float = 0.028
+@export var day_cloud_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+@export var dawn_cloud_tint: Color = Color(1.0, 0.80, 0.64, 1.0)
+@export var dusk_cloud_tint: Color = Color(1.0, 0.64, 0.50, 1.0)
+@export_range(0.0, 1.0, 0.05) var high_cloud_opacity_scale: float = 0.86
 
 @export_group("Time of Day")
 @export var use_world_time: bool = true
@@ -43,21 +61,30 @@ const STAR_GONE_ABOVE_BRIGHTNESS := 0.55
 @export_range(0.0, 1.0, 0.05) var night_darkness: float = 1.0
 
 @onready var mountains: Node2D = get_node_or_null(mountains_path) as Node2D
+@onready var cloud_layer: CanvasLayer = get_node_or_null(cloud_layer_path) as CanvasLayer
+@onready var high_clouds: Node2D = get_node_or_null(high_clouds_path) as Node2D
+@onready var mid_clouds: Node2D = get_node_or_null(mid_clouds_path) as Node2D
 @onready var base_sky: TextureRect = get_node_or_null(base_sky_path) as TextureRect
 @onready var sky_overlay: TextureRect = get_node_or_null(sky_overlay_path) as TextureRect
 @onready var star_field: ColorRect = get_node_or_null(star_field_path) as ColorRect
 
 var world_time_poll_timer: float = 0.0
+var cloud_elapsed: float = 0.0
 
 
 func _ready() -> void:
+	_ensure_cloud_tile_pair(high_clouds, high_cloud_repeat_width)
+	_ensure_cloud_tile_pair(mid_clouds, mid_cloud_repeat_width)
 	_update_mountain_parallax()
+	_update_cloud_parallax()
 	_update_from_current_time()
-	set_process(use_world_time)
+	set_process(true)
 
 
 func _process(delta: float) -> void:
+	cloud_elapsed += delta
 	_update_mountain_parallax()
+	_update_cloud_parallax()
 	if not use_world_time:
 		return
 
@@ -89,6 +116,10 @@ func _apply_time_of_day(hour: float) -> void:
 			"star_visibility",
 			star_visibility_for_brightness(brightness)
 		)
+	_apply_clouds_for_time(hour, brightness)
+	if is_inside_tree():
+		get_tree().call_group(NightPointLight.NIGHT_LIGHTS_GROUP, "apply_for_hour", hour)
+		get_tree().call_group(HouseExteriorDayNight.TIME_OF_DAY_GROUP, "apply_for_hour", hour)
 
 
 static func brightness_for_hour(hour: float) -> float:
@@ -122,6 +153,70 @@ static func star_visibility_for_brightness(brightness: float) -> float:
 	return 1.0 - smoothstep(STAR_FULL_BELOW_BRIGHTNESS, STAR_GONE_ABOVE_BRIGHTNESS, brightness)
 
 
+static func day_cloud_alpha_for_brightness(brightness: float) -> float:
+	# Day clouds fade out cleanly before full starry night (<= 0.14) and stay
+	# crisply visible through daylight & golden twilight transitions.
+	return smoothstep(0.14, 0.62, brightness)
+
+
+func cloud_tint_for_hour(hour: float, brightness: float) -> Color:
+	if brightness >= 0.96:
+		return day_cloud_tint
+	var horizon_tint := dawn_cloud_tint if hour < 12.0 else dusk_cloud_tint
+	var warm_mix := 1.0 - smoothstep(0.45, 0.96, brightness)
+	return day_cloud_tint.lerp(horizon_tint, warm_mix)
+
+
+func _apply_clouds_for_time(hour: float, brightness: float) -> void:
+	var cloud_alpha := day_cloud_alpha_for_brightness(brightness)
+	var cloud_tint := cloud_tint_for_hour(hour, brightness)
+	if cloud_layer != null:
+		cloud_layer.visible = cloud_alpha > 0.005
+	if high_clouds != null:
+		high_clouds.modulate = Color(
+			cloud_tint.r,
+			cloud_tint.g,
+			cloud_tint.b,
+			cloud_alpha * high_cloud_opacity_scale
+		)
+	if mid_clouds != null:
+		mid_clouds.modulate = Color(cloud_tint.r, cloud_tint.g, cloud_tint.b, cloud_alpha)
+
+
+func _ensure_cloud_tile_pair(strip: Node2D, repeat_width: float) -> void:
+	if strip == null:
+		return
+	var tile_a := strip.get_node_or_null("TileA") as Node2D
+	if tile_a == null or strip.get_node_or_null("TileB") != null:
+		return
+	var tile_b := tile_a.duplicate() as Node2D
+	tile_b.name = "TileB"
+	tile_b.position = Vector2(repeat_width, 0.0)
+	strip.add_child(tile_b)
+
+
+func _update_cloud_parallax() -> void:
+	var cam_x := 0.0
+	var camera := get_viewport().get_camera_2d()
+	if camera != null:
+		cam_x = camera.get_screen_center_position().x
+	_update_cloud_strip(high_clouds, cam_x, high_cloud_parallax_factor, high_cloud_drift_speed, high_cloud_repeat_width)
+	_update_cloud_strip(mid_clouds, cam_x, mid_cloud_parallax_factor, mid_cloud_drift_speed, mid_cloud_repeat_width)
+
+
+func _update_cloud_strip(
+	strip: Node2D,
+	cam_x: float,
+	parallax_factor: float,
+	drift_speed: float,
+	repeat_width: float
+) -> void:
+	if strip == null or repeat_width <= 1.0:
+		return
+	var raw_offset := -cam_x * parallax_factor + cloud_elapsed * drift_speed
+	strip.position.x = fposmod(raw_offset, repeat_width) - repeat_width
+
+
 static func _sample_curve(points: Array[Vector2], hour: float) -> float:
 	var h := clampf(hour, 0.0, 24.0)
 	for index in range(points.size() - 1):
@@ -135,11 +230,32 @@ static func _sample_curve(points: Array[Vector2], hour: float) -> float:
 
 # Mountain parallax -----------------------------------------------------------
 
+static func mountain_vertical_offset_for_rise(
+	rise: float,
+	parallax_factor: float,
+	max_drop: float
+) -> float:
+	return minf(maxf(rise, 0.0) * maxf(parallax_factor, 0.0), maxf(max_drop, 0.0))
+
+
 func _update_mountain_parallax() -> void:
 	if mountains == null:
 		return
 	var camera := get_viewport().get_camera_2d()
 	if camera == null:
 		return
-	var camera_offset := -camera.get_screen_center_position().x * mountain_parallax_factor
+	var cam_center := camera.get_screen_center_position()
+	var camera_offset := -cam_center.x * mountain_parallax_factor
 	mountains.position.x = fposmod(camera_offset, MOUNTAIN_REPEAT_WIDTH)
+	var baseline_y := fallback_ground_camera_y
+	if camera.limit_bottom < 1000000:
+		var viewport_h := float(get_viewport().get_visible_rect().size.y)
+		if viewport_h <= 1.0:
+			viewport_h = 496.0
+		baseline_y = float(camera.limit_bottom) - viewport_h * 0.5
+	var rise := maxf(0.0, baseline_y - cam_center.y)
+	mountains.position.y = mountain_vertical_offset_for_rise(
+		rise,
+		mountain_vertical_parallax_factor,
+		mountain_max_vertical_drop
+	)

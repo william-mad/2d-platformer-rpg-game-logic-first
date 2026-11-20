@@ -66,7 +66,7 @@ func test_training_beats_meal_and_does_not_replace_dads_workplace() -> void:
 
 func test_spot_and_dummy_keep_desktop_positions() -> void:
 	var yard := load("res://scenes/testscenes/realtest1.tscn").instantiate() as Node2D
-	assert_eq(yard.get_node("PracticeDummy").position, Vector2(-520, 384), "existing dummy was not moved or resized")
+	assert_eq(yard.get_node("PracticeDummy").position, Vector2(-760, 384), "existing dummy was moved left clear of the house")
 	var spot := yard.get_node("DadTrainingSpot")
 	assert_eq(spot.position, Definition.position, "offscreen and live coaching use the same position")
 	assert_eq(spot.world_definition, Definition, "one resource is authoritative across loaded/unloaded scenes")

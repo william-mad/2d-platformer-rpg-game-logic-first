@@ -6,10 +6,10 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro3.png" id="20_intro_frame_3"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro4.png" id="21_intro_frame_4"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro5.png" id="22_intro_frame_5"]
-[ext_resource type="Texture2D" uid="uid://csftbdufw5ge3" path="res://images/square_imgs/story_ilustrations_1phone 1.png" id="3_phone_ready"]
-[ext_resource type="Texture2D" uid="uid://xpexoiq73rdp" path="res://images/square_imgs/story_ilustrations_1phone 2.png" id="4_phone_answered"]
-[ext_resource type="Texture2D" uid="uid://cot6120boq7d7" path="res://images/square_imgs/story_ilustrations1.png" id="5_phone_background_a"]
-[ext_resource type="Texture2D" uid="uid://coclj5s6eb6eo" path="res://images/square_imgs/story_ilustrations2.png" id="6_phone_background_b"]
+[ext_resource type="Texture2D" uid="uid://csftbdufw5ge3" path="res://images/square_imgs/story_ilustrations_1phone 1.png" id="3_phone_background_a"]
+[ext_resource type="Texture2D" uid="uid://xpexoiq73rdp" path="res://images/square_imgs/story_ilustrations_1phone 2.png" id="4_phone_background_b"]
+[ext_resource type="Texture2D" uid="uid://ckmqxglai04dy" path="res://images/square_imgs/story_ilustrations_green 1.png" id="5_phone_handle_a"]
+[ext_resource type="Texture2D" uid="uid://b8vcbrqmgb7pt" path="res://images/square_imgs/story_ilustrations_green 2.png" id="6_phone_handle_b"]
 [ext_resource type="Texture2D" uid="uid://5s4md7lwc25q" path="res://images/dialog/real_mom/portrait_1_mom_Real1.png" id="7_dialogue_slide_1"]
 [ext_resource type="Texture2D" uid="uid://dtuyl2r7aek4v" path="res://images/dialog/real_mom/portrait_1_mom_Real2.png" id="8_dialogue_slide_2"]
 [ext_resource type="Texture2D" uid="uid://dxigctkhv2aq4" path="res://images/dialog/real_mom/portrait_1_mom_Real3.png" id="9_dialogue_slide_3"]
@@ -50,18 +50,13 @@ diffuse_texture = ExtResource("22_intro_frame_5")
 normal_texture = ExtResource("27_intro_frame_5_n")
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_answer_handle"]
-atlas = ExtResource("3_phone_ready")
-region = Rect2(64, 181, 30, 31)
+atlas = ExtResource("5_phone_handle_a")
+region = Rect2(64, 203, 30, 27)
 filter_clip = true
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_track_a"]
-atlas = ExtResource("3_phone_ready")
-region = Rect2(91, 181, 39, 31)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_track_b"]
-atlas = ExtResource("4_phone_answered")
-region = Rect2(91, 181, 39, 31)
+[sub_resource type="AtlasTexture" id="AtlasTexture_answer_handle_b"]
+atlas = ExtResource("6_phone_handle_b")
+region = Rect2(64, 203, 30, 27)
 filter_clip = true
 
 [sub_resource type="Shader" id="Shader_phone_blur"]
@@ -145,6 +140,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("14_phone_minigame")
+answer_handle_frames = [SubResource("AtlasTexture_answer_handle"), SubResource("AtlasTexture_answer_handle_b")]
 
 [node name="PhonePanelCenter" type="CenterContainer" parent="PhoneInteractionLayer/PhoneMinigameHost"]
 layout_mode = 1
@@ -170,7 +166,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("5_phone_background_a")
+texture = ExtResource("3_phone_background_a")
 expand_mode = 1
 
 [node name="PhoneBackgroundFrameB" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
@@ -183,36 +179,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("6_phone_background_b")
-expand_mode = 1
-
-[node name="SliderTrackFrameA" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 91.0
-offset_top = 181.0
-offset_right = 130.0
-offset_bottom = 212.0
-mouse_filter = 2
-texture = SubResource("AtlasTexture_track_a")
-expand_mode = 1
-
-[node name="SliderTrackFrameB" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 0
-offset_left = 91.0
-offset_top = 181.0
-offset_right = 130.0
-offset_bottom = 212.0
-mouse_filter = 2
-texture = SubResource("AtlasTexture_track_b")
+texture = ExtResource("4_phone_background_b")
 expand_mode = 1
 
 [node name="AnswerHandle" type="Sprite2D" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
 unique_name_in_owner = true
 z_index = 5
-position = Vector2(79, 196)
+position = Vector2(79, 216.5)
 texture = SubResource("AtlasTexture_answer_handle")
 
 [node name="HandSprite" type="Sprite2D" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]

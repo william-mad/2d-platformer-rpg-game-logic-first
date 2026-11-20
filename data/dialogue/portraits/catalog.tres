@@ -2,14 +2,20 @@
 
 [ext_resource type="Script" uid="uid://dnobs76yfovh" path="res://scripts/resources/dialogue/dialogue_box_portrait_catalog.gd" id="1_catalog"]
 [ext_resource type="Script" uid="uid://d3fjtw6b4n77" path="res://scripts/resources/dialogue/dialogue_box_portrait.gd" id="2_entry"]
-[ext_resource type="Texture2D" uid="uid://b7pnd72eprmxe" path="res://images/dialog/placeholders/bob.svg" id="image_bob"]
-[ext_resource type="Texture2D" uid="uid://dwqhvanrs1q52" path="res://images/dialog/placeholders/dad.svg" id="image_dad"]
-[ext_resource type="Texture2D" uid="uid://cdeuwsn71buk0" path="res://images/dialog/placeholders/goddess.svg" id="image_goddess"]
-[ext_resource type="Texture2D" uid="uid://bv32ibrbu02k1" path="res://images/dialog/placeholders/maid.svg" id="image_maid"]
-[ext_resource type="Texture2D" uid="uid://cpvxeiphypx8x" path="res://images/dialog/placeholders/mom.svg" id="image_mom"]
-[ext_resource type="Texture2D" uid="uid://ppu1sbcwepv" path="res://images/dialog/placeholders/npc.svg" id="image_npc"]
-[ext_resource type="Texture2D" uid="uid://down155t3dmab" path="res://images/dialog/placeholders/player.svg" id="image_player"]
-[ext_resource type="Texture2D" uid="uid://wcukbfxv8fj6" path="res://images/dialog/placeholders/real_mom.svg" id="image_real_mom"]
+[ext_resource type="Texture2D" uid="uid://cr1bdi7u1krr5" path="res://images/dialog/portraits/bob_dialog.png" id="image_bob"]
+[ext_resource type="Texture2D" uid="uid://cjvysgmmc2ihl" path="res://images/dialog/portraits/dad_dialog.png" id="image_dad"]
+[ext_resource type="Texture2D" uid="uid://cgbfulqp3o4y4" path="res://images/dialog/portraits/goddess_dialog.png" id="image_goddess"]
+[ext_resource type="Texture2D" uid="uid://djyh0wovsmnw3" path="res://images/dialog/portraits/maid_dialog.png" id="image_maid"]
+[ext_resource type="Texture2D" uid="uid://3ity87flk0oo" path="res://images/dialog/portraits/mom_dialog.png" id="image_mom"]
+[ext_resource type="Texture2D" uid="uid://cnqkko8enjdt1" path="res://images/dialog/portraits/npc_dialog.png" id="image_npc"]
+[ext_resource type="Texture2D" uid="uid://cwygv25xlrd50" path="res://images/dialog/portraits/player_dialog.png" id="image_player"]
+[ext_resource type="Texture2D" uid="uid://mf6kadhmfkmt" path="res://images/dialog/portraits/real_mom_dialog.png" id="image_real_mom"]
+[ext_resource type="Texture2D" uid="uid://cdgar0j3clqh8" path="res://images/dialog/portraits/pinkgirl_dialog.png" id="image_pinkgirl"]
+[ext_resource type="Texture2D" uid="uid://3po0ir8xk63w" path="res://images/dialog/portraits/greengirl_dialog.png" id="image_greengirl"]
+[ext_resource type="Texture2D" uid="uid://dp288opkf47wj" path="res://images/dialog/portraits/pixie_dialog.png" id="image_pixie"]
+[ext_resource type="Texture2D" uid="uid://d18sm63fq82cd" path="res://images/dialog/portraits/bluegirl_dialog.png" id="image_bluegirl"]
+[ext_resource type="Texture2D" uid="uid://crw3dws4htgw" path="res://images/dialog/portraits/witch_dialog.png" id="image_witch"]
+[ext_resource type="Texture2D" uid="uid://cut41ixrpad22" path="res://images/dialog/portraits/real_player_dialog.png" id="image_real_player"]
 
 [sub_resource type="Resource" id="Portrait_player"]
 resource_name = "Player"
@@ -63,7 +69,47 @@ script = ExtResource("2_entry")
 character_id = &"npc"
 texture = ExtResource("image_npc")
 
+[sub_resource type="Resource" id="Portrait_pinkgirl"]
+resource_name = "Pink Girl"
+script = ExtResource("2_entry")
+character_id = &"pinkgirl"
+aliases = Array[StringName]([&"pink_girl", &"girl_1"])
+texture = ExtResource("image_pinkgirl")
+
+[sub_resource type="Resource" id="Portrait_greengirl"]
+resource_name = "Green Girl"
+script = ExtResource("2_entry")
+character_id = &"greengirl"
+aliases = Array[StringName]([&"green_girl"])
+texture = ExtResource("image_greengirl")
+
+[sub_resource type="Resource" id="Portrait_pixie"]
+resource_name = "Pixie"
+script = ExtResource("2_entry")
+character_id = &"pixie"
+texture = ExtResource("image_pixie")
+
+[sub_resource type="Resource" id="Portrait_bluegirl"]
+resource_name = "Blue Girl"
+script = ExtResource("2_entry")
+character_id = &"bluegirl"
+aliases = Array[StringName]([&"blue_girl"])
+texture = ExtResource("image_bluegirl")
+
+[sub_resource type="Resource" id="Portrait_witch"]
+resource_name = "Witch"
+script = ExtResource("2_entry")
+character_id = &"witch"
+texture = ExtResource("image_witch")
+
+[sub_resource type="Resource" id="Portrait_real_player"]
+resource_name = "Prologue Player"
+script = ExtResource("2_entry")
+character_id = &"real_player"
+texture = ExtResource("image_real_player")
+side = 0
+
 [resource]
 resource_name = "Dialogue Box Portraits"
 script = ExtResource("1_catalog")
-portraits = Array[ExtResource("2_entry")]([SubResource("Portrait_player"), SubResource("Portrait_mom"), SubResource("Portrait_maid"), SubResource("Portrait_dad"), SubResource("Portrait_bob"), SubResource("Portrait_real_mom"), SubResource("Portrait_goddess"), SubResource("Portrait_npc")])
+portraits = Array[ExtResource("2_entry")]([SubResource("Portrait_player"), SubResource("Portrait_mom"), SubResource("Portrait_maid"), SubResource("Portrait_dad"), SubResource("Portrait_bob"), SubResource("Portrait_real_mom"), SubResource("Portrait_goddess"), SubResource("Portrait_npc"), SubResource("Portrait_pinkgirl"), SubResource("Portrait_greengirl"), SubResource("Portrait_pixie"), SubResource("Portrait_bluegirl"), SubResource("Portrait_witch"), SubResource("Portrait_real_player")])

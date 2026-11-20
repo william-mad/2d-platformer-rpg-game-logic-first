@@ -23,6 +23,7 @@
 [ext_resource type="Resource" path="res://data/dialogue/mom_autonomous_dialogue_profile.tres" id="20_autonomous_dialogue"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_player_talk_dialogue_profile.tres" id="21_player_talk_dialogue"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/npc_love_bar.tscn" id="22_love_bar"]
+[ext_resource type="Resource" path="res://data/character_profiles/mom.tres" id="23_character_profile"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_agoec"]
 radius = 15.0
@@ -770,6 +771,7 @@ display_name = "Mom"
 npc_tags = Array[StringName]([&"mom", &"family"])
 location_id = &"mom"
 npc_scene_path = "res://scenes/creatures/mom_npc.tscn"
+character_profile = ExtResource("23_character_profile")
 autonomous_dialogue_profile = ExtResource("20_autonomous_dialogue")
 player_talk_dialogue_profile = ExtResource("21_player_talk_dialogue")
 metadata/default_dialogue_definition = ExtResource("15_dialogue")

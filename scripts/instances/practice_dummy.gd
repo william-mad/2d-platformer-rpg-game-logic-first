@@ -21,14 +21,16 @@ func set_last_damage_tags(tags: Array[StringName]) -> void:
 @export_group("Rebound Practice")
 ## A spring-mounted target: first lean away, then return toward the hitter.
 @export var swing_enabled := true
-@export_range(10.0, 80.0, 1.0, "suffix:deg") var swing_angle_degrees := 64.0
+@export_range(10.0, 80.0, 1.0, "suffix:deg") var swing_angle_degrees := 51.0
 @export_range(0.8, 3.0, 0.05, "suffix:s") var swing_period_seconds := 1.25
 @export_range(1.0, 8.0, 0.1, "suffix:s") var swing_duration_seconds := 3.2
+## Hinge pivot in PracticeDummy local coordinates (center axle/V-tip vertex).
+@export var swing_pivot_offset := Vector2(0.0, -14.0)
 ## Immediate recoil makes contact feel crisp, without delaying the next return.
 @export_range(0.0, 15.0, 0.5, "suffix:deg") var contact_kick_degrees := 8.0
 ## Separate outgoing contact bounds include the head; incoming attack geometry
 ## keeps its original PC dimensions. The stationary base cannot knock anyone out.
-@export var swing_contact_bounds := Rect2(-25.0, -118.0, 50.0, 112.0)
+@export var swing_contact_bounds := Rect2(-28.0, -160.0, 56.0, 146.0)
 @export_flags_2d_physics var swing_player_mask: int = 2
 
 @export_group("Hit Feedback")
@@ -192,8 +194,14 @@ func take_damage(
 	_update_debug_label()
 
 
+func _rotate_around_pivot(point: Vector2, angle: float) -> Vector2:
+	if is_zero_approx(angle):
+		return point
+	return swing_pivot_offset + (point - swing_pivot_offset).rotated(angle)
+
+
 func get_attack_aim_position() -> Vector2:
-	return to_global(attack_aim_offset.rotated(_swing_angle))
+	return to_global(_rotate_around_pivot(attack_aim_offset, _swing_angle))
 
 
 func is_swinging() -> bool:
@@ -206,7 +214,7 @@ func get_swing_angle() -> float:
 
 func get_swing_danger_radius() -> float:
 	# A conservative foot-to-target clearance for the lesson's spacing objective.
-	var local_reach := absf(swing_contact_bounds.position.y) * sin(deg_to_rad(absf(swing_angle_degrees))) + swing_contact_bounds.size.x * 0.5
+	var local_reach := absf(swing_contact_bounds.position.y - swing_pivot_offset.y) * sin(deg_to_rad(absf(swing_angle_degrees))) + swing_contact_bounds.size.x * 0.5
 	return local_reach * absf(global_transform.get_scale().x) + 12.0
 
 
@@ -243,13 +251,16 @@ func _stop_swing() -> void:
 func _apply_swing_pose(angle: float) -> void:
 	_swing_angle = angle
 	if is_instance_valid(body_visual):
-		body_visual.position = _visual_rest_position.rotated(angle)
+		body_visual.position = _rotate_around_pivot(_visual_rest_position, angle)
 		body_visual.rotation = _visual_rest_rotation + angle
 		if is_instance_valid(_base_visual):
-			# The existing wooden base stays planted; only its spring/post moves.
+			# The existing wooden base stays planted; only its post/pivot leans.
 			_base_visual.global_transform = global_transform * _base_rest
 	if is_instance_valid(_damage_area):
-		_damage_area.transform = Transform2D(angle, Vector2.ZERO) * _damage_area_rest
+		_damage_area.transform = Transform2D(
+			_damage_area_rest.get_rotation() + angle,
+			_rotate_around_pivot(_damage_area_rest.origin, angle)
+		)
 
 
 func _sweep_player_contact(from_angle: float, to_angle: float) -> void:
@@ -266,7 +277,7 @@ func _sweep_player_contact(from_angle: float, to_angle: float) -> void:
 	var samples := maxi(1, ceili(absf(to_angle - from_angle) / deg_to_rad(2.0)))
 	for index in range(samples + 1):
 		var angle := lerpf(from_angle, to_angle, float(index) / samples)
-		query.transform = global_transform * Transform2D(angle, bounds.get_center().rotated(angle))
+		query.transform = global_transform * Transform2D(angle, _rotate_around_pivot(bounds.get_center(), angle))
 		for hit: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 8):
 			var player := hit.get("collider") as Player
 			if player == null or player.dead or player.is_downed or player.max_knockout <= 0.0 or _knocked_players.has(player.get_instance_id()):

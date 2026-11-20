@@ -44,6 +44,7 @@
 
 [ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
+[ext_resource type="Script" path="res://scripts/instances/indoor_viewport_camera.gd" id="47_indoor_viewport_camera"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -167,6 +168,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
 }
 
 [sub_resource type="Animation" id="Animation_bedroom_visible"]
@@ -292,6 +305,18 @@ tracks/9/keys = {
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
 }
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
 
 [sub_resource type="Animation" id="Animation_classroom_visible"]
 resource_name = "classroom"
@@ -366,7 +391,7 @@ tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
@@ -378,7 +403,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
@@ -415,6 +440,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_hall_visible"]
@@ -490,7 +527,7 @@ tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
@@ -502,7 +539,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
@@ -539,6 +576,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_kitchen_visible"]
@@ -614,7 +663,7 @@ tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
@@ -626,7 +675,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
@@ -663,6 +712,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_second_floor_visible"]
@@ -788,6 +849,18 @@ tracks/9/keys = {
 "update": 1,
 "values": [Color(0.3, 0.3, 0.3, 1)]
 }
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_room_visibility"]
 _data = {
@@ -821,10 +894,10 @@ size = Vector2(1926, 249)
 size = Vector2(1914, 64)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_left_wall"]
-size = Vector2(88, 720)
+size = Vector2(58, 720)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_right_wall"]
-size = Vector2(141, 888)
+size = Vector2(104, 888)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_first_floor_ceiling_left"]
 size = Vector2(528, 7.875)
@@ -849,6 +922,17 @@ colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.15, 0.15, 1, 1, 1, 1, 
 gradient = SubResource("Gradient_horizontal_visibility")
 width = 1100
 height = 4096
+fill_from = Vector2(0, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_horizontal_darkness"]
+offsets = PackedFloat32Array(0, 0.1, 0.16, 0.25, 0.75, 0.84, 0.9, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.85, 0, 0, 0, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_horizontal_darkness"]
+gradient = SubResource("Gradient_horizontal_darkness")
+width = 1100
+height = 4
 fill_from = Vector2(0, 0.5)
 fill_to = Vector2(1, 0.5)
 
@@ -939,6 +1023,7 @@ polygon = PackedVector2Array(-1002.0098, -62.008293, -23.396046, -71.37425, 932.
 position = Vector2(-24, 83)
 texture = ExtResource("27_second_floor_light_clipped")
 offset = Vector2(0, -114)
+height = 600.0
 
 [node name="CharacterSilhouetteController" type="Node" parent="." unique_id=1703690259]
 process_priority = 100
@@ -1015,7 +1100,7 @@ shape = SubResource("RectangleShape2D_second_floor_visibility")
 
 [node name="Floor" type="StaticBody2D" parent="." unique_id=806082404]
 visible = false
-position = Vector2(-35, 408)
+position = Vector2(-35, 406)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Floor" unique_id=1162402761]
@@ -1027,7 +1112,7 @@ position = Vector2(-1016, 72)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall" unique_id=1803288995]
-position = Vector2(19, -7)
+position = Vector2(-1, -7)
 shape = SubResource("RectangleShape2D_left_wall")
 
 [node name="RightWall" type="StaticBody2D" parent="." unique_id=690333840]
@@ -1037,7 +1122,7 @@ collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall" unique_id=1826432330]
 visible = false
-position = Vector2(6, -93)
+position = Vector2(26, -93)
 shape = SubResource("RectangleShape2D_right_wall")
 
 [node name="FirstFloorCeilingLeft" type="StaticBody2D" parent="." unique_id=1288867051]
@@ -1105,12 +1190,12 @@ allowed_npc_ids = Array[StringName]([&"mom", &"dad"])
 [node name="NpcLocationScene" type="Node" parent="." unique_id=738533555]
 script = ExtResource("2_location_scene")
 scene_path = "res://scenes/testscenes/realhometest.tscn"
-ground_y = 376.0
+ground_y = 374.0
 spawn_x_min = -950.0
 spawn_x_max = 880.0
 
 [node name="Player" parent="." unique_id=1227827088 instance=ExtResource("1_player")]
-position = Vector2(680, 376)
+position = Vector2(680, 374)
 
 [node name="RoomVisibilityProbe" type="Area2D" parent="Player" unique_id=117725206]
 visible = false
@@ -1125,6 +1210,25 @@ shape = SubResource("CircleShape2D_room_visibility_probe")
 visible = false
 position = Vector2(0, -365)
 texture = SubResource("GradientTexture2D_horizontal_visibility")
+height = 2400.0
+
+[node name="HorizontalVisibilityOverlay" type="Node2D" parent="Player"]
+visible = false
+z_index = 85
+z_as_relative = false
+position = Vector2(0, -365)
+
+[node name="CenterGradient" type="Sprite2D" parent="Player/HorizontalVisibilityOverlay"]
+scale = Vector2(1, 1024)
+texture = SubResource("GradientTexture2D_horizontal_darkness")
+
+[node name="LeftWing" type="Polygon2D" parent="Player/HorizontalVisibilityOverlay"]
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(-4096, -2048, -550, -2048, -550, 2048, -4096, 2048)
+
+[node name="RightWing" type="Polygon2D" parent="Player/HorizontalVisibilityOverlay"]
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(550, -2048, 4096, -2048, 4096, 2048, 550, 2048)
 
 [node name="Camera2D" type="Camera2D" parent="Player" unique_id=1962546624]
 position = Vector2(0, -180)
@@ -1249,6 +1353,9 @@ exit_door_path = NodePath("../OutsideDoor")
 
 [node name="FirstBreakfast" type="Node2D" parent="."]
 script = ExtResource("45_first_breakfast")
+
+[node name="IndoorViewportCamera" type="Node" parent="."]
+script = ExtResource("47_indoor_viewport_camera")
 
 [node name="IntroBedArrival" type="CanvasLayer" parent="." unique_id=503228460]
 layer = 110

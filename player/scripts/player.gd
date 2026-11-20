@@ -24,10 +24,13 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var sword_sprite: Sprite2D = $SwordSprite
 @onready var cast_sprite: Sprite2D = $CastSprite
 @onready var special1_sprite: Sprite2D = $Special1Sprite
+@onready var special1_effect_sprite: Sprite2D = $Special1EffectSprite
 @onready var air_sprite: Sprite2D = $AirSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
 @onready var wall_sprite: Sprite2D = $WallSprite
 @onready var slide_sprite: Sprite2D = $SlideSprite
+@onready var sit_sprite: Sprite2D = get_node_or_null("SitSprite") as Sprite2D
+@onready var sit_state: PlayerState = get_node_or_null("%Sit") as PlayerState
 
 # PC integration: import the authored animation poses at the existing player
 # scale; movement, collisions and rope physics retain their desktop contracts.
@@ -170,6 +173,7 @@ var player_hud
 func _ready() -> void:
 	add_to_group(&"saveable")
 	_register_relationship_identity()
+	SpriteNormalMapBinder.apply_to_subtree(self)
 	player_hud = get_node_or_null("/root/PlayerHud")
 	var animation_callback := Callable(self, "_on_player_animation_started")
 	if not animation_player.animation_started.is_connected(animation_callback):
@@ -224,6 +228,8 @@ func _register_relationship_identity() -> void:
 
 
 func _exit_tree() -> void:
+	if not states.is_empty() and sit_state != null and current_state == sit_state:
+		sit_state.exit()
 	_stop_damage_flash()
 	if player_hud != null and player_hud.has_method("unbind_player_inventory"):
 		player_hud.call("unbind_player_inventory", get_inventory())
@@ -747,6 +753,7 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	sword_sprite.flip_h = is_facing_left
 	cast_sprite.flip_h = is_facing_left
 	special1_sprite.flip_h = is_facing_left
+	special1_effect_sprite.flip_h = is_facing_left
 	air_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
 	wall_sprite.flip_h = is_facing_left
@@ -757,6 +764,8 @@ func apply_facing_left(is_facing_left: bool) -> void:
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if sit_sprite != null and sit_sprite.visible:
+		return sit_sprite
 	if sword_sprite != null and sword_sprite.visible:
 		return sword_sprite
 	if special1_sprite != null and special1_sprite.visible:
@@ -884,10 +893,14 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	# Wall-slide art remains separate; ledge hangs use the matching poses on
 	# StanceSprite alongside the static crouch pose.
 	var uses_wall_sprite := animation_name == &"wall_slide" and not uses_air_sprite
+	var uses_sit_sprite := animation_name == &"sit" and not uses_air_sprite
 	var visual_hidden := _player_visual_is_hidden()
+	if sit_sprite != null:
+		sit_sprite.visible = uses_sit_sprite and not visual_hidden
 	stance_sprite.visible = uses_stance_sprite and not visual_hidden
 	slide_sprite.visible = uses_slide_sprite and not visual_hidden
 	special1_sprite.visible = uses_special1_sprite and not visual_hidden
+	special1_effect_sprite.visible = uses_special1_sprite and not visual_hidden
 	wall_sprite.visible = uses_wall_sprite and not visual_hidden
 	air_sprite.visible = uses_air_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
@@ -900,6 +913,7 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 		and not uses_sword_sprite and not uses_cast_sprite and not uses_special1_sprite
 		and not uses_air_sprite
 		and not uses_stance_sprite and not uses_wall_sprite and not uses_slide_sprite
+		and not uses_sit_sprite
 		and not visual_hidden
 	)
 
@@ -1248,7 +1262,7 @@ func update_player_needs(delta: float) -> void:
 
 	if active_spot_action != &"eat":
 		apply_hunger_delta(hunger_growth_per_game_hour * game_hours)
-	if active_spot_action != &"sleep":
+	if active_spot_action != &"sleep" and active_spot_action != &"rest":
 		apply_sleep_need_delta(sleep_need_growth_per_game_hour * game_hours)
 
 
@@ -1290,6 +1304,44 @@ func can_eat() -> bool:
 
 func can_sleep() -> bool:
 	return sleep_need > 0.0
+
+
+func is_sitting_on_bench() -> bool:
+	return not states.is_empty() and sit_state != null and current_state == sit_state
+
+
+func sit_on_bench_seat(
+	seat: NpcBenchRestSeat,
+	bench_sprite_center_y: float = NAN,
+	bench_spot: NpcBenchRestSpot = null
+) -> bool:
+	if (
+		seat == null
+		or not is_instance_valid(seat)
+		or sit_state == null
+		or dead
+		or is_downed
+		or is_movement_locked()
+		or is_gameplay_control_claimed()
+		or not is_on_floor()
+	):
+		return false
+	var sit_handler := sit_state as PlayerStateSit
+	if sit_handler == null:
+		return false
+	sit_handler.bench_seat = seat
+	sit_handler.bench_spot = bench_spot
+	sit_handler.bench_sprite_center_y = bench_sprite_center_y
+	change_state(sit_handler)
+	return current_state == sit_handler
+
+
+func stand_up_from_bench() -> void:
+	if not is_sitting_on_bench() or states.is_empty():
+		return
+	var idle_state := get_node_or_null("%Idle") as PlayerState
+	if idle_state != null:
+		change_state(idle_state)
 
 
 func begin_spot_action(spot: Node, action_name: StringName) -> void:

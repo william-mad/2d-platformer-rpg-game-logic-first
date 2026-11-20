@@ -16,14 +16,14 @@ enum Tier3Phase {
 @export var hitbox_duration: float = 0.16
 @export var move_speed_multiplier: float = 0.25
 @export_group("Tier 1 Projectile")
-@export var tier_1_windup: float = 0.18
+@export var tier_1_windup: float = 0.27
 @export var tier_1_damage: float = 15.0
 @export var tier_1_knockout_damage: float = 0.0
 @export var tier_1_projectile_speed: float = 560.0
 @export var tier_1_projectile_lifetime: float = 1.1
 @export var tier_1_projectile_radius: float = 17.0
 @export var tier_1_projectile_collision_mask: int = 129
-@export var tier_1_spawn_offset: Vector2 = Vector2(30.0, -45.0)
+@export var tier_1_spawn_offset: Vector2 = Vector2(30.0, -34.0)
 @export_group("Tier 2 Wall")
 @export var tier_2_windup: float = 0.2
 @export var tier_2_damage: float = 25.0
@@ -136,8 +136,8 @@ func do_special_attack() -> void:
 
 func _seek_cast_pose(time: float, windup: float, total: float) -> void:
 	# Damage/release and the contact pose share this state's clock, including slow frames.
-	var contact_time: float = [0.18, 0.20, 0.24][clampi(attack_tier - 1, 0, 2)]
-	var animation_length := 0.62 if attack_tier == 3 else 0.45
+	var contact_time: float = [0.27, 0.20, 0.24][clampi(attack_tier - 1, 0, 2)]
+	var animation_length := 0.54 if attack_tier == 1 else (0.62 if attack_tier == 3 else 0.45)
 	var position_in_animation: float
 	if time < windup:
 		position_in_animation = contact_time * time / maxf(windup, 0.001)

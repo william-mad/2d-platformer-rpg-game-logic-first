@@ -80,7 +80,8 @@ func _test_routing_and_art() -> void:
 	_expect(sword_sprite.hframes == 6 and sword_sprite.vframes == 3, "sword sheet contains three six-pose moves")
 	_expect(sword_sprite.scale == Vector2.ONE, "sword art retains native PC pixel scale")
 	_expect(sword_sprite.position == Vector2(0, -72), "sword canvas retains the player's fixed feet anchor")
-	var sheet := sword_sprite.texture.get_image() if sword_sprite.texture != null else null
+	var sword_tex: Texture2D = (sword_sprite.texture as CanvasTexture).diffuse_texture if sword_sprite.texture is CanvasTexture else sword_sprite.texture
+	var sheet := sword_tex.get_image() if sword_tex != null else null
 	_expect(sheet != null, "sword texture imports successfully")
 	if sheet != null:
 		_expect(sheet.get_size() == Vector2i(1152, 432), "sword texture uses 192x144 cells, not stretched player art")

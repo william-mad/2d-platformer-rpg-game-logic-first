@@ -424,6 +424,94 @@ func test_open_space_scene_boundaries_have_no_door_visuals_or_prompts() -> void:
 	pj.free()
 
 
+func test_character_profile_card_stays_aligned_for_long_descriptions() -> void:
+	var relationships := RelationshipStub.new()
+	relationships.rows = {
+		"bob": {"__player__": _row("bob", "__player__")},
+		"dad": {"__player__": _row("dad", "__player__")},
+		"maid": {"__player__": _row("maid", "__player__")},
+	}
+	relationships.names = {
+		"__player__": "Player",
+		"bob": "Bob",
+		"dad": "Dad",
+		"maid": "Maid",
+	}
+	var bob_rec := _record("Bob")
+	bob_rec["scene_path"] = "res://scenes/testscenes/realtest1.tscn"
+	bob_rec["activity"] = {"state_name": "Idle"}
+	bob_rec["character_profile"]["subtitle"] = "Tavern regular"
+	bob_rec["character_profile"]["description"] = "Easygoing village regular with tall tales and crooked balance."
+
+	var dad_rec := _record("Dad")
+	dad_rec["scene_path"] = "res://scenes/testscenes/realtest1.tscn"
+	dad_rec["activity"] = {"state_name": "Idle"}
+	dad_rec["character_profile"]["subtitle"] = "Seasoned swordsman"
+	dad_rec["character_profile"]["description"] = "Battle-tested father who trains steel at dawn and guards home. ".repeat(6)
+
+	var maid_rec := _record("Maid")
+	maid_rec["scene_path"] = "res://scenes/testscenes/realtest1.tscn"
+	maid_rec["activity"] = {"state_name": "Idle"}
+	maid_rec["character_profile"]["subtitle"] = "Household attendant"
+	maid_rec["character_profile"]["description"] = "Attentive household helper, quick with tea, clean linens, and watchful errands around the estate."
+
+	var locations := LocationStub.new()
+	locations.records = {
+		"bob": bob_rec,
+		"dad": dad_rec,
+		"maid": maid_rec,
+	}
+	var menu := _menu(relationships, locations)
+	menu.show_menu()
+	menu.show_characters_page()
+
+	var character_detail := menu.get_node(
+		"PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail"
+	) as Control
+	var profile_panel := character_detail.get_node("DetailBody/ProfilePanel") as Control
+	var views := menu.get_node(
+		"PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"
+	) as Control
+	var text_scroll := profile_panel.get_node_or_null(
+		"ProfileMargin/ProfileColumn/ProfileTextScroll"
+	) as ScrollContainer
+
+	assert_true(text_scroll != null, "ProfilePanel wraps text fields in a vertical ScrollContainer")
+	assert_eq(
+		menu.get_node_or_null("%OwnerDescription"),
+		menu.owner_description,
+		"reparented OwnerDescription preserves unique-name lookup"
+	)
+
+	menu.select_owner("bob")
+	var bob_profile_min := profile_panel.get_combined_minimum_size()
+	var bob_detail_min := character_detail.get_combined_minimum_size()
+
+	for owner_id in ["dad", "maid"]:
+		menu.select_owner(owner_id)
+		var card_min := profile_panel.get_combined_minimum_size()
+		var detail_min := character_detail.get_combined_minimum_size()
+		assert_eq(
+			card_min,
+			bob_profile_min,
+			"%s card keeps identical minimum framing dimensions to Bob" % owner_id
+		)
+		assert_eq(
+			detail_min.y,
+			bob_detail_min.y,
+			"%s detail column never grows vertically beyond Bob" % owner_id
+		)
+		assert_true(
+			detail_min.y <= views.custom_minimum_size.y,
+			"%s detail column fits inside Views height (%s <= %s)" % [owner_id, detail_min.y, views.custom_minimum_size.y]
+		)
+
+	menu.select_owner("dad")
+	text_scroll.scroll_vertical = 48
+	menu.select_owner("maid")
+	assert_eq(text_scroll.scroll_vertical, 0, "switching owners resets bio scroll position to the top")
+
+
 func _menu(
 	relationships: Object,
 	locations: Object,

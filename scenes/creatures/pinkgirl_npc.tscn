@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Texture2D" uid="uid://dutmp4s2r4tef" path="res://images/sprites/characters/girl_1/girl1_idle1.png" id="2_idle"]
@@ -11,10 +11,11 @@
 [ext_resource type="Resource" path="res://data/travel_policies/default_companion.tres" id="9_travel_policy"]
 [ext_resource type="Script" uid="uid://b2och0lp77u0n" path="res://scripts/creatures/npc_platform_traversal.gd" id="10_platform_traversal"]
 [ext_resource type="Script" path="res://scenes/creatures/npc/states/pinkgirl_fight.gd" id="11_pinkgirl_fight"]
+[ext_resource type="Resource" path="res://data/character_profiles/pinkgirl.tres" id="12_character_profile"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_pinkgirl"]
 radius = 11.0
-height = 62.0
+height = 64.0
 
 [sub_resource type="Animation" id="Animation_pinkgirl_idle"]
 resource_name = "idle"
@@ -291,6 +292,7 @@ display_name = "Pink Girl"
 npc_tags = Array[StringName]([&"pinkgirl", &"household"])
 location_id = &"pinkgirl"
 npc_scene_path = "res://scenes/creatures/pinkgirl_npc.tscn"
+character_profile = ExtResource("12_character_profile")
 starts_moving_right = false
 patrol_range = 220.0
 
@@ -304,47 +306,47 @@ takeoff_commit_delay_seconds = 0.2
 
 [node name="BodyVisual" parent="."]
 visible = false
-position = Vector2(0, -31)
+position = Vector2(0, -32)
 color = Color(0.94, 0.42, 0.74, 1)
-polygon = PackedVector2Array(-11, -31, 11, -31, 11, 31, -11, 31)
+polygon = PackedVector2Array(-11, -32, 11, -32, 11, 32, -11, 32)
 
 [node name="CollisionShape2D" parent="."]
-position = Vector2(0, -31)
+position = Vector2(0, -32)
 shape = SubResource("CapsuleShape2D_pinkgirl")
 
 [node name="RopeAttachPoint" parent="."]
 position = Vector2(0, -33)
 
 [node name="Damage_Area" parent="."]
-position = Vector2(0, -31)
+position = Vector2(0, -32)
 
 [node name="CollisionShape2D" parent="Damage_Area"]
 shape = SubResource("CapsuleShape2D_pinkgirl")
 
 [node name="FavorBar" parent="."]
 offset_left = -36.0
-offset_top = -188.0
+offset_top = -77.0
 offset_right = 36.0
-offset_bottom = -180.0
+offset_bottom = -69.0
 
 [node name="NameLabel" parent="."]
 offset_left = -80.0
-offset_top = -220.0
+offset_top = -124.0
 offset_right = 80.0
-offset_bottom = -198.0
+offset_bottom = -102.0
 text = "Pink Girl"
 
 [node name="HPBar" parent="."]
 offset_left = -36.0
-offset_top = -196.0
+offset_top = -84.0
 offset_right = 36.0
-offset_bottom = -190.0
+offset_bottom = -78.0
 
 [node name="StateLabel" parent="."]
 offset_left = -46.0
-offset_top = -244.0
+offset_top = -101.0
 offset_right = 46.0
-offset_bottom = -221.0
+offset_bottom = -78.0
 
 [node name="NpcAnimationController" parent="."]
 script = ExtResource("7_air_animation")

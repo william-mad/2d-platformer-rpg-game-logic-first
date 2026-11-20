@@ -1,0 +1,27 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/npc_behavior/feedback/character_mood_badge_visual.gd" id="1_badge"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="CharacterMoodBadgeVisual" type="Node2D"]
+z_index = 45
+texture_filter = 1
+material = SubResource("CanvasItemMaterial_unshaded")
+script = ExtResource("1_badge")
+
+[node name="Pivot" type="Node2D" parent="."]
+unique_name_in_owner = true
+use_parent_material = true
+
+[node name="BubbleSprite" type="Sprite2D" parent="Pivot"]
+unique_name_in_owner = true
+use_parent_material = true
+texture_filter = 1
+
+[node name="IconSprite" type="Sprite2D" parent="Pivot"]
+unique_name_in_owner = true
+use_parent_material = true
+texture_filter = 1
+position = Vector2(0, -2)

@@ -28,6 +28,7 @@
 [ext_resource type="Script" path="res://scripts/systems/npc_behavior/feedback/npc_feedback_presenter.gd" id="26_feedback_presenter"]
 [ext_resource type="Script" path="res://scripts/systems/npc_behavior/feedback/npc_feedback_adapter.gd" id="27_feedback_adapter"]
 [ext_resource type="Script" path="res://scenes/creatures/npc/states/roped.gd" id="28_roped"]
+[ext_resource type="Script" path="res://scripts/systems/npc_behavior/feedback/npc_mood_state_indicator.gd" id="29_mood_state_indicator"]
 
 [node name="NpcStateMachine" type="Node"]
 script = ExtResource("1_machine")
@@ -49,6 +50,9 @@ script = ExtResource("26_feedback_presenter")
 
 [node name="NpcFeedbackAdapter" type="Node" parent="."]
 script = ExtResource("27_feedback_adapter")
+
+[node name="NpcMoodStateIndicator" type="Node" parent="."]
+script = ExtResource("29_mood_state_indicator")
 
 [node name="Idle" type="Node" parent="."]
 unique_name_in_owner = true

@@ -1,11 +1,23 @@
 class_name NpcFeedbackVisual extends Node2D
 
+const MoodIcons = preload(
+	"res://scripts/systems/npc_behavior/feedback/npc_mood_state_icons.gd"
+)
+
 @onready var panel: PanelContainer = %Panel
 @onready var icon: TextureRect = %Icon
 @onready var label: Label = %Label
 
 
 func _ready() -> void:
+	if material == null:
+		material = MoodIcons.get_unshaded_material()
+	if panel != null:
+		panel.use_parent_material = true
+	if icon != null:
+		icon.use_parent_material = true
+	if label != null:
+		label.use_parent_material = true
 	visible = false
 	call_deferred("_center_panel")
 

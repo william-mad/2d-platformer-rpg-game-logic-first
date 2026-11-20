@@ -4,6 +4,13 @@
 [ext_resource type="Texture2D" uid="uid://c27y5guw8lv12" path="res://images/backgrounds/handmade/mountains bg.png" id="2_mountains"]
 [ext_resource type="Texture2D" uid="uid://c0bms8ww3mlcs" path="res://images/backgrounds/handmade/bg sky over bg.png" id="3_overlay"]
 [ext_resource type="Script" uid="uid://cv1mdgoe24a53" path="res://scripts/testscenes/realtest1_handmade_background.gd" id="4_background"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/day_cloud_01.png" id="5_cloud_01"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/day_cloud_02.png" id="6_cloud_02"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/day_cloud_03.png" id="7_cloud_03"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/day_cloud_04.png" id="8_cloud_04"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/day_cloud_05.png" id="9_cloud_05"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/handmade/day_cloud_06.png" id="10_cloud_06"]
+[ext_resource type="Shader" path="res://shaders/day_cloud_wisp.gdshader" id="11_cloud_wisp_shader"]
 
 [sub_resource type="Shader" id="Shader_starfield"]
 code = "
@@ -56,11 +63,32 @@ shader_parameter/grid_size = Vector2(76, 52)
 shader_parameter/star_density = 0.16
 shader_parameter/star_radius = 0.11
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cloud_a"]
+shader = ExtResource("11_cloud_wisp_shader")
+shader_parameter/wisp_speed = 0.08
+shader_parameter/wisp_scale = 3.1
+shader_parameter/wisp_attenuation = 0.22
+shader_parameter/cloud_seed = 0.4
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cloud_b"]
+shader = ExtResource("11_cloud_wisp_shader")
+shader_parameter/wisp_speed = 0.07
+shader_parameter/wisp_scale = 3.4
+shader_parameter/wisp_attenuation = 0.26
+shader_parameter/cloud_seed = 2.1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cloud_c"]
+shader = ExtResource("11_cloud_wisp_shader")
+shader_parameter/wisp_speed = 0.09
+shader_parameter/wisp_scale = 2.9
+shader_parameter/wisp_attenuation = 0.18
+shader_parameter/cloud_seed = 4.3
+
 [node name="RealTest1Background" type="Node" unique_id=258734031]
 script = ExtResource("4_background")
 
 [node name="BaseSky" type="CanvasLayer" parent="." unique_id=1037187254]
-layer = -100
+layer = -102
 
 [node name="Gradient" type="TextureRect" parent="BaseSky" unique_id=1611680384]
 anchors_preset = 15
@@ -72,7 +100,7 @@ texture = ExtResource("1_sky")
 expand_mode = 1
 
 [node name="StarLayer" type="CanvasLayer" parent="." unique_id=1593447194]
-layer = -99
+layer = -101
 
 [node name="StarField" type="ColorRect" parent="StarLayer" unique_id=1578123723]
 material = SubResource("ShaderMaterial_starfield")
@@ -82,6 +110,108 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="CloudLayer" type="CanvasLayer" parent="."]
+layer = -99
+
+[node name="HighClouds" type="Node2D" parent="CloudLayer"]
+texture_filter = 2
+
+[node name="TileA" type="Node2D" parent="CloudLayer/HighClouds"]
+
+[node name="HighCloud1" type="Sprite2D" parent="CloudLayer/HighClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_b")
+modulate = Color(1, 1, 1, 0.86)
+position = Vector2(170, 56)
+scale = Vector2(0.95, 0.95)
+texture = ExtResource("9_cloud_05")
+
+[node name="HighCloud2" type="Sprite2D" parent="CloudLayer/HighClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_a")
+modulate = Color(1, 1, 1, 0.78)
+position = Vector2(475, 86)
+texture = ExtResource("10_cloud_06")
+
+[node name="HighCloud3" type="Sprite2D" parent="CloudLayer/HighClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_b")
+modulate = Color(1, 1, 1, 0.68)
+position = Vector2(765, 48)
+scale = Vector2(0.78, 0.78)
+texture = ExtResource("7_cloud_03")
+flip_h = true
+
+[node name="HighCloud4" type="Sprite2D" parent="CloudLayer/HighClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_c")
+modulate = Color(1, 1, 1, 0.82)
+position = Vector2(1070, 100)
+scale = Vector2(0.92, 0.92)
+texture = ExtResource("9_cloud_05")
+flip_h = true
+
+[node name="HighCloud5" type="Sprite2D" parent="CloudLayer/HighClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_a")
+modulate = Color(1, 1, 1, 0.74)
+position = Vector2(1375, 62)
+scale = Vector2(0.78, 0.78)
+texture = ExtResource("8_cloud_04")
+
+[node name="HighCloud6" type="Sprite2D" parent="CloudLayer/HighClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_b")
+modulate = Color(1, 1, 1, 0.84)
+position = Vector2(1650, 94)
+scale = Vector2(1.08, 1.08)
+texture = ExtResource("10_cloud_06")
+flip_h = true
+
+[node name="MidClouds" type="Node2D" parent="CloudLayer"]
+texture_filter = 2
+
+[node name="TileA" type="Node2D" parent="CloudLayer/MidClouds"]
+
+[node name="MidCloud1" type="Sprite2D" parent="CloudLayer/MidClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_c")
+modulate = Color(1, 1, 1, 0.96)
+position = Vector2(215, 148)
+scale = Vector2(0.95, 0.95)
+texture = ExtResource("5_cloud_01")
+
+[node name="MidCloud2" type="Sprite2D" parent="CloudLayer/MidClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_a")
+modulate = Color(1, 1, 1, 0.84)
+position = Vector2(545, 210)
+scale = Vector2(0.92, 0.92)
+texture = ExtResource("7_cloud_03")
+
+[node name="MidCloud3" type="Sprite2D" parent="CloudLayer/MidClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_b")
+modulate = Color(1, 1, 1, 0.92)
+position = Vector2(870, 118)
+scale = Vector2(0.9, 0.9)
+texture = ExtResource("6_cloud_02")
+
+[node name="MidCloud4" type="Sprite2D" parent="CloudLayer/MidClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_c")
+modulate = Color(1, 1, 1, 0.88)
+position = Vector2(1210, 186)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("8_cloud_04")
+flip_h = true
+
+[node name="MidCloud5" type="Sprite2D" parent="CloudLayer/MidClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_a")
+modulate = Color(1, 1, 1, 0.9)
+position = Vector2(1530, 134)
+scale = Vector2(0.86, 0.86)
+texture = ExtResource("5_cloud_01")
+flip_h = true
+
+[node name="MidCloud6" type="Sprite2D" parent="CloudLayer/MidClouds/TileA"]
+material = SubResource("ShaderMaterial_cloud_b")
+modulate = Color(1, 1, 1, 0.78)
+position = Vector2(1845, 222)
+scale = Vector2(0.84, 0.84)
+texture = ExtResource("6_cloud_02")
+flip_h = true
 
 [node name="MountainLayer" type="CanvasLayer" parent="." unique_id=1493404116]
 layer = -99

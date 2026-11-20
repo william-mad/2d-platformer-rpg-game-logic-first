@@ -12,6 +12,9 @@ const Cue = preload(
 const SocialConfigurationValidator = preload(
 	"res://scripts/systems/npc_behavior/npc_social_configuration_validator.gd"
 )
+const MoodStateIcons = preload(
+	"res://scripts/systems/npc_behavior/feedback/npc_mood_state_icons.gd"
+)
 
 signal cue_started(descriptor: Dictionary)
 signal cue_presented(descriptor: Dictionary)
@@ -518,8 +521,18 @@ func _resolve_display_text(cue: Cue) -> String:
 func _resolve_icon(icon_key: StringName) -> Texture2D:
 	if icon_key == &"":
 		return null
-	var value: Variant = icon_textures_by_key.get(String(icon_key))
-	return value as Texture2D if value is Texture2D else null
+	var string_key := String(icon_key)
+	if icon_textures_by_key.has(string_key):
+		var value: Variant = icon_textures_by_key.get(string_key)
+		return value as Texture2D if value is Texture2D else null
+	if icon_textures_by_key.has(icon_key):
+		var named_value: Variant = icon_textures_by_key.get(icon_key)
+		return named_value as Texture2D if named_value is Texture2D else null
+	return MoodStateIcons.get_icon_texture(icon_key)
+
+
+func is_visual_currently_visible() -> bool:
+	return _current_currently_visible
 
 
 func _update_visual_visibility() -> void:
