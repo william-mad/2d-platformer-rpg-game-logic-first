@@ -253,6 +253,10 @@ func get_interaction_prompt(actor: Node) -> String:
 	return "Sit (%d/3)" % free_count
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -68.0)
+
+
 func set_interaction_focused(_actor: Node, focused: bool) -> void:
 	_interaction_focused = focused
 	_refresh_visuals()
@@ -325,38 +329,11 @@ func _refresh_visuals() -> void:
 		if seat.is_occupied():
 			occupied_mask |= (1 << seat.seat_index)
 
-	var player_near := not _nearby_players.is_empty()
-	var show_markers := player_near or _interaction_focused or occupied_mask != 0
-
 	if seat_indicators_root != null:
-		seat_indicators_root.visible = show_markers
-		for seat in seats:
-			var marker := seat_indicators_root.get_node_or_null("Seat%d" % seat.seat_index) as Node2D
-			if marker == null:
-				continue
-			var fill := marker.get_node_or_null("Fill") as Polygon2D
-			if fill == null:
-				continue
-			if seat.is_occupied():
-				fill.color = Color(0.92, 0.28, 0.22, 0.95)
-			elif seat.seat_index == nearest_free_index and player_near:
-				fill.color = Color(0.98, 0.85, 0.28, 0.95)
-			else:
-				fill.color = Color(0.45, 0.78, 0.45, 0.8)
+		seat_indicators_root.visible = false
 
 	if prompt_label != null:
-		var free_count := seats.size() - _bit_count(occupied_mask)
-		if any_player_seated:
-			prompt_label.visible = true
-			prompt_label.text = "C: Stand"
-		elif player_near and free_count <= 0:
-			prompt_label.visible = true
-			prompt_label.text = "Bench Full (3/3)"
-		elif _interaction_focused and player_near:
-			prompt_label.visible = true
-			prompt_label.text = "C: Sit (%d/3)" % free_count
-		else:
-			prompt_label.visible = false
+		prompt_label.visible = false
 
 	if occupied_mask != _last_occupied_mask or nearest_free_index != _last_nearest_free_index:
 		_last_occupied_mask = occupied_mask

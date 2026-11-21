@@ -19,6 +19,9 @@ const SocialStateSchema = preload(
 const FeedbackCatalog = preload(
 	"res://scripts/systems/npc_behavior/feedback/npc_feedback_catalog.gd"
 )
+const MoodIcons = preload(
+	"res://scripts/systems/npc_behavior/feedback/npc_mood_state_icons.gd"
+)
 const FLIRT_LOVE_GAIN_LIMIT: float = 100.0
 const CHOICE_OPINION_DELTA_KEY := &"player_talk_opinion_delta"
 const CHOICE_INSULT_ACTION_KEY := &"player_talk_insult_action"
@@ -227,6 +230,17 @@ func get_interaction_prompt(_actor: Node) -> String:
 func get_interaction_position(_actor: Node) -> Vector2:
 	var target_npc := menu_target_npc if _menu_is_open() else _get_closest_npc()
 	return target_npc.global_position if target_npc != null else global_position
+
+
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	var target_npc := menu_target_npc if _menu_is_open() else _get_closest_npc()
+	if target_npc != null and is_instance_valid(target_npc):
+		return (
+			target_npc.global_position
+			+ MoodIcons.resolve_character_head_anchor(target_npc, false)
+			+ Vector2(0.0, -16.0)
+		)
+	return global_position + Vector2(0.0, -84.0)
 
 
 func is_world_interaction_ui_open() -> bool:

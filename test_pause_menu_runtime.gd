@@ -416,8 +416,8 @@ func test_open_space_scene_boundaries_have_no_door_visuals_or_prompts() -> void:
 	var n2_door := r2.get_node_or_null("Neighbor2Door") as NpcTravelDoor
 	assert_true(n2_door != null and n2_door.hide_door_visual, "Neighbor2Door uses custom facade with hide_door_visual")
 	n2_door._ready()
-	assert_false((n2_door.get_node("DoorVisual") as CanvasItem).visible, "hide_door_visual hides DoorVisual")
-	assert_false((n2_door.get_node("DoorKnob") as CanvasItem).visible, "hide_door_visual hides DoorKnob")
+	assert_true(n2_door.get_node_or_null("DoorVisual") == null, "Placeholder DoorVisual polygon was removed")
+	assert_true(n2_door.get_node_or_null("DoorKnob") == null, "Placeholder DoorKnob polygon was removed")
 
 	r1.free()
 	r2.free()

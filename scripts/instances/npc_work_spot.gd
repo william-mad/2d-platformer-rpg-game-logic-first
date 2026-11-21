@@ -357,6 +357,10 @@ func get_interaction_prompt(actor: Node) -> String:
 	return ""
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -62.0)
+
+
 func _player_can_eat(player: Node2D) -> bool:
 	if _debug_mom_meal_spot_disabled():
 		_log_debug_disabled_once()

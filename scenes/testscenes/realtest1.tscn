@@ -334,32 +334,6 @@ target_scene_path = "res://scenes/simulated/dad_workplace.tscn"
 route_edge = ExtResource("40_yard_dad_work_route")
 owner_ids = Array[StringName]([&"dad"])
 
-[node name="DadWorkExitSign" type="Node2D" parent="."]
-position = Vector2(-4140, 366)
-
-[node name="Post" type="Polygon2D" parent="DadWorkExitSign"]
-position = Vector2(0, -44)
-color = Color(0.24, 0.13, 0.05, 1)
-polygon = PackedVector2Array(-4, 44, 4, 44, 4, -28, -4, -28)
-
-[node name="Board" type="Polygon2D" parent="DadWorkExitSign"]
-position = Vector2(0, -79)
-color = Color(0.52, 0.3, 0.1, 1)
-polygon = PackedVector2Array(-62, 20, 62, 20, 62, -20, -62, -20)
-
-[node name="Label" type="Label" parent="DadWorkExitSign"]
-offset_left = -58.0
-offset_top = -111.0
-offset_right = 58.0
-offset_bottom = -71.0
-theme_override_colors/font_color = Color(1, 0.91, 0.64, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-text = "← WORK"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="PracticeDummy" parent="." unique_id=1318855900 instance=ExtResource("28_practice_dummy")]
 position = Vector2(-760, 384)
 
@@ -455,32 +429,6 @@ auto_trigger_for_player = true
 hide_door_visual = true
 owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
 
-[node name="PathToJungleEdgeSign" type="Node2D" parent="."]
-position = Vector2(-4300, 384)
-z_index = -6
-
-[node name="Post" type="Polygon2D" parent="PathToJungleEdgeSign"]
-color = Color(0.41, 0.27, 0.15, 1)
-polygon = PackedVector2Array(-4, 0, 4, 0, 4, -52, -4, -52)
-
-[node name="Board" type="Polygon2D" parent="PathToJungleEdgeSign"]
-color = Color(0.58, 0.4, 0.22, 1)
-polygon = PackedVector2Array(-68, -61, -54, -74, 58, -74, 58, -48, -54, -48)
-
-[node name="Label" type="Label" parent="PathToJungleEdgeSign"]
-offset_left = -56.0
-offset_top = -73.0
-offset_right = 56.0
-offset_bottom = -49.0
-theme_override_colors/font_color = Color(0.98, 0.95, 0.86, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 11
-text = "← PATH TO JUNGLE"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="PlayerSpawnFromPathToJungle" type="Marker2D" parent="."]
 position = Vector2(-4260, 375)
 script = ExtResource("27_player_spawn")
@@ -501,32 +449,6 @@ interaction_prompt = "To East Street"
 auto_trigger_for_player = true
 hide_door_visual = true
 owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
-
-[node name="RealTest2EdgeSign" type="Node2D" parent="."]
-position = Vector2(2716, 384)
-z_index = -6
-
-[node name="Post" type="Polygon2D" parent="RealTest2EdgeSign"]
-color = Color(0.41, 0.27, 0.15, 1)
-polygon = PackedVector2Array(-4, 0, 4, 0, 4, -52, -4, -52)
-
-[node name="Board" type="Polygon2D" parent="RealTest2EdgeSign"]
-color = Color(0.58, 0.4, 0.22, 1)
-polygon = PackedVector2Array(-58, -74, 52, -74, 66, -61, 52, -48, -58, -48)
-
-[node name="Label" type="Label" parent="RealTest2EdgeSign"]
-offset_left = -56.0
-offset_top = -73.0
-offset_right = 54.0
-offset_bottom = -49.0
-theme_override_colors/font_color = Color(0.98, 0.95, 0.86, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 11
-text = "EAST STREET →"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="PlayerSpawnFromRealTest2" type="Marker2D" parent="."]
 position = Vector2(2660, 375)

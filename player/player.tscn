@@ -53,6 +53,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_specia1_effect_n.png" id="54_special1_effect_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose_n.png" id="55_sit_n"]
 [ext_resource type="Script" path="res://player/scripts/player_mood_state_indicator.gd" id="56_mood_indicator"]
+[ext_resource type="Script" path="res://player/scripts/player_interaction_prompt.gd" id="57_interaction_prompt"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_wodsf"]
 diffuse_texture = ExtResource("3_wodsf")
@@ -886,3 +887,6 @@ centered = false
 
 [node name="PlayerMoodStateIndicator" type="Node" parent="."]
 script = ExtResource("56_mood_indicator")
+
+[node name="InteractionKeyPromptController" type="Node" parent="."]
+script = ExtResource("57_interaction_prompt")

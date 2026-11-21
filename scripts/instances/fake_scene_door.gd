@@ -71,6 +71,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 	return interaction_prompt
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -104.0)
+
+
 func _on_body_entered(body: Node2D) -> void:
 	if not body.is_in_group(String(player_group)):
 		return

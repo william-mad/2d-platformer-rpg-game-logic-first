@@ -75,6 +75,10 @@ func get_interaction_position(_actor: Node) -> Vector2:
 	return door_2d.global_position if door_2d != null else Vector2.ZERO
 
 
+func get_interaction_prompt_position(actor: Node) -> Vector2:
+	return get_interaction_position(actor) + Vector2(0.0, -104.0)
+
+
 func _sync_overlapping_players() -> void:
 	if _interaction_area == null or not is_instance_valid(_interaction_area):
 		return

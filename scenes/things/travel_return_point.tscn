@@ -10,11 +10,6 @@ collision_layer = 0
 collision_mask = 2
 script = ExtResource("1_return")
 
-[node name="Visual" type="Polygon2D" parent="."]
-position = Vector2(0, -58)
-color = Color(0.15, 0.55, 0.75, 0.85)
-polygon = PackedVector2Array(-34, 48, 34, 48, 34, -48, -34, -48)
-
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -58)
 shape = SubResource("1_shape")

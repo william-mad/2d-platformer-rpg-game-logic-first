@@ -236,32 +236,6 @@ auto_trigger_for_player = true
 hide_door_visual = true
 owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
 
-[node name="RealTest1EdgeSign" type="Node2D" parent="."]
-position = Vector2(2464, 384)
-z_index = -6
-
-[node name="Post" type="Polygon2D" parent="RealTest1EdgeSign"]
-color = Color(0.41, 0.27, 0.15, 1)
-polygon = PackedVector2Array(-4, 0, 4, 0, 4, -52, -4, -52)
-
-[node name="Board" type="Polygon2D" parent="RealTest1EdgeSign"]
-color = Color(0.58, 0.4, 0.22, 1)
-polygon = PackedVector2Array(-54, -74, 46, -74, 60, -61, 46, -48, -54, -48)
-
-[node name="Label" type="Label" parent="RealTest1EdgeSign"]
-offset_left = -52.0
-offset_top = -73.0
-offset_right = 52.0
-offset_bottom = -49.0
-theme_override_colors/font_color = Color(0.98, 0.95, 0.86, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 12
-text = "VILLAGE →"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="PlayerSpawnFromRealTest1" type="Marker2D" parent="."]
 position = Vector2(2400, 375)
 script = ExtResource("8_player_spawn")

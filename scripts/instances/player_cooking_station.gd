@@ -68,6 +68,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 	return "Cook"
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -104.0)
+
+
 func open_panel(player: Node2D) -> bool:
 	if player == null or not is_instance_valid(player) or not player.has_method("get_inventory"):
 		return false
@@ -256,7 +260,7 @@ func _on_body_exited(body: Node2D) -> void:
 
 func _update_prompt() -> void:
 	if prompt_label != null:
-		prompt_label.visible = _interaction_focused and _panel_layer == null
+		prompt_label.visible = false
 		prompt_label.text = "C: Cook"
 
 

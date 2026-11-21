@@ -1280,7 +1280,6 @@ world_definition = ExtResource("10_mom_shower")
 called_npc_ids = Array[StringName]([&"mom"])
 
 [node name="PlayerSleepSpot" parent="." unique_id=1428672319 instance=ExtResource("8_player_sleep_spot")]
-visible = false
 position = Vector2(-916, 368)
 
 [node name="HomeRestSpot" parent="." unique_id=2057314550 instance=ExtResource("7_rest_spot")]

@@ -648,7 +648,7 @@ func _test_authored_scene_contract(routes: Node) -> void:
 		yard_to_dad_work is CanvasItem and not (yard_to_dad_work as CanvasItem).visible,
 		"Dad's work exit has no door visual"
 	)
-	_expect(yard.get_node_or_null("DadWorkExitSign") != null, "Dad's left-edge work exit has a visible sign")
+	_expect(yard.get_node_or_null("DadWorkExitSign") == null, "Dad's placeholder shape sign is removed")
 	_expect(
 		bool(maid_room.get_meta(&"_npc_simulated_only", false))
 		and maid_room.get_child_count() == 0,

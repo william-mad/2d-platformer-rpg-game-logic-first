@@ -76,6 +76,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 	return interaction_prompt
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -90.0)
+
+
 func _start_sleep(player: Node2D) -> void:
 	active_player = player
 	sleep_timer = maxf(sleep_duration_seconds, 0.05)
@@ -122,6 +126,7 @@ func _update_label() -> void:
 	if label == null:
 		return
 
+	label.visible = active_player != null
 	var value_text := "Sleep"
 	if sleep_transition_running:
 		value_text = "Morning"

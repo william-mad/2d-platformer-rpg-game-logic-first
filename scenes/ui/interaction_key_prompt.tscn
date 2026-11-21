@@ -1,0 +1,50 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/interaction_key_prompt.gd" id="1_prompt"]
+[ext_resource type="FontFile" uid="uid://bw567qthvell0" path="res://fonts/theme_showcase/PixelifySans-Variable.ttf" id="2_pixel_font"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[node name="InteractionKeyPrompt" type="Node2D"]
+top_level = true
+z_index = 48
+z_as_relative = false
+texture_filter = 1
+material = SubResource("CanvasItemMaterial_unshaded")
+script = ExtResource("1_prompt")
+
+[node name="Pivot" type="Node2D" parent="."]
+unique_name_in_owner = true
+use_parent_material = true
+
+[node name="KeycapSprite" type="Sprite2D" parent="Pivot"]
+unique_name_in_owner = true
+use_parent_material = true
+texture_filter = 1
+
+[node name="GlyphPivot" type="Node2D" parent="Pivot"]
+unique_name_in_owner = true
+use_parent_material = true
+position = Vector2(0, -2)
+
+[node name="GlyphSprite" type="Sprite2D" parent="Pivot/GlyphPivot"]
+unique_name_in_owner = true
+use_parent_material = true
+texture_filter = 1
+
+[node name="FallbackLabel" type="Label" parent="Pivot/GlyphPivot"]
+unique_name_in_owner = true
+visible = false
+use_parent_material = true
+texture_filter = 1
+offset_left = -16.0
+offset_top = -8.0
+offset_right = 16.0
+offset_bottom = 8.0
+theme_override_colors/font_color = Color(0.137255, 0.109804, 0.094118, 1)
+theme_override_fonts/font = ExtResource("2_pixel_font")
+theme_override_font_sizes/font_size = 10
+text = "C"
+horizontal_alignment = 1
+vertical_alignment = 1

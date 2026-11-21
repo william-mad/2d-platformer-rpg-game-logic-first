@@ -12,7 +12,7 @@ class_name NpcTravelDoor extends Area2D
 @export var interaction_priority: int = 35
 @export var interaction_prompt: String = "Travel"
 @export var auto_trigger_for_player: bool = false
-@export var hide_door_visual: bool = false
+@export var hide_door_visual: bool = true
 
 @export_group("Owners")
 @export var owner_ids: Array[StringName] = []
@@ -144,6 +144,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 	if _has_player_story_lock():
 		return _player_story_message
 	return interaction_prompt
+
+
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -104.0)
 
 
 func _on_player_scene_load_finished(success: bool, scene_path: String) -> void:
