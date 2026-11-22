@@ -13,6 +13,8 @@ func _initialize() -> void:
 	_test_star_visibility_curve()
 	_test_screen_sun_math()
 	await _test_background_scene_tints()
+	await _test_distant_landmarks_day_night_and_windmill()
+	_test_monster_normal_maps()
 	await _test_realtest1_still_loads()
 
 	_finish()
@@ -186,6 +188,217 @@ func _test_background_scene_tints() -> void:
 	await _await_poll(background)
 	background.queue_free()
 	await process_frame
+
+
+func _test_distant_landmarks_day_night_and_windmill() -> void:
+	var scene: PackedScene = load("res://scenes/art/realtest1_layer2.tscn")
+	_expect(scene != null, "layer2 scene loads cleanly")
+	if scene == null:
+		return
+	var layer2 := scene.instantiate() as RealTest1Layer2
+	root.add_child(layer2)
+	await process_frame
+
+	var west_village := layer2.get_node_or_null("DistantLandmarksParallax/DistantVillageWestView") as DayNightSprite
+	var east_village := layer2.get_node_or_null("DistantLandmarksParallax/DistantVillageEastApproach") as DayNightSprite
+	var belltower := layer2.get_node_or_null("DistantLandmarksParallax/DistantBelltower") as Sprite2D
+	var windmill := layer2.get_node_or_null("DistantLandmarksParallax/DistantWindmill") as Sprite2D
+	var wings := layer2.get_node_or_null("DistantLandmarksParallax/DistantWindmill/WindmillWings") as DistantWindmillWings
+	var hill_west := layer2.get_node_or_null("DistantLandmarksParallax/UnderHousesHillWest") as Sprite2D
+	var hill_windmill := layer2.get_node_or_null("DistantLandmarksParallax/UnderHousesHillWindmill") as Sprite2D
+	var hill_east := layer2.get_node_or_null("DistantLandmarksParallax/UnderHousesHillEast") as Sprite2D
+	var foothills_strip := layer2.get_node_or_null("FoothillsParallax/FoothillsStrip") as Sprite2D
+
+	_expect(west_village != null and east_village != null, "both distant village cottages use DayNightSprite")
+	_expect(belltower != null and windmill != null and wings != null, "belltower, windmill, and rotating windmill wings exist")
+	_expect(
+		hill_west != null and hill_windmill != null and hill_east != null,
+		"under_houses_bg elevation hills support west village, windmill, and east village"
+	)
+	if hill_west != null:
+		var hill_tex := hill_west.texture as CanvasTexture
+		_expect(
+			hill_tex != null and hill_tex.diffuse_texture != null and hill_tex.normal_texture != null
+			and hill_tex.diffuse_texture.resource_path.ends_with("under_houses_bg.png")
+			and hill_tex.normal_texture.resource_path.ends_with("under_houses_bg_n.png")
+			and hill_tex.diffuse_texture.get_size() == hill_tex.normal_texture.get_size(),
+			"under_houses_bg uses matching diffuse and generated normal map"
+		)
+	if west_village != null and east_village != null and windmill != null:
+		_expect(
+			west_village.position.y < 310.0 and east_village.position.y < 330.0 and windmill.position.y < 280.0,
+			"distant cottages and windmill are elevated onto under_houses_bg mounds for better visibility"
+		)
+	var cott_n_tex: Texture2D = load("res://images/sprites/assets/layer2_twilight/distant_village_cottages_n.png")
+	var hill_n_tex: Texture2D = load("res://images/sprites/assets/layer2_twilight/under_houses_bg_n.png")
+	if cott_n_tex != null and hill_n_tex != null:
+		var cn_img := cott_n_tex.get_image()
+		var hn_img := hill_n_tex.get_image()
+		var cott_bot_g := cn_img.get_pixel(200, cn_img.get_height() - 1).g
+		var hill_mid_g := hn_img.get_pixel(280, hn_img.get_height() - 10).g
+		_expect(
+			absf(cott_bot_g - hill_mid_g) < 0.05,
+			"cottages bottom normal matches under_houses_bg interior normal without a lighting seam"
+		)
+	if foothills_strip != null:
+		var fh_tex := foothills_strip.texture as CanvasTexture
+		_expect(
+			fh_tex != null and fh_tex.diffuse_texture != null and fh_tex.normal_texture != null
+			and fh_tex.diffuse_texture.get_size() == fh_tex.normal_texture.get_size()
+			and fh_tex.normal_texture.resource_path.ends_with("twilight_foothills_bg_n.png"),
+			"foothills strip uses matching diffuse and regenerated normal map"
+		)
+		if fh_tex != null and fh_tex.normal_texture != null:
+			var fh_img := fh_tex.normal_texture.get_image()
+			var max_x := fh_img.get_width() - 1
+			var left_bot := fh_img.get_pixel(0, fh_img.get_height() - 10)
+			var right_bot := fh_img.get_pixel(max_x, fh_img.get_height() - 10)
+			var mid_seam_diff := absf(fh_img.get_pixel(0, 90).r - fh_img.get_pixel(max_x, 90).r)
+			_expect(
+				absf(left_bot.r - 0.5) < 0.04 and absf(right_bot.r - 0.5) < 0.04 and mid_seam_diff < 0.04,
+				"foothills normal map has no differential elevation at horizontal extremities"
+			)
+		var clamped_foothills_y := foothills_strip.position.y + RealTest1Layer2.vertical_drop_for_rise(
+			1000.0,
+			layer2.foothills_vertical_parallax_factor,
+			layer2.foothills_max_vertical_drop
+		)
+		_expect(
+			foothills_strip.position.y < 360.0 and is_equal_approx(clamped_foothills_y, 472.0),
+			"elevated foothills drop the full extra distance on high jumps to match the low horizon clamp"
+		)
+
+	if west_village != null and east_village != null:
+		layer2.apply_time_of_day(13.0)
+		var west_day := west_village.texture as CanvasTexture
+		var east_day := east_village.texture as CanvasTexture
+		_expect(
+			west_day != null and west_day.diffuse_texture != null and west_day.normal_texture != null
+			and west_day.diffuse_texture.resource_path.ends_with("distant_village_cottages_day.png")
+			and west_day.normal_texture.resource_path.ends_with("distant_village_cottages_day_n.png"),
+			"west distant cottages show day sprite with updated day normal map at 13:00"
+		)
+		_expect(
+			east_day != null and east_day.diffuse_texture != null and east_day.normal_texture != null
+			and east_day.diffuse_texture.resource_path.ends_with("distant_village_cottages_day.png")
+			and east_day.normal_texture.resource_path.ends_with("distant_village_cottages_day_n.png"),
+			"east distant cottages show day sprite with updated day normal map at 13:00"
+		)
+
+		layer2.apply_time_of_day(22.0)
+		var west_night := west_village.texture as CanvasTexture
+		var east_night := east_village.texture as CanvasTexture
+		_expect(
+			west_night != null and west_night.diffuse_texture != null and west_night.normal_texture != null
+			and west_night.diffuse_texture.resource_path.ends_with("distant_village_cottages.png")
+			and west_night.normal_texture.resource_path.ends_with("distant_village_cottages_n.png"),
+			"west distant cottages switch to lit night sprite with updated normal map at 22:00"
+		)
+		_expect(
+			east_night != null and east_night.diffuse_texture != null and east_night.normal_texture != null
+			and east_night.diffuse_texture.resource_path.ends_with("distant_village_cottages.png")
+			and east_night.normal_texture.resource_path.ends_with("distant_village_cottages_n.png"),
+			"east distant cottages switch to lit night sprite with updated normal map at 22:00"
+		)
+		layer2.apply_time_of_day(13.0)
+
+	if belltower != null:
+		var bell_tex := belltower.texture as CanvasTexture
+		_expect(
+			bell_tex != null and bell_tex.diffuse_texture != null and bell_tex.normal_texture != null
+			and bell_tex.diffuse_texture.get_size() == bell_tex.normal_texture.get_size()
+			and bell_tex.normal_texture.resource_path.ends_with("distant_belltower_n.png"),
+			"distant belltower uses matching diffuse and updated normal map"
+		)
+
+	if windmill != null:
+		var wm_tex := windmill.texture as CanvasTexture
+		_expect(
+			wm_tex != null and wm_tex.diffuse_texture != null and wm_tex.normal_texture != null
+			and wm_tex.diffuse_texture.get_size() == wm_tex.normal_texture.get_size()
+			and wm_tex.normal_texture.resource_path.ends_with("distant_windmill_n.png"),
+			"distant windmill uses matching diffuse and updated normal map"
+		)
+		if wm_tex != null and wm_tex.diffuse_texture != null and wm_tex.normal_texture != null:
+			var d_img := wm_tex.diffuse_texture.get_image()
+			var n_img := wm_tex.normal_texture.get_image()
+			# Top-left corner (10, 10) previously had baked-in static sail normals; must now be transparent.
+			_expect(
+				d_img.get_pixel(10, 10).a < 0.05 and n_img.get_pixel(10, 10).a < 0.05,
+				"distant windmill normal map no longer contains stale static sails"
+			)
+
+	if wings != null:
+		var wing_tex := wings.texture as CanvasTexture
+		_expect(
+			wing_tex != null and wing_tex.diffuse_texture != null and wing_tex.normal_texture != null
+			and wing_tex.diffuse_texture.get_size() == wing_tex.normal_texture.get_size()
+			and wing_tex.normal_texture.resource_path.ends_with("distant_windmill_wing2_n.png"),
+			"windmill wings use matching diffuse and normal map"
+		)
+		_expect(
+			wings.material == null,
+			"windmill wings spin cleanly without a motion-blur shader material"
+		)
+		_expect(
+			is_equal_approx(wings.angular_speed, 0.42),
+			"windmill wings preserve slow base angular speed"
+		)
+		var start_rot := wings.rotation
+		for _i in 12:
+			await process_frame
+		_expect(
+			not is_equal_approx(wings.rotation, start_rot),
+			"windmill wings rotate smoothly over time"
+		)
+
+	var wing1_n: Texture2D = load("res://images/sprites/assets/layer2_twilight/distant_windmill_wing1_n.png")
+	var wing1_d: Texture2D = load("res://images/sprites/assets/layer2_twilight/distant_windmill_wing1.png")
+	_expect(
+		wing1_n != null and wing1_d != null and wing1_n.get_size() == wing1_d.get_size(),
+		"distant_windmill_wing1_n.png exists and matches wing1 dimensions"
+	)
+
+	layer2.queue_free()
+	await process_frame
+
+
+func _test_monster_normal_maps() -> void:
+	for entry in [
+		{
+			"frames": "res://images/sprites/monsters/mushroom_frames.tres",
+			"normal_suffix": "mushroom_n.png",
+			"label": "sporeling mushroom",
+		},
+		{
+			"frames": "res://images/sprites/monsters/puffshroom_frames.tres",
+			"normal_suffix": "earthball_bombshroom_n.png",
+			"label": "puffshroom bombshroom",
+		},
+	]:
+		var sf: SpriteFrames = load(String(entry["frames"]))
+		_expect(sf != null, "%s SpriteFrames loads cleanly" % entry["label"])
+		if sf == null:
+			continue
+		var checked_frames := 0
+		var all_ok := true
+		for anim_name in sf.get_animation_names():
+			for i in sf.get_frame_count(anim_name):
+				var tex := sf.get_frame_texture(anim_name, i) as AtlasTexture
+				var atlas_ct := tex.atlas as CanvasTexture if tex != null else null
+				if (
+					atlas_ct == null
+					or atlas_ct.diffuse_texture == null
+					or atlas_ct.normal_texture == null
+					or not atlas_ct.normal_texture.resource_path.ends_with(String(entry["normal_suffix"]))
+					or atlas_ct.diffuse_texture.get_size() != atlas_ct.normal_texture.get_size()
+				):
+					all_ok = false
+				checked_frames += 1
+		_expect(
+			checked_frames > 0 and all_ok,
+			"%s frames all bind matching CanvasTexture normal map (%s)" % [entry["label"], entry["normal_suffix"]]
+		)
 
 
 func _test_realtest1_still_loads() -> void:

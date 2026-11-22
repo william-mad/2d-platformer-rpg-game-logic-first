@@ -118,8 +118,11 @@ func unregister_npc(npc: Node) -> void:
 	if npc_id.is_empty():
 		return
 
-	var raw_existing: Variant = live_npcs.get(npc_id, null)
-	if raw_existing != null and not is_instance_valid(raw_existing):
+	if not live_npcs.has(npc_id):
+		return
+
+	var raw_existing: Variant = live_npcs[npc_id]
+	if not is_instance_valid(raw_existing):
 		live_npcs.erase(npc_id)
 		return
 	var existing_npc := raw_existing as Node

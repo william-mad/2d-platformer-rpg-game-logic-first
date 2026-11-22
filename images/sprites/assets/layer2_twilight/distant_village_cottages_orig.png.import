@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bf71w7k5dpcbs"
-path="res://.godot/imported/walking with reference blank1.png-44b718a1ecdc93b47b7f05a8f2858f78.ctex"
+uid="uid://c5vidn5ohf77i"
+path="res://.godot/imported/distant_village_cottages_orig.png-a28e77cc0e6567c2dd0fdb87ee61b035.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/walking with reference blank1.png"
-dest_files=["res://.godot/imported/walking with reference blank1.png-44b718a1ecdc93b47b7f05a8f2858f78.ctex"]
+source_file="res://images/sprites/assets/layer2_twilight/distant_village_cottages_orig.png"
+dest_files=["res://.godot/imported/distant_village_cottages_orig.png-a28e77cc0e6567c2dd0fdb87ee61b035.ctex"]
 
 [params]
 

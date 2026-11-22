@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://v6v6sgnfhbn6"
-path="res://.godot/imported/finally some kind of player sprite.png-ea6ac0e7aca1964372bc358e7f776a6b.ctex"
+uid="uid://bdqsuwbvola78"
+path="res://.godot/imported/distant_village_cottages_day_n.png-29af5ef2dcc823f8aec8e1840840eec3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/finally some kind of player sprite.png"
-dest_files=["res://.godot/imported/finally some kind of player sprite.png-ea6ac0e7aca1964372bc358e7f776a6b.ctex"]
+source_file="res://images/sprites/assets/layer2_twilight/distant_village_cottages_day_n.png"
+dest_files=["res://.godot/imported/distant_village_cottages_day_n.png-29af5ef2dcc823f8aec8e1840840eec3.ctex"]
 
 [params]
 

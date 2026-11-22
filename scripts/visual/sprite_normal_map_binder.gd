@@ -15,6 +15,8 @@ static func apply_to_subtree(root_node: Node) -> void:
 		var current := stack.pop_back() as Node
 		if current is Sprite2D:
 			_apply_to_sprite(current as Sprite2D)
+		elif current is AnimatedSprite2D:
+			_apply_to_animated_sprite(current as AnimatedSprite2D)
 		elif current is AnimationPlayer:
 			_apply_to_animation_player(current as AnimationPlayer)
 		for child in current.get_children():
@@ -24,6 +26,16 @@ static func apply_to_subtree(root_node: Node) -> void:
 static func wrap_texture(source: Texture2D) -> Texture2D:
 	if source == null:
 		return null
+	if source is AtlasTexture:
+		var atlas_tex := source as AtlasTexture
+		if atlas_tex.atlas == null:
+			return atlas_tex
+		var wrapped_atlas := wrap_texture(atlas_tex.atlas)
+		if wrapped_atlas == atlas_tex.atlas:
+			return atlas_tex
+		var cloned_atlas := atlas_tex.duplicate() as AtlasTexture
+		cloned_atlas.atlas = wrapped_atlas
+		return cloned_atlas
 	if source is CanvasTexture:
 		var existing := source as CanvasTexture
 		if existing.normal_texture != null or existing.diffuse_texture == null:
@@ -69,6 +81,33 @@ static func _apply_to_sprite(sprite: Sprite2D) -> void:
 	var wrapped := wrap_texture(sprite.texture)
 	if wrapped != null and wrapped != sprite.texture:
 		sprite.texture = wrapped
+
+
+static func _apply_to_animated_sprite(anim_sprite: AnimatedSprite2D) -> void:
+	if anim_sprite == null or anim_sprite.sprite_frames == null:
+		return
+	var frames := anim_sprite.sprite_frames
+	var needs_wrap := false
+	for anim_name in frames.get_animation_names():
+		for frame_idx in frames.get_frame_count(anim_name):
+			var frame_tex := frames.get_frame_texture(anim_name, frame_idx)
+			if frame_tex != null and wrap_texture(frame_tex) != frame_tex:
+				needs_wrap = true
+				break
+		if needs_wrap:
+			break
+	if not needs_wrap:
+		return
+	var cloned_frames := frames.duplicate(true) as SpriteFrames
+	for anim_name in cloned_frames.get_animation_names():
+		for frame_idx in cloned_frames.get_frame_count(anim_name):
+			var frame_tex := cloned_frames.get_frame_texture(anim_name, frame_idx)
+			if frame_tex != null:
+				var wrapped := wrap_texture(frame_tex)
+				if wrapped != frame_tex:
+					var dur := cloned_frames.get_frame_duration(anim_name, frame_idx)
+					cloned_frames.set_frame(anim_name, frame_idx, wrapped, dur)
+	anim_sprite.sprite_frames = cloned_frames
 
 
 static func _apply_to_animation_player(anim_player: AnimationPlayer) -> void:

@@ -99,7 +99,7 @@ func _try_hit(hit_node: Node) -> void:
 	# the shooter is ignored entirely so the spore can leave the body cleanly.
 	if _belongs_to_source(hit_node):
 		return
-	if source != null and not is_instance_valid(source):
+	if typeof(source) == TYPE_OBJECT and not is_instance_valid(source):
 		# The shooter is gone; the spore becomes a harmless husk.
 		_pop()
 		return

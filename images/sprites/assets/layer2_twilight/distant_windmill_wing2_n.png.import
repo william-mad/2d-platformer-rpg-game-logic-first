@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dn7wx2xcfau3t"
-path="res://.godot/imported/walking with reference zenith 3(separating members).png-c16e2572d4a505bb5e4ba710001fcb03.ctex"
+uid="uid://c4rgv6yfh42i7"
+path="res://.godot/imported/distant_windmill_wing2_n.png-d72db5282b62aaeb728a4411d797f3bd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/walking with reference zenith 3(separating members).png"
-dest_files=["res://.godot/imported/walking with reference zenith 3(separating members).png-c16e2572d4a505bb5e4ba710001fcb03.ctex"]
+source_file="res://images/sprites/assets/layer2_twilight/distant_windmill_wing2_n.png"
+dest_files=["res://.godot/imported/distant_windmill_wing2_n.png-d72db5282b62aaeb728a4411d797f3bd.ctex"]
 
 [params]
 

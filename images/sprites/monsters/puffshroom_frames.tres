@@ -1,109 +1,114 @@
-[gd_resource type="SpriteFrames" load_steps=28 format=3]
+[gd_resource type="SpriteFrames" load_steps=30 format=3]
 
 [ext_resource type="Texture2D" path="res://images/sprites/monsters/earthball_bombshroom.png" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://images/sprites/monsters/earthball_bombshroom_n.png" id="2_sheet_n"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sheet"]
+diffuse_texture = ExtResource("1_sheet")
+normal_texture = ExtResource("2_sheet_n")
 
 [sub_resource type="AtlasTexture" id="Frame01"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(0, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame02"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(80, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame03"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(160, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame04"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(240, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame05"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(320, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame06"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(400, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame07"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(0, 80, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame08"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(80, 80, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame09"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(160, 80, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame10"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(240, 80, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame11"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(320, 80, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame12"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(400, 80, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame13"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(0, 160, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame14"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(80, 160, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame15"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(160, 160, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame16"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(240, 160, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame17"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(320, 160, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame18"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(400, 160, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame19"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(0, 240, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame20"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(80, 240, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame21"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(160, 240, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame22"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(240, 240, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame23"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(320, 240, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame24"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(400, 240, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame25"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(0, 320, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame26"]
-atlas = ExtResource("1_sheet")
+atlas = SubResource("CanvasTexture_sheet")
 region = Rect2(80, 320, 80, 80)
 
 [resource]

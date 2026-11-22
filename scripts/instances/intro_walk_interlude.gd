@@ -306,6 +306,11 @@ func _configure_intro_player_animations() -> void:
 	_configure_intro_animation_frames(
 		idle_animation, INTRO_IDLE_FRAME_COUNT, INTRO_IDLE_FRAME_DURATION
 	)
+	for fallback_anim_name in [&"jump", &"fall", &"slide", &"ledge_grab", &"ledge_hold", &"wall_slide"]:
+		if intro_library.has_animation(fallback_anim_name):
+			_configure_intro_animation_frames(
+				intro_library.get_animation(fallback_anim_name), 1, 0.2, 0
+			)
 	player.animation_player.remove_animation_library(&"")
 	player.animation_player.add_animation_library(&"", intro_library)
 

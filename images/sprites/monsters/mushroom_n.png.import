@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jkqhx2d5b7gt"
-path="res://.godot/imported/player_jump.png-949fad408e7b8e81fbca02d1aa6907f8.ctex"
+uid="uid://b1pumr2c8cpsh"
+path="res://.godot/imported/mushroom_n.png-3b1400191ec9059d9647abd96ca9fe1c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/player_jump.png"
-dest_files=["res://.godot/imported/player_jump.png-949fad408e7b8e81fbca02d1aa6907f8.ctex"]
+source_file="res://images/sprites/monsters/mushroom_n.png"
+dest_files=["res://.godot/imported/mushroom_n.png-3b1400191ec9059d9647abd96ca9fe1c.ctex"]
 
 [params]
 

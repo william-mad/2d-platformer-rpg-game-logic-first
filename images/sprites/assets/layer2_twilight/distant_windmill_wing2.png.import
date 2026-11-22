@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2k4kwhhcesek"
-path="res://.godot/imported/walking with reference blank.png-9a04be915efda9cfd89920bbd3649a65.ctex"
+uid="uid://dg5hmxid2hpk4"
+path="res://.godot/imported/distant_windmill_wing2.png-2f525f8d7b9085a95d8fafca761d5d5a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/walking with reference blank.png"
-dest_files=["res://.godot/imported/walking with reference blank.png-9a04be915efda9cfd89920bbd3649a65.ctex"]
+source_file="res://images/sprites/assets/layer2_twilight/distant_windmill_wing2.png"
+dest_files=["res://.godot/imported/distant_windmill_wing2.png-2f525f8d7b9085a95d8fafca761d5d5a.ctex"]
 
 [params]
 

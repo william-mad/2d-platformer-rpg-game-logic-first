@@ -4,7 +4,16 @@ class_name Player extends CharacterBody2D
 signal player_defeated
 signal hunger_changed(current_hunger: float, changed_by: float)
 
-const MOVEMENT_ANIMATIONS: Array[StringName] = [&"walk", &"run"]
+const MOVEMENT_ANIMATIONS: Array[StringName] = [
+	&"walk",
+	&"run",
+	&"jump",
+	&"fall",
+	&"slide",
+	&"ledge_grab",
+	&"ledge_hold",
+	&"wall_slide",
+]
 const GAMEPLAY_CONTROL_UI_ONLY: StringName = &"ui_only"
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
 const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
@@ -747,7 +756,7 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	var direction_x := -1.0 if is_facing_left else 1.0
 
 	sprite_2d.flip_h = is_facing_left
-	movement_sprite.flip_h = is_facing_left
+	movement_sprite.flip_h = _resolved_movement_sprite_flip_h(is_facing_left)
 	idle_sprite.flip_h = is_facing_left
 	combat_sprite.flip_h = is_facing_left
 	sword_sprite.flip_h = is_facing_left
@@ -761,6 +770,22 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
+
+
+func _resolved_movement_sprite_flip_h(
+	facing_left: bool, animation_name: StringName = &""
+) -> bool:
+	var active_animation := animation_name
+	if active_animation == &"" and animation_player != null:
+		active_animation = animation_player.current_animation
+	var active_state: PlayerState = null if states.is_empty() else current_state
+	# Frame 23 braces back/hand against a left wall while facing right; mirror against right walls.
+	if active_animation == &"wall_slide" or active_state is PlayerStateWallSlide:
+		var wall_slide_state := active_state as PlayerStateWallSlide
+		if wall_slide_state != null and not is_zero_approx(wall_slide_state.wall_side):
+			return wall_slide_state.wall_side > 0.0
+		return not facing_left
+	return facing_left
 
 
 func get_active_visual_sprite() -> Sprite2D:
@@ -801,6 +826,7 @@ func _on_player_animation_started(animation_name: StringName) -> void:
 		)
 	else:
 		animation_player.speed_scale = 1.0
+	animation_player.advance(0.0)
 
 
 func _on_player_animation_finished(animation_name: StringName) -> void:
@@ -878,22 +904,18 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
-	var uses_air_sprite := animation_name in [&"jump", &"fall"]
-	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name) and not uses_air_sprite
-	var uses_idle_sprite := animation_name == &"idle" and not uses_air_sprite
+	var uses_air_sprite := false
+	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
+	var uses_idle_sprite := animation_name == &"idle"
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
 	# A padded canvas gives the blade room without scaling or moving PC body art.
 	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
 	var uses_special1_sprite := animation_name == &"player_special1"
-	var uses_slide_sprite := animation_name == &"slide"
-	var uses_stance_sprite := animation_name in [
-		&"crouch", &"crouch_hold", &"ledge_grab", &"ledge_hold"
-	] and not uses_air_sprite
-	# Wall-slide art remains separate; ledge hangs use the matching poses on
-	# StanceSprite alongside the static crouch pose.
-	var uses_wall_sprite := animation_name == &"wall_slide" and not uses_air_sprite
-	var uses_sit_sprite := animation_name == &"sit" and not uses_air_sprite
+	var uses_slide_sprite := false
+	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"]
+	var uses_wall_sprite := false
+	var uses_sit_sprite := animation_name == &"sit"
 	var visual_hidden := _player_visual_is_hidden()
 	if sit_sprite != null:
 		sit_sprite.visible = uses_sit_sprite and not visual_hidden
@@ -904,6 +926,7 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	wall_sprite.visible = uses_wall_sprite and not visual_hidden
 	air_sprite.visible = uses_air_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
+	movement_sprite.flip_h = _resolved_movement_sprite_flip_h(sprite_2d.flip_h, animation_name)
 	movement_sprite.visible = uses_movement_sprite and not visual_hidden
 	idle_sprite.visible = uses_idle_sprite and not visual_hidden
 	combat_sprite.visible = uses_combat_sprite and not visual_hidden
@@ -1389,7 +1412,7 @@ func end_movement_lock(
 
 
 func is_movement_locked() -> bool:
-	if movement_lock_source != null and not is_instance_valid(movement_lock_source):
+	if typeof(movement_lock_source) == TYPE_OBJECT and not is_instance_valid(movement_lock_source):
 		movement_lock_source = null
 		movement_lock_action = &""
 		if active_spot_action == &"magic_lesson":

@@ -16,10 +16,10 @@ class_name RealTest1Layer2 extends Node2D
 @export_range(0.0, 1.0, 0.05) var mist_gone_above_brightness: float = 0.65
 
 @export_group("Vertical Parallax")
-@export_range(0.0, 1.0, 0.01) var foothills_vertical_parallax_factor: float = 0.28
-@export_range(0.0, 200.0, 1.0) var foothills_max_vertical_drop: float = 92.0
-@export_range(0.0, 1.0, 0.01) var mist_vertical_parallax_factor: float = 0.25
-@export_range(0.0, 200.0, 1.0) var mist_max_vertical_drop: float = 86.0
+@export_range(0.0, 1.0, 0.01) var foothills_vertical_parallax_factor: float = 0.36
+@export_range(0.0, 200.0, 1.0) var foothills_max_vertical_drop: float = 134.0
+@export_range(0.0, 1.0, 0.01) var mist_vertical_parallax_factor: float = 0.32
+@export_range(0.0, 200.0, 1.0) var mist_max_vertical_drop: float = 118.0
 @export var fallback_ground_camera_y: float = 194.0
 
 @onready var mist_parallax: Parallax2D = get_node_or_null(mist_parallax_path) as Parallax2D

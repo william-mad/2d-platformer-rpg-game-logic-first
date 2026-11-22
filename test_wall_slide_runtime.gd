@@ -30,8 +30,12 @@ func _initialize() -> void:
 	_expect(player.is_on_wall() and not player.is_on_floor(), "wall slide stays airborne against the wall")
 	_expect(
 		player.animation_player.assigned_animation == &"wall_slide"
-		and player.wall_sprite.visible and not player.air_sprite.visible,
-		"wall slide plays its dedicated looping wall pose"
+		and player.movement_sprite.visible
+		and player.movement_sprite.frame == 23
+		and player.movement_sprite.flip_h
+		and not player.wall_sprite.visible
+		and not player.air_sprite.visible,
+		"wall slide plays its dedicated looping wall pose facing away from a right wall"
 	)
 	for step in range(20):
 		await physics_frame
@@ -194,6 +198,22 @@ func _initialize() -> void:
 	await _wait_for_floor_for(bare_player)
 	Input.action_release("right")
 
+	# 1b) Falling into a left wall latches facing right (bracing back/hand on left wall).
+	player.position = Vector2(-40, -600)
+	player.velocity = Vector2.ZERO
+	player.change_state(fall_state)
+	Input.action_press("left")
+	_expect(await _wait_for_wall_slide(), "falling into a left wall while pressing left enters WallSlide")
+	_expect(
+		player.animation_player.assigned_animation == &"wall_slide"
+		and player.movement_sprite.visible
+		and player.movement_sprite.frame == 23
+		and not player.movement_sprite.flip_h,
+		"wall slide against a left wall faces outward to the right"
+	)
+	Input.action_release("left")
+	await _wait_for_floor()
+
 	world.queue_free()
 	await process_frame
 	if failures.is_empty():
@@ -259,6 +279,14 @@ func _build_fixture() -> void:
 	wall_shape.shape = wall_rectangle
 	wall_body.add_child(wall_shape)
 	world.add_child(wall_body)
+
+	var left_wall_body := StaticBody2D.new()
+	left_wall_body.position = Vector2(-110, -340)
+	left_wall_body.collision_layer = 1
+	var left_wall_shape := CollisionShape2D.new()
+	left_wall_shape.shape = wall_rectangle
+	left_wall_body.add_child(left_wall_shape)
+	world.add_child(left_wall_body)
 
 
 func _event(action: StringName, pressed: bool) -> InputEventAction:

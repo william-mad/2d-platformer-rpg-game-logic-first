@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://da3cln2v3wf7s"
-path="res://.godot/imported/walking with reference zenith.png-116bbee6f5826daddf2e21106c13f4f6.ctex"
+uid="uid://cxn3vugtmbe18"
+path="res://.godot/imported/earthball_bombshroom_n.png-f47e974d6f6edaf30758d5ee3ac72ef1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/walking with reference zenith.png"
-dest_files=["res://.godot/imported/walking with reference zenith.png-116bbee6f5826daddf2e21106c13f4f6.ctex"]
+source_file="res://images/sprites/monsters/earthball_bombshroom_n.png"
+dest_files=["res://.godot/imported/earthball_bombshroom_n.png-f47e974d6f6edaf30758d5ee3ac72ef1.ctex"]
 
 [params]
 

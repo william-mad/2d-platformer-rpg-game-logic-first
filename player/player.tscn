@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://bda5vp1binny7" path="res://player/scripts/player.gd" id="1_yw30f"]
 [ext_resource type="PackedScene" uid="uid://bg32w4t03pt45" path="res://scenes/things/rope.tscn" id="2_kb6p2"]
-[ext_resource type="Texture2D" uid="uid://v6v6sgnfhbn6" path="res://images/sprites/characters/player/finally some kind of player sprite.png" id="3_wodsf"]
 [ext_resource type="Script" uid="uid://cr6mc2hnragi" path="res://player/states/player_combo_attack.gd" id="4_hg6s5"]
 [ext_resource type="Script" uid="uid://daav47am8xp04" path="res://player/states/idle.gd" id="4_qjkh3"]
 [ext_resource type="Script" uid="uid://dcjdfodiahfuh" path="res://player/states/run.gd" id="5_g6k8r"]
@@ -39,7 +38,6 @@
 [ext_resource type="Texture2D" uid="uid://dutnor68erbfi" path="res://images/sprites/characters/player/player_specia1_effect.png" id="40_special1_effect"]
 [ext_resource type="Script" path="res://player/states/sit.gd" id="41_sit_state"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose.png" id="42_sit_texture"]
-[ext_resource type="Texture2D" path="res://images/sprites/characters/player/finally some kind of player sprite_n.png" id="43_wodsf_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_edit1_n.png" id="44_bjvpn_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_idle_n.png" id="45_idle_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_attacks_n.png" id="46_combat_n"]
@@ -54,10 +52,6 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose_n.png" id="55_sit_n"]
 [ext_resource type="Script" path="res://player/scripts/player_mood_state_indicator.gd" id="56_mood_indicator"]
 [ext_resource type="Script" path="res://player/scripts/player_interaction_prompt.gd" id="57_interaction_prompt"]
-
-[sub_resource type="CanvasTexture" id="CanvasTexture_wodsf"]
-diffuse_texture = ExtResource("3_wodsf")
-normal_texture = ExtResource("43_wodsf_n")
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_movement"]
 diffuse_texture = ExtResource("22_bjvpn")
@@ -127,19 +121,19 @@ length = 0.001
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
-"update": 0,
+"update": 1,
 "values": [0]
 }
 tracks/1/type = "value"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath("MovementSprite:frame")
+tracks/1/path = NodePath("IdleSprite:frame")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -151,22 +145,10 @@ tracks/1/keys = {
 tracks/2/type = "value"
 tracks/2/imported = false
 tracks/2/enabled = true
-tracks/2/path = NodePath("IdleSprite:frame")
+tracks/2/path = NodePath("CombatSprite:frame")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("CombatSprite:frame")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
@@ -352,14 +334,14 @@ length = 0.44
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("SlideSprite:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 0
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.08, 0.32),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [0, 1, 2]
+"values": [18, 19, 20]
 }
 
 [sub_resource type="Animation" id="Animation_Player_Fall"]
@@ -367,14 +349,14 @@ resource_name = "fall"
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("AirSprite:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0.5, 0.6666667, 0.8333333),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [3, 4, 5]
+"values": [15, 16, 17]
 }
 
 [sub_resource type="Animation" id="Animation_hg6s5"]
@@ -400,30 +382,30 @@ length = 0.5
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("AirSprite:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.25, 0.5),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [0, 1, 2]
+"values": [12, 13, 14]
 }
 
 [sub_resource type="Animation" id="Animation_ledge_grab"]
 resource_name = "ledge_grab"
-loop_mode = 1
+length = 0.28
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("StanceSprite:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.26666668, 0.5, 0.73333335),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.1, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [4, 5, 6, 7]
+"values": [21, 22, 21]
 }
 
 [sub_resource type="Animation" id="Animation_ledge_hold"]
@@ -433,14 +415,14 @@ loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("StanceSprite:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.12, 0.24, 0.36),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.16, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [4, 5, 6, 7]
+"values": [21, 22, 21]
 }
 
 [sub_resource type="Animation" id="Animation_2ieo8"]
@@ -456,7 +438,7 @@ tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.16666667, 0.33333334, 0.5, 0.6666667, 0.8418698),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [12, 13, 14, 15, 16, 17]
+"values": [6, 7, 8, 9, 10, 11]
 }
 
 [sub_resource type="Animation" id="Animation_sword_overhead"]
@@ -530,14 +512,14 @@ loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("WallSprite:frame")
+tracks/0/path = NodePath("MovementSprite:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.12, 0.24, 0.36),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0, 1, 2, 3]
+"values": [23]
 }
 
 [sub_resource type="Animation" id="Animation_sit"]
@@ -643,10 +625,8 @@ shape = SubResource("RectangleShape2D_talk_interaction")
 debug_color = Color(0.1, 0.8, 1, 0.24)
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=555104850]
+visible = false
 position = Vector2(-1, -57)
-texture = SubResource("CanvasTexture_wodsf")
-hframes = 8
-vframes = 4
 
 [node name="colider_stand" type="CollisionShape2D" parent="." unique_id=884037014]
 position = Vector2(0, -31)
@@ -797,6 +777,7 @@ target_position = Vector2(0, 11)
 
 [node name="MovementSprite" type="Sprite2D" parent="." unique_id=643543914]
 visible = false
+texture_filter = 1
 position = Vector2(0, -50)
 texture = SubResource("CanvasTexture_movement")
 hframes = 6
@@ -875,7 +856,7 @@ visible = false
 texture_filter = 1
 position = Vector2(0, -50)
 texture = SubResource("CanvasTexture_wall")
-hframes = 4
+hframes = 1
 vframes = 2
 
 [node name="SitSprite" type="Sprite2D" parent="."]

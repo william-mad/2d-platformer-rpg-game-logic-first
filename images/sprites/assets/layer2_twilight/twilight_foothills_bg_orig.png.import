@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmdxft3l5l0yo"
-path="res://.godot/imported/walking with reference zenith 2.png-8c5a872f16457e3ddcc901636cd724f5.ctex"
+uid="uid://cw7x78q5i6scy"
+path="res://.godot/imported/twilight_foothills_bg_orig.png-e26031f8dfc20fd897357237ec6869ca.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/player/walking with reference zenith 2.png"
-dest_files=["res://.godot/imported/walking with reference zenith 2.png-8c5a872f16457e3ddcc901636cd724f5.ctex"]
+source_file="res://images/sprites/assets/layer2_twilight/twilight_foothills_bg_orig.png"
+dest_files=["res://.godot/imported/twilight_foothills_bg_orig.png-e26031f8dfc20fd897357237ec6869ca.ctex"]
 
 [params]
 

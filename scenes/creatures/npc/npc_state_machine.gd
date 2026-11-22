@@ -868,7 +868,7 @@ func set_scripted_facing_target(claim_token: int, target_node: Node) -> bool:
 	if not _scripted_control_claim_token_is_current(claim_token):
 		_warn_stale_scripted_control_command(&"set_scripted_facing_target", claim_token)
 		return false
-	if target_node != null and not is_instance_valid(target_node):
+	if typeof(target_node) == TYPE_OBJECT and not is_instance_valid(target_node):
 		return false
 	_scripted_facing_target = weakref(target_node) if target_node != null else null
 	return true
@@ -3542,7 +3542,7 @@ func notify_target_lost(lost_target: Node2D) -> void:
 
 
 func select_combat_target(new_target: Node2D) -> void:
-	if new_target != null and not is_instance_valid(new_target):
+	if not is_instance_valid(new_target):
 		new_target = null
 	if new_target == npc:
 		new_target = null
