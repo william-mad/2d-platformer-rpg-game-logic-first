@@ -11,7 +11,6 @@ class_name NpcCharacterProfile extends Resource
 
 const PROFILE_SEARCH_TEMPLATES := [
 	"res://data/character_profiles/%s.tres",
-	"res://data/character_profiles/realtest2_npcs/%s.tres",
 ]
 const DEFAULT_ACCENT := Color(0.31, 0.62, 0.72, 1.0)
 

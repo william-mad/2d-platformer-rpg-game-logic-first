@@ -1,6 +1,7 @@
 class_name IntroMouseTestLight
 extends PointLight2D
 
+const POINTER_TEXTURE := preload("res://images/system/ui/mouse_pointer.png")
 const LIGHT_COLORS: Array[Color] = [
 	Color(1.0, 0.96, 0.88, 1.0), # 1. Warm Torch White
 	Color(1.0, 0.68, 0.24, 1.0), # 2. Golden Amber
@@ -10,19 +11,20 @@ const LIGHT_COLORS: Array[Color] = [
 	Color(0.32, 1.0, 0.46, 1.0), # 6. Emerald Green
 	Color(0.45, 0.58, 1.0, 1.0), # 7. Royal Blue
 ]
-const OFF_MODE_INDEX: int = 7
-const TOTAL_MODES: int = 8
 
-static var _shared_mode_index: int = 0
-static var _last_click_frame: int = -1
+static var _shared_color_index: int = -1
+static var _is_light_held: bool = false
+static var _last_right_press_event: InputEvent
+static var _last_right_release_event: InputEvent
 static var _instances: Array[IntroMouseTestLight] = []
 
 @export var follow_in_screen_space: bool = false
 @export var hide_mouse_cursor: bool = true
 @export var base_energy: float = 1.9
 
-var _dot_layer: CanvasLayer
-var _black_dot: Sprite2D
+var _pointer_layer: CanvasLayer
+var _pointer_sprite: Sprite2D
+var _pointer_gem: Sprite2D
 
 
 func _enter_tree() -> void:
@@ -43,30 +45,51 @@ func _ready() -> void:
 		range_layer_max = 1
 	else:
 		base_energy = energy
-	_create_black_dot_overlay()
+	_ensure_pointer_overlay()
 	_update_cursor_visibility()
 	_apply_current_mode()
 	_sync_to_mouse()
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_sync_to_mouse()
+		return
+
 	var mouse_button := event as InputEventMouseButton
-	if (
-		mouse_button != null
-		and mouse_button.button_index == MOUSE_BUTTON_LEFT
-		and mouse_button.pressed
-		and not mouse_button.is_echo()
-	):
-		var frame := Engine.get_process_frames()
-		if frame != _last_click_frame:
-			_last_click_frame = frame
-			_shared_mode_index = (_shared_mode_index + 1) % TOTAL_MODES
-			for instance in _instances:
-				if instance != null and is_instance_valid(instance):
-					instance._apply_current_mode()
+	if mouse_button == null or mouse_button.button_index != MOUSE_BUTTON_RIGHT:
+		return
+
+	if mouse_button.pressed:
+		if mouse_button.is_echo() or mouse_button == _last_right_press_event:
+			return
+		_last_right_press_event = mouse_button
+		_last_right_release_event = null
+		_shared_color_index = (_shared_color_index + 1) % LIGHT_COLORS.size()
+		_is_light_held = true
+		_broadcast_state()
+	elif mouse_button != _last_right_release_event:
+		_last_right_release_event = mouse_button
+		_last_right_press_event = null
+		_is_light_held = false
+		_broadcast_state()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if _is_light_held:
+			_is_light_held = false
+			_broadcast_state()
 
 
 func _process(_delta: float) -> void:
+	if (
+		DisplayServer.get_name() != "headless"
+		and _is_light_held
+		and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	):
+		_is_light_held = false
+	_ensure_pointer_overlay()
 	_update_cursor_visibility()
 	_apply_current_mode()
 	_sync_to_mouse()
@@ -74,10 +97,21 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	_instances.erase(self)
-	if _dot_layer != null and is_instance_valid(_dot_layer):
-		_dot_layer.queue_free()
-	if _instances.is_empty() and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _pointer_layer != null and is_instance_valid(_pointer_layer):
+		_pointer_layer.queue_free()
+	if _instances.is_empty():
+		_is_light_held = false
+		_last_right_press_event = null
+		_last_right_release_event = null
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _broadcast_state() -> void:
+	for instance in _instances:
+		if instance != null and is_instance_valid(instance):
+			instance._ensure_pointer_overlay()
+			instance._apply_current_mode()
 
 
 func _is_root_autoload() -> bool:
@@ -108,7 +142,7 @@ func _is_active_light_owner() -> bool:
 	return parent_canvas == null or parent_canvas.modulate.a > 0.01
 
 
-func _is_dot_owner() -> bool:
+func _is_pointer_owner() -> bool:
 	var root_node := get_tree().root.get_node_or_null("MouseLight") if get_tree() != null else null
 	if root_node != null and is_instance_valid(root_node):
 		return self == root_node
@@ -116,17 +150,26 @@ func _is_dot_owner() -> bool:
 
 
 func _apply_current_mode() -> void:
-	var is_off := _shared_mode_index >= LIGHT_COLORS.size()
-	if _black_dot != null and is_instance_valid(_black_dot):
-		_black_dot.visible = is_off and _is_dot_owner()
+	var pointer_owner := _is_pointer_owner()
+	if _pointer_sprite != null and is_instance_valid(_pointer_sprite):
+		_pointer_sprite.visible = pointer_owner
 
-	if is_off or not _is_active_light_owner():
+	var light_on := _is_light_held and _shared_color_index >= 0
+	var active_index := clampi(_shared_color_index, 0, LIGHT_COLORS.size() - 1)
+	var active_color := LIGHT_COLORS[active_index]
+
+	if _pointer_gem != null and is_instance_valid(_pointer_gem):
+		_pointer_gem.visible = pointer_owner and light_on
+		if light_on:
+			_pointer_gem.modulate = active_color
+
+	if not light_on or not _is_active_light_owner():
 		enabled = false
 		energy = 0.0
 		return
 
 	enabled = true
-	color = LIGHT_COLORS[_shared_mode_index]
+	color = active_color
 	var parent_canvas := get_parent() as CanvasItem
 	var alpha_factor := clampf(parent_canvas.modulate.a, 0.0, 1.0) if parent_canvas != null else 1.0
 	energy = base_energy * alpha_factor
@@ -137,8 +180,8 @@ func _sync_to_mouse() -> void:
 	if viewport == null:
 		return
 	var screen_mouse := viewport.get_mouse_position()
-	if _black_dot != null and is_instance_valid(_black_dot):
-		_black_dot.position = screen_mouse
+	if _pointer_sprite != null and is_instance_valid(_pointer_sprite) and _is_pointer_owner():
+		_pointer_sprite.position = screen_mouse.floor()
 
 	if not _is_active_light_owner():
 		return
@@ -155,32 +198,39 @@ func _update_cursor_visibility() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 
-func _create_black_dot_overlay() -> void:
-	_dot_layer = CanvasLayer.new()
-	_dot_layer.layer = 126
-	_dot_layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(_dot_layer)
+func _ensure_pointer_overlay() -> void:
+	if not _is_pointer_owner() or _pointer_layer != null:
+		return
+	_pointer_layer = CanvasLayer.new()
+	_pointer_layer.layer = 126
+	_pointer_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_pointer_layer)
 
-	_black_dot = Sprite2D.new()
-	_black_dot.texture = _build_black_dot_texture()
-	_black_dot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_black_dot.visible = false
-	_dot_layer.add_child(_black_dot)
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+
+	_pointer_sprite = Sprite2D.new()
+	_pointer_sprite.texture = POINTER_TEXTURE
+	_pointer_sprite.centered = false
+	_pointer_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_pointer_sprite.material = unshaded
+	_pointer_sprite.visible = true
+	_pointer_layer.add_child(_pointer_sprite)
+
+	_pointer_gem = Sprite2D.new()
+	_pointer_gem.texture = _build_pointer_gem_texture()
+	_pointer_gem.centered = false
+	_pointer_gem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_pointer_gem.use_parent_material = true
+	_pointer_gem.visible = false
+	_pointer_sprite.add_child(_pointer_gem)
 
 
-func _build_black_dot_texture() -> ImageTexture:
-	var size := 8
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var center := Vector2(3.5, 3.5)
-	for y in range(size):
-		for x in range(size):
-			var dist := Vector2(x, y).distance_to(center)
-			if dist <= 2.3:
-				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.96))
-			elif dist <= 3.1:
-				img.set_pixel(x, y, Color(0.12, 0.12, 0.12, 0.45))
-			else:
-				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+func _build_pointer_gem_texture() -> ImageTexture:
+	var img := Image.create(9, 13, false, Image.FORMAT_RGBA8)
+	img.set_pixel(2, 5, Color(1.0, 1.0, 1.0, 0.95))
+	img.set_pixel(2, 6, Color(0.88, 0.88, 0.88, 1.0))
+	img.set_pixel(3, 6, Color(0.88, 0.88, 0.88, 1.0))
 	return ImageTexture.create_from_image(img)
 
 

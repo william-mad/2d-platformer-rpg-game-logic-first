@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/intro_walk_interlude.gd" id="1_controller"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="2_player"]
@@ -6,7 +6,6 @@
 [ext_resource type="AudioStream" uid="uid://be2s3yhhnqbg0" path="res://sounds/city loud.mp3" id="4_city_loud"]
 [ext_resource type="AudioStream" uid="uid://ibvbnym1myqx" path="res://sounds/real-door-opening.mp3" id="5_door_open"]
 [ext_resource type="AudioStream" uid="uid://bwu5e726dpe8v" path="res://sounds/real.door-closing.mp3" id="6_door_close"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen ilustration 2..png" id="7_impact"]
 [ext_resource type="AudioStream" uid="uid://c8xtnscebssud" path="res://sounds/horn 2 beeps.mp3" id="8_horn"]
 [ext_resource type="AudioStream" uid="uid://dq47ji4lxx7bq" path="res://sounds/hummmmm.mp3" id="9_hum"]
 [ext_resource type="AudioStream" uid="uid://brj46n6bnd7sh" path="res://sounds/birds.mp3" id="10_birds"]
@@ -39,18 +38,6 @@ height = 128
 fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
-
-[sub_resource type="Gradient" id="GoddessBackdropGradient"]
-offsets = PackedFloat32Array(0, 0.34, 0.72, 1)
-colors = PackedColorArray(0.985, 0.995, 1, 1, 0.84, 0.94, 1, 1, 0.39, 0.66, 0.9, 1, 0.11, 0.25, 0.47, 1)
-
-[sub_resource type="GradientTexture2D" id="GoddessBackdropTexture"]
-gradient = SubResource("GoddessBackdropGradient")
-width = 754
-height = 496
-fill = 1
-fill_from = Vector2(0.5, 0.46)
-fill_to = Vector2(0.98, 0.46)
 
 [sub_resource type="Gradient" id="NightSkyGradient"]
 offsets = PackedFloat32Array(0, 0.55, 0.82, 1)
@@ -486,10 +473,6 @@ one_shot = true
 unique_name_in_owner = true
 one_shot = true
 
-[node name="ImpactHoldTimer" type="Timer" parent="."]
-unique_name_in_owner = true
-one_shot = true
-
 [node name="BlackHumHoldTimer" type="Timer" parent="."]
 unique_name_in_owner = true
 one_shot = true
@@ -497,56 +480,6 @@ one_shot = true
 [node name="HumLoopTimer" type="Timer" parent="."]
 unique_name_in_owner = true
 one_shot = true
-
-[node name="IllustrationLayer" type="CanvasLayer" parent="."]
-layer = 20
-
-[node name="ImpactIllustration" type="TextureRect" parent="IllustrationLayer"]
-unique_name_in_owner = true
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("7_impact")
-expand_mode = 1
-stretch_mode = 6
-
-[node name="GoddessBackdrop" type="TextureRect" parent="IllustrationLayer"]
-unique_name_in_owner = true
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = SubResource("GoddessBackdropTexture")
-expand_mode = 1
-stretch_mode = 6
-
-[node name="MemoryImage" type="TextureRect" parent="IllustrationLayer"]
-unique_name_in_owner = true
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 6
-
-[node name="MemoryImageIncoming" type="TextureRect" parent="IllustrationLayer"]
-unique_name_in_owner = true
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 6
 
 [node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 100

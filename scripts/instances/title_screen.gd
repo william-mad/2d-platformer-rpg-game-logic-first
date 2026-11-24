@@ -7,6 +7,7 @@ const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
 @export_file("*.tscn") var start_scene_path: String = "res://scenes/levels/start_game_intro.tscn"
 @export var preload_scenes_on_title: bool = false
 
+@onready var atmosphere_fx: Control = get_node_or_null("%AtmosphereFx") as Control
 @onready var start_button: Button = %StartButton
 @onready var load_button: Button = _get_load_button()
 @onready var options_button: Button = %OptionsButton
@@ -22,11 +23,15 @@ const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
 
 var save_slot_buttons: Array[Button] = []
 var _syncing_options := false
+var _fx_time := 0.0
+var _motes: Array[Dictionary] = []
 
 
 func _ready() -> void:
 	if has_node("/root/PlayerHud"):
 		get_node("/root/PlayerHud").set("visible", false)
+
+	_setup_atmosphere_fx()
 
 	if preload_scenes_on_title:
 		_preload_scene(start_scene_path)
@@ -42,6 +47,73 @@ func _ready() -> void:
 	_sync_options_controls()
 	_configure_focus_cues()
 	start_button.grab_focus.call_deferred()
+
+
+func _process(delta: float) -> void:
+	if atmosphere_fx == null:
+		return
+	_fx_time += delta
+	atmosphere_fx.queue_redraw()
+
+
+func _setup_atmosphere_fx() -> void:
+	if atmosphere_fx == null:
+		return
+	_motes.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4217
+	for _i in range(16):
+		_motes.append({
+			"x": rng.randf_range(0.32, 0.96),
+			"y": rng.randf_range(0.42, 0.96),
+			"speed": rng.randf_range(0.012, 0.026),
+			"drift": rng.randf_range(0.008, 0.020),
+			"phase": rng.randf_range(0.0, TAU),
+			"size": 2.0 if rng.randf() < 0.72 else 3.0,
+		})
+	atmosphere_fx.draw.connect(_on_atmosphere_fx_draw)
+
+
+func _on_atmosphere_fx_draw() -> void:
+	if atmosphere_fx == null:
+		return
+	var vp := atmosphere_fx.size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	# Gentle breathing glow over the cottage porch lantern and warm windows
+	var lantern_pulse := 0.5 + 0.5 * sin(_fx_time * 2.4)
+	var window_pulse := 0.5 + 0.5 * sin(_fx_time * 1.5 + 0.9)
+	var glow_anchors := [
+		[Vector2(516.6 / 754.0, 359.1 / 496.0), 22.0, 0.14 + 0.08 * lantern_pulse],
+		[Vector2(483.1 / 754.0, 283.6 / 496.0), 20.0, 0.08 + 0.04 * window_pulse],
+		[Vector2(409.3 / 754.0, 356.0 / 496.0), 22.0, 0.07 + 0.04 * window_pulse],
+		[Vector2(594.1 / 754.0, 355.2 / 496.0), 26.0, 0.07 + 0.04 * window_pulse],
+	]
+	for item in glow_anchors:
+		var center := Vector2(vp.x * item[0].x, vp.y * item[0].y)
+		var base_r := float(item[1])
+		var alpha := float(item[2])
+		atmosphere_fx.draw_circle(center, base_r, Color(1.0, 0.74, 0.32, alpha * 0.45))
+		atmosphere_fx.draw_circle(center, base_r * 0.55, Color(1.0, 0.86, 0.48, alpha))
+
+	# Soft warm golden meadow motes drifting gently in the golden-hour breeze
+	for mote in _motes:
+		var cycle := fposmod(float(mote["y"]) - _fx_time * float(mote["speed"]) - 0.36, 0.62)
+		var norm_y := 0.36 + cycle
+		var norm_x := float(mote["x"]) + sin(_fx_time * 0.85 + float(mote["phase"])) * float(mote["drift"])
+		var fade := sin((cycle / 0.62) * PI)
+		var twinkle := 0.6 + 0.4 * sin(_fx_time * 2.8 + float(mote["phase"]))
+		var mote_alpha := clampf(fade * twinkle * 0.78, 0.0, 0.85)
+		var pos := Vector2(roundf(norm_x * vp.x), roundf(norm_y * vp.y))
+		var sz := float(mote["size"])
+		atmosphere_fx.draw_rect(
+			Rect2(pos - Vector2(1.0, 1.0), Vector2(sz + 2.0, sz + 2.0)),
+			Color(1.0, 0.82, 0.42, mote_alpha * 0.35)
+		)
+		atmosphere_fx.draw_rect(
+			Rect2(pos, Vector2(sz, sz)),
+			Color(1.0, 0.96, 0.78, mote_alpha)
+		)
 
 
 func _unhandled_input(event: InputEvent) -> void:

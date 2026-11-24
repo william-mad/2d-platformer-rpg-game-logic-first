@@ -38,7 +38,7 @@ func _initialize() -> void:
 	player.apply_facing_left(true)
 	player.change_state(jump)
 	_expect(is_equal_approx(player.velocity.y, -jump.active_jump_velocity), "windup does not delay the existing jump impulse")
-	_expect(player.movement_sprite.frame == 12 and player.movement_sprite.visible and not player.air_sprite.visible, "jump entry immediately applies its single windup frame")
+	_expect(player.movement_sprite.frame == 12 and player.movement_sprite.visible, "jump entry immediately applies its single windup frame")
 	_expect(player.movement_sprite.flip_h and player.get_active_visual_sprite() == player.movement_sprite, "air poses mirror and participate in visual effects")
 	var launch_speed := jump.active_jump_velocity
 	for sample in [[-1.0, 12], [-0.8, 12], [-0.45, 13], [-0.1, 13], [0.0, 14]]:

@@ -27,7 +27,6 @@ const MAP_NODES: Array[Dictionary] = [
 			"res://scenes/testscenes/realhometest.tscn",
 			"res://scenes/testscenes/mom_bedroom.tscn",
 			"res://scenes/simulated/maid_room.tscn",
-			"res://scenes/levels/home 1.tscn",
 		],
 		"authored_spots": 3,
 		"spot_summary": "3 Spots (Dining/Kitchen, Mom's Bedroom, Maid's Room)",
@@ -50,7 +49,6 @@ const MAP_NODES: Array[Dictionary] = [
 		"primary_scene_path": "res://scenes/testscenes/realtest1.tscn",
 		"scene_paths": [
 			"res://scenes/testscenes/realtest1.tscn",
-			"res://scenes/levels/level_1.tscn",
 		],
 		"authored_spots": 0,
 		"spot_summary": "Exterior Road • YardSpots & Underground Exit",

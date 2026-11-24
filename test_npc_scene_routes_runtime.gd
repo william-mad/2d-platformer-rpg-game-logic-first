@@ -212,7 +212,7 @@ func _test_pending_route_progression(routes: Node) -> void:
 	var first_hop := routes.call("get_current_hop", pending, YARD_SCENE, &"mom") as Dictionary
 	_expect(bool(first_hop.get("accepted", false)), "first outbound hop is ready")
 	_expect(String(first_hop.get("target_scene_path", "")) == HOME_SCENE, "first outbound hop targets the shared home")
-	_expect(first_hop.get("target_arrival_position", Vector2.ZERO) == Vector2(-21.0, 370.0), "yard-to-home arrival matches the player spawn")
+	_expect(first_hop.get("target_arrival_position", Vector2.ZERO) == Vector2(-36.0, 370.0), "yard-to-home arrival matches the player spawn")
 
 	var mismatch := routes.call(
 		"advance_pending_route",
@@ -250,7 +250,7 @@ func _test_pending_route_progression(routes: Node) -> void:
 	) as Dictionary
 	_expect(bool(first_advance.get("accepted", false)), "first outbound hop advances")
 	_expect(not bool(first_advance.get("complete", true)), "first outbound hop does not finish the route")
-	_expect(first_advance.get("arrival_position", Vector2.ZERO) == Vector2(-21.0, 370.0), "first advance returns the player-aligned home arrival")
+	_expect(first_advance.get("arrival_position", Vector2.ZERO) == Vector2(-36.0, 370.0), "first advance returns the player-aligned home arrival")
 	var after_first := _pending_from_advance(first_advance)
 	_expect(String(after_first.get("target_scene_path", "")) == BEDROOM_SCENE, "intermediate progress retains the final scene")
 	_expect(after_first.get("target_position", Vector2.ZERO) == Vector2(220.0, 420.0), "intermediate progress retains the bed position")

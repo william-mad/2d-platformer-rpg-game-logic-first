@@ -17,7 +17,6 @@
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="15_fixed_bush_hidden"]
 [ext_resource type="PackedScene" path="res://scenes/things/movable_big_box_hidden_spot.tscn" id="16_movable_box_hidden"]
 [ext_resource type="Script" path="res://scripts/instances/locked_door_feedback.gd" id="17_locked_door_feedback"]
-[ext_resource type="PackedScene" path="res://scenes/creatures/realtest2_npcs/realtest2_npc_gallery.tscn" id="19_npc_gallery"]
 [ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="18_scene_boundary"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
@@ -57,8 +56,6 @@ spawn_x_max = 3500.0
 [node name="HandmadeBackground" parent="." instance=ExtResource("3_handmade_background")]
 
 [node name="RealTest2Props" parent="." instance=ExtResource("4_realtest2_props")]
-
-[node name="RealTest2NpcGallery" parent="." instance=ExtResource("19_npc_gallery")]
 
 [node name="ground" type="TileMapLayer" parent="." groups=["ground"]]
 z_index = -5
@@ -104,7 +101,6 @@ spot_id = &"realtest2_market_work"
 label_prefix = "Merchant Stall"
 work_needed = 80.0
 reservation_capacity = 4
-owner_npc_ids = Array[StringName]([&"yolanda", &"bumble", &"poppy", &"wobbles"])
 
 [node name="TransitPlazaRecreationSpot" parent="." instance=ExtResource("13_recreation_spot")]
 position = Vector2(980, 384)
@@ -120,7 +116,6 @@ spot_id = &"realtest2_cargo_work"
 label_prefix = "Supply Sorting"
 work_needed = 70.0
 reservation_capacity = 4
-owner_npc_ids = Array[StringName]([&"garrick", &"grim", &"brunhild", &"aldwin"])
 
 [node name="FixedHiddenSpotWest" parent="." instance=ExtResource("15_fixed_bush_hidden")]
 position = Vector2(-1540, 385)

@@ -34,10 +34,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var cast_sprite: Sprite2D = $CastSprite
 @onready var special1_sprite: Sprite2D = $Special1Sprite
 @onready var special1_effect_sprite: Sprite2D = $Special1EffectSprite
-@onready var air_sprite: Sprite2D = $AirSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
-@onready var wall_sprite: Sprite2D = $WallSprite
-@onready var slide_sprite: Sprite2D = $SlideSprite
 @onready var sit_sprite: Sprite2D = get_node_or_null("SitSprite") as Sprite2D
 @onready var sit_state: PlayerState = get_node_or_null("%Sit") as PlayerState
 
@@ -763,10 +760,7 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	cast_sprite.flip_h = is_facing_left
 	special1_sprite.flip_h = is_facing_left
 	special1_effect_sprite.flip_h = is_facing_left
-	air_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
-	wall_sprite.flip_h = is_facing_left
-	slide_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
@@ -795,14 +789,8 @@ func get_active_visual_sprite() -> Sprite2D:
 		return sword_sprite
 	if special1_sprite != null and special1_sprite.visible:
 		return special1_sprite
-	if slide_sprite != null and slide_sprite.visible:
-		return slide_sprite
 	if stance_sprite != null and stance_sprite.visible:
 		return stance_sprite
-	if wall_sprite != null and wall_sprite.visible:
-		return wall_sprite
-	if air_sprite != null and air_sprite.visible:
-		return air_sprite
 	if cast_sprite != null and cast_sprite.visible:
 		return cast_sprite
 	if combat_sprite != null and combat_sprite.visible:
@@ -904,7 +892,6 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
-	var uses_air_sprite := false
 	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
 	var uses_idle_sprite := animation_name == &"idle"
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
@@ -912,19 +899,14 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
 	var uses_special1_sprite := animation_name == &"player_special1"
-	var uses_slide_sprite := false
 	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"]
-	var uses_wall_sprite := false
 	var uses_sit_sprite := animation_name == &"sit"
 	var visual_hidden := _player_visual_is_hidden()
 	if sit_sprite != null:
 		sit_sprite.visible = uses_sit_sprite and not visual_hidden
 	stance_sprite.visible = uses_stance_sprite and not visual_hidden
-	slide_sprite.visible = uses_slide_sprite and not visual_hidden
 	special1_sprite.visible = uses_special1_sprite and not visual_hidden
 	special1_effect_sprite.visible = uses_special1_sprite and not visual_hidden
-	wall_sprite.visible = uses_wall_sprite and not visual_hidden
-	air_sprite.visible = uses_air_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
 	movement_sprite.flip_h = _resolved_movement_sprite_flip_h(sprite_2d.flip_h, animation_name)
 	movement_sprite.visible = uses_movement_sprite and not visual_hidden
@@ -934,9 +916,7 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
 		and not uses_sword_sprite and not uses_cast_sprite and not uses_special1_sprite
-		and not uses_air_sprite
-		and not uses_stance_sprite and not uses_wall_sprite and not uses_slide_sprite
-		and not uses_sit_sprite
+		and not uses_stance_sprite and not uses_sit_sprite
 		and not visual_hidden
 	)
 
@@ -1130,7 +1110,7 @@ func receive_practice_knockdown(source_position: Vector2) -> void:
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, air_sprite, stance_sprite, wall_sprite, slide_sprite, special1_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, stance_sprite, special1_sprite]
 	_damage_flash.play(
 		self,
 		visuals,

@@ -3,11 +3,8 @@
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
 [ext_resource type="PackedScene" path="res://scenes/instances/dummy_practice_progression.tscn" id="47_dummy_practice"]
 
-[ext_resource type="Texture2D" uid="uid://ccmh11d5xjwap" path="res://images/backgrounds/ChatGPT Image 21 de mai. de 2026, 15_21_21.png" id="1_3040p"]
-[ext_resource type="Texture2D" uid="uid://clymdki0w7gnc" path="res://images/backgrounds/ChatGPT Image 25 de mai.png" id="2_yycyj"]
 [ext_resource type="Texture2D" uid="uid://dpovqj2p2nf5v" path="res://images/backgrounds/ChatGPT Image 25 de mai. de 2026, 17_29_38.png" id="3_b5vik"]
 [ext_resource type="PackedScene" path="res://scenes/things/movable_big_box_hidden_spot.tscn" id="7_ju3ft"]
-[ext_resource type="Texture2D" uid="uid://ci6agdxh5ivvj" path="res://images/sprites/assets/ChatGPT Image 25 de mai. de 2026, 14_27_48.png" id="8_5rj4s"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="10_b7a4s"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="12_aas6m"]
 [ext_resource type="PackedScene" path="res://scenes/things/save_spot.tscn" id="13_12mqf"]
@@ -123,30 +120,6 @@ script = ExtResource("75_world_night_modulate")
 
 [node name="HandmadeProps" parent="." unique_id=1114410720 instance=ExtResource("36_handmade_props")]
 
-[node name="moving sky" type="Parallax2D" parent="." unique_id=88205550]
-visible = false
-scroll_scale = Vector2(0.1, 1)
-repeat_size = Vector2(2940, 0)
-autoscroll = Vector2(-5, 0)
-repeat_times = 5
-
-[node name="Sprite2D" type="Sprite2D" parent="moving sky" unique_id=912056071]
-position = Vector2(1141, -188.96402)
-scale = Vector2(1.4122939, 1.6050719)
-texture = ExtResource("1_3040p")
-
-[node name="houses bg" type="Parallax2D" parent="." unique_id=1413532021]
-visible = false
-scroll_scale = Vector2(1.1, 1)
-scroll_offset = Vector2(0.1, 0)
-repeat_size = Vector2(2940, 0)
-repeat_times = 5
-
-[node name="Sprite2D" type="Sprite2D" parent="houses bg" unique_id=1655362054]
-position = Vector2(1619.3998, -328.96405)
-scale = Vector2(2.0391345, 1.991812)
-texture = ExtResource("2_yycyj")
-
 [node name="frontlayer" type="Parallax2D" parent="." unique_id=1069388208]
 visible = false
 
@@ -163,53 +136,6 @@ flip_h = true
 
 [node name="HiddenSpot" parent="." unique_id=525282655 instance=ExtResource("7_ju3ft")]
 position = Vector2(2035, 385)
-
-[node name="Sprite2D5" type="Sprite2D" parent="." unique_id=750089689]
-visible = false
-position = Vector2(2379.0002, 78)
-scale = Vector2(0.9317898, 0.64514816)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D6" type="Sprite2D" parent="." unique_id=1723231132]
-visible = false
-position = Vector2(1896, 87)
-scale = Vector2(0.9317898, 0.64514816)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D2" type="Sprite2D" parent="." unique_id=317710436]
-visible = false
-position = Vector2(-2386.9998, 112)
-scale = Vector2(0.8760281, 0.58679706)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-
-[node name="Sprite2D3" type="Sprite2D" parent="." unique_id=37406372]
-visible = false
-position = Vector2(2572, 106.00001)
-scale = Vector2(0.8760281, 0.58679706)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D4" type="Sprite2D" parent="." unique_id=394316656]
-visible = false
-position = Vector2(2695, 74.00001)
-scale = Vector2(0.9317898, 0.6451481)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1699070372]
-visible = false
-position = Vector2(-3607, 38.000023)
-scale = Vector2(0.8755189, 0.7302026)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 2
 
 [node name="FixedHiddenSpot" parent="." unique_id=237761450 instance=ExtResource("10_b7a4s")]
 position = Vector2(-1515, 385)
@@ -321,11 +247,6 @@ spawn_id = &"from_companion_route"
 
 [node name="CompanionSpawn" type="Marker2D" parent="." unique_id=1330606883 groups=["companion_spawn"]]
 position = Vector2(-318, 376)
-
-[node name="CompanionRouteDoor" parent="." unique_id=1119289482 instance=ExtResource("31_route_door")]
-position = Vector2(-4352, 387)
-target_scene_path = "res://scenes/levels/level_1.tscn"
-target_spawn_id = &"travel_route_entry"
 
 [node name="DadWorkExit" parent="." instance=ExtResource("31_route_door")]
 visible = false

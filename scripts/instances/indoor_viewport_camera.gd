@@ -13,10 +13,10 @@ const ACTIVE_GROUP := &"_active_indoor_viewport_cameras"
 @export var camera_zoom: Vector2 = Vector2(2.0, 2.0)
 @export var camera_offset: Vector2 = Vector2(0.0, -110.0)
 @export var override_camera_limits: bool = true
-@export var camera_limit_left: int = -1024
-@export var camera_limit_top: int = -125
-@export var camera_limit_right: int = 1024
-@export var camera_limit_bottom: int = 408
+@export var camera_limit_left: int = -991
+@export var camera_limit_top: int = -97
+@export var camera_limit_right: int = 922
+@export var camera_limit_bottom: int = 388
 @export var expand_sideways: bool = true
 @export var base_viewport_size: Vector2i = DEFAULT_BASE_VIEWPORT_SIZE
 

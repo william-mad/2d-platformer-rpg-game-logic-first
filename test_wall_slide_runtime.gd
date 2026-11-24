@@ -32,9 +32,7 @@ func _initialize() -> void:
 		player.animation_player.assigned_animation == &"wall_slide"
 		and player.movement_sprite.visible
 		and player.movement_sprite.frame == 23
-		and player.movement_sprite.flip_h
-		and not player.wall_sprite.visible
-		and not player.air_sprite.visible,
+		and player.movement_sprite.flip_h,
 		"wall slide plays its dedicated looping wall pose facing away from a right wall"
 	)
 	for step in range(20):

@@ -25,8 +25,10 @@ func test_realhometest_applies_2x_zoom_and_sideways_integer_expansion_and_restor
 	var cam := home.get_node("Player/Camera2D") as Camera2D
 	assert_eq(cam.zoom, Vector2(2.0, 2.0), "house scene sets Player/Camera2D zoom to 2x")
 	assert_eq(cam.position, Vector2(0.0, -110.0), "house scene frames player cleanly at 2x zoom")
-	assert_eq(cam.limit_top, -125, "house scene overrides limit_top for 2x zoom")
-	assert_eq(cam.limit_bottom, 408, "house scene overrides limit_bottom for 2x zoom")
+	assert_eq(cam.limit_left, -991, "house scene clamps limit_left to left wooden wall edge")
+	assert_eq(cam.limit_top, -97, "house scene clamps limit_top to top wooden roof beam")
+	assert_eq(cam.limit_right, 922, "house scene clamps limit_right to right wooden wall edge")
+	assert_eq(cam.limit_bottom, 388, "house scene clamps limit_bottom to bottom wooden floor beam")
 
 	assert_eq(root.content_scale_size, Vector2i(754, 496), "754x496 window keeps base 754x496 viewport")
 
