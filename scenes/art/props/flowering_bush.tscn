@@ -2,6 +2,7 @@
 
 [ext_resource type="Texture2D" path="res://images/sprites/assets/bush_with_fowers.png" id="1_texture"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/bush_with_fowers_n.png" id="2_normal"]
+[ext_resource type="Script" path="res://scripts/visual/flowering_bush.gd" id="3_bush_script"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_bush"]
 diffuse_texture = ExtResource("1_texture")
@@ -9,7 +10,10 @@ normal_texture = ExtResource("2_normal")
 
 [node name="FloweringBush" type="Node2D"]
 texture_filter = 1
+script = ExtResource("3_bush_script")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(0, -30)
 texture = SubResource("CanvasTexture_bush")
+hframes = 9
+frame = 0

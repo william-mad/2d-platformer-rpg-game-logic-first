@@ -65,6 +65,8 @@ func _ready() -> void:
 
 	visible = starts_visible
 	run_started_msec = Time.get_ticks_msec()
+	if not OS.has_feature("editor") and spike_log_file_path.begins_with("res://"):
+		spike_log_file_path = "user://%s" % spike_log_file_path.get_file()
 	_prepare_log_file()
 	set_process(enabled)
 	if not enabled:

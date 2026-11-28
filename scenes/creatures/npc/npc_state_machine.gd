@@ -533,6 +533,7 @@ var _last_social_acceptance_descriptor: Dictionary = {}
 var _target_selection_feedback: Dictionary = {}
 var _last_player_interaction_memory_policy: Dictionary = {}
 var _social_configuration_validation_issues: Array[Dictionary] = []
+var _damage_hop_was_active: bool = false
 
 
 func _set(property: StringName, value: Variant) -> bool:
@@ -661,10 +662,16 @@ func _physics_process(delta: float) -> void:
 	apply_gravity(delta)
 	velocity_after_gravity = npc.velocity
 	if _process_npc_damage_hop(delta):
+		_damage_hop_was_active = true
 		_update_passive_needs(delta)
 		if auto_move_and_slide:
 			_move_npc_with_rope(delta, velocity_after_gravity)
 		return
+	if _damage_hop_was_active:
+		_damage_hop_was_active = false
+		npc.velocity.x = 0.0
+		if current_state != null and current_state.has_method("on_external_displacement_ended"):
+			current_state.call("on_external_displacement_ended")
 
 	if _player_interaction_hold_is_active():
 		var hold_gate := can_begin_player_interaction(player_interaction_hold_actor)

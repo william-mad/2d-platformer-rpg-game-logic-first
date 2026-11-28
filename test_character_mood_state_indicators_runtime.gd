@@ -27,6 +27,7 @@ func test_icon_registry_and_validator_contract() -> void:
 		&"talking",
 		&"talking_approach",
 		&"sleep",
+		&"sleepy",
 		&"rest",
 		&"hunger",
 		&"eating",
@@ -61,9 +62,19 @@ func test_icon_registry_and_validator_contract() -> void:
 		)
 
 	for tone: StringName in [&"neutral", &"alert", &"calm", &"social"]:
+		var bubble_tex := MoodIcons.get_bubble_texture(tone)
+		var square_tex := MoodIcons.get_square_texture(tone)
 		assert_not_null(
-			MoodIcons.get_bubble_texture(tone),
+			bubble_tex,
 			"bubble texture exists for %s" % String(tone)
+		)
+		assert_not_null(
+			square_tex,
+			"square backdrop texture exists for %s" % String(tone)
+		)
+		assert_true(
+			bubble_tex != square_tex,
+			"square and speech bubble backdrops are distinct for %s" % String(tone)
 		)
 
 	var icon_map := MoodIcons.get_default_feedback_icon_map()
@@ -75,6 +86,35 @@ func test_icon_registry_and_validator_contract() -> void:
 	assert_true(
 		MoodIcons.get_icon_texture(&"talking_approach") != MoodIcons.get_icon_texture(&"talking"),
 		"approaching talk dots and active talking dots use distinct colored textures"
+	)
+	assert_true(
+		MoodIcons.get_icon_texture(&"sleepy") != MoodIcons.get_icon_texture(&"sleep"),
+		"sleepy bed icon is distinct from active sleeping Zzz icon"
+	)
+	assert_eq(
+		MoodIcons.get_default_frame_style_for_icon(&"rest"),
+		MoodIcons.FRAME_STYLE_SQUARE,
+		"resting uses tailless square status badge"
+	)
+	assert_eq(
+		MoodIcons.get_default_frame_style_for_icon(&"sleep"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"active sleeping Zzz keeps speech bubble with tail"
+	)
+	assert_eq(
+		MoodIcons.get_default_frame_style_for_icon(&"recreation"),
+		MoodIcons.FRAME_STYLE_SQUARE,
+		"recreation uses tailless square status badge"
+	)
+	assert_eq(
+		MoodIcons.get_default_frame_style_for_icon(&"talking"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"talking keeps speech bubble with tail"
+	)
+	assert_eq(
+		MoodIcons.get_default_frame_style_for_icon(&"sleepy"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"sleepy need keeps speech/thought bubble with bed icon"
 	)
 
 
@@ -312,9 +352,45 @@ func test_npc_mood_indicator_expressive_states_and_ambient_needs() -> void:
 	machine.set_value(&"sleep_need", 85.0, null, false)
 	assert_eq(
 		indicator.get_active_badge_descriptor().get("icon_key"),
-		&"sleep",
-		"high sleep_need shows drowsy sleep icon"
+		&"sleepy",
+		"high sleep_need shows drowsy bed icon instead of sleeping Zzz"
 	)
+	assert_eq(
+		indicator.get_active_badge_descriptor().get("frame_style"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"sleepy need uses speech/thought bubble"
+	)
+	_enter_primary_state(machine, &"Sleep")
+	assert_eq(
+		indicator.get_active_badge_descriptor().get("icon_key"),
+		&"sleep",
+		"active Sleep state shows sleeping Zzz icon"
+	)
+	assert_eq(
+		indicator.get_active_badge_descriptor().get("frame_style"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"active Sleep state keeps speech bubble with tail for Zzz"
+	)
+	_enter_primary_state(machine, &"Rest")
+	assert_eq(
+		indicator.get_active_badge_descriptor().get("icon_key"),
+		&"rest",
+		"Rest state shows rest tea icon"
+	)
+	assert_eq(
+		indicator.get_active_badge_descriptor().get("frame_style"),
+		MoodIcons.FRAME_STYLE_SQUARE,
+		"Rest state uses square status badge without tail"
+	)
+	var rest_visual := indicator.get_visual_node()
+	assert_not_null(rest_visual, "NPC mood visual exists during Rest")
+	if rest_visual != null:
+		assert_eq(
+			rest_visual.bubble_sprite.texture,
+			MoodIcons.get_square_texture(&"calm"),
+			"Rest badge renders calm square backdrop without speech tail"
+		)
+	_enter_primary_state(machine, &"Idle")
 	machine.set_value(&"sleep_need", 5.0, null, false)
 	machine.set_value(&"tired", 60.0, null, false)
 	assert_eq(
@@ -434,8 +510,26 @@ func test_player_mood_indicator_states_and_needs() -> void:
 	indicator.call("refresh_now")
 	assert_eq(
 		(indicator.call("get_active_badge_descriptor") as Dictionary).get("icon_key"),
+		&"sleepy",
+		"sleepy player shows bed icon instead of sleeping Zzz"
+	)
+	assert_eq(
+		(indicator.call("get_active_badge_descriptor") as Dictionary).get("frame_style"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"sleepy player badge uses speech/thought bubble"
+	)
+
+	player.active_spot_action = &"sleep"
+	indicator.call("refresh_now")
+	assert_eq(
+		(indicator.call("get_active_badge_descriptor") as Dictionary).get("icon_key"),
 		&"sleep",
-		"sleepy player shows sleep icon"
+		"sleeping player shows sleeping Zzz icon"
+	)
+	assert_eq(
+		(indicator.call("get_active_badge_descriptor") as Dictionary).get("frame_style"),
+		MoodIcons.FRAME_STYLE_BUBBLE,
+		"sleeping player keeps speech bubble with tail for Zzz"
 	)
 
 	player.active_spot_action = &"rest"
@@ -444,6 +538,11 @@ func test_player_mood_indicator_states_and_needs() -> void:
 		(indicator.call("get_active_badge_descriptor") as Dictionary).get("icon_key"),
 		&"rest",
 		"resting player shows rest icon"
+	)
+	assert_eq(
+		(indicator.call("get_active_badge_descriptor") as Dictionary).get("frame_style"),
+		MoodIcons.FRAME_STYLE_SQUARE,
+		"resting player uses tailless square status badge"
 	)
 
 	player.active_spot_action = &"eat"

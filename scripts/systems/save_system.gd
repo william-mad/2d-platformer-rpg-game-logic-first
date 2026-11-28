@@ -60,6 +60,12 @@ func load_game(slot: String = "") -> bool:
 		load_finished.emit(false, save_path)
 		return false
 
+	var scene_path := String(save_data.get("scene_path", "")).strip_edges()
+	if not scene_path.is_empty() and not ResourceLoader.exists(scene_path, "PackedScene"):
+		push_warning("Could not load saved scene (resource missing): %s" % scene_path)
+		load_finished.emit(false, save_path)
+		return false
+
 	pending_save_data = save_data
 	var loaded_global_values = _decode_value(save_data.get("global_values", {}))
 	global_values = loaded_global_values if loaded_global_values is Dictionary else {}
@@ -72,7 +78,6 @@ func load_game(slot: String = "") -> bool:
 	_apply_system_save_data(NPC_LOCATIONS_PATH, save_data.get("npc_locations", {}))
 	_apply_system_save_data(PLAYER_RUNTIME_PATH, save_data.get("player_runtime", {}))
 
-	var scene_path := String(save_data.get("scene_path", ""))
 	if scene_path.is_empty():
 		call_deferred("_apply_pending_save_data")
 		return true

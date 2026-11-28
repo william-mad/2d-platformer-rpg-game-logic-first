@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buf1alc21l0cv"
-path="res://.godot/imported/bg based on gpt1.png-c01160ac8e6bfb207f719ce509118b44.ctex"
+uid="uid://dkq4u8nsva6ta"
+path="res://.godot/imported/village_ground_tileset_n.png-062fa96069679fca0caaece919fe6580.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/backgrounds/bg based on gpt1.png"
-dest_files=["res://.godot/imported/bg based on gpt1.png-c01160ac8e6bfb207f719ce509118b44.ctex"]
+source_file="res://images/sprites/tilesets/village_ground_tileset_n.png"
+dest_files=["res://.godot/imported/village_ground_tileset_n.png-062fa96069679fca0caaece919fe6580.ctex"]
 
 [params]
 

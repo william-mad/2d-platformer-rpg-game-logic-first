@@ -43,7 +43,7 @@ func preload_scene(scene_path: String) -> bool:
 		_breadcrumb("scene_loader:preload_skip", normalized_path)
 		return false
 
-	if not use_threaded_loading:
+	if not _should_use_threaded_loading():
 		return false
 
 	_breadcrumb("scene_loader:preload_status", normalized_path)
@@ -82,7 +82,7 @@ func change_scene(scene_path: String) -> bool:
 	_record_watchdog_marker(&"scene_loader:start", normalized_path)
 	scene_load_started.emit(normalized_path)
 
-	if _debug_flag(&"DEBUG_FORCE_BLOCKING_SCENE_LOADS") or not use_threaded_loading:
+	if _debug_flag(&"DEBUG_FORCE_BLOCKING_SCENE_LOADS") or not _should_use_threaded_loading():
 		_breadcrumb("scene_loader:force_blocking", normalized_path)
 		call_deferred("_change_scene_blocking", normalized_path)
 		return true
@@ -92,6 +92,15 @@ func change_scene(scene_path: String) -> bool:
 		return true
 
 	set_process(true)
+	return true
+
+
+func _should_use_threaded_loading() -> bool:
+	if not use_threaded_loading:
+		return false
+	# Single-threaded Web exports have no background loader threads; use blocking loads directly.
+	if OS.has_feature("web") and not OS.has_feature("threads"):
+		return false
 	return true
 
 

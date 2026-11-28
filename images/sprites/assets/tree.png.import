@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dn3kypsy3lqs1"
-path="res://.godot/imported/Cartoon_Medieval_Field_Work_Level_Set_Background - Layer 01.png-785d353707d2a444e9746170daacd52b.ctex"
+uid="uid://d3c8g5hivr48o"
+path="res://.godot/imported/tree.png-95dc51f22fccccd0936b71837e8c5e99.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/backgrounds/Cartoon_Medieval_Field_Work_Level_Set_Background - Layer 01.png"
-dest_files=["res://.godot/imported/Cartoon_Medieval_Field_Work_Level_Set_Background - Layer 01.png-785d353707d2a444e9746170daacd52b.ctex"]
+source_file="res://images/sprites/assets/tree.png"
+dest_files=["res://.godot/imported/tree.png-95dc51f22fccccd0936b71837e8c5e99.ctex"]
 
 [params]
 

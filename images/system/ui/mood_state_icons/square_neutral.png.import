@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf13p0rcmpfjn"
-path="res://.godot/imported/east_village_bg2_concept_1795478387706.jpg-6eaa8679ca7e0fae9cc78585cd686cb7.ctex"
+uid="uid://b6pehfsiryaju"
+path="res://.godot/imported/square_neutral.png-badaf773912eb3b67a864ee5cc47302f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/east_village_bg2_concept_1795478387706.jpg"
-dest_files=["res://.godot/imported/east_village_bg2_concept_1795478387706.jpg-6eaa8679ca7e0fae9cc78585cd686cb7.ctex"]
+source_file="res://images/system/ui/mood_state_icons/square_neutral.png"
+dest_files=["res://.godot/imported/square_neutral.png-badaf773912eb3b67a864ee5cc47302f.ctex"]
 
 [params]
 

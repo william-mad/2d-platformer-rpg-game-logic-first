@@ -7,6 +7,8 @@ const MoodIcons = preload(
 )
 
 const POP_IN_SECONDS: float = 0.16
+const ICON_OFFSET_BUBBLE: Vector2 = Vector2(0.0, -2.0)
+const ICON_OFFSET_SQUARE: Vector2 = Vector2(0.0, -1.0)
 
 @onready var pivot: Node2D = %Pivot
 @onready var bubble_sprite: Sprite2D = %BubbleSprite
@@ -14,6 +16,7 @@ const POP_IN_SECONDS: float = 0.16
 
 var _active_icon_key: StringName = &""
 var _active_tone: StringName = &"neutral"
+var _active_frame_style: StringName = MoodIcons.FRAME_STYLE_BUBBLE
 var _motion_style: StringName = &"bob"
 var _frames: Array[Texture2D] = []
 var _frame_index: int = 0
@@ -33,7 +36,8 @@ func show_badge(
 	icon_key: StringName,
 	tone: StringName = &"",
 	motion_style: StringName = &"bob",
-	immediate: bool = false
+	immediate: bool = false,
+	frame_style: StringName = &""
 ) -> void:
 	var frames := MoodIcons.get_icon_frames(icon_key)
 	if frames.is_empty():
@@ -45,14 +49,29 @@ func show_badge(
 		if tone != &""
 		else MoodIcons.get_default_tone_for_icon(icon_key)
 	)
+	var resolved_frame_style := (
+		frame_style
+		if frame_style != &""
+		else MoodIcons.get_default_frame_style_for_icon(icon_key)
+	)
 	var icon_changed := icon_key != _active_icon_key or not visible
 	_active_icon_key = icon_key
 	_active_tone = resolved_tone
+	_active_frame_style = resolved_frame_style
 	_motion_style = motion_style if motion_style != &"" else &"bob"
 	_frames = frames
 
 	if bubble_sprite != null:
-		bubble_sprite.texture = MoodIcons.get_bubble_texture(_active_tone)
+		bubble_sprite.texture = MoodIcons.get_backdrop_texture(
+			_active_tone,
+			_active_frame_style
+		)
+	if icon_sprite != null:
+		icon_sprite.position = (
+			ICON_OFFSET_SQUARE
+			if _active_frame_style == MoodIcons.FRAME_STYLE_SQUARE
+			else ICON_OFFSET_BUBBLE
+		)
 	if icon_changed:
 		_frame_index = 0
 		_frame_elapsed = 0.0
@@ -73,6 +92,7 @@ func set_badge_opacity(alpha: float) -> void:
 func clear_badge() -> void:
 	_active_icon_key = &""
 	_active_tone = &"neutral"
+	_active_frame_style = MoodIcons.FRAME_STYLE_BUBBLE
 	_motion_style = &"bob"
 	_frames = []
 	_frame_index = 0
@@ -86,6 +106,7 @@ func clear_badge() -> void:
 		pivot.scale = Vector2.ONE
 	if icon_sprite != null:
 		icon_sprite.texture = null
+		icon_sprite.position = ICON_OFFSET_BUBBLE
 	set_process(false)
 
 
@@ -99,6 +120,10 @@ func get_current_frame_index() -> int:
 
 func get_active_tone() -> StringName:
 	return _active_tone
+
+
+func get_active_frame_style() -> StringName:
+	return _active_frame_style
 
 
 func _process(delta: float) -> void:

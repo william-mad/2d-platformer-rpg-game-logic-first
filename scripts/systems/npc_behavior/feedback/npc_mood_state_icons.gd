@@ -3,6 +3,9 @@ class_name NpcMoodStateIcons extends RefCounted
 ## Central registry for pixel-art mood/state UI icon frames, emote bubble backdrops,
 ## unshaded material sharing, and character head-anchor layout calculations.
 
+const FRAME_STYLE_BUBBLE: StringName = &"bubble"
+const FRAME_STYLE_SQUARE: StringName = &"square"
+
 const BUBBLE_NEUTRAL: Texture2D = preload(
 	"res://images/system/ui/mood_state_icons/bubble_neutral.png"
 )
@@ -14,6 +17,18 @@ const BUBBLE_CALM: Texture2D = preload(
 )
 const BUBBLE_SOCIAL: Texture2D = preload(
 	"res://images/system/ui/mood_state_icons/bubble_social.png"
+)
+const SQUARE_NEUTRAL: Texture2D = preload(
+	"res://images/system/ui/mood_state_icons/square_neutral.png"
+)
+const SQUARE_ALERT: Texture2D = preload(
+	"res://images/system/ui/mood_state_icons/square_alert.png"
+)
+const SQUARE_CALM: Texture2D = preload(
+	"res://images/system/ui/mood_state_icons/square_calm.png"
+)
+const SQUARE_SOCIAL: Texture2D = preload(
+	"res://images/system/ui/mood_state_icons/square_social.png"
 )
 
 const ICON_ANGER_1: Texture2D = preload(
@@ -54,6 +69,12 @@ const ICON_SLEEP_2: Texture2D = preload(
 )
 const ICON_SLEEP_3: Texture2D = preload(
 	"res://images/system/ui/mood_state_icons/sleep_3.png"
+)
+const ICON_SLEEPY_1: Texture2D = preload(
+	"res://images/system/ui/mood_state_icons/sleepy_1.png"
+)
+const ICON_SLEEPY_2: Texture2D = preload(
+	"res://images/system/ui/mood_state_icons/sleepy_2.png"
 )
 const ICON_REST_1: Texture2D = preload(
 	"res://images/system/ui/mood_state_icons/rest_1.png"
@@ -158,6 +179,8 @@ static func get_icon_frames(icon_key: StringName) -> Array[Texture2D]:
 			]
 		&"sleep":
 			return [ICON_SLEEP_1, ICON_SLEEP_2, ICON_SLEEP_3]
+		&"sleepy":
+			return [ICON_SLEEPY_1, ICON_SLEEPY_2]
 		&"rest":
 			return [ICON_REST_1, ICON_REST_2]
 		&"hunger":
@@ -206,11 +229,47 @@ static func get_bubble_texture(tone: StringName) -> Texture2D:
 			return BUBBLE_NEUTRAL
 
 
+static func get_square_texture(tone: StringName) -> Texture2D:
+	match tone:
+		&"alert":
+			return SQUARE_ALERT
+		&"calm":
+			return SQUARE_CALM
+		&"social":
+			return SQUARE_SOCIAL
+		_:
+			return SQUARE_NEUTRAL
+
+
+static func get_backdrop_texture(
+	tone: StringName,
+	frame_style: StringName = FRAME_STYLE_BUBBLE
+) -> Texture2D:
+	if frame_style == FRAME_STYLE_SQUARE:
+		return get_square_texture(tone)
+	return get_bubble_texture(tone)
+
+
+static func get_default_frame_style_for_icon(icon_key: StringName) -> StringName:
+	var canonical := _canonical_icon_key(icon_key)
+	if canonical in [
+		&"rest",
+		&"eating",
+		&"work",
+		&"recreation",
+		&"fighting",
+		&"downed",
+		&"schedule",
+	]:
+		return FRAME_STYLE_SQUARE
+	return FRAME_STYLE_BUBBLE
+
+
 static func get_default_tone_for_icon(icon_key: StringName) -> StringName:
 	var canonical := _canonical_icon_key(icon_key)
 	if canonical in [&"fighting", &"anger", &"emergency", &"fear", &"upset"]:
 		return &"alert"
-	if canonical in [&"sleep", &"rest", &"tired", &"bored"]:
+	if canonical in [&"sleep", &"sleepy", &"rest", &"tired", &"bored"]:
 		return &"calm"
 	if canonical in [&"talking", &"talking_approach", &"social"]:
 		return &"social"
@@ -224,6 +283,7 @@ static func get_default_feedback_icon_map() -> Dictionary:
 		"talking": ICON_TALKING_1,
 		"talking_approach": ICON_TALKING_APPROACH_1,
 		"sleep": ICON_SLEEP_1,
+		"sleepy": ICON_SLEEPY_1,
 		"rest": ICON_REST_1,
 		"hunger": ICON_HUNGER_1,
 		"eating": ICON_EATING_1,

@@ -1,7 +1,7 @@
 class_name UiThemeShowcase extends Control
 
 const SKY_TEXTURE := preload(
-	"res://images/backgrounds/ChatGPT Image 21 de mai. de 2026, 15_17_54.png"
+	"res://images/backgrounds/handmade/bg sky.png"
 )
 const VILLAGE_TEXTURE := preload("res://images/backgrounds/houses bg.png")
 const ALEGREYA_SC := preload("res://fonts/theme_showcase/AlegreyaSC-Bold.ttf")

@@ -34,7 +34,7 @@
 [ext_resource type="PackedScene" path="res://scenes/art/props/boxes.tscn" id="32_boxes"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/box_big.tscn" id="33_box_big"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/box_small.tscn" id="34_box_small"]
-[ext_resource type="PackedScene" path="res://scenes/art/props/flowering_bush.tscn" id="35_flowering_bush"]
+[ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="35_flowering_bush"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/weeds.tscn" id="36_weeds"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_bakery"]
@@ -377,21 +377,27 @@ position = Vector2(3465, 357)
 texture = SubResource("CanvasTexture_planter")
 
 [node name="BushWestOrchard" parent="StreetFloraAndPlanters" instance=ExtResource("35_flowering_bush")]
+z_index = 0
 position = Vector2(-1800, 385)
 
 [node name="BushBakeryWest" parent="StreetFloraAndPlanters" instance=ExtResource("35_flowering_bush")]
+z_index = 0
 position = Vector2(-1090, 385)
 
 [node name="BushPlazaWest" parent="StreetFloraAndPlanters" instance=ExtResource("35_flowering_bush")]
+z_index = 0
 position = Vector2(-460, 385)
 
 [node name="BushPromenade" parent="StreetFloraAndPlanters" instance=ExtResource("35_flowering_bush")]
+z_index = 0
 position = Vector2(1225, 385)
 
 [node name="BushEastGarden" parent="StreetFloraAndPlanters" instance=ExtResource("35_flowering_bush")]
+z_index = 0
 position = Vector2(1940, 385)
 
 [node name="BushEastGate" parent="StreetFloraAndPlanters" instance=ExtResource("35_flowering_bush")]
+z_index = 0
 position = Vector2(3210, 385)
 
 [node name="Weeds1" parent="StreetFloraAndPlanters" instance=ExtResource("36_weeds")]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://baixdyj6xwigi"
-path="res://.godot/imported/cactuspete.svg-ec52d218511dabfc073f002e42dae8bd.ctex"
+uid="uid://vcyemcdtfcyt"
+path="res://.godot/imported/square_social.png-b63ff4023e18e34e80bfc5e731c0986d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/realtest2_npcs/cactuspete.svg"
-dest_files=["res://.godot/imported/cactuspete.svg-ec52d218511dabfc073f002e42dae8bd.ctex"]
+source_file="res://images/system/ui/mood_state_icons/square_social.png"
+dest_files=["res://.godot/imported/square_social.png-b63ff4023e18e34e80bfc5e731c0986d.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

@@ -15,6 +15,8 @@ func init() -> void:
 
 func enter() -> void:
 	hidden_spot = get_current_hidden_spot()
+	if hidden_spot != null and is_instance_valid(hidden_spot) and hidden_spot.has_method("start_hidden_control"):
+		hidden_spot.call("start_hidden_control", player)
 	previous_collision_layer = player.collision_layer
 	player.set_collision_layer_value(PLAYER_LAYER, false)
 	player.set_collision_layer_value(HIDDEN_LAYER, true)

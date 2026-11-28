@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bl6g7fb42hgmr"
-path="res://.godot/imported/yolanda_portrait.png-143ac87ff461800295694dc1892ba4b8.ctex"
+uid="uid://cpcvd7gc553ug"
+path="res://.godot/imported/square_calm.png-2701805e589971f9295b75f62e908e1b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/realtest2_npcs/yolanda_portrait.png"
-dest_files=["res://.godot/imported/yolanda_portrait.png-143ac87ff461800295694dc1892ba4b8.ctex"]
+source_file="res://images/system/ui/mood_state_icons/square_calm.png"
+dest_files=["res://.godot/imported/square_calm.png-2701805e589971f9295b75f62e908e1b.ctex"]
 
 [params]
 

@@ -282,7 +282,7 @@ func _resolve_desired_badge() -> Dictionary:
 	var sleep_value: float = float(_player.get("sleep_need"))
 	if sleep_value >= sleep_mood_threshold:
 		return {
-			"icon_key": &"sleep",
+			"icon_key": &"sleepy",
 			"tone": &"calm",
 			"motion_style": &"bob",
 			"reason": &"player_sleepy",
@@ -309,6 +309,9 @@ func _apply_desired_badge() -> void:
 	var next_key := StringName(desired.get("icon_key", &""))
 	var next_tone := StringName(desired.get("tone", &""))
 	var next_motion := StringName(desired.get("motion_style", &"bob"))
+	var next_frame_style := StringName(
+		desired.get("frame_style", MoodIcons.get_default_frame_style_for_icon(next_key))
+	)
 	var next_alpha := float(desired.get("alpha", 1.0))
 
 	_visual.position = MoodIcons.resolve_character_head_anchor(_player, true)
@@ -316,11 +319,13 @@ func _apply_desired_badge() -> void:
 		not _visual_visible
 		or _visual.get_active_icon_key() != next_key
 		or _visual.get_active_tone() != next_tone
+		or _visual.get_active_frame_style() != next_frame_style
 	):
-		_visual.show_badge(next_key, next_tone, next_motion)
+		_visual.show_badge(next_key, next_tone, next_motion, false, next_frame_style)
 	_visual.set_badge_opacity(next_alpha)
 	_visual_visible = _visual.visible
 	_active_badge = desired.duplicate(true)
+	_active_badge["frame_style"] = next_frame_style
 
 
 func _resolve_player_state_name() -> StringName:
