@@ -44,12 +44,14 @@ position = Vector2(-1090, 385)
 scale = Vector2(0.96, 0.96)
 idle_hold_min = 5.5
 idle_hold_max = 11.0
+trunk_rope_enabled = false
 
 [node name="TreeEastYard" parent="BackTrees" instance=ExtResource("1_tree")]
 position = Vector2(485, 385)
 scale = Vector2(0.94, 0.94)
 idle_hold_min = 4.5
 idle_hold_max = 10.0
+trunk_rope_enabled = false
 
 [node name="FloweringBushWest1" parent="." instance=ExtResource("2_bush")]
 z_index = 0

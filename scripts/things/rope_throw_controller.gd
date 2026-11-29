@@ -323,11 +323,7 @@ func _build_path(
 
 	var collision_mask := (
 		int(_rope.terrain_collision_mask)
-		if _end_id == _rope.END_X
-		else (
-			int(_rope.attachable_collision_mask)
-			| int(_rope.terrain_collision_mask)
-		)
+		| int(_rope.attachable_collision_mask)
 	)
 	var excluded_rids: Array[RID] = _rope.get_throw_excluded_rids()
 
@@ -349,7 +345,10 @@ func _build_path(
 			if hit_body == null or not is_instance_valid(hit_body):
 				break
 			if not _rope.is_valid_throw_target(_end_id, hit_body):
-				if _end_id == _rope.END_S:
+				if (
+					_end_id == _rope.END_S
+					and not hit_body.is_in_group(&"rope_anchor_only")
+				):
 					var blocked_position: Vector2 = hit.get(
 						"position",
 						points[index]

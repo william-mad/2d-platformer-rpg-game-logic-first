@@ -209,6 +209,7 @@ func _create_and_attach_visual(anchor: Vector2) -> void:
 func _resolve_desired_badge() -> Dictionary:
 	if (
 		not indicator_enabled
+		or not is_inside_tree()
 		or _player == null
 		or not is_instance_valid(_player)
 		or not _player.is_inside_tree()
@@ -222,7 +223,7 @@ func _resolve_desired_badge() -> Dictionary:
 	if state_name == &"Hidden":
 		return {}
 
-	var dialogue := get_node_or_null("/root/DialogueController")
+	var dialogue := get_node_or_null("/root/DialogueController") if is_inside_tree() else null
 	if (
 		dialogue != null
 		and dialogue.has_method("is_dialogue_active")

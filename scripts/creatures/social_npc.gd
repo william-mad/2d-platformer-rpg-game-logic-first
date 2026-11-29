@@ -1838,9 +1838,14 @@ func _on_sight_area_body_entered(body: Node2D) -> void:
 	seen_targets.append(body)
 	_try_meet_relationship_target(body)
 
+	var defer_player_colliders := body.has_method("set_defer_collider_changes")
+	if defer_player_colliders:
+		body.call("set_defer_collider_changes", true)
 	if npc_state_machine != null:
 		npc_state_machine.notify_target_seen(body)
 	target_seen.emit(body)
+	if defer_player_colliders and is_instance_valid(body):
+		body.call("set_defer_collider_changes", false)
 
 
 func _on_sight_area_body_exited(body: Node2D) -> void:

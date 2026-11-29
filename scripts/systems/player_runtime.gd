@@ -395,6 +395,8 @@ func _move_player_to_spawn(player: Node, target_spawn_id: StringName) -> void:
 		return
 
 	(player as Node2D).global_position = spawn.global_position
+	if player.has_method("reset_camera_smoothing"):
+		player.call("reset_camera_smoothing")
 
 
 func _find_spawn(target_spawn_id: StringName) -> Node2D:

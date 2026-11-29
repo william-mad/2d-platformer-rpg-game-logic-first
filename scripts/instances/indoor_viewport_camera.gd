@@ -59,9 +59,15 @@ func compute_expanded_viewport_size(window_size: Vector2i) -> Vector2i:
 		return safe_base
 	var integer_scale := maxi(
 		1,
-		mini(window_size.x / safe_base.x, window_size.y / safe_base.y)
+		mini(
+			floori(float(window_size.x) / float(safe_base.x)),
+			floori(float(window_size.y) / float(safe_base.y))
+		)
 	)
-	var expanded_width := maxi(safe_base.x, window_size.x / integer_scale)
+	var expanded_width := maxi(
+		safe_base.x,
+		floori(float(window_size.x) / float(integer_scale))
+	)
 	if override_camera_limits and camera_limit_right > camera_limit_left and camera_zoom.x > 0.0:
 		var max_world_fit_width := floori(float(camera_limit_right - camera_limit_left) * camera_zoom.x)
 		if max_world_fit_width >= safe_base.x:
@@ -138,6 +144,9 @@ func _apply_camera_settings() -> void:
 		camera.limit_bottom = camera_limit_bottom
 	camera.reset_smoothing()
 	camera.force_update_scroll()
+	var cam_parent := camera.get_parent()
+	if cam_parent != null and cam_parent.has_method("reset_camera_smoothing"):
+		cam_parent.call("reset_camera_smoothing")
 
 
 func _restore_camera_settings() -> void:
@@ -152,6 +161,9 @@ func _restore_camera_settings() -> void:
 		_saved_camera.limit_right = _saved_camera_limits[2]
 		_saved_camera.limit_bottom = _saved_camera_limits[3]
 	_saved_camera.force_update_scroll()
+	var cam_parent := _saved_camera.get_parent()
+	if cam_parent != null and cam_parent.has_method("reset_camera_smoothing"):
+		cam_parent.call("reset_camera_smoothing")
 	_saved_camera = null
 
 

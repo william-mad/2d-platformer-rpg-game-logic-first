@@ -13,7 +13,7 @@ var walk_speed: float:
 func enter() -> void:
 	run.clear_running()
 	player.animation_player.play(walk_animation)
-	player.ledgegrabcolider.disabled = true
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 
 
 func handle_input(event: InputEvent) -> PlayerState:

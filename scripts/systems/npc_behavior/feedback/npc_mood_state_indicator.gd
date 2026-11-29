@@ -500,9 +500,11 @@ func _refresh_indicator() -> void:
 func _resolve_desired_badge() -> Dictionary:
 	if (
 		not indicator_enabled
+		or not is_inside_tree()
 		or _machine == null
 		or _npc == null
 		or not is_instance_valid(_npc)
+		or not _npc.is_inside_tree()
 	):
 		return {}
 
@@ -510,7 +512,7 @@ func _resolve_desired_badge() -> Dictionary:
 	if primary_name == &"DisabledDead" or _machine.scripted_control_claim_token != 0:
 		return {}
 
-	var scene_loader := get_node_or_null("/root/SceneLoader")
+	var scene_loader := get_node_or_null("/root/SceneLoader") if is_inside_tree() else null
 	if scene_loader != null and bool(scene_loader.get("loading_in_progress")):
 		return {}
 
@@ -721,10 +723,15 @@ func _apply_resolved_badge() -> void:
 
 
 func _can_display_desired(desired: Dictionary) -> bool:
-	if _npc == null or not is_instance_valid(_npc) or not _npc.is_inside_tree():
+	if (
+		not is_inside_tree()
+		or _npc == null
+		or not is_instance_valid(_npc)
+		or not _npc.is_inside_tree()
+	):
 		return false
 
-	var dialogue := get_node_or_null("/root/DialogueController")
+	var dialogue := get_node_or_null("/root/DialogueController") if is_inside_tree() else null
 	if (
 		not bool(desired.get("allow_during_dialogue", false))
 		and dialogue != null

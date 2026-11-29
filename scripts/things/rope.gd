@@ -104,6 +104,7 @@ var _x_attached_body: Node2D
 var _x_attached_visual_point: Node2D
 var _terrain_anchor_point: Marker2D
 var _terrain_anchor_body: Node2D
+var _s_dynamic_anchor_point: Marker2D
 var _throw_controller = RopeThrowControllerScript.new()
 var _tension_controller = RopeTensionControllerScript.new()
 var _status_notifier = RopeStatusNotifierScript.new()
@@ -275,6 +276,38 @@ func toggle_closest_endpoint(end_id: StringName) -> bool:
 	var target := find_closest_attachable(_get_other_endpoint_body(end_id))
 	if target == null:
 		return false
+	if target.has_method("resolve_rope_attach_world_position"):
+		var anchor_position: Vector2 = target.call(
+			"resolve_rope_attach_world_position",
+			get_throw_origin()
+		)
+		var anchor_point := Marker2D.new()
+		anchor_point.name = "DynamicRopeAnchor_%s" % String(end_id)
+		anchor_point.top_level = true
+		add_child(anchor_point)
+		anchor_point.global_position = anchor_position
+		if end_id == END_X:
+			if _node_is_valid(_terrain_anchor_point):
+				_terrain_anchor_point.queue_free()
+			_terrain_anchor_point = anchor_point
+			_terrain_anchor_body = target
+		else:
+			if _node_is_valid(_s_dynamic_anchor_point):
+				_s_dynamic_anchor_point.queue_free()
+			_s_dynamic_anchor_point = anchor_point
+		var attached := _attach_controlled_endpoint(
+			end_id,
+			target,
+			anchor_point
+		)
+		if not attached:
+			if end_id == END_X and _terrain_anchor_point == anchor_point:
+				_terrain_anchor_point = null
+				_terrain_anchor_body = null
+			elif end_id == END_S and _s_dynamic_anchor_point == anchor_point:
+				_s_dynamic_anchor_point = null
+			anchor_point.queue_free()
+		return attached
 	return _attach_controlled_endpoint(
 		end_id,
 		target,
@@ -332,6 +365,9 @@ func detach_endpoint(end_id: StringName) -> bool:
 		_x_attached_body = null
 		_x_attached_visual_point = null
 	else:
+		if _s_attached_visual_point == _s_dynamic_anchor_point:
+			anchor_to_free = _s_dynamic_anchor_point
+			_s_dynamic_anchor_point = null
 		_s_has_attachment = false
 		_s_attached_body = null
 		_s_attached_visual_point = null
@@ -494,8 +530,10 @@ func attach(
 func detach() -> void:
 	cancel_pending_throw()
 	var anchor_to_free := _terrain_anchor_point
+	var s_anchor_to_free := _s_dynamic_anchor_point
 	_terrain_anchor_point = null
 	_terrain_anchor_body = null
+	_s_dynamic_anchor_point = null
 	_s_has_attachment = false
 	_s_attached_body = null
 	_s_attached_visual_point = null
@@ -506,6 +544,8 @@ func detach() -> void:
 	_deactivate_constraint()
 	if _node_is_valid(anchor_to_free):
 		anchor_to_free.queue_free()
+	if _node_is_valid(s_anchor_to_free):
+		s_anchor_to_free.queue_free()
 
 
 static func detach_all_from_body(body: Node2D) -> int:
@@ -554,10 +594,16 @@ func find_closest_attachable(excluded_body = null) -> Node2D:
 			continue
 
 		valid_attachables.append(candidate)
-		var attach_point := _resolve_attach_point(candidate)
-		var distance_squared := origin.distance_squared_to(
-			_get_visual_position(attach_point, candidate)
-		)
+		var candidate_position: Vector2
+		if candidate.has_method("resolve_rope_attach_world_position"):
+			candidate_position = candidate.call(
+				"resolve_rope_attach_world_position",
+				origin
+			)
+		else:
+			var attach_point := _resolve_attach_point(candidate)
+			candidate_position = _get_visual_position(attach_point, candidate)
+		var distance_squared := origin.distance_squared_to(candidate_position)
 		if (
 			distance_squared < closest_distance_squared
 			or (
@@ -613,6 +659,8 @@ func _attach_controlled_endpoint(
 		previous_count > 0,
 		rest_length_override
 	):
+		if target.has_method("on_rope_attached"):
+			target.call("on_rope_attached", self)
 		return true
 
 	if end_id == END_X:
@@ -785,7 +833,11 @@ func _repair_invalid_controlled_endpoints() -> void:
 
 	var needs_rebind := false
 	var anchor_to_free: Marker2D
+	var s_anchor_to_free: Marker2D
 	if _s_has_attachment and not _node_is_valid(_s_attached_body):
+		if _s_attached_visual_point == _s_dynamic_anchor_point:
+			s_anchor_to_free = _s_dynamic_anchor_point
+			_s_dynamic_anchor_point = null
 		_s_has_attachment = false
 		_s_attached_body = null
 		_s_attached_visual_point = null
@@ -808,6 +860,8 @@ func _repair_invalid_controlled_endpoints() -> void:
 		_sync_controlled_constraint(true)
 	if _node_is_valid(anchor_to_free):
 		anchor_to_free.queue_free()
+	if _node_is_valid(s_anchor_to_free):
+		s_anchor_to_free.queue_free()
 
 
 func _get_other_endpoint_body(end_id: StringName):

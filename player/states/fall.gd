@@ -49,6 +49,9 @@ func handle_input(_event : InputEvent) -> PlayerState:
 	if requested_dash != null:
 		return requested_dash
 	
+	if _event.is_action_pressed("charm") and can_hide_airborne():
+		return hidden
+
 	if _event.is_action_released("attack"):
 		return get_attack_release_state()
 	

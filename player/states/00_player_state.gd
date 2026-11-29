@@ -75,6 +75,15 @@ func can_hide() -> bool:
 	return get_current_hidden_spot() != null
 
 
+func can_hide_airborne() -> bool:
+	var spot := get_current_hidden_spot()
+	return (
+		spot != null
+		and spot.has_method("allows_airborne_hide")
+		and bool(spot.call("allows_airborne_hide"))
+	)
+
+
 func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
 	return dash_state.get_dash_state_from_input(_event)
 

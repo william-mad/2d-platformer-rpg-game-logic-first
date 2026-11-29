@@ -13,7 +13,7 @@ func init() -> void:
 func enter() -> void:
 	enable_running()
 	player.animation_player.play(run_animation)
-	player.ledgegrabcolider.disabled = true
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 	pass
 
 

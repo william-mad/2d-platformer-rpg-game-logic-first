@@ -199,8 +199,15 @@ func _resolve_desired_prompt() -> Dictionary:
 		}
 
 	var block_reason := _get_player_world_interaction_block_reason()
-	if block_reason == &"" and state_name in [&"Idle", &"Run", &"Walk"]:
-		var hidden_spot := _find_closest_overlapping_hidden_spot()
+	if (
+		(block_reason == &"" or block_reason == &"player_not_grounded")
+		and state_name in [&"Idle", &"Run", &"Walk", &"Jump", &"Fall"]
+	):
+		var airborne := (
+			state_name in [&"Jump", &"Fall"]
+			or block_reason == &"player_not_grounded"
+		)
+		var hidden_spot := _find_closest_overlapping_hidden_spot(airborne)
 		if hidden_spot != null:
 			var hide_pos := hidden_spot.global_position + Vector2(0.0, -64.0)
 			if hidden_spot.has_method("get_interaction_prompt_position"):
@@ -281,7 +288,7 @@ func _resolve_player_state_name() -> StringName:
 	return &""
 
 
-func _find_closest_overlapping_hidden_spot() -> Node2D:
+func _find_closest_overlapping_hidden_spot(airborne_only: bool = false) -> Node2D:
 	if _player == null or not _player.is_inside_tree():
 		return null
 	var tree := get_tree()
@@ -293,6 +300,9 @@ func _find_closest_overlapping_hidden_spot() -> Node2D:
 		var spot := candidate as Node2D
 		if spot == null or not is_instance_valid(spot) or not spot.is_visible_in_tree():
 			continue
+		if airborne_only:
+			if not spot.has_method("allows_airborne_hide") or not bool(spot.call("allows_airborne_hide")):
+				continue
 		if not _player_overlaps_hidden_spot(spot):
 			continue
 		var dist_sq := _player.global_position.distance_squared_to(spot.global_position)

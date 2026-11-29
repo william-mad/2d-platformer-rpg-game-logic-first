@@ -22,9 +22,12 @@ func _sync_sit_sprite_position() -> void:
 func enter() -> void:
 	player.velocity = Vector2.ZERO
 	player.direction = Vector2.ZERO
-	player.ledgegrabcolider.disabled = true
-	player.colider_stand.disabled = false
-	player.colider_crouch.disabled = true
+	player.set_collider_disabled(player.ledgegrabcolider, true)
+	player.set_collider_disabled(player.colider_stand, false)
+	player.set_collider_disabled(player.colider_crouch, true)
+
+	if player.has_method("set_camera_smoothing_speed"):
+		player.set_camera_smoothing_speed(player.camera_settle_smoothing_speed)
 
 	if is_instance_valid(bench_seat):
 		player.global_position.x = roundf(bench_seat.global_position.x)
@@ -46,6 +49,9 @@ func exit() -> void:
 	bench_seat = null
 	bench_spot = null
 	bench_sprite_center_y = NAN
+
+	if player != null and player.has_method("restore_default_camera_smoothing"):
+		player.restore_default_camera_smoothing()
 
 	if player != null and player.sit_sprite != null:
 		player.sit_sprite.position = Vector2(-10.0, -71.0)

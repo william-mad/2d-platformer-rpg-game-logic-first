@@ -3,15 +3,33 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/tree.png" id="1_texture"]
 [ext_resource type="Script" path="res://scripts/visual/wind_sway_tree.gd" id="2_wind_sway"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/tree_n.png" id="3_normal"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/tree_hide_anim.png" id="4_hide_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/tree_hide_anim_n.png" id="5_hide_normal"]
+[ext_resource type="Script" path="res://scripts/visual/tree_rope_anchor.gd" id="6_rope_anchor"]
+[ext_resource type="Script" path="res://scripts/instances/hidden_spot.gd" id="7_hidden_spot"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_tree"]
 diffuse_texture = ExtResource("1_texture")
 normal_texture = ExtResource("3_normal")
 
+[sub_resource type="CanvasTexture" id="CanvasTexture_tree_hide"]
+diffuse_texture = ExtResource("4_hide_texture")
+normal_texture = ExtResource("5_hide_normal")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_trunk_rope"]
+size = Vector2(46, 200)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_canopy_rope"]
+size = Vector2(180, 72)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_canopy_hide"]
+size = Vector2(190, 130)
+
 [node name="Tree" type="Node2D"]
 texture_filter = 2
 script = ExtResource("2_wind_sway")
 wind_fps = 8.0
+hide_texture = SubResource("CanvasTexture_tree_hide")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture_filter = 2
@@ -20,3 +38,38 @@ scale = Vector2(0.7, 0.7)
 texture = SubResource("CanvasTexture_tree")
 hframes = 15
 frame = 3
+
+[node name="RopeAnchorBody" type="StaticBody2D" parent="." groups=["rope_anchor_only", "rope_attachable", "rope_immovable"]]
+collision_layer = 256
+collision_mask = 0
+script = ExtResource("6_rope_anchor")
+
+[node name="TrunkRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
+position = Vector2(-2, -105)
+shape = SubResource("RectangleShape2D_trunk_rope")
+
+[node name="CanopyRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
+position = Vector2(0, -230)
+shape = SubResource("RectangleShape2D_canopy_rope")
+
+[node name="RopeAttachPoint" type="Marker2D" parent="RopeAnchorBody"]
+position = Vector2(0, -52)
+
+[node name="CanopyHiddenSpot" type="Area2D" parent="." groups=["hidden_spot"]]
+position = Vector2(0, -280)
+collision_layer = 0
+collision_mask = 10
+monitorable = false
+script = ExtResource("7_hidden_spot")
+move_with_player_while_hidden = false
+allow_airborne_hide = true
+suspend_gravity_while_hidden = true
+visual_bush_path = NodePath("..")
+prompt_offset = Vector2(0, -16)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CanopyHiddenSpot"]
+position = Vector2(0, -8)
+shape = SubResource("RectangleShape2D_canopy_hide")
+
+[node name="HidePlayerAnchor" type="Marker2D" parent="CanopyHiddenSpot"]
+position = Vector2(0, 12)

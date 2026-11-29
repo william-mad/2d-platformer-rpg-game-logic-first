@@ -118,6 +118,10 @@ var mana_amount: float = 0.0
 var mana_2_amount: float = 0.0
 @export_group("Scene Locomotion")
 @export var use_walk_locomotion: bool = false
+@export_group("Camera Smoothing")
+@export var camera_smoothing_enabled: bool = true
+@export_range(0.5, 30.0, 0.25) var camera_smoothing_speed: float = 6.5
+@export_range(0.5, 20.0, 0.25) var camera_settle_smoothing_speed: float = 3.5
 @export_group("Needs")
 @export var player_needs_enabled: bool = true
 @export_range(0.0, 100.0, 0.1) var hunger: float = 20.0
@@ -174,6 +178,11 @@ var gameplay_control_mode: StringName = &""
 var _gameplay_input_resume_frame: int = 0
 var _claim_suppressed_actions: Dictionary = {}
 var _damage_flash := DamageFlash.new()
+var _defer_collider_changes: bool = false
+var _camera_smooth_initialized: bool = false
+var _camera_smooth_world_pos: Vector2 = Vector2.ZERO
+var _camera_applied_lag_offset: Vector2 = Vector2.ZERO
+var _active_camera_smoothing_speed: float = 6.5
 var player_hud
 
 func _ready() -> void:
@@ -189,6 +198,7 @@ func _ready() -> void:
 	# PC integration: keep the original rope detector, charge/tap activation and
 	# payout path. New sprite animations do not select a mobile movement profile.
 	rope.configure(self, rope_origin, rope_detector)
+	_configure_player_camera(true)
 	if player_hud != null:
 		player_hud.visible = true
 	hp = max_hp
@@ -274,6 +284,7 @@ func apply_save_data(data: Dictionary) -> void:
 	# Keep this forgiving so older save files can still load after you add new values.
 	if data.has("global_position") and data["global_position"] is Vector2:
 		global_position = data["global_position"]
+		reset_camera_smoothing()
 
 	max_hp = float(data.get("max_hp", max_hp))
 	hp = clampf(float(data.get("hp", hp)), 0.0, max_hp)
@@ -540,6 +551,7 @@ func _process(_delta: float) -> void:
 		update_mana_2_charge(_delta)
 		update_player_needs(_delta)
 		update_passive_healing(_delta)
+		_update_smooth_camera(_delta)
 		return
 
 	_refresh_claim_suppressed_actions()
@@ -550,6 +562,7 @@ func _process(_delta: float) -> void:
 		update_mana_2_charge(_delta)
 		update_player_needs(_delta)
 		update_passive_healing(_delta)
+		_update_smooth_camera(_delta)
 		return
 
 	update_direction()
@@ -560,6 +573,7 @@ func _process(_delta: float) -> void:
 	update_player_needs(_delta)
 	update_passive_healing(_delta)
 	change_state(current_state.process(_delta))
+	_update_smooth_camera(_delta)
 	
 	
 func _physics_process(_delta: float) -> void:
@@ -687,6 +701,130 @@ func get_rope_weight() -> float:
 
 func is_rope_immovable() -> bool:
 	return false
+
+
+func set_collider_disabled(col: CollisionShape2D, disabled: bool) -> void:
+	if col == null or col.disabled == disabled:
+		return
+	if _defer_collider_changes:
+		col.set_deferred(&"disabled", disabled)
+	else:
+		col.disabled = disabled
+
+
+func set_defer_collider_changes(enabled: bool) -> void:
+	_defer_collider_changes = enabled
+
+
+func get_player_camera() -> Camera2D:
+	var direct := get_node_or_null("Camera2D") as Camera2D
+	if direct != null:
+		return direct
+	for child in get_children():
+		if child is Camera2D:
+			return child as Camera2D
+	return null
+
+
+func _configure_player_camera(snap_to_current: bool = false) -> void:
+	_active_camera_smoothing_speed = maxf(camera_smoothing_speed, 0.1)
+	var camera := get_player_camera()
+	if camera == null:
+		return
+	# Drive integer-pixel-snapped smoothing ourselves so viewport-stretched pixel art
+	# glides smoothly without subpixel 1px jitter while centering on the player.
+	camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
+	camera.position_smoothing_enabled = false
+	if snap_to_current or not _camera_smooth_initialized:
+		reset_camera_smoothing()
+
+
+func set_camera_smoothing_speed(speed: float) -> void:
+	_active_camera_smoothing_speed = maxf(speed, 0.1)
+
+
+func restore_default_camera_smoothing() -> void:
+	_active_camera_smoothing_speed = maxf(camera_smoothing_speed, 0.1)
+
+
+func get_active_camera_smoothing_speed() -> float:
+	return _active_camera_smoothing_speed
+
+
+func reset_camera_smoothing() -> void:
+	var camera := get_player_camera()
+	if camera == null:
+		_camera_smooth_world_pos = global_position
+		_camera_smooth_initialized = true
+		_camera_applied_lag_offset = Vector2.ZERO
+		return
+	var raw_center := camera.global_position if camera.is_inside_tree() else (global_position + camera.position)
+	_camera_smooth_world_pos = _clamp_camera_center_to_limits(camera, raw_center)
+	_camera_smooth_initialized = true
+	camera.offset -= _camera_applied_lag_offset
+	_camera_applied_lag_offset = Vector2.ZERO
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+
+
+func _clamp_camera_center_to_limits(camera: Camera2D, raw_center: Vector2) -> Vector2:
+	var viewport := camera.get_viewport()
+	if viewport == null:
+		return raw_center
+	var zoom_x := maxf(camera.zoom.x, 0.001)
+	var zoom_y := maxf(camera.zoom.y, 0.001)
+	var half_view := (viewport.get_visible_rect().size * 0.5) / Vector2(zoom_x, zoom_y)
+	var clamped := raw_center
+	# Match Godot Camera2D's exact limit clamp order (right->left, bottom->top)
+	# so offset-based smoothing can never push the view outside scene limits.
+	if clamped.x + half_view.x > float(camera.limit_right):
+		clamped.x = float(camera.limit_right) - half_view.x
+	if clamped.x - half_view.x < float(camera.limit_left):
+		clamped.x = float(camera.limit_left) + half_view.x
+	if clamped.y + half_view.y > float(camera.limit_bottom):
+		clamped.y = float(camera.limit_bottom) - half_view.y
+	if clamped.y - half_view.y < float(camera.limit_top):
+		clamped.y = float(camera.limit_top) + half_view.y
+	return clamped
+
+
+func _update_smooth_camera(delta: float) -> void:
+	var camera := get_player_camera()
+	if camera == null:
+		return
+	var raw_center := camera.global_position if camera.is_inside_tree() else (global_position + camera.position)
+	var target_center := _clamp_camera_center_to_limits(camera, raw_center)
+	if not camera_smoothing_enabled:
+		if _camera_applied_lag_offset != Vector2.ZERO:
+			camera.offset -= _camera_applied_lag_offset
+			_camera_applied_lag_offset = Vector2.ZERO
+		_camera_smooth_world_pos = target_center
+		_camera_smooth_initialized = true
+		return
+	if not _camera_smooth_initialized:
+		_camera_smooth_world_pos = target_center
+		_camera_smooth_initialized = true
+
+	var speed := maxf(_active_camera_smoothing_speed, 0.1)
+	var alpha := 1.0 - exp(-speed * maxf(delta, 0.0))
+	_camera_smooth_world_pos = _camera_smooth_world_pos.lerp(target_center, alpha)
+	_camera_smooth_world_pos = _clamp_camera_center_to_limits(camera, _camera_smooth_world_pos)
+
+	var zoom_x := maxf(camera.zoom.x, 0.001)
+	var zoom_y := maxf(camera.zoom.y, 0.001)
+	var settle_eps := 0.25 / maxf(zoom_x, zoom_y)
+	if _camera_smooth_world_pos.distance_to(target_center) <= settle_eps:
+		_camera_smooth_world_pos = target_center
+
+	var snapped_center := Vector2(
+		roundf(_camera_smooth_world_pos.x * zoom_x) / zoom_x,
+		roundf(_camera_smooth_world_pos.y * zoom_y) / zoom_y
+	)
+	snapped_center = _clamp_camera_center_to_limits(camera, snapped_center)
+	var next_lag := snapped_center - target_center
+	camera.offset -= _camera_applied_lag_offset
+	_camera_applied_lag_offset = next_lag
+	camera.offset += _camera_applied_lag_offset
 
 
 func initialize_states () -> void:
