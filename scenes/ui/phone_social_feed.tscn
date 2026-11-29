@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/phone_social_feed.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px1.png" id="2_heart"]
@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px5.png" id="6_heart"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px6.png" id="7_heart"]
 [ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="8_theme"]
+[ext_resource type="Script" path="res://scripts/visual/pixel_heart_burst_fx.gd" id="9_burst_fx"]
 
 [sub_resource type="SpriteFrames" id="HeartFrames"]
 animations = [{
@@ -89,3 +90,11 @@ texture_filter = 1
 position = Vector2(124, 124)
 sprite_frames = SubResource("HeartFrames")
 animation = &"like"
+
+[node name="HeartBurstFX" type="Control" parent="Content"]
+visible = false
+texture_filter = 1
+offset_right = 248.0
+offset_bottom = 248.0
+mouse_filter = 2
+script = ExtResource("9_burst_fx")

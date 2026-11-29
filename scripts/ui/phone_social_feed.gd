@@ -43,6 +43,7 @@ const PLACEHOLDER_COLORS: Array[Color] = [Color("4a6570"), Color("79606c"), Colo
 @onready var first_post: TextureRect = $Content/FirstPost
 @onready var second_post: TextureRect = $Content/SecondPost
 @onready var heart: AnimatedSprite2D = $Content/Heart
+@onready var heart_burst_fx: PixelHeartBurstFX = get_node_or_null("Content/HeartBurstFX") as PixelHeartBurstFX
 var scroll_offset := 0.0
 var _active := false
 var _like_armed := true
@@ -57,6 +58,9 @@ func _ready() -> void:
 	content.clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heart.hide()
+	if heart_burst_fx != null:
+		heart_burst_fx.auto_process = false
+		heart_burst_fx.clear()
 	_refresh_posts()
 	if Engine.is_editor_hint():
 		set_process(false)
@@ -151,13 +155,17 @@ func like_current_post() -> void:
 	heart.modulate.a = 1.0
 	heart.scale = Vector2.ONE
 	heart.position = get_heart_position(get_current_post())
+	heart.frame = 0
+	heart.frame_progress = 0.0
 	heart.play(&"like")
 	# Keep all six frames at native size. Center on the selected scrolling post,
 	# not the fixed window, and clamp the full animation inside the frame edges.
-	_heart_tween = create_tween()
-	_heart_tween.tween_interval(0.48)
-	_heart_tween.tween_property(heart, "modulate:a", 0.0, 0.3)
-	_heart_tween.tween_callback(heart.hide)
+	_heart_tween = create_tween().set_parallel(true)
+	if heart_burst_fx != null:
+		heart_burst_fx.play_insta_like(heart.position)
+		_heart_tween.tween_method(heart_burst_fx.set_elapsed, 0.0, 0.78, 0.78)
+	_heart_tween.tween_property(heart, "modulate:a", 0.0, 0.3).set_delay(0.48)
+	_heart_tween.chain().tween_callback(_finish_heart)
 	post_liked.emit(get_current_post())
 
 
@@ -213,12 +221,18 @@ func _kill_fade() -> void:
 		_fade_tween.kill()
 
 
-func _stop_heart() -> void:
-	if _heart_tween != null and _heart_tween.is_valid():
-		_heart_tween.kill()
+func _finish_heart() -> void:
 	if is_instance_valid(heart):
 		heart.stop()
 		heart.hide()
+	if heart_burst_fx != null and is_instance_valid(heart_burst_fx):
+		heart_burst_fx.clear()
+
+
+func _stop_heart() -> void:
+	if _heart_tween != null and _heart_tween.is_valid():
+		_heart_tween.kill()
+	_finish_heart()
 
 
 func _exit_tree() -> void:

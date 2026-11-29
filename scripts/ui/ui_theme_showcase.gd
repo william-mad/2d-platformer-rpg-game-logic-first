@@ -3,7 +3,6 @@ class_name UiThemeShowcase extends Control
 const SKY_TEXTURE := preload(
 	"res://images/backgrounds/handmade/bg sky.png"
 )
-const VILLAGE_TEXTURE := preload("res://images/backgrounds/houses bg.png")
 const ALEGREYA_SC := preload("res://fonts/theme_showcase/AlegreyaSC-Bold.ttf")
 const PIXELIFY_SANS := preload("res://fonts/theme_showcase/PixelifySans-Variable.ttf")
 const CORMORANT_SC := preload("res://fonts/theme_showcase/CormorantSC-SemiBold.ttf")
@@ -172,14 +171,6 @@ func _build_background() -> void:
 	sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sky)
-
-	var village := TextureRect.new()
-	village.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	village.texture = VILLAGE_TEXTURE
-	village.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	village.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	village.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(village)
 
 	backdrop_tint = ColorRect.new()
 	backdrop_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

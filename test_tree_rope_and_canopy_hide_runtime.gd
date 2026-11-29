@@ -47,7 +47,10 @@ func _test_tree_rope_anchor_is_rope_only_and_triggers_wind() -> void:
 	_expect(anchor.is_in_group(&"rope_anchor_only"), "Tree anchor is marked rope_anchor_only")
 	_expect(Rope._is_rope_immovable(anchor), "Tree anchor is immovable for rope physics")
 	_expect(anchor.get_node_or_null("TrunkRopeShape") != null, "Tree anchor has trunk shape")
-	_expect(anchor.get_node_or_null("CanopyRopeShape") != null, "Tree anchor has lower canopy shape")
+	_expect(anchor.get_node_or_null("CanopyRopeShape") == null, "Wide canopy rope box is removed")
+	_expect(anchor.get_node_or_null("CenterBranchRopeShape") != null, "Tree anchor has center crown branch shape")
+	_expect(anchor.get_node_or_null("LeftBranchRopeShape") != null, "Tree anchor has left upper branch shape")
+	_expect(anchor.get_node_or_null("RightBranchRopeShape") != null, "Tree anchor has right upper branch shape")
 	_expect(anchor.get_node_or_null("RopeAttachPoint") is Marker2D, "Tree anchor has RopeAttachPoint marker")
 
 	var player := PlayerScene.instantiate() as Player
@@ -97,15 +100,15 @@ func _test_x_press_attaches_at_player_position_not_tree_base() -> void:
 	_expect(attached_pos.y < -120.0, "Mid-trunk X attach stays up at player height, not ground base")
 	rope.detach()
 
-	# Place player in lower canopy off-center and tap X again.
-	player.position = Vector2(175.0, -210.0)
+	# Place player near the right upper branch and tap X again.
+	player.position = Vector2(158.0, -172.0)
 	await physics_frame
 	rope.track_attachable(anchor)
-	_expect(rope.toggle_closest_endpoint(Rope.END_X), "Pressing X in lower canopy attaches")
-	var canopy_pos: Vector2 = rope.end_visual_point.global_position
+	_expect(rope.toggle_closest_endpoint(Rope.END_X), "Pressing X near upper branch attaches")
+	var branch_pos: Vector2 = rope.end_visual_point.global_position
 	_expect(
-		canopy_pos.distance_to(rope.get_throw_origin()) < 20.0,
-		"Pressing X in lower canopy attaches right where the player is"
+		branch_pos.distance_to(rope.get_throw_origin()) < 20.0,
+		"Pressing X near upper branch attaches right onto the branch where the player is"
 	)
 	rope.detach()
 
@@ -381,8 +384,10 @@ func _test_fence_trees_disable_trunk_rope_collision() -> void:
 		"TreeWestYard TrunkRopeShape is disabled"
 	)
 	_expect(
-		not (west_yard.get_node("RopeAnchorBody/CanopyRopeShape") as CollisionShape2D).disabled,
-		"TreeWestYard CanopyRopeShape stays active above fence"
+		not (west_yard.get_node("RopeAnchorBody/CenterBranchRopeShape") as CollisionShape2D).disabled
+		and not (west_yard.get_node("RopeAnchorBody/LeftBranchRopeShape") as CollisionShape2D).disabled
+		and not (west_yard.get_node("RopeAnchorBody/RightBranchRopeShape") as CollisionShape2D).disabled,
+		"TreeWestYard upper branch rope shapes stay active above fence"
 	)
 	_expect(not east_yard.trunk_rope_enabled, "TreeEastYard behind fence disables trunk rope")
 	_expect(

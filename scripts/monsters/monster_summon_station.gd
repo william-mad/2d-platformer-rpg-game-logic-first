@@ -6,6 +6,7 @@ extends Area2D
 ## covering all core and monster-pack enemies.
 
 const UI_THEME := preload("res://ui/themes/sunlit_village_theme.tres")
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 
 const MONSTER_CATALOG: Array[Dictionary] = [
 	{"id": &"slime", "name": "Slime", "category": &"core", "scene_path": "res://scenes/monsters/slime.tscn"},
@@ -47,6 +48,7 @@ const SPAWN_FLASH_COLOR := Color(0.98, 0.84, 0.38, 0.78)
 @export var spawn_parent_path: NodePath
 @export var interaction_priority: int = 20
 @export var show_spawn_marker: bool = true
+@export var summon_fx_id: StringName = &"spawn/spawn-portal"
 
 @onready var label: Label = get_node_or_null("%Label") as Label
 @onready var orb_visual: Polygon2D = get_node_or_null("%OrbVisual") as Polygon2D
@@ -216,8 +218,17 @@ func summon_monster(monster_id: StringName) -> Node:
 		return null
 
 	parent.add_child(monster)
+	var spawn_pos := _get_spawn_position()
 	if monster is Node2D:
-		(monster as Node2D).global_position = _get_spawn_position()
+		(monster as Node2D).global_position = spawn_pos
+
+	if summon_fx_id != &"" and PIXEL_FX_SCRIPT.has_effect(summon_fx_id):
+		PIXEL_FX_SCRIPT.spawn(parent, summon_fx_id, spawn_pos, {
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 18,
+		})
 
 	_summoned_monsters.append(monster)
 	_prune_summoned_monsters()

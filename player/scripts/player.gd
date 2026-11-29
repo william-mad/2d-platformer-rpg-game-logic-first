@@ -36,6 +36,7 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var special1_effect_sprite: Sprite2D = $Special1EffectSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
 @onready var sit_sprite: Sprite2D = get_node_or_null("SitSprite") as Sprite2D
+@onready var player_fall_sprite: Sprite2D = get_node_or_null("PlayerFallSprite") as Sprite2D
 @onready var sit_state: PlayerState = get_node_or_null("%Sit") as PlayerState
 
 # PC integration: import the authored animation poses at the existing player
@@ -48,6 +49,7 @@ var _pose_key_index: int = -1
 var _pose_sprite: Sprite2D
 @onready var colider_stand: CollisionShape2D = $colider_stand
 @onready var colider_crouch: CollisionShape2D = $colider_crouch
+@onready var colider_downed: CollisionShape2D = get_node_or_null("colider_downed") as CollisionShape2D
 @onready var ongrounddetection: ShapeCast2D = $ongrounddetection
 @onready var small_platform_detection: RayCast2D = $"small platform detection"
 @onready var ledgegrabcolider: CollisionShape2D = %ledgegrabcolider
@@ -905,6 +907,8 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	special1_sprite.flip_h = is_facing_left
 	special1_effect_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
+	if player_fall_sprite != null:
+		player_fall_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
@@ -927,6 +931,8 @@ func _resolved_movement_sprite_flip_h(
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if player_fall_sprite != null and player_fall_sprite.visible:
+		return player_fall_sprite
 	if sit_sprite != null and sit_sprite.visible:
 		return sit_sprite
 	if sword_sprite != null and sword_sprite.visible:
@@ -1045,7 +1051,10 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	var uses_special1_sprite := animation_name == &"player_special1"
 	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"]
 	var uses_sit_sprite := animation_name == &"sit"
+	var uses_player_fall_sprite := animation_name == &"player_fall"
 	var visual_hidden := _player_visual_is_hidden()
+	if player_fall_sprite != null:
+		player_fall_sprite.visible = uses_player_fall_sprite and not visual_hidden
 	if sit_sprite != null:
 		sit_sprite.visible = uses_sit_sprite and not visual_hidden
 	stance_sprite.visible = uses_stance_sprite and not visual_hidden
@@ -1060,7 +1069,7 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
 		and not uses_sword_sprite and not uses_cast_sprite and not uses_special1_sprite
-		and not uses_stance_sprite and not uses_sit_sprite
+		and not uses_stance_sprite and not uses_sit_sprite and not uses_player_fall_sprite
 		and not visual_hidden
 	)
 
@@ -1255,6 +1264,8 @@ func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
 	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, stance_sprite, special1_sprite]
+	if player_fall_sprite != null:
+		visuals.append(player_fall_sprite)
 	_damage_flash.play(
 		self,
 		visuals,

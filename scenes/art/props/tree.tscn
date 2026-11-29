@@ -17,10 +17,18 @@ diffuse_texture = ExtResource("4_hide_texture")
 normal_texture = ExtResource("5_hide_normal")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_trunk_rope"]
-size = Vector2(46, 200)
+size = Vector2(32, 192)
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_canopy_rope"]
-size = Vector2(180, 72)
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_center_branch_rope"]
+size = Vector2(36, 36)
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_left_branch_rope"]
+radius = 5.5
+height = 44.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_right_branch_rope"]
+radius = 5.5
+height = 52.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_canopy_hide"]
 size = Vector2(190, 130)
@@ -45,15 +53,25 @@ collision_mask = 0
 script = ExtResource("6_rope_anchor")
 
 [node name="TrunkRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
-position = Vector2(-2, -105)
+position = Vector2(-3, -108)
 shape = SubResource("RectangleShape2D_trunk_rope")
 
-[node name="CanopyRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
-position = Vector2(0, -230)
-shape = SubResource("RectangleShape2D_canopy_rope")
+[node name="CenterBranchRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
+position = Vector2(-2, -207)
+shape = SubResource("RectangleShape2D_center_branch_rope")
+
+[node name="LeftBranchRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
+position = Vector2(-31, -195)
+rotation = -0.92
+shape = SubResource("CapsuleShape2D_left_branch_rope")
+
+[node name="RightBranchRopeShape" type="CollisionShape2D" parent="RopeAnchorBody"]
+position = Vector2(31, -198)
+rotation = 1.0
+shape = SubResource("CapsuleShape2D_right_branch_rope")
 
 [node name="RopeAttachPoint" type="Marker2D" parent="RopeAnchorBody"]
-position = Vector2(0, -52)
+position = Vector2(-3, -52)
 
 [node name="CanopyHiddenSpot" type="Area2D" parent="." groups=["hidden_spot"]]
 position = Vector2(0, -280)

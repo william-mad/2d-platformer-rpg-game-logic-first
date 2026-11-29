@@ -51,6 +51,10 @@ window/size/resizable=false
 window/stretch/mode="viewport"
 window/stretch/scale_mode="integer"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/export_validator/plugin.cfg")
+
 [global_group]
 
 attack_target=""

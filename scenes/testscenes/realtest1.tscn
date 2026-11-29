@@ -3,7 +3,6 @@
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
 [ext_resource type="PackedScene" path="res://scenes/instances/dummy_practice_progression.tscn" id="47_dummy_practice"]
 
-[ext_resource type="Texture2D" uid="uid://dpovqj2p2nf5v" path="res://images/backgrounds/ChatGPT Image 25 de mai. de 2026, 17_29_38.png" id="3_b5vik"]
 [ext_resource type="PackedScene" path="res://scenes/things/movable_big_box_hidden_spot.tscn" id="7_ju3ft"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="10_b7a4s"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="12_aas6m"]
@@ -22,6 +21,7 @@
 [ext_resource type="PackedScene" path="res://scenes/instances/practice_dummy.tscn" id="28_practice_dummy"]
 [ext_resource type="Script" uid="uid://bwvh30h8x6rcw" path="res://scripts/monsters/slime_hourly_spawner.gd" id="29_slime_hourly"]
 [ext_resource type="PackedScene" path="res://scenes/things/monster_summon_station.tscn" id="79_monster_summon_station"]
+[ext_resource type="PackedScene" path="res://scenes/things/pixelfx_preview_station.tscn" id="80_pixelfx_preview_station"]
 [ext_resource type="PackedScene" path="res://scenes/things/npc_travel_door.tscn" id="31_route_door"]
 [ext_resource type="Script" uid="uid://dn42doidkbj0h" path="res://scripts/instances/scripted_event_smoke_test.gd" id="32_scripted_event_smoke"]
 [ext_resource type="PackedScene" path="res://scenes/items/world_loot_container.tscn" id="33_debug_sword_pickup"]
@@ -126,20 +126,6 @@ script = ExtResource("75_world_night_modulate")
 [node name="RealTest1Layer2" parent="." instance=ExtResource("64_layer2")]
 
 [node name="HandmadeProps" parent="." unique_id=1114410720 instance=ExtResource("36_handmade_props")]
-
-[node name="frontlayer" type="Parallax2D" parent="." unique_id=1069388208]
-visible = false
-
-[node name="Sprite2D" type="Sprite2D" parent="frontlayer" unique_id=1684050392]
-position = Vector2(-3077, 20)
-scale = Vector2(0.667602, 0.80611813)
-texture = ExtResource("3_b5vik")
-
-[node name="Sprite2D2" type="Sprite2D" parent="frontlayer" unique_id=1401522450]
-position = Vector2(1330, 21)
-scale = Vector2(0.71616024, 0.8017956)
-texture = ExtResource("3_b5vik")
-flip_h = true
 
 [node name="HiddenSpot" parent="." unique_id=525282655 instance=ExtResource("7_ju3ft")]
 position = Vector2(2035, 385)
@@ -377,6 +363,9 @@ script = ExtResource("57_rocket_hourly")
 
 [node name="MonsterSummonStation" parent="." instance=ExtResource("79_monster_summon_station")]
 position = Vector2(2320, 368)
+
+[node name="PixelFxPreviewStation" parent="." instance=ExtResource("80_pixelfx_preview_station")]
+position = Vector2(2460, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)

@@ -3,6 +3,7 @@ class_name PlayerSpecialAttack extends PlayerState
 const SPECIAL_ATTACK_PROJECTILE_SCRIPT := preload("res://player/scripts/special_attack_projectile.gd")
 const SPECIAL_ATTACK_WALL_SCRIPT := preload("res://player/scripts/special_attack_wall.gd")
 const SPECIAL_ATTACK_BURST_SCRIPT := preload("res://player/scripts/special_attack_burst.gd")
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 
 enum Tier3Phase {
 	NONE,
@@ -193,6 +194,14 @@ func process_tier_3(delta: float) -> PlayerState:
 	match tier_3_phase:
 		Tier3Phase.SLAM:
 			if player.is_on_floor():
+				PIXEL_FX_SCRIPT.spawn(get_projectile_parent(), &"impacts/heavy-landing", player.global_position, {
+					"scale": 1.0,
+					"speed_scale": 1.3,
+					"loop": false,
+					"auto_free": true,
+					"unshaded": true,
+					"z_index": 12,
+				})
 				begin_tier_3_ground_windup()
 			return null
 		Tier3Phase.WINDUP:
