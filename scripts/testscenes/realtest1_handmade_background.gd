@@ -73,6 +73,9 @@ var cloud_elapsed: float = 0.0
 
 
 func _ready() -> void:
+	# Run after Player._process() finalizes smooth Camera2D offset/scroll so
+	# mountains and clouds never read a 1-frame-stale or unsmoothed camera center.
+	process_priority = 100
 	_ensure_cloud_tile_pair(high_clouds, high_cloud_repeat_width)
 	_ensure_cloud_tile_pair(mid_clouds, mid_cloud_repeat_width)
 	_update_mountain_parallax()

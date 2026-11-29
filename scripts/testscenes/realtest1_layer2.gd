@@ -26,15 +26,17 @@ class_name RealTest1Layer2 extends Node2D
 @onready var foothills_parallax: Parallax2D = get_node_or_null(foothills_parallax_path) as Parallax2D
 
 var _world_time_poll_timer: float = 0.0
-var _foothills_rest_y: float = 0.0
-var _mist_rest_y: float = 0.0
+var _foothills_rest_scroll_y: float = 0.0
+var _mist_rest_scroll_y: float = 0.0
 
 
 func _ready() -> void:
+	# Run after Player._process() finalizes smooth Camera2D offset/scroll.
+	process_priority = 100
 	if foothills_parallax != null:
-		_foothills_rest_y = foothills_parallax.position.y
+		_foothills_rest_scroll_y = foothills_parallax.scroll_offset.y
 	if mist_parallax != null:
-		_mist_rest_y = mist_parallax.position.y
+		_mist_rest_scroll_y = mist_parallax.scroll_offset.y
 	_update_vertical_parallax()
 	_update_from_current_time()
 	set_process(true)
@@ -76,12 +78,18 @@ func _update_vertical_parallax() -> void:
 		var foothills_drop := vertical_drop_for_rise(
 			rise, foothills_vertical_parallax_factor, foothills_max_vertical_drop
 		)
-		foothills_parallax.position.y = _foothills_rest_y - (rise - foothills_drop)
+		# Drive Parallax2D.scroll_offset.y instead of position.y: Godot's
+		# Parallax2D::_camera_moved() overwrites position on every camera move.
+		var target_foothills_y := _foothills_rest_scroll_y - (rise - foothills_drop)
+		if not is_equal_approx(foothills_parallax.scroll_offset.y, target_foothills_y):
+			foothills_parallax.scroll_offset.y = target_foothills_y
 	if mist_parallax != null:
 		var mist_drop := vertical_drop_for_rise(
 			rise, mist_vertical_parallax_factor, mist_max_vertical_drop
 		)
-		mist_parallax.position.y = _mist_rest_y - (rise - mist_drop)
+		var target_mist_y := _mist_rest_scroll_y - (rise - mist_drop)
+		if not is_equal_approx(mist_parallax.scroll_offset.y, target_mist_y):
+			mist_parallax.scroll_offset.y = target_mist_y
 
 
 func _update_from_current_time() -> void:

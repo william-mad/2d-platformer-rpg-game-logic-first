@@ -21,17 +21,14 @@
 [ext_resource type="Texture2D" uid="uid://cxni1nl08ssfo" path="res://images/sprites/tilesets/tileset 1.png" id="28_gmeiq"]
 [ext_resource type="PackedScene" path="res://scenes/instances/practice_dummy.tscn" id="28_practice_dummy"]
 [ext_resource type="Script" uid="uid://bwvh30h8x6rcw" path="res://scripts/monsters/slime_hourly_spawner.gd" id="29_slime_hourly"]
-[ext_resource type="PackedScene" path="res://scenes/things/slime_spawner.tscn" id="30_slime_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/things/monster_summon_station.tscn" id="79_monster_summon_station"]
 [ext_resource type="PackedScene" path="res://scenes/things/npc_travel_door.tscn" id="31_route_door"]
 [ext_resource type="Script" uid="uid://dn42doidkbj0h" path="res://scripts/instances/scripted_event_smoke_test.gd" id="32_scripted_event_smoke"]
 [ext_resource type="PackedScene" path="res://scenes/items/world_loot_container.tscn" id="33_debug_sword_pickup"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realhometest.tres" id="34_yard_home_route"]
 [ext_resource type="Script" path="res://scripts/monsters/sporeling_hourly_spawner.gd" id="45_sporeling_hourly"]
-[ext_resource type="PackedScene" path="res://scenes/things/sporeling_spawner.tscn" id="46_sporeling_spawner"]
 [ext_resource type="Script" path="res://scripts/monsters/puffshroom_hourly_spawner.gd" id="55_puffshroom_hourly"]
-[ext_resource type="PackedScene" path="res://scenes/things/puffshroom_spawner.tscn" id="56_puffshroom_spawner"]
 [ext_resource type="Script" path="res://scripts/monsters/spore_rocket_hourly_spawner.gd" id="57_rocket_hourly"]
-[ext_resource type="PackedScene" path="res://scenes/things/spore_rocket_spawner.tscn" id="58_rocket_spawner"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_background.tscn" id="35_handmade_background"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_layer2.tscn" id="64_layer2"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_props.tscn" id="36_handmade_props"]
@@ -56,6 +53,9 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_night.png" id="73_house_win_night"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_night_n.png" id="74_house_win_night_n"]
 [ext_resource type="Script" path="res://scripts/visual/world_night_modulate.gd" id="75_world_night_modulate"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed.png" id="76_house_win_closed"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed_n.png" id="77_house_win_closed_n"]
+[ext_resource type="Script" path="res://scripts/visual/house_window.gd" id="78_house_window"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
 diffuse_texture = ExtResource("63_house_ext_day")
@@ -65,6 +65,10 @@ normal_texture = ExtResource("65_house_ext_day_n")
 diffuse_texture = ExtResource("69_house_ext_night")
 normal_texture = ExtResource("70_house_ext_night_n")
 
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_windows_closed"]
+diffuse_texture = ExtResource("76_house_win_closed")
+normal_texture = ExtResource("77_house_win_closed_n")
+
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_windows_day"]
 diffuse_texture = ExtResource("71_house_win_day")
 normal_texture = ExtResource("72_house_win_day_n")
@@ -72,6 +76,9 @@ normal_texture = ExtResource("72_house_win_day_n")
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_windows_night"]
 diffuse_texture = ExtResource("73_house_win_night")
 normal_texture = ExtResource("74_house_win_night_n")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_house_window"]
+size = Vector2(62, 130)
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_tileset1"]
 diffuse_texture = ExtResource("28_gmeiq")
@@ -163,12 +170,123 @@ texture = SubResource("CanvasTexture_house_exterior_day")
 script = ExtResource("68_house_day_night")
 day_exterior_texture = SubResource("CanvasTexture_house_exterior_day")
 night_exterior_texture = SubResource("CanvasTexture_house_exterior_night")
+closed_windows_texture = SubResource("CanvasTexture_house_windows_closed")
 day_windows_texture = SubResource("CanvasTexture_house_windows_day")
 night_windows_texture = SubResource("CanvasTexture_house_windows_night")
 
-[node name="HouseWindows" type="Sprite2D" parent="HouseExterior"]
+[node name="HouseWindows" type="Node2D" parent="HouseExterior"]
+
+[node name="WindowLeftOuter" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(-223, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"left_outer"
+window_region = Rect2(52, 260, 72, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
 texture_filter = 1
-texture = SubResource("CanvasTexture_house_windows_day")
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(52, 260, 72, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="WindowLeftInner" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(-143, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"left_inner"
+window_region = Rect2(132, 260, 72, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(132, 260, 72, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="WindowRightInner" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(148, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"right_inner"
+window_region = Rect2(424, 260, 70, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(424, 260, 70, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="WindowRightOuter" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(228, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"right_outer"
+window_region = Rect2(504, 260, 70, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(504, 260, 70, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
 
 [node name="DoorLanternLight" type="PointLight2D" parent="HouseExterior"]
 position = Vector2(60, 82)
@@ -179,26 +297,6 @@ texture_scale = 1.8
 height = 42.0
 script = ExtResource("67_night_light")
 night_energy = 0.92
-
-[node name="LeftWindowsLight" type="PointLight2D" parent="HouseExterior"]
-position = Vector2(-184, 96)
-enabled = false
-color = Color(1, 0.86, 0.22, 1)
-energy = 0.0
-texture_scale = 1.45
-height = 38.0
-script = ExtResource("67_night_light")
-night_energy = 0.6
-
-[node name="RightWindowsLight" type="PointLight2D" parent="HouseExterior"]
-position = Vector2(188, 96)
-enabled = false
-color = Color(1, 0.86, 0.22, 1)
-energy = 0.0
-texture_scale = 1.45
-height = 38.0
-script = ExtResource("67_night_light")
-night_energy = 0.6
 
 [node name="AtticWindowLight" type="PointLight2D" parent="HouseExterior"]
 position = Vector2(0, -34)
@@ -268,26 +366,17 @@ position = Vector2(-1400, 384)
 [node name="SlimeHourlySpawner" type="Node2D" parent="." unique_id=1043976664]
 script = ExtResource("29_slime_hourly")
 
-[node name="SlimeSpawner" parent="." unique_id=1881361577 instance=ExtResource("30_slime_spawner")]
-position = Vector2(2520, 368)
-
 [node name="SporelingHourlySpawner" type="Node2D" parent="." unique_id=1914266337]
 script = ExtResource("45_sporeling_hourly")
-
-[node name="SporelingSpawner" parent="." unique_id=1743388109 instance=ExtResource("46_sporeling_spawner")]
-position = Vector2(2380, 368)
 
 [node name="PuffshroomHourlySpawner" type="Node2D" parent="." unique_id=1977321543]
 script = ExtResource("55_puffshroom_hourly")
 
-[node name="PuffshroomSpawner" parent="." unique_id=1710246327 instance=ExtResource("56_puffshroom_spawner")]
-position = Vector2(2240, 368)
-
 [node name="SporeRocketHourlySpawner" type="Node2D" parent="." unique_id=1845029137]
 script = ExtResource("57_rocket_hourly")
 
-[node name="SporeRocketSpawner" parent="." unique_id=1649275318 instance=ExtResource("58_rocket_spawner")]
-position = Vector2(2100, 368)
+[node name="MonsterSummonStation" parent="." instance=ExtResource("79_monster_summon_station")]
+position = Vector2(2320, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)

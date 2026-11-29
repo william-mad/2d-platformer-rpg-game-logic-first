@@ -17,9 +17,10 @@ func _run() -> void:
 	await _test_tree_top_canopy_hide_anim_and_airborne_player_hide()
 	await _test_camera_smoothing_and_chair_sit_settle()
 	await _test_fence_trees_disable_trunk_rope_collision()
+	await _test_background_stays_locked_during_canopy_hide_and_fast_camera()
 
 	if _failures.is_empty():
-		print("TREE_ROPE_AND_CANOPY_HIDE_RUNTIME_OK (6 tests)")
+		print("TREE_ROPE_AND_CANOPY_HIDE_RUNTIME_OK (7 tests)")
 		quit(0)
 	else:
 		for msg in _failures:
@@ -395,3 +396,86 @@ func _test_fence_trees_disable_trunk_rope_collision() -> void:
 	)
 
 	props.free()
+
+
+func _test_background_stays_locked_during_canopy_hide_and_fast_camera() -> void:
+	var packed := load("res://scenes/testscenes/realtest1.tscn") as PackedScene
+	var yard := packed.instantiate()
+	root.add_child(yard)
+	await physics_frame
+	await process_frame
+
+	var player := yard.get_node("Player") as CharacterBody2D
+	var cam := player.get_node("Camera2D") as Camera2D
+	var bg := yard.get_node("HandmadeBackground") as RealTest1HandmadeBackground
+	var l2 := yard.get_node("RealTest1Layer2") as RealTest1Layer2
+	var fh_strip := l2.foothills_parallax.get_node("FoothillsStrip") as Sprite2D
+	var mist_strip := l2.mist_parallax.get_node("MistStrip") as Sprite2D
+	var canopy := yard.get_node("HandmadeProps/BackTrees/TreeWest4/CanopyHiddenSpot") as Area2D
+
+	_expect(
+		bg.process_priority > player.process_priority and l2.process_priority > player.process_priority,
+		"Background parallax drivers run after Player._process() updates Camera2D"
+	)
+
+	# Enter canopy hide from below/side and let camera settle across 60 frames.
+	player.global_position = canopy.global_position + Vector2(60.0, 70.0)
+	player.reset_camera_smoothing()
+	for _k in 4:
+		await physics_frame
+	await process_frame
+	player.call("change_state", player.get_node("States/Hidden"))
+
+	var max_mtn_err := 0.0
+	var max_fh_err := 0.0
+	var max_mist_err := 0.0
+	for _i in 60:
+		await process_frame
+		var sc := cam.get_screen_center_position()
+		var rise := maxf(0.0, (float(cam.limit_bottom) - 248.0) - sc.y)
+		var exp_mtn_y := RealTest1HandmadeBackground.mountain_vertical_offset_for_rise(rise, 0.22, 82.0)
+		var exp_fh_y := 338.0 - (rise - RealTest1Layer2.vertical_drop_for_rise(rise, 0.36, 134.0))
+		var exp_mist_y := 282.0 - (rise - RealTest1Layer2.vertical_drop_for_rise(rise, 0.32, 118.0))
+		max_mtn_err = maxf(max_mtn_err, absf(bg.mountains.position.y - exp_mtn_y))
+		max_fh_err = maxf(max_fh_err, absf(fh_strip.global_position.y - exp_fh_y))
+		max_mist_err = maxf(max_mist_err, absf(mist_strip.global_position.y - exp_mist_y))
+
+	_expect(
+		max_mtn_err < 0.01 and max_fh_err < 0.01 and max_mist_err < 0.01,
+		"Canopy hide & settle keeps mountains/foothills/mist locked with zero jump (err=%.3f/%.3f/%.3f)" % [
+			max_mtn_err, max_fh_err, max_mist_err
+		]
+	)
+
+	# Fast diagonal camera motion (dash / swing speed).
+	player.call("change_state", player.current_state.fall)
+	player.gravity_multiplier = 0.0
+	player.velocity = Vector2.ZERO
+	player.global_position = Vector2(-1500.0, 260.0)
+	player.reset_camera_smoothing()
+	await process_frame
+
+	var fast_mtn_err := 0.0
+	var fast_fh_err := 0.0
+	var fast_mist_err := 0.0
+	for i in 30:
+		player.global_position += Vector2(55.0, -18.0 if i < 15 else 18.0)
+		await process_frame
+		var sc := cam.get_screen_center_position()
+		var rise := maxf(0.0, (float(cam.limit_bottom) - 248.0) - sc.y)
+		var exp_mtn_y := RealTest1HandmadeBackground.mountain_vertical_offset_for_rise(rise, 0.22, 82.0)
+		var exp_fh_y := 338.0 - (rise - RealTest1Layer2.vertical_drop_for_rise(rise, 0.36, 134.0))
+		var exp_mist_y := 282.0 - (rise - RealTest1Layer2.vertical_drop_for_rise(rise, 0.32, 118.0))
+		fast_mtn_err = maxf(fast_mtn_err, absf(bg.mountains.position.y - exp_mtn_y))
+		fast_fh_err = maxf(fast_fh_err, absf(fh_strip.global_position.y - exp_fh_y))
+		fast_mist_err = maxf(fast_mist_err, absf(mist_strip.global_position.y - exp_mist_y))
+
+	_expect(
+		fast_mtn_err < 0.01 and fast_fh_err < 0.01 and fast_mist_err < 0.01,
+		"Fast camera movement keeps mountains/foothills/mist synced with zero lag (err=%.3f/%.3f/%.3f)" % [
+			fast_mtn_err, fast_fh_err, fast_mist_err
+		]
+	)
+
+	yard.queue_free()
+	await process_frame

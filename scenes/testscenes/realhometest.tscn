@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://dc4b4o2l8t4ql" path="res://scripts/instances/magic_lesson_spot.gd" id="12_magic_lesson"]
 [ext_resource type="Resource" path="res://data/npc_spots/mom_magic_lesson.tres" id="13_mom_magic_lesson"]
 [ext_resource type="PackedScene" uid="uid://e8g7bxu670if" path="res://scenes/things/player_cooking_station.tscn" id="14_cooking_station"]
-[ext_resource type="Texture2D" uid="uid://be7ft1drko5mq" path="res://images/backgrounds/layout_house_new.png" id="15_house_layout"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house2.png" id="15_house_layout"]
 [ext_resource type="Script" uid="uid://dtgbx4hm4n2e2" path="res://scripts/testscenes/realhome_character_silhouettes.gd" id="16_character_silhouettes"]
 [ext_resource type="PackedScene" uid="uid://dcecq2euo3we1" path="res://scenes/things/interior_door.tscn" id="16_interior_door"]
 [ext_resource type="Script" uid="uid://fprytbgpdfb2" path="res://scripts/activities/interactive_activity_definition.gd" id="17_0rflt"]
@@ -45,11 +45,13 @@
 [ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
 [ext_resource type="Script" path="res://scripts/instances/indoor_viewport_camera.gd" id="47_indoor_viewport_camera"]
-[ext_resource type="Texture2D" uid="uid://byrcg5vy6m8ui" path="res://images/backgrounds/layout_house_new_n.png" id="48_house_layout_n"]
-[ext_resource type="Texture2D" uid="uid://cb6x5r4fcr717" path="res://images/backgrounds/layout_house_overplayercolliders.png" id="49_house_overplayer"]
-[ext_resource type="Texture2D" uid="uid://bc85x17ap8pa8" path="res://images/backgrounds/layout_house_overplayercolliders_n.png" id="50_house_overplayer_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house2_n.png" id="48_house_layout_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_overplayerclliders.png" id="49_house_overplayer"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_overplayerclliders_n.png" id="50_house_overplayer_n"]
 [ext_resource type="Shader" path="res://shaders/room_blackout_feather.gdshader" id="51_blackout_feather_shader"]
 [ext_resource type="Script" path="res://scripts/testscenes/realhome_room_blackout_feather.gd" id="52_blackout_feather_script"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_assets.png" id="53_house_assets"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_assets_n.png" id="54_house_assets_n"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -903,6 +905,10 @@ normal_texture = ExtResource("48_house_layout_n")
 diffuse_texture = ExtResource("49_house_overplayer")
 normal_texture = ExtResource("50_house_overplayer_n")
 
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_assets"]
+diffuse_texture = ExtResource("53_house_assets")
+normal_texture = ExtResource("54_house_assets_n")
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_room_blackout_feather"]
 shader = ExtResource("51_blackout_feather_shader")
 shader_parameter/lit_rect = Vector4(-561.5, 111, 686, 4096)
@@ -989,9 +995,14 @@ z_index = -10
 position = Vector2(0, 55)
 texture = SubResource("CanvasTexture_house_layout")
 
+[node name="HouseAssets" type="Sprite2D" parent="."]
+z_index = -9
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_assets")
+
 [node name="HouseOverPlayerColliders" type="Sprite2D" parent="."]
 z_index = 15
-position = Vector2(0, 55)
+position = Vector2(3, 55)
 texture = SubResource("CanvasTexture_house_overplayer")
 
 [node name="PermanentSkyDarkness" type="Node2D" parent="." unique_id=2106315619]
@@ -1190,14 +1201,6 @@ collision_mask = 6
 [node name="BedroomClassroomLintel" type="CollisionShape2D" parent="FirstFloorDoorwayLintels"]
 position = Vector2(-561.5, 175)
 shape = SubResource("RectangleShape2D_doorway_lintel_26")
-
-[node name="ClassroomKitchenLintel" type="CollisionShape2D" parent="FirstFloorDoorwayLintels"]
-position = Vector2(-36, 175)
-shape = SubResource("RectangleShape2D_doorway_lintel_27")
-
-[node name="KitchenHallLintel" type="CollisionShape2D" parent="FirstFloorDoorwayLintels"]
-position = Vector2(436, 175)
-shape = SubResource("RectangleShape2D_doorway_lintel_27")
 
 [node name="HallBathroomLintel" type="CollisionShape2D" parent="FirstFloorDoorwayLintels"]
 position = Vector2(686, 175)

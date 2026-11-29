@@ -798,6 +798,8 @@ func _update_smooth_camera(delta: float) -> void:
 		if _camera_applied_lag_offset != Vector2.ZERO:
 			camera.offset -= _camera_applied_lag_offset
 			_camera_applied_lag_offset = Vector2.ZERO
+		if camera.is_inside_tree():
+			camera.force_update_scroll()
 		_camera_smooth_world_pos = target_center
 		_camera_smooth_initialized = true
 		return
@@ -822,9 +824,13 @@ func _update_smooth_camera(delta: float) -> void:
 	)
 	snapped_center = _clamp_camera_center_to_limits(camera, snapped_center)
 	var next_lag := snapped_center - target_center
-	camera.offset -= _camera_applied_lag_offset
+	var base_offset := camera.offset - _camera_applied_lag_offset
+	var desired_offset := base_offset + next_lag
 	_camera_applied_lag_offset = next_lag
-	camera.offset += _camera_applied_lag_offset
+	if camera.offset != desired_offset:
+		camera.offset = desired_offset
+	if camera.is_inside_tree():
+		camera.force_update_scroll()
 
 
 func initialize_states () -> void:
