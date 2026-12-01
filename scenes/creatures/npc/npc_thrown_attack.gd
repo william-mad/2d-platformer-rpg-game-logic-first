@@ -145,10 +145,14 @@ func _try_hit(hit_node: Node) -> void:
 
 	if _is_source_or_child(hit_node):
 		return
+	if CombatLayers.is_combat_immune_pair(get_damage_source(), hit_node):
+		return
 
 	var victim := _get_hit_victim(hit_node)
 	if victim == null:
 		_stop_on_world_hit(hit_node)
+		return
+	if CombatLayers.is_combat_immune_pair(get_damage_source(), victim):
 		return
 	if _should_ignore_person_bystander(victim):
 		return

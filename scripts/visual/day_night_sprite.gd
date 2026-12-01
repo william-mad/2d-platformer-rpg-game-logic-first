@@ -79,6 +79,8 @@ func apply_for_brightness(brightness: float) -> void:
 	for child in get_children():
 		if child is NightPointLight:
 			(child as NightPointLight).apply_for_brightness(brightness)
+		elif child.has_method("apply_for_brightness"):
+			child.call("apply_for_brightness", brightness)
 
 
 func _connect_world_time() -> void:

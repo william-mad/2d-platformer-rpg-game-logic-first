@@ -1450,6 +1450,12 @@ func _request_state_direct(
 	var requested_state := get_state(state_name)
 	if requested_state == null:
 		return _reject_state_request(state_name, "Missing state: %s" % String(state_name))
+	if (
+		String(requested_state.name) == "Fight"
+		and actor != null
+		and CombatLayers.is_combat_immune_pair(npc, actor)
+	):
+		return _reject_state_request(state_name, "combat_immune_target")
 	if String(requested_state.name) == "Talk":
 		var requested_partner := actor if actor != null else get_talk_target()
 		# Explicit behavior intents already carry their authority. Preserve that

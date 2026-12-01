@@ -1170,6 +1170,8 @@ func take_damage(
 	damage_source: Node = null,
 	knockout_damage: float = 0.0
 ) -> void:
+	if CombatLayers.is_combat_immune_pair(damage_source, self):
+		return
 	# A defeated player ignores further damage so the death overlay is the only reaction.
 	if dead or damage_invulnerability_timer > 0.0:
 		return
@@ -1954,7 +1956,7 @@ func apply_knockback(damage_source_position: Vector2) -> void:
 
 
 func force_flee_from(threat: Node2D, duration: float = 1.2, speed: float = 700.0) -> void:
-	if dead:
+	if dead or CombatLayers.is_combat_immune_pair(threat, self):
 		return
 
 	var threat_position := global_position

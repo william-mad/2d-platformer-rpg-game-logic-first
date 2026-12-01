@@ -66,6 +66,8 @@ func take_damage(
 	damage_source: Node = null,
 	knockout_damage: float = 0.0
 ) -> void:
+	if CombatLayers.is_combat_immune_pair(damage_source, self):
+		return
 	if blink_enabled and amount > 0.0 and _incoming_attack_is_physical():
 		if _blink_cooldown_timer <= 0.0:
 			_blink_cooldown_timer = _BLINK_COOLDOWN_SECONDS

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/visual/night_point_light.gd" id="3_night_light"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/lamp off.png" id="4_lamp_off"]
 [ext_resource type="Script" path="res://scripts/visual/day_night_sprite.gd" id="5_day_night_sprite"]
+[ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="6_lantern_flame"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_lamp_off"]
 diffuse_texture = ExtResource("4_lamp_off")
@@ -48,6 +49,16 @@ texture_scale = 1.65
 height = 36.0
 script = ExtResource("3_night_light")
 night_energy = 0.62
+
+[node name="LanternFlame" type="Node2D" parent="."]
+position = Vector2(34.5, -150.5)
+script = ExtResource("6_lantern_flame")
+cage_size = Vector2(12, 10)
+flame_scale = Vector2(0.76, 0.56)
+wick_offset_y = 0.5
+glow_strength = 0.4
+linked_light_path = NodePath("../LanternLight")
+linked_ground_light_path = NodePath("../GroundPoolLight")
 
 [node name="TopPlatform" type="CollisionShape2D" parent="." unique_id=1078117168]
 position = Vector2(6, -181)

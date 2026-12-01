@@ -169,6 +169,8 @@ func _damage_radius_once() -> void:
 		var victim := _get_hit_victim(collider)
 		if victim == null or damaged_victims.has(victim):
 			continue
+		if CombatLayers.is_combat_immune_pair(get_damage_source(), victim):
+			continue
 		damaged_victims.append(victim)
 		var point := Impact.contact_point(collider, global_position)
 		if collider is Damage_Area:

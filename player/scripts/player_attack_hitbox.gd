@@ -115,6 +115,8 @@ func _try_hit(hit_node: Node) -> void:
 	var victim := _get_hit_victim(hit_node)
 	if victim == null or damaged_victims.has(victim):
 		return
+	if CombatLayers.is_combat_immune_pair(get_damage_source(), victim):
+		return
 	damaged_victims.append(victim)
 	var contact_position := _get_contact_position(hit_node)
 	var show_impact := active_definition.show_contact_effect and damage > 0.0

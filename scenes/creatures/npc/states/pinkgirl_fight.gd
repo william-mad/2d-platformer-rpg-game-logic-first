@@ -124,6 +124,8 @@ func _apply_jump_strike() -> void:
 		var victim := _resolve_attack_victim(result.get("collider") as Node)
 		if victim == null or damaged_victims.has(victim) or not _target_group_is_allowed(victim):
 			continue
+		if CombatLayers.is_combat_immune_pair(npc, victim):
+			continue
 		damaged_victims.append(victim)
 		victim.call(
 			"take_damage",

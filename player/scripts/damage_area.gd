@@ -19,9 +19,12 @@ func _ready() -> void:
 
 
 func take_damage(attack) -> void:
-	play_hit_sound()
 	var damage_owner := get_parent()
 	var damage_source := get_damage_source(attack)
+	if CombatLayers.is_combat_immune_pair(damage_source, damage_owner):
+		return
+
+	play_hit_sound()
 	var attack_tags := get_attack_tags(attack)
 
 	if damage_owner != null and damage_owner.has_method("take_damage"):

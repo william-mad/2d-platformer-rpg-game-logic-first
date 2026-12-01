@@ -12,6 +12,7 @@ const PLACEHOLDER_COLORS: Array[Color] = [Color("4a6570"), Color("79606c"), Colo
 @export var images: Array[Texture2D] = []:
 	set(value):
 		images = value
+		_liked_posts.clear()
 		_refresh_posts()
 @export_range(1, 20, 1) var placeholder_count := 3:
 	set(value):
@@ -47,6 +48,7 @@ const PLACEHOLDER_COLORS: Array[Color] = [Color("4a6570"), Color("79606c"), Colo
 var scroll_offset := 0.0
 var _active := false
 var _like_armed := true
+var _liked_posts: Dictionary = {}
 var _fade_tween: Tween
 var _heart_tween: Tween
 
@@ -107,6 +109,10 @@ func get_current_post() -> int:
 	return clampi(roundi(scroll_offset / SIDE), 0, get_post_count() - 1)
 
 
+func is_post_liked(index: int) -> bool:
+	return bool(_liked_posts.get(index, false))
+
+
 func _process(delta: float) -> void:
 	if not _can_interact():
 		return
@@ -150,11 +156,14 @@ func scroll_by(pixels: float) -> void:
 func like_current_post() -> void:
 	if not _can_interact():
 		return
+	var post_index := get_current_post()
+	_liked_posts[post_index] = true
+	_refresh_posts()
 	_stop_heart()
 	heart.show()
 	heart.modulate.a = 1.0
 	heart.scale = Vector2.ONE
-	heart.position = get_heart_position(get_current_post())
+	heart.position = get_heart_position(post_index)
 	heart.frame = 0
 	heart.frame_progress = 0.0
 	heart.play(&"like")
@@ -166,7 +175,7 @@ func like_current_post() -> void:
 		_heart_tween.tween_method(heart_burst_fx.set_elapsed, 0.0, 0.78, 0.78)
 	_heart_tween.tween_property(heart, "modulate:a", 0.0, 0.3).set_delay(0.48)
 	_heart_tween.chain().tween_callback(_finish_heart)
-	post_liked.emit(get_current_post())
+	post_liked.emit(post_index)
 
 
 func get_heart_position(post_index: int) -> Vector2:
@@ -214,6 +223,9 @@ func _set_post(post: TextureRect, index: int, y: float) -> void:
 	placeholder.visible = post.texture == null
 	placeholder.color = PLACEHOLDER_COLORS[index % PLACEHOLDER_COLORS.size()]
 	placeholder.get_node("Label").text = "IMAGE %02d\nArtwork to come" % (index + 1)
+	var liked_heart := post.get_node_or_null("LikedHeart") as TextureRect
+	if liked_heart != null:
+		liked_heart.visible = post.texture != null and bool(_liked_posts.get(index, false))
 
 
 func _kill_fade() -> void:

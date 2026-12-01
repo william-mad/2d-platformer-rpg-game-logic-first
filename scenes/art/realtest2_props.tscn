@@ -36,6 +36,7 @@
 [ext_resource type="PackedScene" path="res://scenes/art/props/box_small.tscn" id="34_box_small"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="35_flowering_bush"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/weeds.tscn" id="36_weeds"]
+[ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="37_lantern_flame"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_bakery"]
 diffuse_texture = ExtResource("2_house_bakery")
@@ -237,6 +238,44 @@ height = 40.0
 script = ExtResource("28_night_light")
 night_energy = 0.6
 
+[node name="LanternFlame1" type="Node2D" parent="GarlandsAndPennants/LanternGarlandWestPlaza"]
+position = Vector2(-88, -6.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight1")
+
+[node name="LanternFlame2" type="Node2D" parent="GarlandsAndPennants/LanternGarlandWestPlaza"]
+position = Vector2(-28, 8.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+
+[node name="LanternFlame3" type="Node2D" parent="GarlandsAndPennants/LanternGarlandWestPlaza"]
+position = Vector2(26, 8.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight2")
+
+[node name="LanternFlame4" type="Node2D" parent="GarlandsAndPennants/LanternGarlandWestPlaza"]
+position = Vector2(86, -2.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+
 [node name="LanternGarlandEastGarden" type="Sprite2D" parent="GarlandsAndPennants"]
 position = Vector2(2260, 287)
 texture = SubResource("CanvasTexture_garland_off")
@@ -263,6 +302,44 @@ texture_scale = 1.4
 height = 40.0
 script = ExtResource("28_night_light")
 night_energy = 0.6
+
+[node name="LanternFlame1" type="Node2D" parent="GarlandsAndPennants/LanternGarlandEastGarden"]
+position = Vector2(-88, -6.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight1")
+
+[node name="LanternFlame2" type="Node2D" parent="GarlandsAndPennants/LanternGarlandEastGarden"]
+position = Vector2(-28, 8.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+
+[node name="LanternFlame3" type="Node2D" parent="GarlandsAndPennants/LanternGarlandEastGarden"]
+position = Vector2(26, 8.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight2")
+
+[node name="LanternFlame4" type="Node2D" parent="GarlandsAndPennants/LanternGarlandEastGarden"]
+position = Vector2(86, -2.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
 
 [node name="PennantMarketCenter" type="Sprite2D" parent="GarlandsAndPennants"]
 position = Vector2(250, 276)
@@ -446,3 +523,21 @@ texture_scale = 1.4
 height = 40.0
 script = ExtResource("28_night_light")
 night_energy = 0.65
+
+[node name="GateFlameLeft" type="Node2D" parent="VillageSquareArchwayGate"]
+position = Vector2(-43.5, -32.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(6, 9)
+flame_scale = Vector2(0.48, 0.45)
+wick_offset_y = 0.5
+glow_strength = 0.42
+linked_light_path = NodePath("../GateLanternLeft")
+
+[node name="GateFlameRight" type="Node2D" parent="VillageSquareArchwayGate"]
+position = Vector2(42.5, -32.5)
+script = ExtResource("37_lantern_flame")
+cage_size = Vector2(6, 9)
+flame_scale = Vector2(0.48, 0.45)
+wick_offset_y = 0.5
+glow_strength = 0.42
+linked_light_path = NodePath("../GateLanternRight")

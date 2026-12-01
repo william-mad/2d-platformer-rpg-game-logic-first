@@ -31,6 +31,7 @@
 [ext_resource type="Script" path="res://scripts/visual/distant_windmill_wings.gd" id="31_windmill_wings_script"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/under_houses_bg.png" id="32_under_houses"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/under_houses_bg_n.png" id="33_under_houses_n"]
+[ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="34_lantern_flame"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_foothills"]
 diffuse_texture = ExtResource("2_foothills")
@@ -308,3 +309,43 @@ texture_scale = 1.35
 height = 40.0
 script = ExtResource("21_night_light")
 night_energy = 0.56
+
+[node name="LanternFlame1" type="Node2D" parent="LanternGarlands/GarlandEast"]
+position = Vector2(-88, -6.5)
+script = ExtResource("34_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight1")
+
+[node name="LanternFlame2" type="Node2D" parent="LanternGarlands/GarlandEast"]
+position = Vector2(-28, 8.5)
+script = ExtResource("34_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight2")
+
+[node name="LanternFlame3" type="Node2D" parent="LanternGarlands/GarlandEast"]
+position = Vector2(26, 8.5)
+script = ExtResource("34_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight3")
+
+[node name="LanternFlame4" type="Node2D" parent="LanternGarlands/GarlandEast"]
+position = Vector2(86, -2.5)
+script = ExtResource("34_lantern_flame")
+cage_size = Vector2(19, 24)
+flame_scale = Vector2(0.95, 0.9)
+wick_offset_y = 2.0
+lantern_mode = 1
+glow_strength = 0.36
+linked_light_path = NodePath("../LanternLight4")

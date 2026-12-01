@@ -56,6 +56,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed.png" id="76_house_win_closed"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed_n.png" id="77_house_win_closed_n"]
 [ext_resource type="Script" path="res://scripts/visual/house_window.gd" id="78_house_window"]
+[ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="81_lantern_flame"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
 diffuse_texture = ExtResource("63_house_ext_day")
@@ -283,6 +284,15 @@ texture_scale = 1.8
 height = 42.0
 script = ExtResource("67_night_light")
 night_energy = 0.92
+
+[node name="DoorLanternFlame" type="Node2D" parent="HouseExterior"]
+position = Vector2(60.5, 92.5)
+script = ExtResource("81_lantern_flame")
+cage_size = Vector2(11, 9)
+flame_scale = Vector2(0.72, 0.52)
+wick_offset_y = 0.5
+glow_strength = 0.42
+linked_light_path = NodePath("../DoorLanternLight")
 
 [node name="AtticWindowLight" type="PointLight2D" parent="HouseExterior"]
 position = Vector2(0, -34)

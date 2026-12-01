@@ -13,8 +13,13 @@ extends CanvasLayer
 const OVERLAY_NODE_NAME := &"SceneWeatherOverlay"
 const FOREGROUND_WEATHER_LAYER := 1
 const FALLBACK_SKY_WEATHER_LAYER := -1
+const SNOW_COL_W := 4.0
 
 const AURORA_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/aurora_1to1_module.gd")
+const FIREFLIES_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/fireflies_1to1_module.gd")
+const RAIN_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/rain_1to1_module.gd")
+const SHOOTING_STARS_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/shooting_stars_1to1_module.gd")
+const STORM_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/storm_1to1_module.gd")
 
 const WEATHER_IDS: Array[StringName] = [
 	&"weather/aurora",
@@ -36,6 +41,7 @@ const SKY_WEATHER_IDS: Array[StringName] = [
 	&"weather/aurora-1to1",
 	&"weather/clouds",
 	&"weather/shooting-stars",
+	&"weather/shooting-stars-1to1",
 ]
 
 ## Modular 1:1 browser-faithful weather ports coexisting alongside the classic
@@ -49,19 +55,83 @@ const MODULAR_WEATHER_DEFS: Dictionary = {
 		"name": "Aurora (1:1 Modular)",
 		"desc": "1:1 native-pixel modular port of pixelfx Aurora: 3 folding green-to-violet curtains with blazing hems, vertical ray strands, 4x4 Bayer dithering, soft bloom, and twinkling stars layered behind clouds, mountains, and scenery.",
 		"loop": true,
-		"fps": 24,
+		"fps": 60,
 		"frameSize": [754, 496],
-		"frames": 288,
+		"frames": 720,
 		"script": AURORA_1TO1_MODULE_SCRIPT,
+	},
+	&"weather/fireflies-1to1": {
+		"id": "weather/fireflies-1to1",
+		"id_name": &"weather/fireflies-1to1",
+		"base_id": &"weather/fireflies",
+		"category": "weather",
+		"name": "Fireflies (1:1 Modular)",
+		"desc": "1:1 native-pixel modular port of pixelfx Fireflies: 3 depth tiers drifting over the real meadow — close fireflies feature dark bodies, 30fps beating wings, double-pulse glow rhythms, glowing trails, cross glints, and quadratic bloom.",
+		"loop": true,
+		"fps": 60,
+		"frameSize": [754, 496],
+		"frames": 720,
+		"script": FIREFLIES_1TO1_MODULE_SCRIPT,
+	},
+	&"weather/rain-1to1": {
+		"id": "weather/rain-1to1",
+		"id_name": &"weather/rain-1to1",
+		"base_id": &"weather/rain",
+		"category": "weather",
+		"name": "Rain (1:1 Modular)",
+		"desc": "Split-layer 1:1 modular port of pixelfx Rain: darkened overcast sky, 4 slanted rain depths with FBM wind gusts, world-locked puddle strips with gliding glints, edge-on puddle rings, and crisp solid splash crowns.",
+		"loop": true,
+		"fps": 60,
+		"frameSize": [754, 496],
+		"frames": 480,
+		"script": RAIN_1TO1_MODULE_SCRIPT,
+	},
+	&"weather/shooting-stars-1to1": {
+		"id": "weather/shooting-stars-1to1",
+		"id_name": &"weather/shooting-stars-1to1",
+		"base_id": &"weather/shooting-stars",
+		"category": "weather",
+		"name": "Shooting Stars (1:1 Modular)",
+		"desc": "1:1 native-pixel modular port of pixelfx Shooting Stars: diagonal Milky Way dust band, cross-glint starfield, gold-to-rose meteors with twisting 1.6s plasma trains, and flaring breakup bursts layered behind clouds, mountains, and scenery.",
+		"loop": true,
+		"fps": 60,
+		"frameSize": [754, 496],
+		"frames": 600,
+		"script": SHOOTING_STARS_1TO1_MODULE_SCRIPT,
+	},
+	&"weather/storm-1to1": {
+		"id": "weather/storm-1to1",
+		"id_name": &"weather/storm-1to1",
+		"base_id": &"weather/storm",
+		"category": "weather",
+		"name": "Storm (1:1 Modular)",
+		"desc": "Multi-layer 1:1 modular port of pixelfx Storm: darkened storm sky and distant forked lightning behind the mountains, far rain behind scenery, plus foreground stepped-leader double-flash bolts, ground arcs, sparks, steam, near rain, and splashes.",
+		"loop": true,
+		"fps": 60,
+		"frameSize": [754, 496],
+		"frames": 600,
+		"script": STORM_1TO1_MODULE_SCRIPT,
 	},
 }
 
+static var _soft_fog_tex: ImageTexture
+static var _soft_vgrad_tex: ImageTexture
+static var _sky_dark_grad_tex: ImageTexture
+static var _unshaded_mix_mat: CanvasItemMaterial
+
 var active_weather: StringName = &""
 var intensity: float = 1.0
-var ground_world_y: float = 384.0
+var ground_world_y: float = 385.0
+var _ground_probed: bool = false
 
 var _canvas: _WeatherDrawCanvas
 var _active_module: Node
+var _fog_deep_sky_layer: CanvasLayer
+var _fog_mid_sky_layer: CanvasLayer
+var _fog_world_back: Node2D
+var _fog_back_canvas: _FogBackCanvas
+var _snow_world_back: Node2D
+var _snow_back_canvas: _SnowBackCanvas
 
 
 static func is_weather_id(effect_id: StringName) -> bool:
@@ -149,6 +219,10 @@ func _ready() -> void:
 	_ensure_canvas()
 
 
+func _exit_tree() -> void:
+	_clear_aux_layers()
+
+
 func configure(weather_id: StringName, weather_intensity: float = 1.0) -> void:
 	active_weather = weather_id
 	intensity = clampf(weather_intensity, 0.1, 2.5)
@@ -156,6 +230,7 @@ func configure(weather_id: StringName, weather_intensity: float = 1.0) -> void:
 	layer = _resolve_target_layer(active_weather)
 
 	_clear_active_module()
+	_clear_aux_layers()
 	_ensure_canvas()
 
 	if MODULAR_WEATHER_DEFS.has(active_weather):
@@ -166,16 +241,135 @@ func configure(weather_id: StringName, weather_intensity: float = 1.0) -> void:
 		if mod_script != null:
 			_active_module = mod_script.new()
 			_active_module.name = "ModularWeather"
+			if "owner_overlay" in _active_module:
+				_active_module.set("owner_overlay", self)
 			add_child(_active_module)
 			if _active_module.has_method("configure"):
 				_active_module.call("configure", intensity)
 	else:
 		_canvas.visible = visible
 		_canvas.set_weather(active_weather, intensity)
+		if active_weather == &"weather/fog":
+			_setup_fog_aux_layers()
+		elif active_weather == &"weather/snow":
+			_setup_snow_aux_layers()
 
 
 func get_active_module() -> Node:
 	return _active_module
+
+
+func get_ground_world_y() -> float:
+	if not _ground_probed:
+		_ground_probed = true
+		var probe_x := 0.0
+		var vp := get_viewport()
+		if vp != null:
+			var view_sz := vp.get_visible_rect().size
+			var center_world := vp.get_canvas_transform().affine_inverse() * (view_sz * 0.5)
+			probe_x = center_world.x
+		ground_world_y = sample_ground_world_y(probe_x)
+	return ground_world_y
+
+
+func sample_ground_world_y(world_x: float) -> float:
+	var vp := get_viewport()
+	if vp == null:
+		return ground_world_y
+	var world_2d := vp.find_world_2d()
+	if world_2d == null:
+		return ground_world_y
+	var space := world_2d.direct_space_state
+	var exclude: Array[RID] = []
+	for _attempt in range(6):
+		var query := PhysicsRayQueryParameters2D.create(
+			Vector2(world_x, -900.0),
+			Vector2(world_x, 1200.0),
+			1
+		)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var col: Object = hit.get("collider")
+		if col is TileMapLayer or (col is Node and String(col.name).to_lower().contains("ground")):
+			var gy := float((hit["position"] as Vector2).y)
+			ground_world_y = gy
+			return gy
+		if col is CollisionObject2D:
+			exclude.append((col as CollisionObject2D).get_rid())
+		else:
+			break
+	return ground_world_y
+
+
+func sample_landing_surfaces_at(world_x: float) -> PackedFloat32Array:
+	var ys := PackedFloat32Array()
+	var vp := get_viewport()
+	if vp == null:
+		ys.append(ground_world_y)
+		return ys
+	var world_2d := vp.find_world_2d()
+	if world_2d == null:
+		ys.append(ground_world_y)
+		return ys
+	var space := world_2d.direct_space_state
+	var exclude: Array[RID] = []
+	for _attempt in range(6):
+		var query := PhysicsRayQueryParameters2D.create(
+			Vector2(world_x, -600.0),
+			Vector2(world_x, 900.0),
+			1 | 256
+		)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var col: Object = hit.get("collider")
+		var rid := RID()
+		if col is CollisionObject2D:
+			rid = (col as CollisionObject2D).get_rid()
+		elif hit.has("rid"):
+			rid = hit["rid"]
+		if rid.is_valid():
+			exclude.append(rid)
+
+		var skip_body := false
+		if col is Node and (col as Node).is_in_group("rope_anchor_only"):
+			skip_body = true
+		var normal: Vector2 = hit.get("normal", Vector2.UP)
+		if not skip_body and normal.y < -0.45:
+			var sy := float((hit["position"] as Vector2).y)
+			var dup := false
+			for existing in ys:
+				if absf(existing - sy) < 4.0:
+					dup = true
+					break
+			if not dup:
+				ys.append(sy)
+		var is_ground := col is TileMapLayer or (col is Node and String(col.name).to_lower().contains("ground"))
+		if is_ground:
+			break
+		if not rid.is_valid():
+			break
+
+	if ys.is_empty():
+		ys.append(ground_world_y)
+	else:
+		ys.sort()
+	return ys
+
+
+func get_ground_screen_y(view_size: Vector2) -> float:
+	var vp := get_viewport()
+	var world_y := get_ground_world_y()
+	if vp != null:
+		return (vp.get_canvas_transform() * Vector2(0.0, world_y)).y
+	return view_size.y - 52.0
 
 
 func _ensure_canvas() -> void:
@@ -191,6 +385,186 @@ func _clear_active_module() -> void:
 	if _active_module != null and is_instance_valid(_active_module):
 		_active_module.queue_free()
 	_active_module = null
+
+
+func _clear_aux_layers() -> void:
+	for n in [_fog_deep_sky_layer, _fog_mid_sky_layer, _fog_world_back, _snow_world_back]:
+		if is_instance_valid(n):
+			n.queue_free()
+	_fog_deep_sky_layer = null
+	_fog_mid_sky_layer = null
+	_fog_world_back = null
+	_fog_back_canvas = null
+	_snow_world_back = null
+	_snow_back_canvas = null
+
+
+static func _ensure_soft_fog_textures() -> void:
+	if _unshaded_mix_mat == null:
+		_unshaded_mix_mat = CanvasItemMaterial.new()
+		_unshaded_mix_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_unshaded_mix_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
+	if _soft_fog_tex == null:
+		# Smooth rounded radial-ellipse fog puff with silky zero-slope feathered border
+		const W := 128
+		const H := 64
+		var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
+		var hx := float(W) * 0.5
+		var hy := float(H) * 0.5
+		for y in range(H):
+			var dy := (float(y) + 0.5 - hy) / hy
+			for x in range(W):
+				var dx := (float(x) + 0.5 - hx) / hx
+				var r2 := dx * dx + dy * dy
+				if r2 >= 1.0:
+					img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.0))
+				else:
+					var t := 1.0 - r2
+					var a := t * t * (0.40 + 0.60 * t)
+					img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+		_soft_fog_tex = ImageTexture.create_from_image(img)
+	if _soft_vgrad_tex == null:
+		# Smooth vertical ground-mist bell curve (zero at top & bottom, soft cushion near meadow)
+		const GH := 64
+		var vimg := Image.create(1, GH, false, Image.FORMAT_RGBA8)
+		for y in range(GH):
+			var u := (float(y) + 0.5) / float(GH)
+			var up := smoothstep(0.0, 0.72, u)
+			var down := 1.0 - smoothstep(0.76, 1.0, u)
+			vimg.set_pixel(0, y, Color(1.0, 1.0, 1.0, up * up * down))
+		_soft_vgrad_tex = ImageTexture.create_from_image(vimg)
+	if _sky_dark_grad_tex == null:
+		# Smooth Storm-style vertical sky darkening ramp (deepest overhead, softer at horizon)
+		const SH := 64
+		var simg := Image.create(1, SH, false, Image.FORMAT_RGBA8)
+		for y in range(SH):
+			var u := (float(y) + 0.5) / float(SH)
+			var a := lerpf(1.0, 0.56, u)
+			simg.set_pixel(0, y, Color(1.0, 1.0, 1.0, a))
+		_sky_dark_grad_tex = ImageTexture.create_from_image(simg)
+
+
+func _setup_fog_aux_layers() -> void:
+	_ensure_soft_fog_textures()
+	var a_scale := clampf(intensity, 0.25, 1.0)
+
+	# 1. Deep sky darkening (layer -100, behind CloudLayer & MountainLayer — matches Storm)
+	_fog_deep_sky_layer = CanvasLayer.new()
+	_fog_deep_sky_layer.name = "FogDeepSkyLayer"
+	_fog_deep_sky_layer.layer = _resolve_sky_layer()
+	_fog_deep_sky_layer.follow_viewport_enabled = false
+	add_child(_fog_deep_sky_layer)
+
+	var deep_rect := TextureRect.new()
+	deep_rect.name = "FogDeepSkyDarken"
+	deep_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deep_rect.texture = _sky_dark_grad_tex
+	deep_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	deep_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	deep_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	deep_rect.modulate = Color(0.04, 0.05, 0.11, 0.62 * a_scale)
+	deep_rect.material = _unshaded_mix_mat
+	_fog_deep_sky_layer.add_child(deep_rect)
+
+	# 2. Mid atmosphere cloud/mountain dim (layer -1, over clouds & mountains, behind world scenery)
+	_fog_mid_sky_layer = CanvasLayer.new()
+	_fog_mid_sky_layer.name = "FogMidSkyLayer"
+	_fog_mid_sky_layer.layer = -1
+	_fog_mid_sky_layer.follow_viewport_enabled = false
+	add_child(_fog_mid_sky_layer)
+
+	var mid_rect := TextureRect.new()
+	mid_rect.name = "FogMidSkyDarken"
+	mid_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid_rect.texture = _sky_dark_grad_tex
+	mid_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mid_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	mid_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mid_rect.modulate = Color(0.08, 0.09, 0.17, 0.34 * a_scale)
+	mid_rect.material = _unshaded_mix_mat
+	_fog_mid_sky_layer.add_child(mid_rect)
+
+	# 3. Back/mid soft fog banks behind characters & props (world root z_index = -5)
+	var world_root: Node = get_parent()
+	if world_root is Node2D:
+		_fog_world_back = Node2D.new()
+		_fog_world_back.name = "FogWorldBack"
+		_fog_world_back.z_index = -5
+		_fog_world_back.z_as_relative = false
+		_fog_world_back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		world_root.add_child(_fog_world_back)
+
+		_fog_back_canvas = _FogBackCanvas.new()
+		_fog_back_canvas.name = "FogBackPuffs"
+		_fog_back_canvas.material = _unshaded_mix_mat
+		_fog_back_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_fog_back_canvas.owner_canvas = _canvas
+		_fog_world_back.add_child(_fog_back_canvas)
+
+
+func sync_fog_world_back(view_size: Vector2) -> void:
+	if not is_instance_valid(_fog_world_back) or not is_instance_valid(_fog_back_canvas):
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var inv := vp.get_canvas_transform().affine_inverse()
+	var world_tl := inv * Vector2.ZERO
+	var world_br := inv * view_size
+	_fog_world_back.global_position = world_tl
+	_fog_world_back.scale = Vector2(
+		(world_br.x - world_tl.x) / maxf(view_size.x, 1.0),
+		(world_br.y - world_tl.y) / maxf(view_size.y, 1.0)
+	)
+	_fog_back_canvas.queue_redraw()
+
+
+func has_fog_world_back() -> bool:
+	return is_instance_valid(_fog_world_back) and is_instance_valid(_fog_back_canvas)
+
+
+func _setup_snow_aux_layers() -> void:
+	_ensure_soft_fog_textures()
+	var world_root: Node = get_parent()
+	if world_root is Node2D:
+		_snow_world_back = Node2D.new()
+		_snow_world_back.name = "SnowWorldBack"
+		_snow_world_back.z_index = -5
+		_snow_world_back.z_as_relative = false
+		_snow_world_back.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		world_root.add_child(_snow_world_back)
+
+		_snow_back_canvas = _SnowBackCanvas.new()
+		_snow_back_canvas.name = "SnowBackFlakes"
+		_snow_back_canvas.material = _unshaded_mix_mat
+		_snow_back_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_snow_back_canvas.owner_canvas = _canvas
+		_snow_world_back.add_child(_snow_back_canvas)
+
+
+func sync_snow_world_back(view_size: Vector2) -> void:
+	if not is_instance_valid(_snow_world_back) or not is_instance_valid(_snow_back_canvas):
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var inv := vp.get_canvas_transform().affine_inverse()
+	var world_tl := inv * Vector2.ZERO
+	var world_br := inv * view_size
+	_snow_world_back.global_position = world_tl
+	_snow_world_back.scale = Vector2(
+		(world_br.x - world_tl.x) / maxf(view_size.x, 1.0),
+		(world_br.y - world_tl.y) / maxf(view_size.y, 1.0)
+	)
+	_snow_back_canvas.queue_redraw()
+
+
+func has_snow_world_back() -> bool:
+	return is_instance_valid(_snow_world_back) and is_instance_valid(_snow_back_canvas)
+
+
+func resolve_sky_layer() -> int:
+	return _resolve_sky_layer()
 
 
 func _resolve_target_layer(weather_id: StringName) -> int:
@@ -228,6 +602,28 @@ static func _find_canvas_layer_by_name(root_node: Node, target_name: StringName)
 	return null
 
 
+class _FogBackCanvas extends Node2D:
+	var owner_canvas: _WeatherDrawCanvas
+
+	func _draw() -> void:
+		if owner_canvas == null or owner_canvas.weather_id != &"weather/fog":
+			return
+		var v := owner_canvas._get_view_size()
+		var cam := owner_canvas._get_cam_offset()
+		owner_canvas.draw_fog_pass(self, v, cam, true)
+
+
+class _SnowBackCanvas extends Node2D:
+	var owner_canvas: _WeatherDrawCanvas
+
+	func _draw() -> void:
+		if owner_canvas == null or owner_canvas.weather_id != &"weather/snow":
+			return
+		var v := owner_canvas._get_view_size()
+		var cam := owner_canvas._get_cam_offset()
+		owner_canvas.draw_snow_back(self, v, cam)
+
+
 class _WeatherDrawCanvas extends Node2D:
 	var owner_overlay: SceneWeatherOverlay
 	var weather_id: StringName = &""
@@ -237,11 +633,21 @@ class _WeatherDrawCanvas extends Node2D:
 	var _splashes: Array[Dictionary] = []
 	var _bolts: Array[Dictionary] = []
 	var _meteors: Array[Dictionary] = []
+	var _snow_flakes: Array[Dictionary] = []
+	var _snow_settled: Array[Dictionary] = []
+	var _snow_piles: Dictionary = {}
+	var _snow_piles_by_col: Dictionary = {}
+	var _snow_surface_cache: Dictionary = {}
+	var _snow_refresh_cursor: int = 0
+	var _snow_refresh_accum: float = 0.0
+	var _snow_melt_accum: float = 0.0
+	var _snow_prewarmed: bool = false
 	var _bolt_timer: float = 2.4
 	var _flash_alpha: float = 0.0
 	var _rng := RandomNumberGenerator.new()
 
 	func _ready() -> void:
+		process_priority = 100
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var mat := CanvasItemMaterial.new()
 		mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -251,6 +657,7 @@ class _WeatherDrawCanvas extends Node2D:
 	func set_weather(new_id: StringName, new_intensity: float) -> void:
 		weather_id = new_id
 		weather_intensity = new_intensity
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if weather_id == &"weather/fog" else CanvasItem.TEXTURE_FILTER_NEAREST
 		time_elapsed = 0.0
 		_flash_alpha = 0.0
 		_bolt_timer = 1.4
@@ -258,6 +665,15 @@ class _WeatherDrawCanvas extends Node2D:
 		_splashes.clear()
 		_bolts.clear()
 		_meteors.clear()
+		_snow_flakes.clear()
+		_snow_settled.clear()
+		_snow_piles.clear()
+		_snow_piles_by_col.clear()
+		_snow_surface_cache.clear()
+		_snow_refresh_cursor = 0
+		_snow_refresh_accum = 0.0
+		_snow_melt_accum = 0.0
+		_snow_prewarmed = false
 		if weather_id != &"":
 			_seed_weather_state()
 		queue_redraw()
@@ -268,6 +684,10 @@ class _WeatherDrawCanvas extends Node2D:
 		var dt := clampf(delta, 0.0, 0.05)
 		time_elapsed += dt
 		_step_dynamic_events(dt)
+		if weather_id == &"weather/fog" and owner_overlay != null:
+			owner_overlay.sync_fog_world_back(_get_view_size())
+		elif weather_id == &"weather/snow" and owner_overlay != null:
+			owner_overlay.sync_snow_world_back(_get_view_size())
 		queue_redraw()
 
 	func _get_view_size() -> Vector2:
@@ -285,20 +705,13 @@ class _WeatherDrawCanvas extends Node2D:
 		return vp.get_canvas_transform().affine_inverse() * Vector2.ZERO
 
 	func _get_ground_screen_y(view_size: Vector2) -> float:
-		var vp := get_viewport()
-		var world_y := owner_overlay.ground_world_y if owner_overlay != null else 384.0
-		var tree := get_tree()
-		if tree != null:
-			var player := tree.get_first_node_in_group("player") as CharacterBody2D
-			if player != null and is_instance_valid(player) and player.is_on_floor():
-				world_y = player.global_position.y
-				if owner_overlay != null:
-					owner_overlay.ground_world_y = world_y
-		if vp != null:
-			var screen_pt := vp.get_canvas_transform() * Vector2(0.0, world_y)
-			if screen_pt.y > 40.0 and screen_pt.y < view_size.y + 40.0:
-				return screen_pt.y
+		if owner_overlay != null:
+			return owner_overlay.get_ground_screen_y(view_size)
 		return view_size.y - 52.0
+
+	func _get_canvas_xform() -> Transform2D:
+		var vp := get_viewport()
+		return vp.get_canvas_transform() if vp != null else Transform2D.IDENTITY
 
 	func _seed_weather_state() -> void:
 		_rng.seed = int(hash(String(weather_id))) & 0x7fffffff
@@ -352,15 +765,23 @@ class _WeatherDrawCanvas extends Node2D:
 						"depth": _rng.randi_range(0, 2),
 					})
 			&"weather/fog":
-				for i in range(28):
+				SceneWeatherOverlay._ensure_soft_fog_textures()
+				# World-anchored soft rounded fog banks across 3 depth tiers
+				for i in range(34):
+					var depth := 0 if i < 11 else (1 if i < 23 else 2)
+					var h_above := _rng.randf_range(42.0, 140.0) if depth == 0 else (_rng.randf_range(16.0, 78.0) if depth == 1 else _rng.randf_range(-4.0, 36.0))
+					var w := _rng.randf_range(210.0, 370.0) if depth == 0 else (_rng.randf_range(170.0, 310.0) if depth == 1 else _rng.randf_range(150.0, 275.0))
+					var h := _rng.randf_range(62.0, 108.0) if depth == 0 else (_rng.randf_range(46.0, 82.0) if depth == 1 else _rng.randf_range(34.0, 62.0))
+					var vx := _rng.randf_range(5.0, 11.0) if depth == 0 else (_rng.randf_range(9.0, 17.0) if depth == 1 else _rng.randf_range(13.0, 23.0))
 					_particles.append({
-						"x": _rng.randf_range(0.0, v.x),
-						"y": _rng.randf_range(v.y * 0.42, v.y * 0.96),
-						"w": _rng.randf_range(130.0, 290.0),
-						"h": _rng.randf_range(22.0, 52.0),
-						"vx": _rng.randf_range(8.0, 26.0),
-						"depth": _rng.randi_range(0, 2),
+						"x": _rng.randf_range(0.0, v.x + 420.0),
+						"h_above": h_above,
+						"w": w,
+						"h": h,
+						"vx": vx,
+						"depth": depth,
 						"phase": _rng.randf_range(0.0, TAU),
+						"lobe_shift": _rng.randf_range(-0.16, 0.16),
 					})
 			&"weather/clouds":
 				for i in range(20):
@@ -427,8 +848,31 @@ class _WeatherDrawCanvas extends Node2D:
 
 	func _seed_flakes(count: int, v: Vector2, blizzard: bool) -> void:
 		var total := int(float(count) * weather_intensity)
-		var vx_list := PackedFloat32Array([-180.0, -280.0, -400.0]) if blizzard else PackedFloat32Array([-14.0, -24.0, -38.0])
-		var vy_list := PackedFloat32Array([62.0, 96.0, 138.0]) if blizzard else PackedFloat32Array([24.0, 42.0, 68.0])
+		if not blizzard:
+			# Far background snow specks (drawn at world z_index = -5 behind characters & props)
+			var far_count := clampi(int(round(92.0 * weather_intensity)), 40, 180)
+			for _i in range(far_count):
+				_particles.append({
+					"x": _rng.randf_range(0.0, v.x + 80.0),
+					"y": _rng.randf_range(0.0, v.y + 64.0),
+					"vx": _rng.randf_range(-18.0, -8.0),
+					"vy": _rng.randf_range(22.0, 36.0),
+					"phase": _rng.randf_range(0.0, TAU),
+					"sway": _rng.randf_range(5.0, 14.0),
+					"depth": 0,
+				})
+			_snow_flakes.clear()
+			_snow_settled.clear()
+			_snow_piles.clear()
+			_snow_piles_by_col.clear()
+			_snow_surface_cache.clear()
+			_snow_refresh_cursor = 0
+			_snow_refresh_accum = 0.0
+			_snow_melt_accum = 0.0
+			_snow_prewarmed = false
+			return
+		var vx_list := PackedFloat32Array([-180.0, -280.0, -400.0])
+		var vy_list := PackedFloat32Array([62.0, 96.0, 138.0])
 		for i in range(total):
 			var depth := 0
 			var r := _rng.randf()
@@ -446,8 +890,198 @@ class _WeatherDrawCanvas extends Node2D:
 				"depth": depth,
 			})
 
+	func _make_world_snowflake(cam: Vector2, v: Vector2, spawn_top: bool, depth: int) -> Dictionary:
+		var wx := cam.x + _rng.randf_range(-70.0, v.x + 70.0)
+		var wy := cam.y - _rng.randf_range(6.0, 72.0) if spawn_top else cam.y + _rng.randf_range(-40.0, v.y * 0.85)
+		return {
+			"wx": wx,
+			"wy": wy,
+			"vx": _rng.randf_range(-24.0, -10.0) if depth == 1 else _rng.randf_range(-34.0, -16.0),
+			"vy": _rng.randf_range(34.0, 56.0) if depth == 1 else _rng.randf_range(48.0, 74.0),
+			"phase": _rng.randf_range(0.0, TAU),
+			"sway": _rng.randf_range(10.0, 22.0) if depth == 1 else _rng.randf_range(14.0, 28.0),
+			"depth": depth,
+			"pass_roof": _rng.randf() < 0.22,
+		}
+
+	func _get_snow_surfaces(col_idx: int) -> PackedFloat32Array:
+		if _snow_surface_cache.has(col_idx):
+			return _snow_surface_cache[col_idx] as PackedFloat32Array
+		var wx := (float(col_idx) + 0.5) * SceneWeatherOverlay.SNOW_COL_W
+		var surfs: PackedFloat32Array
+		if owner_overlay != null:
+			surfs = owner_overlay.sample_landing_surfaces_at(wx)
+		else:
+			surfs = PackedFloat32Array([385.0])
+		_snow_surface_cache[col_idx] = surfs
+		return surfs
+
+	func _has_surface_near(col_idx: int, target_y: float) -> float:
+		var surfs := _get_snow_surfaces(col_idx)
+		for sy in surfs:
+			if absf(sy - target_y) <= 6.0:
+				return sy
+		return NAN
+
+	func _deposit_snow_pile(col_idx: int, sy: float, amount_delta: float, spread_neighbors: bool) -> void:
+		var sy_bucket := int(round(sy / 4.0))
+		var key := Vector2i(col_idx, sy_bucket)
+		if _snow_piles.has(key):
+			var pile: Dictionary = _snow_piles[key]
+			pile["amount"] = minf(1.0, float(pile["amount"]) + amount_delta)
+			pile["wy"] = sy
+			pile["last_hit"] = time_elapsed
+			pile["unsupported"] = false
+		else:
+			if _snow_piles.size() < 700:
+				_snow_piles[key] = {
+					"wx": float(col_idx) * SceneWeatherOverlay.SNOW_COL_W,
+					"wy": sy,
+					"col": col_idx,
+					"sy_bucket": sy_bucket,
+					"amount": minf(1.0, amount_delta),
+					"last_hit": time_elapsed,
+					"unsupported": false,
+				}
+				if not _snow_piles_by_col.has(col_idx):
+					_snow_piles_by_col[col_idx] = []
+				(_snow_piles_by_col[col_idx] as Array).append(key)
+		if spread_neighbors:
+			for dcol: int in [-1, 1]:
+				var n_sy := _has_surface_near(col_idx + dcol, sy)
+				if not is_nan(n_sy):
+					_deposit_snow_pile(col_idx + dcol, n_sy, amount_delta * 0.45, false)
+
+	func _step_snow_landing(dt: float, v: Vector2, cam: Vector2) -> void:
+		if _snow_flakes.is_empty():
+			var mid_n := clampi(int(round(92.0 * weather_intensity)), 36, 170)
+			var near_n := clampi(int(round(46.0 * weather_intensity)), 18, 90)
+			for _i in range(mid_n):
+				_snow_flakes.append(_make_world_snowflake(cam, v, false, 1))
+			for _i in range(near_n):
+				_snow_flakes.append(_make_world_snowflake(cam, v, false, 2))
+
+		if not _snow_prewarmed:
+			_snow_prewarmed = true
+			for _w in range(28):
+				_step_snow_landing_once(0.045, v, cam, false)
+
+		_step_snow_landing_once(dt, v, cam, true)
+
+	func _step_snow_landing_once(dt: float, v: Vector2, cam: Vector2, do_refresh: bool) -> void:
+		# 1. Throttled O(1) surface column refresh (1 col per 0.05s -> auto-detects moved crates at near-zero CPU cost)
+		if do_refresh and owner_overlay != null:
+			_snow_refresh_accum += dt
+			if _snow_refresh_accum >= 0.10:
+				_snow_refresh_accum -= 0.10
+				var col_min := int(floor((cam.x - 40.0) / SceneWeatherOverlay.SNOW_COL_W))
+				var col_max := int(floor((cam.x + v.x + 40.0) / SceneWeatherOverlay.SNOW_COL_W))
+				var col_span := maxi(1, col_max - col_min + 1)
+				var cidx := col_min + posmod(_snow_refresh_cursor, col_span)
+				_snow_refresh_cursor += 1
+				var fresh_surfs := owner_overlay.sample_landing_surfaces_at((float(cidx) + 0.5) * SceneWeatherOverlay.SNOW_COL_W)
+				_snow_surface_cache[cidx] = fresh_surfs
+				if _snow_piles_by_col.has(cidx):
+					for key in (_snow_piles_by_col[cidx] as Array):
+						if not _snow_piles.has(key):
+							continue
+						var pile: Dictionary = _snow_piles[key]
+						var pwy := float(pile["wy"])
+						var supported := false
+						for sy in fresh_surfs:
+							if absf(sy - pwy) <= 8.0:
+								supported = true
+								pile["wy"] = sy
+								break
+						pile["unsupported"] = not supported
+
+		# 2. Age settled flakes & periodic gentle pile melting (every 0.25s)
+		var kept_settled: Array[Dictionary] = []
+		for sf in _snow_settled:
+			var age := float(sf["age"]) + dt
+			if age < float(sf["dur"]):
+				sf["age"] = age
+				kept_settled.append(sf)
+		_snow_settled = kept_settled
+
+		_snow_melt_accum += dt
+		if _snow_melt_accum >= 0.25:
+			var melt_dt := _snow_melt_accum
+			_snow_melt_accum = 0.0
+			var remove_keys: Array[Vector2i] = []
+			var cam_mid_x := cam.x + v.x * 0.5
+			for key in _snow_piles.keys():
+				var pile: Dictionary = _snow_piles[key]
+				var amt := float(pile["amount"])
+				if bool(pile["unsupported"]):
+					amt -= melt_dt * 1.4
+				elif time_elapsed - float(pile["last_hit"]) > 10.0:
+					amt -= melt_dt * 0.015
+				pile["amount"] = amt
+				if amt <= 0.01 or absf(float(pile["wx"]) - cam_mid_x) > 2200.0:
+					remove_keys.append(key as Vector2i)
+			for rk in remove_keys:
+				_snow_piles.erase(rk)
+				if _snow_piles_by_col.has(rk.x):
+					var arr := _snow_piles_by_col[rk.x] as Array
+					arr.erase(rk)
+					if arr.is_empty():
+						_snow_piles_by_col.erase(rk.x)
+
+		# 3. Advance falling world-space snowflakes & land them on real surfaces
+		var gust_vx := sin(time_elapsed * 0.55) * 14.0 + sin(time_elapsed * 1.25 + 1.4) * 6.0
+		var left_b := cam.x - 80.0
+		var right_b := cam.x + v.x + 80.0
+		var span_x := right_b - left_b
+		var bottom_b := cam.y + v.y + 80.0
+
+		for fl in _snow_flakes:
+			var d: int = int(fl["depth"])
+			var prev_wy := float(fl["wy"])
+			var sway_vx := cos(time_elapsed * 1.85 + float(fl["phase"])) * float(fl["sway"])
+			var wx := float(fl["wx"]) + (float(fl["vx"]) + sway_vx + gust_vx) * dt
+			var wy := prev_wy + float(fl["vy"]) * dt
+
+			if wx < left_b or wx > right_b:
+				wx = left_b + fposmod(wx - left_b, span_x)
+
+			var col_idx := int(floor(wx / SceneWeatherOverlay.SNOW_COL_W))
+			var surfs := _get_snow_surfaces(col_idx)
+			var landed := false
+			var start_idx := 1 if (surfs.size() > 1 and bool(fl["pass_roof"])) else 0
+			for si in range(start_idx, surfs.size()):
+				var sy := surfs[si]
+				if prev_wy <= sy + 3.0 and wy >= sy:
+					landed = true
+					_deposit_snow_pile(col_idx, sy, 0.30 if d == 2 else 0.18, true)
+					if _snow_settled.size() < 190:
+						_snow_settled.append({
+							"wx": wx,
+							"wy": sy,
+							"age": 0.0,
+							"dur": _rng.randf_range(4.2, 7.6),
+							"big": d == 2,
+						})
+					var fresh := _make_world_snowflake(cam, v, true, d)
+					for fk in fresh.keys():
+						fl[fk] = fresh[fk]
+					break
+
+			if not landed:
+				if wy > bottom_b:
+					var fresh := _make_world_snowflake(cam, v, true, d)
+					for fk in fresh.keys():
+						fl[fk] = fresh[fk]
+				else:
+					fl["wx"] = wx
+					fl["wy"] = wy
+
 	func _step_dynamic_events(dt: float) -> void:
 		var v := _get_view_size()
+		# Update world-space surface-landing snow
+		if weather_id == &"weather/snow":
+			_step_snow_landing(dt, v, _get_cam_offset())
+
 		# Update rain/storm floor splashes
 		if weather_id == &"weather/rain" or weather_id == &"weather/storm":
 			var kept_splashes: Array[Dictionary] = []
@@ -459,11 +1093,14 @@ class _WeatherDrawCanvas extends Node2D:
 
 			var target_rate := (42.0 if weather_id == &"weather/storm" else 26.0) * weather_intensity
 			var spawns := int(target_rate * dt) + (1 if _rng.randf() < fmod(target_rate * dt, 1.0) else 0)
+			var cam := _get_cam_offset()
 			for _i in range(spawns):
 				if _splashes.size() < 48:
+					var wx := cam.x + _rng.randf_range(8.0, v.x - 8.0)
+					var wy := owner_overlay.sample_ground_world_y(wx) if owner_overlay != null else 385.0
 					_splashes.append({
-						"x": _rng.randf_range(8.0, v.x - 8.0),
-						"dy": _rng.randf_range(-2.0, 8.0),
+						"wx": wx,
+						"wy": wy + _rng.randf_range(-1.5, 6.0),
 						"age": 0.0,
 						"dur": _rng.randf_range(0.22, 0.38),
 						"ring": _rng.randf() < 0.45,
@@ -506,20 +1143,21 @@ class _WeatherDrawCanvas extends Node2D:
 				})
 
 	func _spawn_lightning_bolt(v: Vector2) -> void:
+		var cam := _get_cam_offset()
 		var pts := PackedVector2Array()
-		var x := _rng.randf_range(v.x * 0.14, v.x * 0.86)
-		var y := 0.0
-		var ground_y := _get_ground_screen_y(v)
-		pts.append(Vector2(x, y))
+		var wx := cam.x + _rng.randf_range(v.x * 0.14, v.x * 0.86)
+		var ground_wy := owner_overlay.sample_ground_world_y(wx) if owner_overlay != null else 385.0
+		var wy := minf(cam.y, ground_wy - 220.0)
+		pts.append(Vector2(wx, wy))
 		var branches: Array[PackedVector2Array] = []
-		while y < ground_y:
-			y = minf(y + _rng.randf_range(20.0, 38.0), ground_y)
-			x += _rng.randf_range(-24.0, 24.0)
-			pts.append(Vector2(roundf(x), roundf(y)))
-			if _rng.randf() < 0.32 and y < ground_y * 0.78:
-				var br := PackedVector2Array([Vector2(roundf(x), roundf(y))])
-				var bx := x
-				var by := y
+		while wy < ground_wy:
+			wy = minf(wy + _rng.randf_range(20.0, 38.0), ground_wy)
+			wx += _rng.randf_range(-24.0, 24.0)
+			pts.append(Vector2(roundf(wx), roundf(wy)))
+			if _rng.randf() < 0.32 and wy < ground_wy - 80.0:
+				var br := PackedVector2Array([Vector2(roundf(wx), roundf(wy))])
+				var bx := wx
+				var by := wy
 				var dir := -1.0 if _rng.randf() < 0.5 else 1.0
 				for _s in range(3):
 					bx += dir * _rng.randf_range(10.0, 22.0)
@@ -563,6 +1201,7 @@ class _WeatherDrawCanvas extends Node2D:
 	func _draw_rain(v: Vector2, cam: Vector2, stormy: bool) -> void:
 		var slant := -0.34 if stormy else -0.20
 		var ground_y := _get_ground_screen_y(v)
+		var xform := _get_canvas_xform()
 		var wash := Color(0.06, 0.07, 0.14, 0.24 if stormy else 0.15)
 		draw_rect(Rect2(Vector2.ZERO, v), wash)
 		if stormy:
@@ -571,12 +1210,21 @@ class _WeatherDrawCanvas extends Node2D:
 				var flick := 1.0 if (u < 0.22 or (u > 0.36 and u < 0.56)) else maxf(0.0, 1.0 - (u - 0.56) * 2.5)
 				if flick <= 0.02:
 					continue
-				var pts: PackedVector2Array = b["pts"]
-				draw_polyline(pts, Color(0.42, 0.42, 1.0, 0.42 * flick), 5.0)
-				draw_polyline(pts, Color(0.78, 0.92, 1.0, 0.85 * flick), 2.0)
-				draw_polyline(pts, Color(1.0, 1.0, 1.0, flick), 1.0)
+				var w_pts: PackedVector2Array = b["pts"]
+				var s_pts := PackedVector2Array()
+				s_pts.resize(w_pts.size())
+				for pi in range(w_pts.size()):
+					s_pts[pi] = xform * w_pts[pi]
+				draw_polyline(s_pts, Color(0.42, 0.42, 1.0, 0.42 * flick), 5.0)
+				draw_polyline(s_pts, Color(0.78, 0.92, 1.0, 0.85 * flick), 2.0)
+				draw_polyline(s_pts, Color(1.0, 1.0, 1.0, flick), 1.0)
 				for br in b["branches"]:
-					draw_polyline(br, Color(0.65, 0.82, 1.0, 0.65 * flick), 1.0)
+					var w_br: PackedVector2Array = br
+					var s_br := PackedVector2Array()
+					s_br.resize(w_br.size())
+					for bi in range(w_br.size()):
+						s_br[bi] = xform * w_br[bi]
+					draw_polyline(s_br, Color(0.65, 0.82, 1.0, 0.65 * flick), 1.0)
 			if _flash_alpha > 0.01:
 				draw_rect(Rect2(Vector2.ZERO, v), Color(0.78, 0.86, 1.0, _flash_alpha * 0.45))
 
@@ -586,31 +1234,41 @@ class _WeatherDrawCanvas extends Node2D:
 			Color(0.58, 0.76, 0.94, 0.78),
 			Color(0.86, 0.95, 1.0, 0.95),
 		]
-		var parallax_by_depth := [0.22, 0.45, 0.72, 1.0]
+		var parallax_by_depth := [0.28, 0.52, 0.78, 1.0]
 		var dir := Vector2(slant, 1.0).normalized()
+		# Constant wrap height so jumping / vertical camera motion never teleports drops!
+		var wrap_h := v.y + 64.0
 		for p in _particles:
 			var d: int = int(p["depth"])
 			var sp: float = float(p["speed"])
 			var l: float = float(p["len"])
-			var px := fposmod(float(p["x"]) + time_elapsed * sp * slant - cam.x * parallax_by_depth[d], v.x)
-			var max_y := ground_y + (6.0 if d >= 2 else -20.0 * float(2 - d))
-			if max_y < 40.0:
-				max_y = v.y
-			var py := fposmod(float(p["y"]) + time_elapsed * sp - cam.y * parallax_by_depth[d], max_y + 24.0) - 16.0
-			if py > max_y:
+			var par: float = parallax_by_depth[d]
+			var px := fposmod(float(p["x"]) + time_elapsed * sp * slant - cam.x * par, v.x)
+			var py := fposmod(float(p["y"]) + time_elapsed * sp - cam.y * par, wrap_h) - 24.0
+			var max_y := ground_y + (5.0 if d >= 2 else -22.0 * float(2 - d))
+			var tail := Vector2(px, py) - dir * l
+			if tail.y > max_y or py < -20.0:
 				continue
-			var head := Vector2(floorf(px), floorf(py))
-			var tail := (head - dir * l).floor()
+			var head := Vector2(px, py)
+			if head.y > max_y:
+				var excess := head.y - max_y
+				head -= dir * (excess / maxf(dir.y, 0.001))
+			head = head.floor()
+			tail = tail.floor()
 			var col: Color = drop_cols[d]
 			draw_line(tail, head, col, 1.0)
 			if d == 3:
 				draw_rect(Rect2(head, Vector2(1.0, 1.0)), Color(0.95, 0.98, 1.0, 0.95))
 
+		# World-locked ground splashes & puddle rings
 		for sp in _splashes:
+			var pt := xform * Vector2(float(sp["wx"]), float(sp["wy"]))
+			if pt.x < -16.0 or pt.x > v.x + 16.0 or pt.y < -16.0 or pt.y > v.y + 16.0:
+				continue
 			var u := float(sp["age"]) / float(sp["dur"])
 			var a := (1.0 - u) * 0.78
-			var sx := floorf(float(sp["x"]))
-			var sy := floorf(ground_y + float(sp["dy"]))
+			var sx := floorf(pt.x)
+			var sy := floorf(pt.y)
 			if bool(sp["ring"]):
 				var rw := floorf(2.0 + u * 8.0)
 				draw_rect(Rect2(sx - rw, sy, rw * 2.0, 1.0), Color(0.75, 0.88, 1.0, a * 0.75))
@@ -623,7 +1281,22 @@ class _WeatherDrawCanvas extends Node2D:
 				if u < 0.45:
 					draw_rect(Rect2(sx, sy - 1.0, 1.0, 1.0), sc)
 
-		draw_rect(Rect2(0.0, ground_y - 18.0, v.x, 22.0), Color(0.55, 0.68, 0.85, 0.08 if not stormy else 0.13))
+		if stormy and ground_y < v.y + 24.0:
+			draw_rect(Rect2(0.0, ground_y - 18.0, v.x, 22.0), Color(0.55, 0.68, 0.85, 0.13))
+
+	func draw_snow_back(target: CanvasItem, v: Vector2, cam: Vector2) -> void:
+		var ground_y := _get_ground_screen_y(v)
+		var wrap_h := v.y + 64.0
+		var span_x := v.x + 80.0
+		var far_col := Color(0.68, 0.78, 0.94, 0.56)
+		for p in _particles:
+			var sway := sin(time_elapsed * 1.55 + float(p["phase"])) * float(p["sway"])
+			var px := fposmod(float(p["x"]) + time_elapsed * float(p["vx"]) + sway - cam.x * 0.42, span_x) - 40.0
+			var py := fposmod(float(p["y"]) + time_elapsed * float(p["vy"]) - cam.y * 0.42, wrap_h) - 24.0
+			if py > ground_y - 4.0 or py < -16.0:
+				continue
+			var fade := clampf((ground_y - 4.0 - py) / 28.0, 0.15, 1.0)
+			target.draw_rect(Rect2(floorf(px), floorf(py), 1.0, 1.0), Color(far_col.r, far_col.g, far_col.b, far_col.a * fade))
 
 	func _draw_snow(v: Vector2, cam: Vector2, blizzard: bool) -> void:
 		if blizzard:
@@ -632,31 +1305,115 @@ class _WeatherDrawCanvas extends Node2D:
 				var gy := fposmod(float(g_i) * 124.0 + sin(time_elapsed * 0.8 + g_i) * 28.0, v.y)
 				var gx := fposmod(-time_elapsed * (240.0 + g_i * 55.0) + float(g_i) * 210.0, v.x + 280.0) - 280.0
 				draw_rect(Rect2(floorf(gx), floorf(gy), 240.0, 16.0), Color(0.85, 0.92, 1.0, 0.08))
+			var b_cols := [
+				Color(0.58, 0.68, 0.84, 0.55),
+				Color(0.82, 0.89, 0.98, 0.80),
+				Color(1.0, 1.0, 1.0, 0.95),
+			]
+			var b_par := [0.25, 0.55, 0.90]
+			for p in _particles:
+				var d: int = int(p["depth"])
+				var sway := sin(time_elapsed * 4.2 + float(p["phase"])) * float(p["sway"])
+				var px := fposmod(float(p["x"]) + time_elapsed * float(p["vx"]) + sway - cam.x * b_par[d], v.x)
+				var py := fposmod(float(p["y"]) + time_elapsed * float(p["vy"]) - cam.y * b_par[d], v.y)
+				var pt := Vector2(floorf(px), floorf(py))
+				draw_line(pt, pt + Vector2(-float(3 + d * 3), 1.0), b_cols[d], 1.0)
+			return
 
-		var cols := [
-			Color(0.58, 0.68, 0.84, 0.55),
-			Color(0.82, 0.89, 0.98, 0.80),
-			Color(1.0, 1.0, 1.0, 0.95),
-		]
-		var parallax := [0.25, 0.55, 0.90]
-		for p in _particles:
-			var d: int = int(p["depth"])
-			var sway := sin(time_elapsed * (1.8 if not blizzard else 4.2) + float(p["phase"])) * float(p["sway"])
-			var px := fposmod(float(p["x"]) + time_elapsed * float(p["vx"]) + sway - cam.x * parallax[d], v.x)
-			var py := fposmod(float(p["y"]) + time_elapsed * float(p["vy"]) - cam.y * parallax[d], v.y)
-			var pt := Vector2(floorf(px), floorf(py))
-			var col: Color = cols[d]
-			if blizzard:
-				var streak := Vector2(-float(3 + d * 3), 1.0)
-				draw_line(pt, pt + streak, col, 1.0)
-			elif d == 0:
-				draw_rect(Rect2(pt, Vector2(1.0, 1.0)), col)
-			elif d == 1:
-				draw_rect(Rect2(pt, Vector2(2.0, 2.0)), col)
+		# Surface-landing snow (weather/snow)
+		var has_back := owner_overlay != null and owner_overlay.has_snow_world_back()
+		if not has_back:
+			draw_snow_back(self, v, cam)
+
+		var xform := _get_canvas_xform()
+		var col_w := SceneWeatherOverlay.SNOW_COL_W
+
+		# 1. Accumulating world-locked snow dusting / caps along real surfaces (ground, Stand roof, Lamp bars, crates)
+		for key in _snow_piles.keys():
+			var pile: Dictionary = _snow_piles[key]
+			var amt := float(pile["amount"])
+			if amt < 0.08:
+				continue
+			var p0 := xform * Vector2(float(pile["wx"]), float(pile["wy"]))
+			if p0.x < -col_w - 4.0 or p0.x > v.x + 4.0 or p0.y < -12.0 or p0.y > v.y + 12.0:
+				continue
+			var col_idx: int = int(pile["col"])
+			var sy_b: int = int(pile["sy_bucket"])
+			var has_left := _snow_piles.has(Vector2i(col_idx - 1, sy_b)) and float((_snow_piles[Vector2i(col_idx - 1, sy_b)] as Dictionary)["amount"]) >= 0.08
+			var has_right := _snow_piles.has(Vector2i(col_idx + 1, sy_b)) and float((_snow_piles[Vector2i(col_idx + 1, sy_b)] as Dictionary)["amount"]) >= 0.08
+			var hash_v := posmod(col_idx * 37 + sy_b * 17, 11)
+			var h_px := 1.0
+			if amt >= 0.85:
+				h_px = 4.0 if hash_v < 5 else 3.0
+			elif amt >= 0.56:
+				h_px = 3.0 if hash_v < 6 else 2.0
+			elif amt >= 0.28:
+				h_px = 2.0
+			var rx := floorf(p0.x)
+			var rw := col_w
+			# Cozy rounded pixel-art ends on roofs, crossbars, and crate corners
+			if not has_left and not has_right:
+				h_px = minf(h_px, 2.0)
+				rx += 1.0
+				rw = maxf(2.0, col_w - 2.0)
+			elif not has_left:
+				h_px = maxf(1.0, h_px - 1.0)
+				rx += 1.0
+				rw = maxf(2.0, col_w - 1.0)
+			elif not has_right:
+				h_px = maxf(1.0, h_px - 1.0)
+				rw = maxf(2.0, col_w - 1.0)
+
+			var ry := floorf(p0.y)
+			var fade := clampf((amt - 0.06) / 0.28, 0.35, 1.0)
+			if h_px >= 3.0:
+				# Cool ice-blue underside shadow hugging the surface
+				draw_rect(Rect2(rx, ry, rw, 1.0), Color(0.55, 0.66, 0.83, 0.60 * fade))
+				draw_rect(Rect2(rx, ry - h_px + 2.0, rw, h_px - 2.0), Color(0.81, 0.88, 0.98, 0.86 * fade))
+				draw_rect(Rect2(rx, ry - h_px + 1.0, rw, 1.0), Color(0.97, 0.99, 1.0, 0.95 * fade))
+			elif h_px >= 2.0:
+				draw_rect(Rect2(rx, ry, rw, 1.0), Color(0.80, 0.87, 0.98, 0.82 * fade))
+				draw_rect(Rect2(rx, ry - 1.0, rw, 1.0), Color(0.97, 0.99, 1.0, 0.93 * fade))
 			else:
-				draw_rect(Rect2(pt + Vector2(1, 0), Vector2(1, 3)), col)
-				draw_rect(Rect2(pt + Vector2(0, 1), Vector2(3, 1)), col)
-				draw_rect(Rect2(pt + Vector2(1, 1), Vector2(1, 1)), Color(1.0, 1.0, 1.0, 1.0))
+				draw_rect(Rect2(rx, ry - 1.0, rw, 1.0), Color(0.94, 0.97, 1.0, 0.78 * fade))
+
+			# Subtle twinkling frost glint on accumulated snow
+			if hash_v == 0 and amt >= 0.45:
+				var tw := sin(time_elapsed * 2.4 + float(col_idx) * 1.7)
+				if tw > 0.78:
+					draw_rect(Rect2(rx + 1.0, ry - h_px, 1.0, 1.0), Color(1.0, 1.0, 1.0, (tw - 0.78) / 0.22))
+
+		# 2. Individual freshly landed resting snowflakes melting gently on surfaces
+		for sf in _snow_settled:
+			var pt := xform * Vector2(float(sf["wx"]), float(sf["wy"]))
+			if pt.x < -8.0 or pt.x > v.x + 8.0 or pt.y < -8.0 or pt.y > v.y + 8.0:
+				continue
+			var u := float(sf["age"]) / maxf(float(sf["dur"]), 0.01)
+			var fade := 1.0 if u < 0.65 else clampf((1.0 - u) / 0.35, 0.0, 1.0)
+			var sx := floorf(pt.x)
+			var sy := floorf(pt.y) - 1.0
+			if bool(sf["big"]):
+				draw_rect(Rect2(sx - 1.0, sy, 3.0, 1.0), Color(0.84, 0.91, 0.99, 0.82 * fade))
+				draw_rect(Rect2(sx, sy - 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.95 * fade))
+			else:
+				draw_rect(Rect2(sx, sy, 2.0, 1.0), Color(0.95, 0.98, 1.0, 0.85 * fade))
+
+		# 3. Falling world-space mid & near snowflakes
+		var mid_col := Color(0.85, 0.91, 0.99, 0.84)
+		var near_arm := Color(0.82, 0.90, 0.99, 0.88)
+		var near_core := Color(1.0, 1.0, 1.0, 0.98)
+		for fl in _snow_flakes:
+			var pt := xform * Vector2(float(fl["wx"]), float(fl["wy"]))
+			if pt.x < -8.0 or pt.x > v.x + 8.0 or pt.y < -8.0 or pt.y > v.y + 8.0:
+				continue
+			var p := pt.floor()
+			if int(fl["depth"]) == 1:
+				draw_rect(Rect2(p, Vector2(2.0, 2.0)), mid_col)
+				draw_rect(Rect2(p, Vector2(1.0, 1.0)), near_core)
+			else:
+				draw_rect(Rect2(p + Vector2(1.0, 0.0), Vector2(1.0, 3.0)), near_arm)
+				draw_rect(Rect2(p + Vector2(0.0, 1.0), Vector2(3.0, 1.0)), near_arm)
+				draw_rect(Rect2(p + Vector2(1.0, 1.0), Vector2(1.0, 1.0)), near_core)
 
 	func _draw_fireflies(v: Vector2, cam: Vector2) -> void:
 		for p in _particles:
@@ -715,22 +1472,84 @@ class _WeatherDrawCanvas extends Node2D:
 				draw_rect(Rect2(pt, Vector2(2.0 if d > 0 else 1.0, 1.0 if absf(shimmer) < 0.4 else 2.0)), col)
 
 	func _draw_fog(v: Vector2, cam: Vector2) -> void:
+		var has_back := owner_overlay != null and owner_overlay.has_fog_world_back()
+		if not has_back:
+			draw_fog_pass(self, v, cam, true)
+		draw_fog_pass(self, v, cam, false)
+
+	func draw_fog_pass(target: CanvasItem, v: Vector2, cam: Vector2, back_pass: bool) -> void:
+		SceneWeatherOverlay._ensure_soft_fog_textures()
+		var puff_tex := SceneWeatherOverlay._soft_fog_tex
+		var vgrad_tex := SceneWeatherOverlay._soft_vgrad_tex
+		var ground_y := _get_ground_screen_y(v)
+		var a_scale := clampf(weather_intensity, 0.25, 1.15)
+
+		# Smooth vertical ground-mist cushion anchored cleanly to real terrain ground_y
+		if back_pass and ground_y < v.y + 180.0 and ground_y > -120.0:
+			var band_top := ground_y - 165.0
+			var band_h := 195.0
+			target.draw_texture_rect(
+				vgrad_tex,
+				Rect2(0.0, band_top, v.x, band_h),
+				false,
+				Color(0.30, 0.31, 0.44, 0.26 * a_scale)
+			)
+
+		# Soft round-edged multi-lobe fog puffs with world-anchored ground parallax
+		# (depth 0 matches distant landmarks 0.62, depth 1 is 0.88, depth 2 ground fog is 1.0 world-locked!)
 		var cols := [
-			Color(0.31, 0.29, 0.42, 0.14),
-			Color(0.57, 0.55, 0.67, 0.16),
-			Color(0.84, 0.82, 0.92, 0.18),
+			Color(0.40, 0.41, 0.56, 0.17 * a_scale),
+			Color(0.58, 0.59, 0.74, 0.16 * a_scale),
+			Color(0.76, 0.77, 0.89, 0.15 * a_scale),
 		]
-		var parallax := [0.18, 0.40, 0.68]
-		draw_rect(Rect2(0.0, v.y * 0.48, v.x, v.y * 0.52), Color(0.22, 0.20, 0.31, 0.12))
+		var parallax := [0.62, 0.88, 1.0]
+		var span_pad := 420.0
+		var span_x := v.x + span_pad
 		for p in _particles:
 			var d: int = int(p["depth"])
+			if back_pass and d == 2:
+				continue
+			if not back_pass and d != 2:
+				continue
 			var w: float = float(p["w"])
 			var h: float = float(p["h"])
-			var px := fposmod(float(p["x"]) + time_elapsed * float(p["vx"]) - cam.x * parallax[d], v.x + w) - w
-			var py := float(p["y"]) + sin(time_elapsed * 0.45 + float(p["phase"])) * 5.0
+			var par: float = parallax[d]
+			var px := fposmod(float(p["x"]) + time_elapsed * float(p["vx"]) - cam.x * par, span_x) - span_pad * 0.5 - w * 0.5
+			if px + w < -40.0 or px > v.x + 40.0:
+				continue
+			var bob := sin(time_elapsed * 0.45 + float(p["phase"])) * (3.5 if d == 2 else 5.0)
+			var cy := ground_y - float(p["h_above"]) + bob
+			if cy - h > v.y + 30.0 or cy + h < -30.0:
+				continue
 			var col: Color = cols[d]
-			draw_rect(Rect2(floorf(px), floorf(py), w, h), col)
-			draw_rect(Rect2(floorf(px + w * 0.16), floorf(py - h * 0.25), w * 0.68, h * 0.45), Color(col.r, col.g, col.b, col.a * 0.75))
+			var shift := float(p["lobe_shift"]) * w
+			# Wide soft base pillow
+			target.draw_texture_rect(puff_tex, Rect2(px, cy - h * 0.55, w, h), false, col)
+			# Rounded upper crest lobe (offset slightly for organic cloud silhouette)
+			var crest_col := Color(col.r, col.g, col.b, col.a * 0.72)
+			target.draw_texture_rect(
+				puff_tex,
+				Rect2(px + w * 0.16 + shift, cy - h * 0.82, w * 0.68, h * 0.72),
+				false,
+				crest_col
+			)
+			# Gentle trailing wisp lobe
+			var tail_col := Color(col.r, col.g, col.b, col.a * 0.55)
+			target.draw_texture_rect(
+				puff_tex,
+				Rect2(px + w * 0.28 - shift * 0.8, cy - h * 0.42, w * 0.62, h * 0.68),
+				false,
+				tail_col
+			)
+
+		# Delicate foreground meadow breath hugging the grass (strictly anchored to ground_y)
+		if not back_pass and ground_y < v.y + 90.0 and ground_y > -60.0:
+			target.draw_texture_rect(
+				vgrad_tex,
+				Rect2(0.0, ground_y - 68.0, v.x, 86.0),
+				false,
+				Color(0.72, 0.73, 0.86, 0.14 * a_scale)
+			)
 
 	func _draw_clouds(v: Vector2, cam: Vector2) -> void:
 		var top_cols := [Color(0.50, 0.54, 0.70, 0.34), Color(0.72, 0.76, 0.88, 0.42), Color(0.90, 0.92, 0.98, 0.48)]

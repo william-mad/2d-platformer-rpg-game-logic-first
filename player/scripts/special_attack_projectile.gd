@@ -98,16 +98,32 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var motion := direction * speed * delta
-	sweep.target_position = to_local(global_position + motion)
-	sweep.force_shapecast_update()
-	if sweep.is_colliding():
-		global_position += motion * sweep.get_closest_collision_safe_fraction()
+	var moved := false
+	for _attempt in range(8):
+		sweep.target_position = to_local(global_position + motion)
+		sweep.force_shapecast_update()
+		if not sweep.is_colliding():
+			global_position += motion
+			moved = true
+			break
+
+		var excluded_immune := false
+		for index in range(sweep.get_collision_count()):
+			if _ignore_immune_collider(sweep.get_collider(index) as Node):
+				excluded_immune = true
+		if excluded_immune:
+			continue
+
+		var fraction := sweep.get_closest_collision_safe_fraction()
+		global_position += motion * fraction
 		for index in range(sweep.get_collision_count()):
 			_try_hit(sweep.get_collider(index) as Node, sweep.get_collision_point(index))
 			if has_hit:
 				return
-		global_position += motion * (1.0 - sweep.get_closest_collision_safe_fraction())
-	else:
+		global_position += motion * (1.0 - fraction)
+		moved = true
+		break
+	if not moved:
 		global_position += motion
 	var next_frame := int(elapsed / 0.07) % 4
 	if next_frame != visual_frame:
@@ -128,6 +144,8 @@ func _draw() -> void:
 func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 	if not launched or has_hit or not is_instance_valid(hit_node) or _is_source_or_child(hit_node):
 		return
+	if _ignore_immune_collider(hit_node):
+		return
 	var damageable := hit_node is Damage_Area or hit_node.has_method("take_damage")
 	if not damageable and not hit_node is PhysicsBody2D and not hit_node is TileMapLayer:
 		return
@@ -143,6 +161,17 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 	if damageable and damage > 0.0:
 		Impact.request_stop(self, source_player, 0.025)
 	queue_free()
+
+
+func _ignore_immune_collider(hit_node: Node) -> bool:
+	if not CombatLayers.is_combat_immune_pair(get_damage_source(), hit_node):
+		return false
+	if hit_node is CollisionObject2D:
+		sweep.add_exception(hit_node)
+	var actor := CombatLayers.resolve_combat_actor(hit_node)
+	if actor != null:
+		_exclude_source_shapes(actor)
+	return true
 
 
 func _exclude_source_shapes(node: Node) -> void:

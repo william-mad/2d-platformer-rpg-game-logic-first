@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/intro_walk_interlude.gd" id="1_controller"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="2_player"]
@@ -17,6 +17,28 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/Tree1.png" id="16_tree"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/resources for walking/Wires3.png" id="17_streetlight"]
 [ext_resource type="Script" path="res://scripts/instances/intro_mouse_test_light.gd" id="18_mouse_light"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_01.png" id="19_post01"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_02.png" id="20_post02"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_03.png" id="21_post03"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_04.png" id="22_post04"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_05.png" id="23_post05"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_06.png" id="24_post06"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_07.png" id="25_post07"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_08.png" id="26_post08"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_09.png" id="27_post09"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_10.png" id="28_post10"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_11.png" id="29_post11"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_12.png" id="30_post12"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_13.png" id="31_post13"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_14.png" id="32_post14"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_15.png" id="33_post15"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_16.png" id="34_post16"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_17.png" id="35_post17"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_18.png" id="36_post18"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_19.png" id="37_post19"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_20.png" id="38_post20"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_21.png" id="39_post21"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_22.png" id="40_post22"]
 
 [sub_resource type="RectangleShape2D" id="PlatformShape"]
 size = Vector2(3600, 40)
@@ -100,6 +122,7 @@ offset_left = -76.0
 offset_top = 46.0
 offset_right = 172.0
 offset_bottom = 294.0
+images = Array[Texture2D]([ExtResource("19_post01"), ExtResource("20_post02"), ExtResource("21_post03"), ExtResource("22_post04"), ExtResource("23_post05"), ExtResource("24_post06"), ExtResource("25_post07"), ExtResource("26_post08"), ExtResource("27_post09"), ExtResource("28_post10"), ExtResource("29_post11"), ExtResource("30_post12"), ExtResource("31_post13"), ExtResource("32_post14"), ExtResource("33_post15"), ExtResource("34_post16"), ExtResource("35_post17"), ExtResource("36_post18"), ExtResource("37_post19"), ExtResource("38_post20"), ExtResource("39_post21"), ExtResource("40_post22")])
 active_on_start = false
 
 [node name="Black" type="ColorRect" parent="BlackBackground"]
@@ -119,9 +142,10 @@ unique_name_in_owner = true
 visible = false
 
 [node name="NightSky" type="Sprite2D" parent="World/StreetAmbience"]
-position = Vector2(1800, 248)
+position = Vector2(0, 0)
 scale = Vector2(3600, 1)
 texture = SubResource("NightSkyTexture")
+centered = false
 texture_filter = 1
 z_index = -40
 
@@ -348,9 +372,10 @@ color = Color(0.014, 0.017, 0.028, 1)
 z_index = -2
 
 [node name="RoadShading" type="Sprite2D" parent="World/StreetAmbience"]
-position = Vector2(1800, 457.5)
+position = Vector2(0, 395)
 scale = Vector2(3600, 1)
 texture = SubResource("RoadTexture")
+centered = false
 texture_filter = 1
 z_index = -1
 

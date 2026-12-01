@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/phone_social_feed.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px1.png" id="2_heart"]
@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/ui graphics/beating_heart_64px6.png" id="7_heart"]
 [ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="8_theme"]
 [ext_resource type="Script" path="res://scripts/visual/pixel_heart_burst_fx.gd" id="9_burst_fx"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/icon_heart_liked.png" id="10_liked_heart"]
 
 [sub_resource type="SpriteFrames" id="HeartFrames"]
 animations = [{
@@ -32,6 +33,7 @@ clip_contents = true
 mouse_filter = 2
 
 [node name="FirstPost" type="TextureRect" parent="Content"]
+texture_filter = 1
 offset_right = 248.0
 offset_bottom = 248.0
 mouse_filter = 2
@@ -57,7 +59,19 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text = "IMAGE 01\nArtwork to come"
 
+[node name="LikedHeart" type="TextureRect" parent="Content/FirstPost"]
+visible = false
+texture_filter = 1
+offset_left = 10.0
+offset_top = 217.0
+offset_right = 25.0
+offset_bottom = 231.0
+mouse_filter = 2
+texture = ExtResource("10_liked_heart")
+stretch_mode = 2
+
 [node name="SecondPost" type="TextureRect" parent="Content"]
+texture_filter = 1
 offset_top = 248.0
 offset_right = 248.0
 offset_bottom = 496.0
@@ -83,6 +97,17 @@ theme = ExtResource("8_theme")
 horizontal_alignment = 1
 vertical_alignment = 1
 text = "IMAGE 02\nArtwork to come"
+
+[node name="LikedHeart" type="TextureRect" parent="Content/SecondPost"]
+visible = false
+texture_filter = 1
+offset_left = 10.0
+offset_top = 217.0
+offset_right = 25.0
+offset_bottom = 231.0
+mouse_filter = 2
+texture = ExtResource("10_liked_heart")
+stretch_mode = 2
 
 [node name="Heart" type="AnimatedSprite2D" parent="Content"]
 visible = false

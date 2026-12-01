@@ -572,6 +572,8 @@ func _do_melee_attack(swing_angle_degrees: float, can_queue_hit_followup: bool =
 
 		if not _target_group_is_allowed(victim):
 			continue
+		if CombatLayers.is_combat_immune_pair(npc, victim):
+			continue
 		if _should_ignore_person_bystander(victim):
 			continue
 
@@ -1251,6 +1253,8 @@ func _is_valid_scream_target(candidate: Node2D) -> bool:
 		return false
 	if candidate.is_queued_for_deletion():
 		return false
+	if CombatLayers.is_combat_immune_pair(npc, candidate):
+		return false
 	if not candidate.is_in_group("npc") and not candidate.is_in_group("player"):
 		return false
 
@@ -1259,6 +1263,8 @@ func _is_valid_scream_target(candidate: Node2D) -> bool:
 
 func _apply_scream_flee(target: Node2D) -> void:
 	if target == null or not is_instance_valid(target):
+		return
+	if CombatLayers.is_combat_immune_pair(npc, target):
 		return
 
 	if target.is_in_group("npc"):

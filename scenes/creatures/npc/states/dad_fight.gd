@@ -418,6 +418,8 @@ func _finish_pattern() -> void:
 func _apply_swing_damage(damage: float, knockout: float, reach: float) -> void:
 	if fight_target == null or not is_instance_valid(fight_target) or npc == null:
 		return
+	if CombatLayers.is_combat_immune_pair(npc, fight_target):
+		return
 	var to_target := fight_target.global_position - npc.global_position
 	if absf(to_target.x) > reach or absf(to_target.y) > reach * 0.9:
 		return
