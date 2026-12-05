@@ -3,6 +3,8 @@ extends Node
 ## Interaction adapter for a door that currently denies the Player.
 ## It owns presentation only; the configured door remains the access authority.
 
+signal interaction_attempted(actor: Node)
+
 @export var door_path: NodePath
 @export var interaction_area_path: NodePath
 @export var player_group: StringName = &"player"
@@ -54,6 +56,7 @@ func interact(actor: Node) -> bool:
 	var actor_2d := actor as Node2D
 	if actor_2d == null:
 		return false
+	interaction_attempted.emit(actor)
 	_show_locked_feedback(actor_2d)
 	return true
 

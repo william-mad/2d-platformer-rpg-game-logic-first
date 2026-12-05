@@ -1,5 +1,7 @@
 class_name NpcTravelDoor extends Area2D
 
+signal interaction_attempted(actor: Node)
+
 @export_file("*.tscn") var target_scene_path: String = ""
 @export var target_spawn_id: StringName = &""
 @export var traveller_groups: Array[StringName] = [&"npc"]
@@ -129,6 +131,7 @@ func can_interact(actor: Node) -> bool:
 func interact(actor: Node) -> bool:
 	if not can_interact(actor):
 		return false
+	interaction_attempted.emit(actor)
 	return load_target_scene()
 
 
@@ -202,9 +205,11 @@ func try_travel_npc(body: Node2D) -> bool:
 			route_edge.edge_id,
 			target_scene_path
 		)):
+			interaction_attempted.emit(body)
 			return true
 	elif tracker.has_method("complete_pending_scheduled_travel"):
 		if bool(tracker.call("complete_pending_scheduled_travel", body, target_scene_path)):
+			interaction_attempted.emit(body)
 			return true
 
 	# Idle wandering near a door must not silently move an NPC to another scene.
@@ -212,6 +217,7 @@ func try_travel_npc(body: Node2D) -> bool:
 		cooldowns.erase(traveller_id)
 		return false
 
+	interaction_attempted.emit(body)
 	tracker.call("request_travel", body, target_scene_path)
 	return true
 

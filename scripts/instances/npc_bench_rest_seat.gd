@@ -102,6 +102,13 @@ func can_serve_npc_casual_activity(
 	return super.can_serve_npc_casual_activity(npc_node, requested_state_name)
 
 
+func get_bench_sprite_center_y() -> float:
+	var bench := get_parent()
+	if bench != null and bench.has_method("_get_bench_sprite_center_y"):
+		return float(bench.call("_get_bench_sprite_center_y"))
+	return global_position.y - 33.0
+
+
 func _emit_occupancy_changed() -> void:
 	occupancy_changed.emit(self)
 	var bench := get_parent()

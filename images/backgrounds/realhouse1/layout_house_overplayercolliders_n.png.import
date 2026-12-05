@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0c70720x1dtk"
-path="res://.godot/imported/layout_house2_n.png-c3cfc17db72ecae186a7ff34bd3b95f8.ctex"
+uid="uid://dg8vp6pv6du40"
+path="res://.godot/imported/layout_house_overplayercolliders_n.png-91b0a96beba61bd644246ed28803c98f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/backgrounds/layout_house2_n.png"
-dest_files=["res://.godot/imported/layout_house2_n.png-c3cfc17db72ecae186a7ff34bd3b95f8.ctex"]
+source_file="res://images/backgrounds/realhouse1/layout_house_overplayercolliders_n.png"
+dest_files=["res://.godot/imported/layout_house_overplayercolliders_n.png-91b0a96beba61bd644246ed28803c98f.ctex"]
 
 [params]
 

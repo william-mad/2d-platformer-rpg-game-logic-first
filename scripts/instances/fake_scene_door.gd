@@ -3,6 +3,8 @@ extends Area2D
 ## A narrative door that represents an off-map room without loading another scene.
 ## Interaction is handed to a Player-owned session in the shared dialogue controller.
 
+signal interaction_attempted(actor: Node)
+
 @export var dialogue_definition: DialogueDefinition
 @export var speaker_names: Dictionary = {}
 @export var player_group: StringName = &"player"
@@ -49,6 +51,7 @@ func interact(actor: Node) -> bool:
 	var actor_2d := actor as Node2D
 	if actor_2d == null:
 		return false
+	interaction_attempted.emit(actor)
 	LockedDoorCue.show(actor_2d, locked_feedback_text)
 	var dialogue_controller := get_node_or_null("/root/DialogueController")
 	if dialogue_controller == null or not dialogue_controller.has_method("begin_modal_dialogue"):

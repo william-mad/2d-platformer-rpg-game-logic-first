@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://dc4b4o2l8t4ql" path="res://scripts/instances/magic_lesson_spot.gd" id="12_magic_lesson"]
 [ext_resource type="Resource" path="res://data/npc_spots/mom_magic_lesson.tres" id="13_mom_magic_lesson"]
 [ext_resource type="PackedScene" uid="uid://e8g7bxu670if" path="res://scenes/things/player_cooking_station.tscn" id="14_cooking_station"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house2.png" id="15_house_layout"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house.png" id="15_house_layout"]
 [ext_resource type="Script" uid="uid://dtgbx4hm4n2e2" path="res://scripts/testscenes/realhome_character_silhouettes.gd" id="16_character_silhouettes"]
 [ext_resource type="PackedScene" uid="uid://dcecq2euo3we1" path="res://scenes/things/interior_door.tscn" id="16_interior_door"]
 [ext_resource type="Script" uid="uid://fprytbgpdfb2" path="res://scripts/activities/interactive_activity_definition.gd" id="17_0rflt"]
@@ -45,13 +45,20 @@
 [ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
 [ext_resource type="Script" path="res://scripts/instances/indoor_viewport_camera.gd" id="47_indoor_viewport_camera"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house2_n.png" id="48_house_layout_n"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_overplayerclliders.png" id="49_house_overplayer"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_overplayerclliders_n.png" id="50_house_overplayer_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_n.png" id="48_house_layout_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_overplayercolliders.png" id="49_house_overplayer"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_overplayercolliders_n.png" id="50_house_overplayer_n"]
 [ext_resource type="Shader" path="res://shaders/room_blackout_feather.gdshader" id="51_blackout_feather_shader"]
 [ext_resource type="Script" path="res://scripts/testscenes/realhome_room_blackout_feather.gd" id="52_blackout_feather_script"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_assets.png" id="53_house_assets"]
-[ext_resource type="Texture2D" path="res://images/backgrounds/layout_house_assets_n.png" id="54_house_assets_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1.png" id="53_house_interactable1"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1_n.png" id="54_house_interactable1_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1(1).png" id="55_house_interactable1_turn"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1(1)_n.png" id="56_house_interactable1_turn_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable2.png" id="57_house_interactable2"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable2_n.png" id="58_house_interactable2_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable_oc1.png" id="59_house_interactable_oc1"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable_oc1_n.png" id="60_house_interactable_oc1_n"]
+[ext_resource type="Script" path="res://scripts/testscenes/realhome_house_layers.gd" id="61_house_layers_script"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -905,9 +912,21 @@ normal_texture = ExtResource("48_house_layout_n")
 diffuse_texture = ExtResource("49_house_overplayer")
 normal_texture = ExtResource("50_house_overplayer_n")
 
-[sub_resource type="CanvasTexture" id="CanvasTexture_house_assets"]
-diffuse_texture = ExtResource("53_house_assets")
-normal_texture = ExtResource("54_house_assets_n")
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable1"]
+diffuse_texture = ExtResource("53_house_interactable1")
+normal_texture = ExtResource("54_house_interactable1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable1_turn"]
+diffuse_texture = ExtResource("55_house_interactable1_turn")
+normal_texture = ExtResource("56_house_interactable1_turn_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable2"]
+diffuse_texture = ExtResource("57_house_interactable2")
+normal_texture = ExtResource("58_house_interactable2_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable_oc1"]
+diffuse_texture = ExtResource("59_house_interactable_oc1")
+normal_texture = ExtResource("60_house_interactable_oc1_n")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_room_blackout_feather"]
 shader = ExtResource("51_blackout_feather_shader")
@@ -995,14 +1014,38 @@ z_index = -10
 position = Vector2(0, 55)
 texture = SubResource("CanvasTexture_house_layout")
 
-[node name="HouseAssets" type="Sprite2D" parent="."]
+[node name="HouseInteractable1" type="Sprite2D" parent="."]
 z_index = -9
 position = Vector2(0, 55)
-texture = SubResource("CanvasTexture_house_assets")
+texture = SubResource("CanvasTexture_house_interactable1")
+
+[node name="MomDoorKnobOverlay" type="Sprite2D" parent="HouseInteractable1"]
+visible = false
+position = Vector2(-248, 229)
+texture = SubResource("CanvasTexture_house_interactable1_turn")
+region_enabled = true
+region_rect = Rect2(718, 662, 116, 158)
+
+[node name="MaidDoorKnobOverlay" type="Sprite2D" parent="HouseInteractable1"]
+visible = false
+position = Vector2(546, 229)
+texture = SubResource("CanvasTexture_house_interactable1_turn")
+region_enabled = true
+region_rect = Rect2(1512, 662, 116, 158)
+
+[node name="HouseInteractable2" type="Sprite2D" parent="."]
+z_index = -8
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_interactable2")
+
+[node name="HouseInteractableOC1" type="Sprite2D" parent="."]
+z_index = -6
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_interactable_oc1")
 
 [node name="HouseOverPlayerColliders" type="Sprite2D" parent="."]
 z_index = 15
-position = Vector2(3, 55)
+position = Vector2(0, 55)
 texture = SubResource("CanvasTexture_house_overplayer")
 
 [node name="PermanentSkyDarkness" type="Node2D" parent="." unique_id=2106315619]
@@ -1071,6 +1114,10 @@ height = 220.0
 [node name="CharacterSilhouetteController" type="Node" parent="." unique_id=1703690259]
 process_priority = 100
 script = ExtResource("16_character_silhouettes")
+
+[node name="HouseLayerController" type="Node" parent="."]
+process_priority = 95
+script = ExtResource("61_house_layers_script")
 
 [node name="RoomVisibilityAnimation" type="AnimationPlayer" parent="." unique_id=850958437]
 libraries/ = SubResource("AnimationLibrary_room_visibility")
@@ -1212,7 +1259,7 @@ door_id = &"hall_bathroom"
 allowed_npc_ids = Array[StringName]([&"mom"])
 
 [node name="LockedSideRoomDoor" type="Area2D" parent="." unique_id=1270580010]
-position = Vector2(528, 368)
+position = Vector2(545, 368)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
@@ -1301,7 +1348,7 @@ route_edge = ExtResource("17_home_yard_route")
 owner_ids = Array[StringName]([&"mom", &"dad", &"maid", &"player"])
 
 [node name="MomBedroomDoor" parent="." unique_id=1876449603 instance=ExtResource("3_door")]
-position = Vector2(-271, 367)
+position = Vector2(-248, 367)
 target_scene_path = "res://scenes/testscenes/mom_bedroom.tscn"
 target_spawn_id = &"from_realhometest"
 route_edge = ExtResource("18_home_bedroom_route")
@@ -1318,7 +1365,7 @@ script = ExtResource("9_player_spawn")
 spawn_id = &"from_realtest1"
 
 [node name="PlayerSpawnFromMomBedroom" type="Marker2D" parent="." unique_id=287808404]
-position = Vector2(-269, 371)
+position = Vector2(-248, 371)
 script = ExtResource("9_player_spawn")
 spawn_id = &"from_mom_bedroom"
 
@@ -1340,11 +1387,13 @@ position = Vector2(-916, 368)
 
 [node name="HomeRestSpot" parent="." unique_id=2057314550 instance=ExtResource("7_rest_spot")]
 visible = false
-position = Vector2(105, 368)
+position = Vector2(-383, 368)
 owner_npc_ids = Array[StringName]([&"mom"])
 npc_preference_weights = {
 "mom": 4.0
 }
+rest_pose_kind = &"couch"
+rest_sprite_center_offset = Vector2(0, -52)
 
 [node name="KitchenStove" parent="." unique_id=766221443 instance=ExtResource("14_cooking_station")]
 position = Vector2(414, 363)
