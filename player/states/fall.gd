@@ -58,17 +58,6 @@ func handle_input(_event : InputEvent) -> PlayerState:
 	if _event.is_action_pressed( "jump" ) and coyote_timer > 0:
 		return jump
 	
-	#if press down, go down 5x faster
-	if _event.is_action_pressed("crouch"):
-		player.gravity_multiplier = player.gravity_multiplier * 5
-		player.ledgedetec.enabled = false
-		return fall
-	
-	if _event.is_action_released("crouch"):
-		player.gravity_multiplier = fall_gravity_multiplier
-		player.ledgedetec.enabled = true
-		return fall
-		
 	return next_state
 
 
