@@ -26,6 +26,9 @@ const KEYCAP_WIDE_2: Texture2D = preload(
 const GLYPH_UP: Texture2D = preload(
 	"res://images/system/ui/key_prompts/glyph_up.png"
 )
+const GLYPH_DOOR: Texture2D = preload(
+	"res://images/system/ui/key_prompts/glyph_door.png"
+)
 const GLYPH_DOWN: Texture2D = preload(
 	"res://images/system/ui/key_prompts/glyph_down.png"
 )
@@ -92,6 +95,8 @@ static func get_glyph_texture(glyph_key: StringName) -> Texture2D:
 	match glyph_key:
 		&"up":
 			return GLYPH_UP
+		&"door":
+			return GLYPH_DOOR
 		&"down":
 			return GLYPH_DOWN
 		&"left":
@@ -133,6 +138,8 @@ static func get_glyph_texture(glyph_key: StringName) -> Texture2D:
 
 
 static func resolve_action_key_spec(action_name: StringName) -> Dictionary:
+	if action_name == &"up" and OS.has_feature("mobile"):
+		return {"glyph_key": &"door", "fallback_text": "DOOR", "wide": false}
 	var keycode: Key = _resolve_action_keycode(action_name)
 	match keycode:
 		KEY_UP:

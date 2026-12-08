@@ -19,6 +19,10 @@ static var _shared_color_index: int = -1
 static var _is_light_held: bool = false
 static var _last_right_press_event: InputEvent
 static var _last_right_release_event: InputEvent
+static var _last_touch_press_event: InputEvent
+static var _last_touch_release_event: InputEvent
+static var _active_touches: Dictionary = {}
+static var _active_touch_id: int = -1
 static var _instances: Array[IntroMouseTestLight] = []
 
 @export var follow_in_screen_space: bool = false
@@ -31,20 +35,11 @@ var _pointer_gem: Sprite2D
 
 
 func _enter_tree() -> void:
-	if OS.has_feature("mobile"):
-		return
 	if not _instances.has(self):
 		_instances.append(self)
 
 
 func _ready() -> void:
-	if OS.has_feature("mobile"):
-		enabled = false
-		energy = 0.0
-		visible = false
-		set_process(false)
-		set_process_input(false)
-		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if texture == null:
 		texture = _build_default_falloff_texture()
@@ -64,6 +59,38 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if OS.has_feature("mobile"):
+		var touch := event as InputEventScreenTouch
+		if touch != null:
+			if touch.pressed and not touch.canceled:
+				if touch == _last_touch_press_event:
+					return
+				_last_touch_press_event = touch
+				_last_touch_release_event = null
+				_active_touches[touch.index] = touch.position
+				_active_touch_id = touch.index
+				_shared_color_index = (_shared_color_index + 1) % LIGHT_COLORS.size()
+				_is_light_held = true
+				_broadcast_state()
+			elif touch != _last_touch_release_event:
+				_last_touch_release_event = touch
+				_last_touch_press_event = null
+				_active_touches.erase(touch.index)
+				if _active_touches.is_empty():
+					_active_touch_id = -1
+					_is_light_held = false
+				elif _active_touch_id == touch.index:
+					_active_touch_id = int(_active_touches.keys()[_active_touches.size() - 1])
+				_broadcast_state()
+			return
+		var drag := event as InputEventScreenDrag
+		if drag != null:
+			_active_touches[drag.index] = drag.position
+			if _active_touch_id < 0:
+				_active_touch_id = drag.index
+			_sync_to_mouse()
+		return
+
 	if event is InputEventMouseMotion:
 		_sync_to_mouse()
 		return
@@ -89,6 +116,8 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_active_touches.clear()
+		_active_touch_id = -1
 		if _is_light_held:
 			_is_light_held = false
 			_broadcast_state()
@@ -96,7 +125,8 @@ func _notification(what: int) -> void:
 
 func _process(_delta: float) -> void:
 	if (
-		DisplayServer.get_name() != "headless"
+		not OS.has_feature("mobile")
+		and DisplayServer.get_name() != "headless"
 		and _is_light_held
 		and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	):
@@ -113,9 +143,13 @@ func _exit_tree() -> void:
 		_pointer_layer.queue_free()
 	if _instances.is_empty():
 		_is_light_held = false
+		_active_touches.clear()
+		_active_touch_id = -1
 		_last_right_press_event = null
 		_last_right_release_event = null
-		if DisplayServer.get_name() != "headless":
+		_last_touch_press_event = null
+		_last_touch_release_event = null
+		if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -124,6 +158,7 @@ func _broadcast_state() -> void:
 		if instance != null and is_instance_valid(instance):
 			instance._ensure_pointer_overlay()
 			instance._apply_current_mode()
+			instance._sync_to_mouse()
 
 
 func _is_root_autoload() -> bool:
@@ -191,6 +226,16 @@ func _sync_to_mouse() -> void:
 	var viewport := get_viewport()
 	if viewport == null:
 		return
+	if OS.has_feature("mobile"):
+		if not _is_active_light_owner() or _active_touch_id < 0 or not _active_touches.has(_active_touch_id):
+			return
+		var touch_pos: Vector2 = _active_touches[_active_touch_id]
+		if follow_in_screen_space:
+			global_position = touch_pos
+		else:
+			global_position = get_canvas_transform().affine_inverse() * touch_pos
+		return
+
 	var screen_mouse := viewport.get_mouse_position()
 	if _pointer_sprite != null and is_instance_valid(_pointer_sprite) and _is_pointer_owner():
 		_pointer_sprite.position = screen_mouse.floor()
@@ -204,14 +249,14 @@ func _sync_to_mouse() -> void:
 
 
 func _update_cursor_visibility() -> void:
-	if not hide_mouse_cursor or DisplayServer.get_name() == "headless":
+	if OS.has_feature("mobile") or not hide_mouse_cursor or DisplayServer.get_name() == "headless":
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 
 func _ensure_pointer_overlay() -> void:
-	if not _is_pointer_owner() or _pointer_layer != null:
+	if OS.has_feature("mobile") or not _is_pointer_owner() or _pointer_layer != null:
 		return
 	_pointer_layer = CanvasLayer.new()
 	_pointer_layer.layer = POINTER_CANVAS_LAYER

@@ -21,7 +21,7 @@ const MOBILE_MENU_EDGE_MARGIN := 12.0
 const ACTION_LABELS := {
 	&"attack": "ATTACK",
 	&"dash": "DASH",
-	&"charm": "USE",
+	&"charm": "[C]",
 	&"up": "DOOR",
 }
 const ACTION_CAPTIONS := {
@@ -672,7 +672,7 @@ func _draw_action_icon(action: StringName, center: Vector2, color: Color, ui_sca
 		&"dash":
 			points = PackedVector2Array([Vector2(-13, -10), Vector2(-2, 0), Vector2(-13, 10)])
 		&"charm":
-			points = PackedVector2Array([Vector2(-14, -10), Vector2(14, -10), Vector2(14, 6), Vector2(-3, 6), Vector2(-10, 12), Vector2(-10, 6), Vector2(-14, 6), Vector2(-14, -10)])
+			points = PackedVector2Array([Vector2(-11, -11), Vector2(11, -11), Vector2(11, 11), Vector2(-11, 11), Vector2(-11, -11)])
 		&"up":
 			points = PackedVector2Array([Vector2(-10, 12), Vector2(-10, -13), Vector2(10, -13), Vector2(10, 12), Vector2(-10, 12)])
 	var transformed := PackedVector2Array()
@@ -683,6 +683,15 @@ func _draw_action_icon(action: StringName, center: Vector2, color: Color, ui_sca
 		for index in range(transformed.size()):
 			transformed[index].x += 13.0 * ui_scale
 		draw_polyline(transformed, color, 2.0 * ui_scale, true)
+	elif action == &"charm":
+		var c_points := PackedVector2Array([
+			Vector2(4, -5), Vector2(-2, -5), Vector2(-5, -2),
+			Vector2(-5, 2), Vector2(-2, 5), Vector2(4, 5),
+		])
+		var c_transformed := PackedVector2Array()
+		for point in c_points:
+			c_transformed.append(center + point * ui_scale)
+		draw_polyline(c_transformed, color, 2.0 * ui_scale, true)
 	elif action == &"up":
 		draw_circle(center + Vector2(5, 1) * ui_scale, 2.0 * ui_scale, color)
 

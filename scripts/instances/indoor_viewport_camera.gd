@@ -168,6 +168,8 @@ func _restore_camera_settings() -> void:
 
 
 func _bind_and_apply_window_settings() -> void:
+	if OS.has_feature("mobile"):
+		return
 	var window := get_window()
 	if window == null:
 		return
