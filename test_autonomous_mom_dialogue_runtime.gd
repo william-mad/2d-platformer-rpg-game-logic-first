@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MemoryPolicy = preload("res://scripts/systems/npc_behavior/npc_memory_policy.gd")
+const DIALOGUE_CONTROLLER_SCRIPT = preload("res://scripts/systems/dialogue_controller.gd")
 
 var failures: Array[String] = []
 
@@ -73,14 +74,21 @@ func _initialize() -> void:
 
 	var dialogue_ui := controller.get_node("ModalDialogueUI") as ModalDialogueUI
 	_expect(dialogue_ui.visible and dialogue_ui.input_enabled, "modal UI owns player input")
-	_expect(
-		dialogue_ui.portrait_presenter != null and dialogue_ui.portrait_presenter.visible,
-		"Mom portrait presentation slides into view"
-	)
-	_expect(
-		dialogue_ui.portrait_texture.texture == profile.portrait,
-		"autonomous dialogue uses Mom's existing portrait"
-	)
+	if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		_expect(
+			dialogue_ui.portrait_presenter != null and dialogue_ui.portrait_presenter.visible,
+			"Mom portrait presentation slides into view"
+		)
+		_expect(
+			dialogue_ui.portrait_texture.texture == profile.portrait,
+			"autonomous dialogue uses Mom's existing portrait"
+		)
+	else:
+		_expect(
+			not dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == null,
+			"autonomous Mom dialogue keeps its text without a portrait"
+		)
 
 	var timer_before := talk_state.talk_timer
 	talk_state.physics_process(1.0)
@@ -228,16 +236,16 @@ func _primary_state_name(machine: NpcStateMachine) -> StringName:
 
 
 func _add_floor(world: Node2D) -> void:
-	var floor := StaticBody2D.new()
-	floor.name = "Floor"
-	floor.collision_layer = 1
+	var floor_body := StaticBody2D.new()
+	floor_body.name = "Floor"
+	floor_body.collision_layer = 1
 	var collision := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(800.0, 20.0)
 	collision.shape = shape
 	collision.position = Vector2(0.0, 10.0)
-	floor.add_child(collision)
-	world.add_child(floor)
+	floor_body.add_child(collision)
+	world.add_child(floor_body)
 
 
 func _settle_player(player: CharacterBody2D) -> void:

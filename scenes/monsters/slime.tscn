@@ -25,7 +25,7 @@ _data = {
 
 [node name="Slime" type="CharacterBody2D" groups=["attack_target", "enemy", "enemies", "monster", "monsters", "rope_attachable", "slime"]]
 collision_layer = 4
-collision_mask = 161
+collision_mask = 163
 script = ExtResource("1_slime")
 target_groups = Array[StringName]([&"player", &"npc", &"training_dummy", &"attack_target"])
 touch_damage = 1.0

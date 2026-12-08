@@ -453,10 +453,10 @@ func _test_mom_follow_animation_after_scene_recreation() -> void:
 	# PlayerRuntime may repeat context activation after the destination player and
 	# NPC registry settle. It must not leave the already-active follow state
 	# displaying an autoplayed idle clip.
-	var request_failure_count := 0
+	var request_failure_count := [0]
 	if machine != null:
 		machine.state_request_failed.connect(func(_state_name: StringName, _reason: String) -> void:
-			request_failure_count += 1
+			request_failure_count[0] += 1
 		)
 	var history_size := machine.state_history.size() if machine != null else -1
 	var animation_before_reactivation := player.current_animation if player != null else &""
@@ -485,7 +485,7 @@ func _test_mom_follow_animation_after_scene_recreation() -> void:
 		and player.is_playing(),
 		"post-movement presentation remains within the grounded locomotion set"
 	)
-	_expect(request_failure_count == 0, "repeated follow activation emits no state rejection")
+	_expect(request_failure_count[0] == 0, "repeated follow activation emits no state rejection")
 	_expect(
 		machine != null and machine.state_history.size() == history_size,
 		"repeated follow activation does not re-enter or duplicate TravelFollow"
@@ -677,7 +677,7 @@ func _make_animated_npc() -> Dictionary:
 func _add_animation(
 	library: AnimationLibrary,
 	animation_name: StringName,
-	loop_mode: int = Animation.LOOP_NONE
+	loop_mode: Animation.LoopMode = Animation.LOOP_NONE
 ) -> void:
 	var animation := Animation.new()
 	animation.length = 1.0

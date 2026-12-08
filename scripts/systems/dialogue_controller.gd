@@ -20,6 +20,11 @@ const CLAIM_REASON := &"modal_dialogue"
 const PLAYER_CONTROL_MODE := &"ui_only"
 const TALK_ANIMATION := &"talk"
 const IDLE_ANIMATION := &"idle"
+# Legacy full-height portraits only; square box portraits use data/dialogue/portraits/catalog.tres.
+# Flip either switch to true to restore that character's full-height portrait.
+# Their in-world sprites and dialogue content are unaffected.
+const SHOW_MAID_DIALOGUE_PORTRAIT := false
+const SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT := false
 const SESSION_MODE_WORLD := &"world"
 const SESSION_MODE_MODAL := &"modal"
 const SESSION_MODE_AUTONOMOUS_TALK := &"autonomous_talk"
@@ -111,6 +116,7 @@ func _exit_tree() -> void:
 
 
 func begin_dialogue(player: Node, npc: Node, definition: Resource) -> Dictionary:
+	definition = _resolve_definition_for_content_mode(definition)
 	var rejection_reason := _get_begin_rejection_reason(player, npc, definition)
 	if not rejection_reason.is_empty():
 		_debug_log("Dialogue rejected: reason=%s" % rejection_reason)
@@ -175,7 +181,9 @@ func begin_dialogue(player: Node, npc: Node, definition: Resource) -> Dictionary
 	current_node = current_definition.get_node(current_definition.entry_node_id)
 	_ui.configure_portrait_presentation(
 		current_definition.dialogue_id,
-		_get_npc_portrait_presentation(current_npc)
+		_filter_npc_portrait_presentation(
+			current_npc, _get_npc_portrait_presentation(current_npc)
+		)
 	)
 	dialogue_session_started.emit(current_session_id, current_definition.dialogue_id)
 	if not _display_current_node():
@@ -200,12 +208,13 @@ func begin_dialogue(player: Node, npc: Node, definition: Resource) -> Dictionary
 ## Scripted callers may omit player; in-world modal interactions pass one so the
 ## dialogue owns the same ui_only Player control claim as NPC dialogue.
 func begin_modal_dialogue(
-	owner: Object,
+	dialogue_owner: Object,
 	definition: Resource,
 	speaker_names: Dictionary = {},
 	player: Node2D = null
 ) -> Dictionary:
-	var rejection_reason := _get_modal_begin_rejection_reason(owner, definition, player)
+	definition = _resolve_definition_for_content_mode(definition)
+	var rejection_reason := _get_modal_begin_rejection_reason(dialogue_owner, definition, player)
 	if not rejection_reason.is_empty():
 		_debug_log("Dialogue rejected: reason=%s" % rejection_reason)
 		return _dialogue_result(false, rejection_reason)
@@ -218,7 +227,7 @@ func begin_modal_dialogue(
 	choice_committed = false
 	current_session_mode = SESSION_MODE_MODAL
 	selected_choice_ids.clear()
-	_modal_owner_ref = weakref(owner)
+	_modal_owner_ref = weakref(dialogue_owner)
 	_speaker_names = speaker_names.duplicate()
 	_cleanup_in_progress = false
 
@@ -260,7 +269,7 @@ func begin_modal_dialogue(
 ## Presents dialogue for a live autonomous Talk without claiming scripted NPC
 ## control. The Talk overlay remains the social-action authority throughout.
 func begin_autonomous_talk_dialogue(
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource,
@@ -269,7 +278,7 @@ func begin_autonomous_talk_dialogue(
 ) -> Dictionary:
 	return _begin_talk_owned_dialogue(
 		SESSION_MODE_AUTONOMOUS_TALK,
-		owner,
+		dialogue_owner,
 		player,
 		npc,
 		definition,
@@ -281,7 +290,7 @@ func begin_autonomous_talk_dialogue(
 ## Player-selected dialogue uses the same modal presentation while its existing
 ## Talk overlay remains the authority for approach, cancellation, and rewards.
 func begin_player_talk_dialogue(
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource,
@@ -290,7 +299,7 @@ func begin_player_talk_dialogue(
 ) -> Dictionary:
 	return _begin_talk_owned_dialogue(
 		SESSION_MODE_PLAYER_TALK,
-		owner,
+		dialogue_owner,
 		player,
 		npc,
 		definition,
@@ -301,15 +310,16 @@ func begin_player_talk_dialogue(
 
 func _begin_talk_owned_dialogue(
 	session_mode: StringName,
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource,
 	speaker_names: Dictionary,
 	portrait_presentation: Dictionary
 ) -> Dictionary:
+	definition = _resolve_definition_for_content_mode(definition)
 	var rejection_reason := _get_talk_owned_begin_rejection_reason(
-		owner, player, npc, definition
+		dialogue_owner, player, npc, definition
 	)
 	if not rejection_reason.is_empty():
 		_debug_log("Talk-owned dialogue rejected: reason=%s" % rejection_reason)
@@ -323,7 +333,7 @@ func _begin_talk_owned_dialogue(
 	choice_committed = false
 	current_session_mode = session_mode
 	selected_choice_ids.clear()
-	_modal_owner_ref = weakref(owner)
+	_modal_owner_ref = weakref(dialogue_owner)
 	_speaker_names = speaker_names.duplicate()
 	_cleanup_in_progress = false
 
@@ -347,7 +357,7 @@ func _begin_talk_owned_dialogue(
 	current_node = current_definition.get_node(current_definition.entry_node_id)
 	_ui.configure_portrait_presentation(
 		current_definition.dialogue_id,
-		portrait_presentation
+		_filter_npc_portrait_presentation(current_npc, portrait_presentation)
 	)
 	dialogue_session_started.emit(current_session_id, current_definition.dialogue_id)
 	if not _display_current_node():
@@ -375,6 +385,8 @@ func choose(choice_id: StringName) -> bool:
 		return false
 	var choice := current_node.get_choice(choice_id)
 	if choice == null:
+		return false
+	if _is_choice_gated_out(current_node, choice):
 		return false
 
 	# Commit before invoking an effect API so repeated input cannot apply it twice.
@@ -471,6 +483,29 @@ func cancel_dialogue_session(
 
 func is_dialogue_active() -> bool:
 	return current_session_id != &""
+
+
+func _is_sfw_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("is_sfw"):
+		return bool(content_mode.call("is_sfw"))
+	return false
+
+
+func _resolve_definition_for_content_mode(definition: Resource) -> Resource:
+	var dialogue_definition := definition as DialogueDefinition
+	if dialogue_definition == null:
+		return definition
+	return dialogue_definition.resolve_for_content_mode(_is_sfw_mode())
+
+
+func _is_choice_gated_out(node: DialogueNode, choice: DialogueChoice) -> bool:
+	if node == null or choice == null or not choice.nsfw_only or not _is_sfw_mode():
+		return false
+	for candidate in node.choices:
+		if candidate != null and not candidate.nsfw_only:
+			return true
+	return false
 
 
 func set_session_input_enabled(expected_session_id: StringName, enabled: bool) -> bool:
@@ -571,15 +606,15 @@ func _get_begin_rejection_reason(player: Node, npc: Node, definition: Resource) 
 
 
 func _get_modal_begin_rejection_reason(
-	owner: Object,
+	dialogue_owner: Object,
 	definition: Resource,
 	player: Node2D = null
 ) -> String:
 	if is_dialogue_active():
 		return "dialogue_already_active"
-	if owner == null or not is_instance_valid(owner):
+	if dialogue_owner == null or not is_instance_valid(dialogue_owner):
 		return "invalid_modal_owner"
-	if owner is Node and not (owner as Node).is_inside_tree():
+	if dialogue_owner is Node and not (dialogue_owner as Node).is_inside_tree():
 		return "modal_owner_outside_tree"
 	var dialogue_definition := definition as DialogueDefinition
 	if dialogue_definition == null:
@@ -603,16 +638,16 @@ func _get_modal_begin_rejection_reason(
 
 
 func _get_talk_owned_begin_rejection_reason(
-	owner: Object,
+	dialogue_owner: Object,
 	player: Node,
 	npc: Node,
 	definition: Resource
 ) -> String:
 	if is_dialogue_active():
 		return "dialogue_already_active"
-	if owner == null or not is_instance_valid(owner):
+	if dialogue_owner == null or not is_instance_valid(dialogue_owner):
 		return "invalid_talk_owner"
-	if owner is Node and not (owner as Node).is_inside_tree():
+	if dialogue_owner is Node and not (dialogue_owner as Node).is_inside_tree():
 		return "talk_owner_outside_tree"
 	if not _participant_is_live(player):
 		return "invalid_player"
@@ -634,7 +669,7 @@ func _get_talk_owned_begin_rejection_reason(
 		return "npc_state_machine_missing"
 	if not machine.has_method("is_talking_with") or not bool(machine.call("is_talking_with", player)):
 		return "autonomous_talk_not_active"
-	if not owner.has_method("is_talking_with") or not bool(owner.call("is_talking_with", player)):
+	if not dialogue_owner.has_method("is_talking_with") or not bool(dialogue_owner.call("is_talking_with", player)):
 		return "autonomous_talk_owner_mismatch"
 	if _get_gameplay_flow() == null:
 		return "gameplay_flow_missing"
@@ -647,7 +682,8 @@ func _display_current_node() -> bool:
 	if current_node == null or current_session_id == &"" or _ui == null:
 		return false
 	var displayed := _ui.display_node(
-		current_session_id, _get_current_speaker_display_name(), current_node
+		current_session_id, _get_current_speaker_display_name(), current_node,
+		_get_current_portrait_character_id()
 	)
 	if displayed:
 		dialogue_node_started.emit(
@@ -892,10 +928,10 @@ func _weak_ref_matches(value, expected: Object) -> bool:
 func _modal_owner_is_live() -> bool:
 	if _modal_owner_ref == null:
 		return false
-	var owner: Object = _modal_owner_ref.get_ref()
-	if owner == null or not is_instance_valid(owner):
+	var modal_owner: Object = _modal_owner_ref.get_ref()
+	if modal_owner == null or not is_instance_valid(modal_owner):
 		return false
-	return not (owner is Node) or (owner as Node).is_inside_tree()
+	return not (modal_owner is Node) or (modal_owner as Node).is_inside_tree()
 
 
 func _get_gameplay_flow() -> Node:
@@ -923,6 +959,18 @@ func _get_npc_portrait_presentation(npc: Node) -> Dictionary:
 		if profile != null and profile.has_method("get_portrait_presentation"):
 			return profile.call("get_portrait_presentation") as Dictionary
 	return {}
+
+
+func _filter_npc_portrait_presentation(npc: Node, presentation: Dictionary) -> Dictionary:
+	# Match the NPC's authored identity, since some Talk profiles use the generic
+	# speaker_id "npc". Returning an empty presentation also clears any previous
+	# portrait and its animation through ModalDialogueUI.
+	var npc_id := NpcIdentity.get_stable_actor_id(npc)
+	if npc_id == "maid" and not SHOW_MAID_DIALOGUE_PORTRAIT:
+		return {}
+	if npc_id == "mom" and not SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		return {}
+	return presentation
 
 
 func _get_primary_state_name(machine: Node) -> StringName:
@@ -957,6 +1005,18 @@ func _descriptor_is_lesson_or_class_handoff(descriptor: Dictionary) -> bool:
 	return text.contains("lesson") or text.contains("class") or text.contains("invite_player")
 
 
+func _get_current_portrait_character_id() -> StringName:
+	if current_node == null:
+		return &""
+	# Shared authored lines use "npc" for Dad, Maid, Bob, etc. Resolve that role
+	# from the live participant, never from a display name (both Moms are "Mom").
+	if current_node.speaker_id == &"npc" and is_instance_valid(current_npc):
+		var npc_id := NpcIdentity.get_stable_actor_id(current_npc)
+		if not npc_id.is_empty():
+			return StringName(npc_id)
+	return current_node.speaker_id
+
+
 func _get_current_speaker_display_name() -> String:
 	if current_node == null:
 		return "Speaker"
@@ -979,12 +1039,12 @@ func _get_current_speaker_display_name() -> String:
 func _talk_owned_session_is_live() -> bool:
 	if not _participant_is_live(current_npc) or not _participant_is_live(current_player):
 		return false
-	var owner: Object = _modal_owner_ref.get_ref() if _modal_owner_ref != null else null
-	if owner == null or not is_instance_valid(owner):
+	var modal_owner: Object = _modal_owner_ref.get_ref() if _modal_owner_ref != null else null
+	if modal_owner == null or not is_instance_valid(modal_owner):
 		return false
-	if not owner.has_method("is_talking_with"):
+	if not modal_owner.has_method("is_talking_with"):
 		return false
-	return bool(owner.call("is_talking_with", current_player))
+	return bool(modal_owner.call("is_talking_with", current_player))
 
 
 func _get_participant_display_name(participant: Node, fallback: String) -> String:

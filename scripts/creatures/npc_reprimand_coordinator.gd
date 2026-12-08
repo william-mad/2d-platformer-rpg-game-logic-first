@@ -12,7 +12,6 @@ const MemoryPolicy = preload(
 const PlayerInteractionMemoryPolicy = preload(
 	"res://scripts/systems/npc_behavior/npc_player_interaction_memory_policy.gd"
 )
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const CombatSocialPolicy = preload(
 	"res://scripts/systems/npc_behavior/npc_combat_social_policy.gd"
 )

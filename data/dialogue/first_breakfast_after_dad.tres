@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3 uid="uid://c2jyxys1j85di"]
+
+[ext_resource type="Script" uid="uid://bsmeen4ahl14e" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://cytm50bmpbyao" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="2_cg6ya"]
+[ext_resource type="Script" uid="uid://csithy7k1fddw" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Line_0"]
+script = ExtResource("2_node")
+node_id = &"line_0"
+speaker_id = &"mom"
+speaker_text = "He always sounds stern before a lesson. He was up early checking that dummy for loose boards."
+next_node_id = &"line_1"
+
+[sub_resource type="Resource" id="Line_1"]
+script = ExtResource("2_node")
+node_id = &"line_1"
+speaker_id = &"player"
+speaker_text = "So this isn't an excuse to send me out of the house?"
+next_node_id = &"line_2"
+
+[sub_resource type="Resource" id="Line_2"]
+script = ExtResource("2_node")
+node_id = &"line_2"
+speaker_id = &"maid"
+speaker_text = "No. He asked me to leave the path clear for you. Twice."
+next_node_id = &"line_3"
+
+[sub_resource type="Resource" id="Line_3"]
+script = ExtResource("2_node")
+node_id = &"line_3"
+speaker_id = &"mom"
+speaker_text = "Finish your plate first. Food keeps hunger down; going out hungry won't make you a better hunter."
+next_node_id = &"line_4"
+
+[sub_resource type="Resource" id="Line_4"]
+script = ExtResource("2_node")
+node_id = &"line_4"
+speaker_id = &"player"
+speaker_text = "All right. Breakfast first, then the dummy."
+next_node_id = &"line_5"
+
+[sub_resource type="Resource" id="Line_5"]
+script = ExtResource("2_node")
+node_id = &"line_5"
+speaker_id = &"maid"
+speaker_text = "There. Last of the tea. That should keep you going."
+next_node_id = &"line_6"
+
+[sub_resource type="Resource" id="Line_6"]
+script = ExtResource("2_node")
+node_id = &"line_6"
+speaker_id = &"mom"
+speaker_text = "Finish your tea, then go outside and talk to your father by the practice dummy. Listen before you start swinging."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"first_breakfast_after_dad"
+entry_node_id = &"line_0"
+nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3"), SubResource("Line_4"), SubResource("Line_5"), SubResource("Line_6")])

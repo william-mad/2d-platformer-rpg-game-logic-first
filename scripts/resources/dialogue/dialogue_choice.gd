@@ -11,6 +11,18 @@ extends Resource
 @export var consequences: Dictionary = {}
 @export var terminal: bool = false
 
+@export_category("Content Mode (optional SFW override)")
+## When non-empty, replaces text while SFW mode is active.
+@export_multiline var sfw_text: String = ""
+## When true, this choice is omitted while SFW mode is active (when other choices exist).
+@export var nsfw_only: bool = false
+
+
+func get_effective_text(sfw_enabled: bool) -> String:
+	if sfw_enabled and not sfw_text.strip_edges().is_empty():
+		return sfw_text
+	return text
+
 
 func get_validation_error() -> String:
 	if String(choice_id).strip_edges().is_empty():

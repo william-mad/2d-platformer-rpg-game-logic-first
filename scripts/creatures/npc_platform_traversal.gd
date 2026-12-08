@@ -248,9 +248,9 @@ func _configure_for_character() -> void:
 		_debug_overlay.visible = false
 
 
-func acquire(owner: Object, reason: StringName = &"") -> int:
+func acquire(session_owner: Object, reason: StringName = &"") -> int:
 	_cleanup_freed_owner()
-	if owner == null or not is_instance_valid(owner):
+	if session_owner == null or not is_instance_valid(session_owner):
 		_reject_operation(&"acquire", &"invalid_owner")
 		return 0
 	var superseding_owner := _active_session_id > 0 and _get_owner() != null
@@ -260,7 +260,7 @@ func acquire(owner: Object, reason: StringName = &"") -> int:
 		true,
 		TraversalStatus.SUPERSEDED if superseding_owner else TraversalStatus.INACTIVE
 	)
-	_owner_ref = weakref(owner)
+	_owner_ref = weakref(session_owner)
 	_active_session_id = _session_serial
 	_acquisition_reason = reason
 	_last_rejected_operation = &""
@@ -268,13 +268,13 @@ func acquire(owner: Object, reason: StringName = &"") -> int:
 	return _active_session_id
 
 
-func is_owned_by(owner: Object, session_id: int) -> bool:
+func is_owned_by(session_owner: Object, session_id: int) -> bool:
 	_cleanup_freed_owner()
-	if owner == null or not is_instance_valid(owner):
+	if session_owner == null or not is_instance_valid(session_owner):
 		return false
 	var current_owner := _get_owner()
 	return (
-		current_owner == owner
+		current_owner == session_owner
 		and session_id > 0
 		and session_id == _active_session_id
 	)
@@ -291,11 +291,11 @@ func get_current_session_id() -> int:
 
 
 func release(
-	owner: Object,
+	session_owner: Object,
 	session_id: int,
 	reason: StringName = &""
 ) -> bool:
-	if not _authorize(owner, session_id, &"release"):
+	if not _authorize(session_owner, session_id, &"release"):
 		return false
 	_cancel_internal(
 		reason if reason != &"" else &"ownership_released",
@@ -308,8 +308,8 @@ func release(
 	return true
 
 
-func set_target_actor(owner: Object, session_id: int, target: Node2D) -> bool:
-	if not _authorize(owner, session_id, &"set_target_actor"):
+func set_target_actor(session_owner: Object, session_id: int, target: Node2D) -> bool:
+	if not _authorize(session_owner, session_id, &"set_target_actor"):
 		return false
 	if target == null or not is_instance_valid(target):
 		_clear_target_internal(&"invalid_target_actor")
@@ -337,11 +337,11 @@ func get_target_actor() -> Node2D:
 
 
 func set_target_position(
-	owner: Object,
+	session_owner: Object,
 	session_id: int,
 	target_position: Vector2
 ) -> bool:
-	if not _authorize(owner, session_id, &"set_target_position"):
+	if not _authorize(session_owner, session_id, &"set_target_position"):
 		return false
 	if _has_fixed_target and _fixed_target_position.is_equal_approx(target_position):
 		return true
@@ -355,11 +355,11 @@ func set_target_position(
 
 
 func clear_target(
-	owner: Object,
+	session_owner: Object,
 	session_id: int,
 	reason: StringName = &""
 ) -> bool:
-	if not _authorize(owner, session_id, &"clear_target"):
+	if not _authorize(session_owner, session_id, &"clear_target"):
 		return false
 	_clear_target_internal(reason)
 	return true
@@ -380,11 +380,11 @@ func has_target() -> bool:
 
 
 func set_breadcrumb_provider(
-	owner: Object,
+	session_owner: Object,
 	session_id: int,
 	provider: Node
 ) -> bool:
-	if not _authorize(owner, session_id, &"set_breadcrumb_provider"):
+	if not _authorize(session_owner, session_id, &"set_breadcrumb_provider"):
 		return false
 	if provider != null and not _provider_supports_trail(provider):
 		_bind_breadcrumb_recorder(null)
@@ -394,8 +394,8 @@ func set_breadcrumb_provider(
 	return true
 
 
-func clear_breadcrumb_provider(owner: Object, session_id: int) -> bool:
-	if not _authorize(owner, session_id, &"clear_breadcrumb_provider"):
+func clear_breadcrumb_provider(session_owner: Object, session_id: int) -> bool:
+	if not _authorize(session_owner, session_id, &"clear_breadcrumb_provider"):
 		return false
 	_bind_breadcrumb_recorder(null)
 	return true
@@ -418,8 +418,8 @@ func reset_for_context(
 	return true
 
 
-func cancel(owner: Object, session_id: int, reason: StringName) -> bool:
-	if not _authorize(owner, session_id, &"cancel"):
+func cancel(session_owner: Object, session_id: int, reason: StringName) -> bool:
+	if not _authorize(session_owner, session_id, &"cancel"):
 		return false
 	_cancel_internal(reason, true, TraversalStatus.CANCELLED)
 	return true
@@ -462,10 +462,10 @@ func _invalidate_all_internal(reason: StringName, status: TraversalStatus) -> vo
 func _get_owner() -> Object:
 	if _owner_ref == null:
 		return null
-	var owner: Object = _owner_ref.get_ref()
-	if owner == null or not is_instance_valid(owner):
+	var session_owner: Object = _owner_ref.get_ref()
+	if session_owner == null or not is_instance_valid(session_owner):
 		return null
-	return owner
+	return session_owner
 
 
 func _cleanup_freed_owner() -> void:
@@ -477,13 +477,13 @@ func _cleanup_freed_owner() -> void:
 	_last_failure_reason = &"owner_freed"
 
 
-func _authorize(owner: Object, session_id: int, operation: StringName) -> bool:
+func _authorize(session_owner: Object, session_id: int, operation: StringName) -> bool:
 	_cleanup_freed_owner()
 	var current_owner := _get_owner()
 	if current_owner == null or _active_session_id <= 0:
 		_reject_operation(operation, &"traversal_unowned")
 		return false
-	if owner == null or not is_instance_valid(owner) or current_owner != owner:
+	if session_owner == null or not is_instance_valid(session_owner) or current_owner != session_owner:
 		_reject_operation(operation, &"wrong_owner")
 		return false
 	if session_id != _active_session_id:
@@ -611,12 +611,12 @@ func can_release_target() -> bool:
 
 
 func physics_update(
-	owner: Object,
+	session_owner: Object,
 	session_id: int,
 	delta: float,
 	options: TraversalOptions = null
 ) -> TraversalResult:
-	if not _authorize(owner, session_id, &"physics_update"):
+	if not _authorize(session_owner, session_id, &"physics_update"):
 		return _build_rejected_result(_last_rejected_reason)
 	var physics_frame := Engine.get_physics_frames()
 	if (
@@ -1251,7 +1251,7 @@ func _jump_diagnostic(event_name: String, detail: String) -> void:
 		return
 	_last_diagnostic_text = diagnostic_text
 	_last_diagnostic_msec = now
-	print("NpcPlatformTraversal[%s] %s" % [npc.name if npc != null else "NPC", diagnostic_text])
+	print("NpcPlatformTraversal[%s] %s" % [String(npc.name) if npc != null else "NPC", diagnostic_text])
 
 
 func _update_air_ledge_assist_cast() -> void:
@@ -1503,13 +1503,13 @@ func get_debug_snapshot() -> Dictionary:
 	}
 
 
-func _describe_owner(owner: Object) -> String:
-	if owner == null or not is_instance_valid(owner):
+func _describe_owner(session_owner: Object) -> String:
+	if session_owner == null or not is_instance_valid(session_owner):
 		return "none"
-	var owner_node := owner as Node
+	var owner_node := session_owner as Node
 	if owner_node != null:
 		return "%s:%s" % [owner_node.get_class(), owner_node.name]
-	return owner.get_class()
+	return session_owner.get_class()
 
 
 func _target_is_valid() -> bool:

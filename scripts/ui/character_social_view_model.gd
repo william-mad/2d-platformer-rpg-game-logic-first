@@ -357,6 +357,7 @@ func _build_profile(actor_id: String) -> Dictionary:
 	var profile: Dictionary = (
 		profile_value.duplicate(true) if profile_value is Dictionary else {}
 	)
+	profile = NpcCharacterProfile.apply_authored_defaults(profile, actor_id)
 	var fallback_name := String(record.get("node_name", "")).strip_edges()
 	var directory_entry = _actor_directory.get(actor_id, {})
 	if directory_entry is Dictionary:

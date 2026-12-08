@@ -56,10 +56,6 @@ shape = SubResource("RectangleShape2D_body")
 unique_name_in_owner = true
 position = Vector2(0, -44)
 
-[node name="SightConeVisual" type="Polygon2D" parent="SightPivot"]
-color = Color(0.25, 0.55, 1, 0.16)
-polygon = PackedVector2Array(0, 0, 330, -130, 330, 130)
-
 [node name="SightArea" type="Area2D" parent="SightPivot"]
 unique_name_in_owner = true
 collision_layer = 0

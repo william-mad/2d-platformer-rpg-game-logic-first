@@ -1,18 +1,22 @@
-[gd_resource type="Resource" script_class="NpcSceneRouteMap" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="NpcSceneRouteMap" format=3 uid="uid://d23b2xcrgjuv2"]
 
-[ext_resource type="Script" path="res://scripts/resources/npc_scene_route_map.gd" id="1_map"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realhometest.tres" id="2_yard_home"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/realhometest_to_realtest1.tres" id="3_home_yard"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/realhometest_to_mom_bedroom.tres" id="4_home_bedroom"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/mom_bedroom_to_realhometest.tres" id="5_bedroom_home"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/realhometest_to_maid_room.tres" id="6_home_maid_room"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/maid_room_to_realhometest.tres" id="7_maid_room_home"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_dad_workplace.tres" id="8_yard_dad_work"]
-[ext_resource type="Resource" path="res://data/npc_routes/edges/dad_workplace_to_realtest1.tres" id="9_dad_work_yard"]
+[ext_resource type="Script" uid="uid://bkmphxvp006hk" path="res://scripts/resources/npc_scene_route_map.gd" id="1_map"]
+[ext_resource type="Script" uid="uid://b2geeebgdxk5h" path="res://scripts/resources/npc_scene_route_edge.gd" id="2_edge_script"]
+[ext_resource type="Resource" uid="uid://c4kyvodi8jg16" path="res://data/npc_routes/edges/realtest1_to_realhometest.tres" id="3_yard_to_home"]
+[ext_resource type="Resource" uid="uid://duft426rw1k6e" path="res://data/npc_routes/edges/realhometest_to_realtest1.tres" id="4_home_to_yard"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realhometest_to_mom_bedroom.tres" id="5_home_to_bedroom"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/mom_bedroom_to_realhometest.tres" id="6_bedroom_to_home"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realhometest_to_maid_room.tres" id="7_home_to_maid_room"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/maid_room_to_realhometest.tres" id="8_maid_room_to_home"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_dad_workplace.tres" id="9_yard_to_dad_workplace"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/dad_workplace_to_realtest1.tres" id="10_dad_workplace_to_yard"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_path_to_jungle.tres" id="11_yard_to_path_to_jungle"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/path_to_jungle_to_realtest1.tres" id="12_path_to_jungle_to_yard"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realtest2.tres" id="13_yard_to_realtest2"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest2_to_realtest1.tres" id="14_realtest2_to_yard"]
 
 [resource]
-resource_name = "Household NPC Routes"
+resource_name = "Household NPC Scene Routes"
 script = ExtResource("1_map")
 map_id = &"household_routes"
-schema_version = 1
-edges = Array[ExtResource("2_yard_home")]([ExtResource("2_yard_home"), ExtResource("3_home_yard"), ExtResource("4_home_bedroom"), ExtResource("5_bedroom_home"), ExtResource("6_home_maid_room"), ExtResource("7_maid_room_home"), ExtResource("8_yard_dad_work"), ExtResource("9_dad_work_yard")])
+edges = Array[ExtResource("2_edge_script")]([ExtResource("3_yard_to_home"), ExtResource("4_home_to_yard"), ExtResource("5_home_to_bedroom"), ExtResource("6_bedroom_to_home"), ExtResource("7_home_to_maid_room"), ExtResource("8_maid_room_to_home"), ExtResource("9_yard_to_dad_workplace"), ExtResource("10_dad_workplace_to_yard"), ExtResource("11_yard_to_path_to_jungle"), ExtResource("12_path_to_jungle_to_yard"), ExtResource("13_yard_to_realtest2"), ExtResource("14_realtest2_to_yard")])

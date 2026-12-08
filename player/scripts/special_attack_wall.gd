@@ -4,7 +4,7 @@ const WALL_SHEET := preload("res://images/sprites/effects/earth/wall.png")
 const DUST_SHEET := preload("res://images/sprites/effects/earth/dust.png")
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
+const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 
 @export var damage: float = 25.0
 @export var knockout_damage: float = 0.0
@@ -29,6 +29,7 @@ var world_sweep: ShapeCast2D
 
 
 func _ready() -> void:
+	set_meta("progression_tags", PROGRESSION_TAGS)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 10
 	CombatLayers.mark_attack_spell(self)
@@ -126,9 +127,22 @@ func _physics_process(delta: float) -> void:
 	# a grounded cast from treating the floor it rests on as a forward obstacle.
 	world_sweep.shape.size = Vector2(current_size.x, maxf(current_size.y - 0.5, 0.5))
 	world_sweep.position = Vector2(current_size.x * 0.5 * direction.x, -current_size.y * 0.5 - 0.25)
-	world_sweep.target_position = to_local(global_position + motion)
-	world_sweep.force_shapecast_update()
-	if world_sweep.is_colliding():
+	var moved := false
+	for _attempt in range(8):
+		world_sweep.target_position = to_local(global_position + motion)
+		world_sweep.force_shapecast_update()
+		if not world_sweep.is_colliding():
+			global_position += motion
+			moved = true
+			break
+
+		var excluded_immune := false
+		for index in range(world_sweep.get_collision_count()):
+			if _ignore_immune_collider(world_sweep.get_collider(index) as Node):
+				excluded_immune = true
+		if excluded_immune:
+			continue
+
 		var fraction := world_sweep.get_closest_collision_safe_fraction()
 		global_position += motion * fraction
 		for index in range(world_sweep.get_collision_count()):
@@ -136,7 +150,9 @@ func _physics_process(delta: float) -> void:
 			if stopped:
 				return
 		global_position += motion * (1.0 - fraction)
-	else:
+		moved = true
+		break
+	if not moved:
 		global_position += motion
 	_push_overlapping_victims()
 
@@ -165,6 +181,8 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 
 	if _is_source_or_child(hit_node):
 		return
+	if _ignore_immune_collider(hit_node):
+		return
 
 	var victim := _get_hit_victim(hit_node)
 	if victim == null:
@@ -180,6 +198,8 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 	if hit_node is Damage_Area:
 		hit_node.take_damage(self)
 	elif hit_node.has_method("take_damage"):
+		if hit_node.has_method("set_last_damage_tags"):
+			hit_node.call("set_last_damage_tags", PROGRESSION_TAGS)
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 	if damaged_victims.size() <= 8:
 		Impact.spawn(get_parent(), point, direction)
@@ -214,6 +234,8 @@ func _push_overlapping_victims() -> void:
 
 
 func _push_victim(victim: Node) -> void:
+	if CombatLayers.is_combat_immune_pair(get_damage_source(), victim):
+		return
 	var character := victim as CharacterBody2D
 	if character == null or not is_instance_valid(character):
 		return
@@ -226,6 +248,17 @@ func _push_victim(victim: Node) -> void:
 		pushed_velocity.x = minf(pushed_velocity.x, target_x)
 
 	character.velocity = pushed_velocity
+
+
+func _ignore_immune_collider(hit_node: Node) -> bool:
+	if not CombatLayers.is_combat_immune_pair(get_damage_source(), hit_node):
+		return false
+	if hit_node is CollisionObject2D:
+		world_sweep.add_exception(hit_node)
+	var actor := CombatLayers.resolve_combat_actor(hit_node)
+	if actor != null:
+		_exclude_source_shapes(actor)
+	return true
 
 
 func _stop_on_world_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:

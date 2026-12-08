@@ -1,13 +1,16 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/modal_dialogue_ui.gd" id="1_ui"]
 [ext_resource type="Script" path="res://scripts/instances/intro_memory_portrait_presenter.gd" id="2_portrait_presenter"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialogue_relationship_change_cue.tscn" id="3_relationship_cue"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialogue_box_portrait.tscn" id="4_box_portrait"]
+[ext_resource type="Resource" path="res://data/dialogue/portraits/catalog.tres" id="5_portrait_catalog"]
 
 [node name="ModalDialogueUI" type="CanvasLayer"]
 layer = 90
 visible = false
 script = ExtResource("1_ui")
+portrait_catalog = ExtResource("5_portrait_catalog")
 
 [node name="AutonomousPortraitPresentation" type="Control" parent="."]
 unique_name_in_owner = true
@@ -81,41 +84,63 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Panel" type="PanelContainer" parent="."]
-unique_name_in_owner = true
-anchors_preset = 12
-anchor_top = 1.0
+[node name="DialogueLayout" type="MarginContainer" parent="."]
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 120.0
-offset_top = -190.0
-offset_right = -120.0
-offset_bottom = -28.0
 grow_horizontal = 2
-grow_vertical = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="BottomAlignment" type="VBoxContainer" parent="DialogueLayout"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 2
+
+[node name="Panel" type="PanelContainer" parent="DialogueLayout/BottomAlignment"]
+unique_name_in_owner = true
+layout_mode = 2
 theme_type_variation = &"MenuShell"
 
-[node name="Margin" type="MarginContainer" parent="Panel"]
+[node name="Margin" type="MarginContainer" parent="DialogueLayout/BottomAlignment/Panel"]
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 14
 
-[node name="Content" type="VBoxContainer" parent="Panel/Margin"]
-theme_override_constants/separation = 8
+[node name="Content" type="VBoxContainer" parent="DialogueLayout/BottomAlignment/Panel/Margin"]
+theme_override_constants/separation = 12
 
-[node name="SpeakerName" type="Label" parent="Panel/Margin/Content"]
+[node name="SpeechRow" type="HBoxContainer" parent="DialogueLayout/BottomAlignment/Panel/Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Speech" type="VBoxContainer" parent="DialogueLayout/BottomAlignment/Panel/Margin/Content/SpeechRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="SpeakerName" type="Label" parent="DialogueLayout/BottomAlignment/Panel/Margin/Content/SpeechRow/Speech"]
 unique_name_in_owner = true
 theme_type_variation = &"DialogueSpeaker"
 text = "Mom"
+text_overrun_behavior = 3
 
-[node name="DialogueText" type="Label" parent="Panel/Margin/Content"]
+[node name="DialogueText" type="Label" parent="DialogueLayout/BottomAlignment/Panel/Margin/Content/SpeechRow/Speech"]
 unique_name_in_owner = true
-size_flags_vertical = 3
 text = "Dialogue"
 autowrap_mode = 2
 
-[node name="Choices" type="VBoxContainer" parent="Panel/Margin/Content"]
+[node name="SpeakerPortrait" parent="DialogueLayout/BottomAlignment/Panel/Margin/Content/SpeechRow" instance=ExtResource("4_box_portrait")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Choices" type="VBoxContainer" parent="DialogueLayout/BottomAlignment/Panel/Margin/Content"]
 unique_name_in_owner = true
 theme_override_constants/separation = 4
 

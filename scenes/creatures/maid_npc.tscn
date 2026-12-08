@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/maid/maid_idle_1.png" id="2_idle"]
@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/characters/maid/maid_run_1.png" id="4_run"]
 [ext_resource type="Resource" path="res://data/dialogue/maid_autonomous_dialogue_profile.tres" id="5_autonomous_dialogue"]
 [ext_resource type="Resource" path="res://data/dialogue/maid_player_talk_dialogue_profile.tres" id="6_player_talk_dialogue"]
+[ext_resource type="Resource" path="res://data/character_profiles/maid.tres" id="7_character_profile"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_maid"]
 radius = 15.0
@@ -283,6 +284,7 @@ display_name = "Maid"
 npc_tags = Array[StringName]([&"maid", &"household", &"staff"])
 location_id = &"maid"
 npc_scene_path = "res://scenes/creatures/maid_npc.tscn"
+character_profile = ExtResource("7_character_profile")
 autonomous_dialogue_profile = ExtResource("5_autonomous_dialogue")
 player_talk_dialogue_profile = ExtResource("6_player_talk_dialogue")
 

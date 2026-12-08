@@ -1,34 +1,60 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/practice_dummy.gd" id="1_dummy"]
 [ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="2_damage_area"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/scarecrow_dummy_upper.png" id="3_scarecrow_upper"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/scarecrow_dummy_base.png" id="4_scarecrow_base"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/scarecrow_dummy_upper_n.png" id="5_scarecrow_upper_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/scarecrow_dummy_base_n.png" id="6_scarecrow_base_n"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_base"]
+diffuse_texture = ExtResource("4_scarecrow_base")
+normal_texture = ExtResource("6_scarecrow_base_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_upper"]
+diffuse_texture = ExtResource("3_scarecrow_upper")
+normal_texture = ExtResource("5_scarecrow_upper_n")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(54, 96)
+size = Vector2(58, 148)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_arms"]
+size = Vector2(112, 24)
 
 [node name="PracticeDummy" type="Node2D" groups=["attack_target", "training_dummy"]]
 script = ExtResource("1_dummy")
 
 [node name="BodyVisual" type="Node2D" parent="."]
+texture_filter = 1
 position = Vector2(0, -48)
 
 [node name="Post" type="Polygon2D" parent="BodyVisual"]
+visible = false
 color = Color(0.52, 0.28, 0.13, 1)
 polygon = PackedVector2Array(-8, -46, 8, -46, 8, 42, -8, 42)
 
 [node name="Body" type="Polygon2D" parent="BodyVisual"]
+visible = false
 color = Color(0.75, 0.58, 0.3, 1)
 polygon = PackedVector2Array(-27, -42, 27, -42, 27, 24, -27, 24)
 
 [node name="Head" type="Polygon2D" parent="BodyVisual"]
+visible = false
 position = Vector2(0, -56)
 color = Color(0.86, 0.68, 0.36, 1)
 polygon = PackedVector2Array(-19, -16, 19, -16, 19, 16, -19, 16)
 
-[node name="Base" type="Polygon2D" parent="BodyVisual"]
-position = Vector2(0, 47)
-color = Color(0.32, 0.18, 0.1, 1)
-polygon = PackedVector2Array(-34, -5, 34, -5, 42, 5, -42, 5)
+[node name="Base" type="Sprite2D" parent="BodyVisual"]
+texture_filter = 1
+position = Vector2(-61, -135)
+texture = SubResource("CanvasTexture_base")
+centered = false
+
+[node name="ScarecrowSprite" type="Sprite2D" parent="BodyVisual"]
+texture_filter = 1
+position = Vector2(-61, -135)
+texture = SubResource("CanvasTexture_upper")
+centered = false
 
 [node name="Damage_Area" type="Area2D" parent="."]
 position = Vector2(0, -48)
@@ -37,7 +63,12 @@ collision_mask = 0
 script = ExtResource("2_damage_area")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Damage_Area"]
+position = Vector2(0, -40)
 shape = SubResource("RectangleShape2D_body")
+
+[node name="ArmsCollisionShape2D" type="CollisionShape2D" parent="Damage_Area"]
+position = Vector2(0, -52)
+shape = SubResource("RectangleShape2D_arms")
 
 [node name="DebugLabel" type="Label" parent="."]
 visible = false

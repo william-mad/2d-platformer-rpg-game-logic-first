@@ -3,7 +3,6 @@ class_name NpcSocialWriteRouter extends RefCounted
 const SocialStateSchema = preload(
 	"res://scripts/systems/npc_social_state_schema.gd"
 )
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const LEGACY_ACTORLESS_LOCAL_OPINION_KEYS := {
 	"favor": true,
 	"love": true,

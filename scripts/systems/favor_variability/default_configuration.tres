@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FavorVariabilityConfiguration" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/favor_variability/favor_variability_configuration.gd" id="1_configuration"]
+[ext_resource type="Script" path="res://scripts/systems/favor_variability/favor_variability_profile.gd" id="2_profile"]
+[ext_resource type="Script" path="res://scripts/systems/favor_variability/favor_variability_pair_override.gd" id="3_pair_override"]
+[ext_resource type="Resource" path="res://scripts/systems/favor_variability/default_profile.tres" id="4_default_profile"]
+
+[resource]
+resource_name = "Favor Variability Configuration"
+script = ExtResource("1_configuration")
+enabled = true
+default_profile = ExtResource("4_default_profile")
+character_profiles = Array[ExtResource("2_profile")]([])
+pair_overrides = Array[ExtResource("3_pair_override")]([])

@@ -89,8 +89,8 @@ func _validate_scene_structure_and_vertical_slice() -> void:
 	_expect(home_text.contains("[connection signal=\"area_entered\" from=\"RoomVisibilityTriggers/Hall\" to=\"RoomVisibilityAnimation\" method=\"play\" unbinds=1 binds= [&\"hall\"]]"), "Hall visibility connection is preserved")
 	_expect(home_text.contains("[connection signal=\"area_entered\" from=\"RoomVisibilityTriggers/Bedroom\" to=\"RoomVisibilityAnimation\" method=\"play\" unbinds=1 binds= [&\"bedroom\"]]"), "Bedroom visibility connection is preserved")
 	_expect(home_text.contains("[connection signal=\"area_entered\" from=\"RoomVisibilityTriggers/Bathroom\" to=\"RoomVisibilityAnimation\" method=\"play\" unbinds=1 binds= [&\"bathroom\"]]"), "Bathroom visibility connection is preserved")
-	_expect(home_text.contains("polygon = PackedVector2Array(-20, 115, 456, 115, 456, 4096, -20, 4096)"), "Kitchen visibility still ends at x=456")
-	_expect(home_text.contains("polygon = PackedVector2Array(456, 115, 715, 115, 715, 4096, 456, 4096)"), "Hall visibility still begins at x=456")
+	_expect(home_text.contains("polygon = PackedVector2Array(-36, 111, 436, 111, 436, 4096, -36, 4096)"), "Kitchen visibility ends at the x=436 divider")
+	_expect(home_text.contains("polygon = PackedVector2Array(436, 111, 686, 111, 686, 4096, 436, 4096)"), "Hall visibility spans x=436 to x=686")
 	_expect(home_text.count("color = Color(0, 0, 0, 0.7)") == 9, "all nine inactive room overlays are 70 percent dark")
 
 
@@ -391,9 +391,9 @@ func _validate_realhometest_player_slice() -> void:
 	door.passage_granted.connect(func(actor: Node, _id: StringName) -> void: granted_actors.append(actor))
 	visibility_animation.animation_started.connect(func(animation_name: StringName) -> void: visibility_events.append(animation_name))
 
-	_expect(door.position == Vector2(715.0, 368.0) and door.door_id == &"hall_bathroom", "Hall/Bathroom door remains at its boundary")
-	_expect(bedroom_door.position == Vector2(-582.0, 368.0) and bedroom_door.door_id == &"bedroom_classroom", "Bedroom/Classroom door remains at its boundary")
-	_expect(is_equal_approx(player.position.x, 680.0), "player starts near the Hall/Bathroom door")
+	_expect(door.position == Vector2(686.0, 374.0) and door.door_id == &"hall_bathroom", "Hall/Bathroom door remains at its boundary")
+	_expect(bedroom_door.position == Vector2(-561.5, 374.0) and bedroom_door.door_id == &"bedroom_classroom", "Bedroom/Classroom door remains at its boundary")
+	_expect(is_equal_approx(player.position.x, 651.0), "player starts near the Hall/Bathroom door")
 	_expect(room_visibility_probe.collision_layer == 4096 and room_visibility_probe.collision_mask == 0, "only the player probe advertises room visibility")
 	_expect(door.request_area.overlaps_body(player), "realhometest player starts inside the InteriorDoor request area")
 	_expect(not outside_door.overlaps_body(player), "InteriorDoor start position does not overlap the outside transition door")
@@ -419,10 +419,10 @@ func _validate_realhometest_player_slice() -> void:
 	)
 	var expected_seat_ids := [&"mom_eat", &"dad_meal_eat", &"maid_meal_eat", &"player_meal_eat"]
 	var expected_seat_positions := [
-		Vector2(60.0, 347.0),
-		Vector2(95.0, 347.0),
-		Vector2(130.0, 347.0),
-		Vector2(165.0, 347.0),
+		Vector2(49.0, 347.0),
+		Vector2(169.0, 347.0),
+		Vector2(214.0, 347.0),
+		Vector2(110.0, 347.0),
 	]
 	for seat_index in meal_seats.size():
 		var seat := meal_seats[seat_index] as Area2D
@@ -486,11 +486,11 @@ func _validate_realhometest_player_slice() -> void:
 	Input.action_press(&"right")
 	for _frame in range(120):
 		await physics_frame
-		if player.global_position.x > 775.0:
+		if player.global_position.x > 746.0:
 			break
 	Input.action_release(&"right")
 	await process_frame
-	_expect(player.global_position.x > 770.0, "actual player controller walks through the Hall/Bathroom doorway")
+	_expect(player.global_position.x > 741.0, "actual player controller walks through the Hall/Bathroom doorway")
 	_expect(visibility_events.has(&"bathroom"), "existing Bathroom visibility activates after the player crosses")
 	_expect(not barrier_shape.disabled, "live door keeps its barrier active after passage")
 	_expect(not bool(player.call("is_gameplay_control_claimed")), "InteriorDoor does not claim live player control")
@@ -502,19 +502,19 @@ func _validate_realhometest_player_slice() -> void:
 	Input.action_press(&"left")
 	for _frame in range(90):
 		await physics_frame
-		if player.global_position.x < 735.0:
+		if player.global_position.x < 706.0:
 			break
 	Input.action_release(&"left")
-	_expect(player.global_position.x > 722.0, "closed live door blocks the player returning from Bathroom")
+	_expect(player.global_position.x > 693.0, "closed live door blocks the player returning from Bathroom")
 	await _press_interact()
 	_expect(door.is_actor_granted(player), "live door grants again from the Bathroom side")
 	Input.action_press(&"left")
 	for _frame in range(120):
 		await physics_frame
-		if player.global_position.x < 655.0:
+		if player.global_position.x < 626.0:
 			break
 	Input.action_release(&"left")
-	_expect(player.global_position.x < 660.0, "actual player returns through the doorway into Hall")
+	_expect(player.global_position.x < 631.0, "actual player returns through the doorway into Hall")
 	_expect(visibility_events.has(&"hall"), "existing Hall visibility activates on the return crossing")
 	await physics_frame
 	_expect(not door.is_actor_granted(player), "return passage cleans up independently")
@@ -524,7 +524,7 @@ func _validate_realhometest_player_slice() -> void:
 	Input.action_press(&"right")
 	for _frame in range(90):
 		await physics_frame
-		if player.global_position.x > 695.0:
+		if player.global_position.x > 666.0:
 			break
 	await physics_frame
 	_expect(door.request_area.overlaps_body(player), "Hall approach enters the InteriorDoor request zone")
@@ -537,10 +537,10 @@ func _validate_realhometest_player_slice() -> void:
 	_expect(door.is_actor_granted(player), "pressing Up while pushing against the door grants reliably")
 	for _frame in range(120):
 		await physics_frame
-		if player.global_position.x > 775.0:
+		if player.global_position.x > 746.0:
 			break
 	Input.action_release(&"right")
-	_expect(player.global_position.x > 770.0, "third live crossing succeeds without locking the player in")
+	_expect(player.global_position.x > 741.0, "third live crossing succeeds without locking the player in")
 
 	meal_definition = null
 	table_cleanup_definition = null

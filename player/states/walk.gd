@@ -1,13 +1,19 @@
 class_name PlayerStateWalk extends PlayerState
 
-@export var walk_speed: float = 120.0
+## Ground walking stays just below the player's current, level-scaled run speed.
+## Read the live value each movement step so progression/tuning cannot leave it stale.
+@export_range(0.1, 0.99, 0.01) var walk_run_speed_ratio: float = 0.9
 @export var walk_animation: StringName = &"walk"
+
+var walk_speed: float:
+	get:
+		return player.get_run_speed() * clampf(walk_run_speed_ratio, 0.1, 0.99)
 
 
 func enter() -> void:
 	run.clear_running()
 	player.animation_player.play(walk_animation)
-	player.ledgegrabcolider.disabled = true
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 
 
 func handle_input(event: InputEvent) -> PlayerState:

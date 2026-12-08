@@ -716,8 +716,8 @@ static func _set_meal_cycle_controller_state(
 
 
 static func _refresh_meal_call_state(
-	runtime,
-	controller: NpcSpotDefinition,
+	_runtime,
+	_controller: NpcSpotDefinition,
 	state: Dictionary
 ) -> void:
 	var was_called := bool(state.get("meal_called", false))
@@ -1215,7 +1215,7 @@ static func _meal_cycle_definition_is_available(runtime, definition: NpcSpotDefi
 
 static func _get_meal_cycle_state_with_food_value(
 	runtime,
-	controller_spot_id: StringName,
+	_controller_spot_id: StringName,
 	state: Dictionary
 ) -> Dictionary:
 	var enriched_state := state.duplicate(true)
@@ -1495,6 +1495,7 @@ static func _get_recipe_inputs_for_batches(
 		if item_key.is_empty() or typeof(raw_quantity) != TYPE_INT or int(raw_quantity) <= 0:
 			return {}
 		var per_batch := int(raw_quantity)
+		@warning_ignore("integer_division")
 		if batch_count > 9223372036854775807 / per_batch:
 			return {}
 		requested[item_key] = per_batch * batch_count

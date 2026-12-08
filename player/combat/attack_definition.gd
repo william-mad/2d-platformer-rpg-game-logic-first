@@ -2,6 +2,9 @@ class_name AttackDefinition
 extends Resource
 
 @export var attack_id: StringName = &""
+## Explicit skill-domain id, never inferred from equipment or collision layers.
+## Empty means no per-hit mastery and no mastery speed modifier.
+@export var discipline_id: StringName = &""
 @export var damage: float = 1.0
 @export var knockout_damage: float = 0.0
 @export var hitbox_size: Vector2 = Vector2(24.0, 24.0)
@@ -18,3 +21,9 @@ extends Resource
 @export var return_to_crouch_if_held: bool = false
 @export var show_contact_effect: bool = false
 @export_range(0.0, 0.06, 0.001) var hit_stop_seconds: float = 0.0
+
+@export_group("Recovery Input")
+## Real gameplay seconds, independent of mastery tempo. One completed tap only.
+@export_range(0.0, 0.25, 0.01) var recovery_input_buffer_seconds: float = 0.14
+## Allow held movement out of the last part of recovery, never the active strike.
+@export_range(0.0, 0.15, 0.01) var movement_exit_seconds: float = 0.06

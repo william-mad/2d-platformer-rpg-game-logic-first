@@ -9,20 +9,20 @@ func init() -> void:
 
 
 func enter() -> void:
-	player.ledgegrabcolider.disabled = true
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 	# Recover from a low punch/landing without standing up to crouch again.
 	var already_low := player.previous_state == crouch_attack or player.previous_state == fall or player.previous_state == roll
 	player.animation_player.play(&"crouch_hold" if already_low else &"crouch")
 	player.animation_player.advance(0.0)
-	player.colider_stand.disabled = true
-	player.colider_crouch.disabled = false
+	player.set_collider_disabled(player.colider_stand, true)
+	player.set_collider_disabled(player.colider_crouch, false)
 	pass
 
 
 
 func exit() -> void:
-	player.colider_stand.disabled = false
-	player.colider_crouch.disabled = true
+	player.set_collider_disabled(player.colider_stand, false)
+	player.set_collider_disabled(player.colider_crouch, true)
 	pass
 
 

@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://dc4b4o2l8t4ql" path="res://scripts/instances/magic_lesson_spot.gd" id="12_magic_lesson"]
 [ext_resource type="Resource" path="res://data/npc_spots/mom_magic_lesson.tres" id="13_mom_magic_lesson"]
 [ext_resource type="PackedScene" uid="uid://e8g7bxu670if" path="res://scenes/things/player_cooking_station.tscn" id="14_cooking_station"]
-[ext_resource type="Texture2D" uid="uid://cln1vred4ex8i" path="res://images/backgrounds/layout house1.png" id="15_house_layout"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house.png" id="15_house_layout"]
 [ext_resource type="Script" uid="uid://dtgbx4hm4n2e2" path="res://scripts/testscenes/realhome_character_silhouettes.gd" id="16_character_silhouettes"]
 [ext_resource type="PackedScene" uid="uid://dcecq2euo3we1" path="res://scenes/things/interior_door.tscn" id="16_interior_door"]
 [ext_resource type="Script" uid="uid://fprytbgpdfb2" path="res://scripts/activities/interactive_activity_definition.gd" id="17_0rflt"]
@@ -23,8 +23,6 @@
 [ext_resource type="Script" uid="uid://dd4s28glmoxa6" path="res://scripts/instances/intro_bed_arrival.gd" id="21_intro_bed_arrival"]
 [ext_resource type="AudioStream" uid="uid://brj46n6bnd7sh" path="res://sounds/birds.mp3" id="22_intro_birds"]
 [ext_resource type="Resource" uid="uid://bjlepgbvcnoco" path="res://data/dialogue/intro_memory_home_epilogue.tres" id="23_intro_memory_epilogue"]
-[ext_resource type="Script" uid="uid://wborgguuldxd" path="res://scripts/instances/intro_memory_portrait_presenter.gd" id="24_memory_portrait_presenter"]
-[ext_resource type="Texture2D" uid="uid://cc5ghxbp2jvmh" path="res://images/dialog/mom/portrait_1_mom7.png" id="25_memory_portrait"]
 [ext_resource type="Script" uid="uid://dninfdqdtix1o" path="res://scripts/testscenes/realhome_bathroom_privacy.gd" id="26_bathroom_privacy"]
 [ext_resource type="Script" uid="uid://ciarx48ccamy3" path="res://scripts/instances/locked_door_feedback.gd" id="27_locked_door_feedback"]
 [ext_resource type="Texture2D" uid="uid://bpcmqrwbvg0pe" path="res://images/backgrounds/realhome_second_floor_light_clipped.png" id="27_second_floor_light_clipped"]
@@ -43,6 +41,26 @@
 [ext_resource type="Resource" path="res://data/npc_spots/mom_meal_table_cleanup.tres" id="40_table_cleanup"]
 
 [ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
+[ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
+[ext_resource type="Script" path="res://scripts/instances/indoor_viewport_camera.gd" id="47_indoor_viewport_camera"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_n.png" id="48_house_layout_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_overplayercolliders.png" id="49_house_overplayer"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_overplayercolliders_n.png" id="50_house_overplayer_n"]
+[ext_resource type="Shader" path="res://shaders/room_blackout_feather.gdshader" id="51_blackout_feather_shader"]
+[ext_resource type="Script" path="res://scripts/testscenes/realhome_room_blackout_feather.gd" id="52_blackout_feather_script"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1.png" id="53_house_interactable1"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1_n.png" id="54_house_interactable1_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1(1).png" id="55_house_interactable1_turn"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable1(1)_n.png" id="56_house_interactable1_turn_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable2.png" id="57_house_interactable2"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable2_n.png" id="58_house_interactable2_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable_oc1.png" id="59_house_interactable_oc1"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable_oc1_n.png" id="60_house_interactable_oc1_n"]
+[ext_resource type="Script" path="res://scripts/testscenes/realhome_house_layers.gd" id="61_house_layers_script"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_window.png" id="62_house_bedroom_window"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_window_n.png" id="63_house_bedroom_window_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_player_bed.png" id="64_house_player_bed"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_player_bed_n.png" id="65_house_player_bed_n"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -166,6 +184,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
 }
 
 [sub_resource type="Animation" id="Animation_bedroom_visible"]
@@ -291,6 +321,18 @@ tracks/9/keys = {
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
 }
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
 
 [sub_resource type="Animation" id="Animation_classroom_visible"]
 resource_name = "classroom"
@@ -365,7 +407,7 @@ tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
@@ -377,7 +419,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
@@ -414,6 +456,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_hall_visible"]
@@ -489,7 +543,7 @@ tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
@@ -501,7 +555,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
@@ -538,6 +592,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_kitchen_visible"]
@@ -613,7 +679,7 @@ tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
@@ -625,7 +691,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [true]
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
@@ -662,6 +728,18 @@ tracks/9/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [Color(0, 0, 0, 1)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_second_floor_visible"]
@@ -787,6 +865,18 @@ tracks/9/keys = {
 "update": 1,
 "values": [Color(0.3, 0.3, 0.3, 1)]
 }
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Player/HorizontalVisibilityOverlay:visible")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_room_visibility"]
 _data = {
@@ -799,40 +889,88 @@ _data = {
 }
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bedroom_visibility"]
-size = Vector2(404, 3836)
+size = Vector2(429.5, 3985)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_classroom_visibility"]
-size = Vector2(556, 3836)
+size = Vector2(525.5, 3985)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kitchen_visibility"]
-size = Vector2(476, 3836)
+size = Vector2(472, 3985)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_hall_visibility"]
-size = Vector2(257, 3836)
+size = Vector2(250, 3985)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bathroom_visibility"]
-size = Vector2(307, 3836)
+size = Vector2(236, 3985)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_second_floor_visibility"]
-size = Vector2(1926, 249)
+size = Vector2(1913, 231)
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_layout"]
+diffuse_texture = ExtResource("15_house_layout")
+normal_texture = ExtResource("48_house_layout_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_overplayer"]
+diffuse_texture = ExtResource("49_house_overplayer")
+normal_texture = ExtResource("50_house_overplayer_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable1"]
+diffuse_texture = ExtResource("53_house_interactable1")
+normal_texture = ExtResource("54_house_interactable1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable1_turn"]
+diffuse_texture = ExtResource("55_house_interactable1_turn")
+normal_texture = ExtResource("56_house_interactable1_turn_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable2"]
+diffuse_texture = ExtResource("57_house_interactable2")
+normal_texture = ExtResource("58_house_interactable2_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_interactable_oc1"]
+diffuse_texture = ExtResource("59_house_interactable_oc1")
+normal_texture = ExtResource("60_house_interactable_oc1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_bedroom_window"]
+diffuse_texture = ExtResource("62_house_bedroom_window")
+normal_texture = ExtResource("63_house_bedroom_window_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_player_bed"]
+diffuse_texture = ExtResource("64_house_player_bed")
+normal_texture = ExtResource("65_house_player_bed_n")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_room_blackout_feather"]
+shader = ExtResource("51_blackout_feather_shader")
+shader_parameter/lit_rect = Vector4(-561.5, 111, 686, 4096)
+shader_parameter/feather_x = 34.0
+shader_parameter/feather_y = 8.0
+shader_parameter/has_lit_room = true
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor"]
 size = Vector2(1914, 64)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_left_wall"]
-size = Vector2(88, 720)
+size = Vector2(58, 720)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_right_wall"]
-size = Vector2(141, 888)
+size = Vector2(104, 720)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_first_floor_ceiling_left"]
-size = Vector2(528, 7.875)
+size = Vector2(528, 16)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_couch_one_way_platform"]
 size = Vector2(47, 8)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_first_floor_ceiling_right"]
-size = Vector2(1338, 7.75)
+size = Vector2(1338, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_second_floor_ceiling"]
+size = Vector2(1913, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_doorway_lintel_26"]
+size = Vector2(26, 112)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_doorway_lintel_27"]
+size = Vector2(27, 112)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_fake_scene_door"]
 size = Vector2(64, 116)
@@ -848,6 +986,17 @@ colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.15, 0.15, 1, 1, 1, 1, 
 gradient = SubResource("Gradient_horizontal_visibility")
 width = 1100
 height = 4096
+fill_from = Vector2(0, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_horizontal_darkness"]
+offsets = PackedFloat32Array(0, 0.1, 0.16, 0.25, 0.75, 0.84, 0.9, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.85, 0, 0, 0, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_horizontal_darkness"]
+gradient = SubResource("Gradient_horizontal_darkness")
+width = 1100
+height = 4
 fill_from = Vector2(0, 0.5)
 fill_to = Vector2(1, 0.5)
 
@@ -873,75 +1022,122 @@ color = Color(0, 0, 0, 1)
 [node name="HouseLayout" type="Sprite2D" parent="." unique_id=1699547220]
 z_index = -10
 position = Vector2(0, 55)
-texture = ExtResource("15_house_layout")
+texture = SubResource("CanvasTexture_house_layout")
+
+[node name="HouseInteractable1" type="Sprite2D" parent="."]
+z_index = -9
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_interactable1")
+
+[node name="MomDoorKnobOverlay" type="Sprite2D" parent="HouseInteractable1"]
+visible = false
+position = Vector2(-248, 229)
+texture = SubResource("CanvasTexture_house_interactable1_turn")
+region_enabled = true
+region_rect = Rect2(718, 662, 116, 158)
+
+[node name="MaidDoorKnobOverlay" type="Sprite2D" parent="HouseInteractable1"]
+visible = false
+position = Vector2(546, 229)
+texture = SubResource("CanvasTexture_house_interactable1_turn")
+region_enabled = true
+region_rect = Rect2(1512, 662, 116, 158)
+
+[node name="BedroomWindowOverlay" type="Sprite2D" parent="HouseInteractable1"]
+position = Vector2(-896, 176)
+texture = SubResource("CanvasTexture_house_bedroom_window")
+hframes = 4
+
+[node name="HouseInteractable2" type="Sprite2D" parent="."]
+z_index = -8
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_interactable2")
+
+[node name="PlayerBedOverlay" type="Sprite2D" parent="HouseInteractable2"]
+position = Vector2(-872, 264)
+texture = SubResource("CanvasTexture_house_player_bed")
+hframes = 4
+
+[node name="HouseInteractableOC1" type="Sprite2D" parent="."]
+z_index = -6
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_interactable_oc1")
+
+[node name="HouseOverPlayerColliders" type="Sprite2D" parent="."]
+z_index = 15
+position = Vector2(0, 55)
+texture = SubResource("CanvasTexture_house_overplayer")
 
 [node name="PermanentSkyDarkness" type="Node2D" parent="." unique_id=2106315619]
 
 [node name="UpperSky" type="Polygon2D" parent="PermanentSkyDarkness" unique_id=1043346753]
 z_index = 90
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(-1024, -457, 1024, -457, 1024, -137, -13, -137, -25, -146, -37, -137, -1024, -137)
+polygon = PackedVector2Array(-1024, -457, 1024, -457, 1024, -97, -1024, -97)
 
 [node name="LeftSky" type="Polygon2D" parent="PermanentSkyDarkness" unique_id=1206401567]
 z_index = 90
-position = Vector2(-91.35224, -0.12353517)
-scale = Vector2(0.9117654, 0.9976691)
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(-1024, -137.19626, -990, -137.19626, -990, 376, -1024, 376)
+polygon = PackedVector2Array(-1024, -97, -991, -97, -991, 4096, -1024, 4096)
 
 [node name="RightSky" type="Polygon2D" parent="PermanentSkyDarkness" unique_id=1250882829]
 z_index = 90
-position = Vector2(0.0012979507, 5.806527)
-scale = Vector2(0.99999833, 1.109557)
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(922.00006, -128.7059, 1024, -128.7059, 1024, 376, 922, 376)
+polygon = PackedVector2Array(922, -97, 1024, -97, 1024, 4096, 922, 4096)
 
 [node name="RoomBlackouts" type="Node2D" parent="." unique_id=860750854]
+material = SubResource("ShaderMaterial_room_blackout_feather")
+script = ExtResource("52_blackout_feather_script")
 
 [node name="BedroomBlackout" type="Polygon2D" parent="RoomBlackouts" unique_id=807737489]
 z_index = 100
-position = Vector2(-40.81897, 0)
-scale = Vector2(0.9298642, 1)
+use_parent_material = true
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(-1024, 115, -582, 115, -582, 4096, -1024, 4096)
+polygon = PackedVector2Array(-991, 111, -561.5, 111, -561.5, 4096, -991, 4096)
 
 [node name="ClassroomBlackout" type="Polygon2D" parent="RoomBlackouts" unique_id=2100001301]
 z_index = 100
+use_parent_material = true
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(-582, 115, -20, 115, -20, 4096, -582, 4096)
+polygon = PackedVector2Array(-561.5, 111, -36, 111, -36, 4096, -561.5, 4096)
 
 [node name="KitchenBlackout" type="Polygon2D" parent="RoomBlackouts" unique_id=803300780]
 z_index = 100
+use_parent_material = true
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(-20, 115, 456, 115, 456, 4096, -20, 4096)
+polygon = PackedVector2Array(-36, 111, 436, 111, 436, 4096, -36, 4096)
 
 [node name="HallBlackout" type="Polygon2D" parent="RoomBlackouts" unique_id=407008236]
 z_index = 100
+use_parent_material = true
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(456, 115, 715, 115, 715, 4096, 456, 4096)
+polygon = PackedVector2Array(436, 111, 686, 111, 686, 4096, 436, 4096)
 
 [node name="BathroomBlackout" type="Polygon2D" parent="RoomBlackouts" unique_id=313609679]
 z_index = 100
-position = Vector2(236.01929, 0)
-scale = Vector2(0.669903, 1)
+use_parent_material = true
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(715, 115, 1024, 115, 1024, 4096, 715, 4096)
+polygon = PackedVector2Array(686, 111, 922, 111, 922, 4096, 686, 4096)
 
 [node name="SecondFloorBlackout" type="Polygon2D" parent="RoomBlackouts" unique_id=53785240]
 z_index = 100
-position = Vector2(-1.8340728, -77.35429)
-scale = Vector2(0.9901758, 0.9617714)
+use_parent_material = true
 color = Color(0, 0, 0, 0.7)
-polygon = PackedVector2Array(-1002.0098, -62.008293, -23.396046, -71.37425, 932.9998, -62.000004, 932.9999, 67.284195, 932.9998, 200, -1002.0098, 199.99998)
+polygon = PackedVector2Array(-991, -97, 922, -97, 922, 111, -991, 111)
 
 [node name="SecondFloorWindowLight" type="PointLight2D" parent="." unique_id=312622396]
-position = Vector2(-24, 83)
+position = Vector2(-34.5, 79)
 texture = ExtResource("27_second_floor_light_clipped")
 offset = Vector2(0, -114)
+height = 220.0
 
 [node name="CharacterSilhouetteController" type="Node" parent="." unique_id=1703690259]
 process_priority = 100
 script = ExtResource("16_character_silhouettes")
+
+[node name="HouseLayerController" type="Node" parent="."]
+process_priority = 95
+script = ExtResource("61_house_layers_script")
 
 [node name="RoomVisibilityAnimation" type="AnimationPlayer" parent="." unique_id=850958437]
 libraries/ = SubResource("AnimationLibrary_room_visibility")
@@ -952,69 +1148,69 @@ visible = false
 
 [node name="Bedroom" type="Area2D" parent="RoomVisibilityTriggers" unique_id=137889298]
 visible = false
-position = Vector2(-787, 0)
+position = Vector2(-776.25, 0)
 collision_layer = 0
 collision_mask = 4096
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RoomVisibilityTriggers/Bedroom" unique_id=553414291]
 visible = false
-position = Vector2(-3, 2166)
+position = Vector2(0, 2103.5)
 shape = SubResource("RectangleShape2D_bedroom_visibility")
 
 [node name="Classroom" type="Area2D" parent="RoomVisibilityTriggers" unique_id=170902294]
-position = Vector2(-301, 0)
+position = Vector2(-298.75, 0)
 collision_layer = 0
 collision_mask = 4096
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RoomVisibilityTriggers/Classroom" unique_id=1544465134]
-position = Vector2(3, 2166)
+position = Vector2(0, 2103.5)
 shape = SubResource("RectangleShape2D_classroom_visibility")
 
 [node name="Kitchen" type="Area2D" parent="RoomVisibilityTriggers" unique_id=164762900]
-position = Vector2(218, 0)
+position = Vector2(200, 0)
 collision_layer = 0
 collision_mask = 4096
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RoomVisibilityTriggers/Kitchen" unique_id=1717143954]
-position = Vector2(0, 2166)
+position = Vector2(0, 2103.5)
 shape = SubResource("RectangleShape2D_kitchen_visibility")
 
 [node name="Hall" type="Area2D" parent="RoomVisibilityTriggers" unique_id=273671681]
-position = Vector2(585.5, 0)
+position = Vector2(561, 0)
 collision_layer = 0
 collision_mask = 4096
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RoomVisibilityTriggers/Hall" unique_id=1503368822]
-position = Vector2(0, 2166)
+position = Vector2(0, 2103.5)
 shape = SubResource("RectangleShape2D_hall_visibility")
 
 [node name="Bathroom" type="Area2D" parent="RoomVisibilityTriggers" unique_id=136241545]
-position = Vector2(869.5, 0)
+position = Vector2(804, 0)
 collision_layer = 0
 collision_mask = 4096
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RoomVisibilityTriggers/Bathroom" unique_id=769490294]
-position = Vector2(0, 2166)
+position = Vector2(0, 2103.5)
 shape = SubResource("RectangleShape2D_bathroom_visibility")
 
 [node name="SecondFloor" type="Area2D" parent="RoomVisibilityTriggers" unique_id=1605761239]
-position = Vector2(-34, -1940)
+position = Vector2(-34.5, 0)
 collision_layer = 0
 collision_mask = 4096
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RoomVisibilityTriggers/SecondFloor" unique_id=116530701]
-position = Vector2(5, 2012.5)
+position = Vector2(0, -4.5)
 shape = SubResource("RectangleShape2D_second_floor_visibility")
 
 [node name="Floor" type="StaticBody2D" parent="." unique_id=806082404]
 visible = false
-position = Vector2(-35, 408)
+position = Vector2(-35, 405)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Floor" unique_id=1162402761]
@@ -1022,55 +1218,68 @@ shape = SubResource("RectangleShape2D_floor")
 
 [node name="LeftWall" type="StaticBody2D" parent="." unique_id=1359547808]
 visible = false
-position = Vector2(-1016, 72)
+position = Vector2(-994, 72)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall" unique_id=1803288995]
-position = Vector2(19, -7)
 shape = SubResource("RectangleShape2D_left_wall")
 
 [node name="RightWall" type="StaticBody2D" parent="." unique_id=690333840]
 visible = false
-position = Vector2(947, 72)
+position = Vector2(948, 72)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall" unique_id=1826432330]
 visible = false
-position = Vector2(6, -93)
 shape = SubResource("RectangleShape2D_right_wall")
 
 [node name="FirstFloorCeilingLeft" type="StaticBody2D" parent="." unique_id=1288867051]
-position = Vector2(-772, 119)
+position = Vector2(-728, 111)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FirstFloorCeilingLeft" unique_id=389308647]
-position = Vector2(44, -2)
 shape = SubResource("RectangleShape2D_first_floor_ceiling_left")
 
 [node name="CouchOneWayPlatform" type="StaticBody2D" parent="." unique_id=1662127178]
-position = Vector2(-459, 116)
+position = Vector2(-440.5, 107)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CouchOneWayPlatform" unique_id=1099619776]
-position = Vector2(18.5, 1)
 shape = SubResource("RectangleShape2D_couch_one_way_platform")
 one_way_collision = true
 
 [node name="FirstFloorCeilingRight" type="StaticBody2D" parent="." unique_id=1611947785]
-position = Vector2(279, 119)
+position = Vector2(252, 111)
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FirstFloorCeilingRight" unique_id=1338784971]
-position = Vector2(-27, -2)
 shape = SubResource("RectangleShape2D_first_floor_ceiling_right")
 
+[node name="SecondFloorCeiling" type="StaticBody2D" parent="."]
+position = Vector2(-35.5, -97)
+collision_mask = 6
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SecondFloorCeiling"]
+shape = SubResource("RectangleShape2D_second_floor_ceiling")
+
+[node name="FirstFloorDoorwayLintels" type="StaticBody2D" parent="."]
+collision_mask = 6
+
+[node name="BedroomClassroomLintel" type="CollisionShape2D" parent="FirstFloorDoorwayLintels"]
+position = Vector2(-561.5, 175)
+shape = SubResource("RectangleShape2D_doorway_lintel_26")
+
+[node name="HallBathroomLintel" type="CollisionShape2D" parent="FirstFloorDoorwayLintels"]
+position = Vector2(686, 175)
+shape = SubResource("RectangleShape2D_doorway_lintel_27")
+
 [node name="HallBathroomInteriorDoor" parent="." unique_id=1303409552 instance=ExtResource("16_interior_door")]
-position = Vector2(715, 368)
+position = Vector2(686, 374)
 door_id = &"hall_bathroom"
 allowed_npc_ids = Array[StringName]([&"mom"])
 
 [node name="LockedSideRoomDoor" type="Area2D" parent="." unique_id=1270580010]
-position = Vector2(528, 368)
+position = Vector2(545, 368)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
@@ -1097,19 +1306,19 @@ door_path = NodePath("../HallBathroomInteriorDoor")
 interaction_area_path = NodePath("../HallBathroomInteriorDoor/RequestArea")
 
 [node name="BedroomClassroomInteriorDoor" parent="." unique_id=1911439747 instance=ExtResource("16_interior_door")]
-position = Vector2(-582, 368)
+position = Vector2(-561.5, 374)
 door_id = &"bedroom_classroom"
 allowed_npc_ids = Array[StringName]([&"mom", &"dad"])
 
 [node name="NpcLocationScene" type="Node" parent="." unique_id=738533555]
 script = ExtResource("2_location_scene")
 scene_path = "res://scenes/testscenes/realhometest.tscn"
-ground_y = 376.0
+ground_y = 374.0
 spawn_x_min = -950.0
 spawn_x_max = 880.0
 
 [node name="Player" parent="." unique_id=1227827088 instance=ExtResource("1_player")]
-position = Vector2(680, 376)
+position = Vector2(651, 374)
 
 [node name="RoomVisibilityProbe" type="Area2D" parent="Player" unique_id=117725206]
 visible = false
@@ -1124,23 +1333,42 @@ shape = SubResource("CircleShape2D_room_visibility_probe")
 visible = false
 position = Vector2(0, -365)
 texture = SubResource("GradientTexture2D_horizontal_visibility")
+height = 2400.0
+
+[node name="HorizontalVisibilityOverlay" type="Node2D" parent="Player"]
+visible = false
+z_index = 85
+z_as_relative = false
+position = Vector2(0, -365)
+
+[node name="CenterGradient" type="Sprite2D" parent="Player/HorizontalVisibilityOverlay"]
+scale = Vector2(1, 1024)
+texture = SubResource("GradientTexture2D_horizontal_darkness")
+
+[node name="LeftWing" type="Polygon2D" parent="Player/HorizontalVisibilityOverlay"]
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(-4096, -2048, -550, -2048, -550, 2048, -4096, 2048)
+
+[node name="RightWing" type="Polygon2D" parent="Player/HorizontalVisibilityOverlay"]
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(550, -2048, 4096, -2048, 4096, 2048, 550, 2048)
 
 [node name="Camera2D" type="Camera2D" parent="Player" unique_id=1962546624]
 position = Vector2(0, -180)
-limit_left = -1024
-limit_top = -74
-limit_right = 1024
-limit_bottom = 567
+limit_left = -991
+limit_top = -97
+limit_right = 922
+limit_bottom = 388
 
 [node name="OutsideDoor" parent="." unique_id=1318597514 instance=ExtResource("3_door")]
-position = Vector2(-20, 394)
+position = Vector2(-36, 394)
 target_scene_path = "res://scenes/testscenes/realtest1.tscn"
 target_spawn_id = &"from_realhometest"
 route_edge = ExtResource("17_home_yard_route")
 owner_ids = Array[StringName]([&"mom", &"dad", &"maid", &"player"])
 
 [node name="MomBedroomDoor" parent="." unique_id=1876449603 instance=ExtResource("3_door")]
-position = Vector2(-271, 367)
+position = Vector2(-248, 367)
 target_scene_path = "res://scenes/testscenes/mom_bedroom.tscn"
 target_spawn_id = &"from_realhometest"
 route_edge = ExtResource("18_home_bedroom_route")
@@ -1152,12 +1380,12 @@ door_path = NodePath("../MomBedroomDoor")
 interaction_area_path = NodePath("../MomBedroomDoor")
 
 [node name="PlayerSpawnFromYard" type="Marker2D" parent="." unique_id=334133969]
-position = Vector2(-21, 370)
+position = Vector2(-36, 370)
 script = ExtResource("9_player_spawn")
 spawn_id = &"from_realtest1"
 
 [node name="PlayerSpawnFromMomBedroom" type="Marker2D" parent="." unique_id=287808404]
-position = Vector2(-269, 371)
+position = Vector2(-248, 371)
 script = ExtResource("9_player_spawn")
 spawn_id = &"from_mom_bedroom"
 
@@ -1167,7 +1395,7 @@ script = ExtResource("9_player_spawn")
 spawn_id = &"intro_bed"
 
 [node name="MomShowerRoutineSpot" parent="." unique_id=613272069 instance=ExtResource("11_shower_spot")]
-position = Vector2(896, 343)
+position = Vector2(856, 343)
 scale = Vector2(0.7, 0.7)
 save_id = "realhometest_mom_shower"
 spot_id = &"mom_shower"
@@ -1175,16 +1403,17 @@ world_definition = ExtResource("10_mom_shower")
 called_npc_ids = Array[StringName]([&"mom"])
 
 [node name="PlayerSleepSpot" parent="." unique_id=1428672319 instance=ExtResource("8_player_sleep_spot")]
-visible = false
 position = Vector2(-916, 368)
 
 [node name="HomeRestSpot" parent="." unique_id=2057314550 instance=ExtResource("7_rest_spot")]
 visible = false
-position = Vector2(105, 368)
+position = Vector2(-383, 368)
 owner_npc_ids = Array[StringName]([&"mom"])
 npc_preference_weights = {
 "mom": 4.0
 }
+rest_pose_kind = &"couch"
+rest_sprite_center_offset = Vector2(0, -52)
 
 [node name="KitchenStove" parent="." unique_id=766221443 instance=ExtResource("14_cooking_station")]
 position = Vector2(414, 363)
@@ -1201,22 +1430,22 @@ world_definition = ExtResource("34_mom_eat_prep_definition")
 restrict_to_target_npc = false
 
 [node name="MomMealSeat" parent="." unique_id=849035836 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(60, 347)
+position = Vector2(49, 347)
 world_definition = ExtResource("33_mom_eat_definition")
 restrict_to_target_npc = false
 
 [node name="DadMealSeat" parent="." unique_id=2142335196 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(95, 347)
+position = Vector2(169, 347)
 world_definition = ExtResource("37_dad_meal_eat")
 restrict_to_target_npc = false
 
 [node name="MaidMealSeat" parent="." unique_id=1439300982 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(130, 347)
+position = Vector2(214, 347)
 world_definition = ExtResource("38_maid_meal_eat")
 restrict_to_target_npc = false
 
 [node name="PlayerMealSeat" parent="." unique_id=1225739978 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(165, 347)
+position = Vector2(110, 347)
 world_definition = ExtResource("39_player_meal_eat")
 restrict_to_target_npc = false
 
@@ -1243,8 +1472,18 @@ position = Vector2(96, 0)
 [node name="CharacterStatsOverlay" parent="." unique_id=1403932194 instance=ExtResource("5_stats_overlay")]
 visible = true
 
+[node name="FirstCombatTutorial" parent="." instance=ExtResource("46_first_combat")]
+exit_door_path = NodePath("../OutsideDoor")
+
 [node name="FirstBreakfast" type="Node2D" parent="."]
 script = ExtResource("45_first_breakfast")
+
+[node name="IndoorViewportCamera" type="Node" parent="."]
+script = ExtResource("47_indoor_viewport_camera")
+camera_limit_left = -991
+camera_limit_top = -97
+camera_limit_right = 922
+camera_limit_bottom = 388
 
 [node name="IntroBedArrival" type="CanvasLayer" parent="." unique_id=503228460]
 layer = 110
@@ -1265,61 +1504,6 @@ color = Color(0, 0, 0, 1)
 unique_name_in_owner = true
 stream = ExtResource("22_intro_birds")
 volume_db = -7.0
-
-[node name="MemoryDialogueBackdropLayer" type="CanvasLayer" parent="." unique_id=341550133]
-layer = 70
-
-[node name="MemoryDialogueBackdropMute" type="ColorRect" parent="MemoryDialogueBackdropLayer" unique_id=882945497]
-unique_name_in_owner = true
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.035, 0.045, 0.06, 0.22)
-
-[node name="MemoryPortraitLayer" type="CanvasLayer" parent="." unique_id=2057558093]
-layer = 80
-
-[node name="MemoryPortraitPresentation" type="Control" parent="MemoryPortraitLayer" unique_id=527323634]
-unique_name_in_owner = true
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("24_memory_portrait_presenter")
-dialogue_id = &"intro_memory_home_epilogue"
-
-[node name="MemoryDialoguePortraitSlot" type="Control" parent="MemoryPortraitLayer/MemoryPortraitPresentation" unique_id=334286803]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -248.0
-offset_top = -496.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-
-[node name="MemoryDialoguePortrait" type="TextureRect" parent="MemoryPortraitLayer/MemoryPortraitPresentation/MemoryDialoguePortraitSlot" unique_id=1659125585]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("25_memory_portrait")
-expand_mode = 1
-stretch_mode = 5
 
 [connection signal="area_entered" from="RoomVisibilityTriggers/Bedroom" to="RoomVisibilityAnimation" method="play" unbinds=1 binds= [&"bedroom"]]
 [connection signal="area_entered" from="RoomVisibilityTriggers/Classroom" to="RoomVisibilityAnimation" method="play" unbinds=1 binds= [&"classroom"]]

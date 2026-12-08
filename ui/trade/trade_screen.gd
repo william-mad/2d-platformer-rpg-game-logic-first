@@ -86,18 +86,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if focused != _get_quantity_focus_control():
 		return
+	if _handle_quantity_navigation_event(event):
+		get_viewport().set_input_as_handled()
+
+
+func _on_quantity_line_edit_gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var key_event := event as InputEventKey
+	if key_event != null and key_event.echo:
+		return
+	if _handle_quantity_navigation_event(event):
+		_get_quantity_focus_control().accept_event()
+
+
+func _handle_quantity_navigation_event(event: InputEvent) -> bool:
 	if event.is_action_pressed(&"ui_left"):
 		_quantity.value = maxf(_quantity.value - 1.0, _quantity.min_value)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_right"):
+		return true
+	if event.is_action_pressed(&"ui_right"):
 		_quantity.value = minf(_quantity.value + 1.0, _quantity.max_value)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_up"):
+		return true
+	if event.is_action_pressed(&"ui_up"):
 		_defer_focus(_get_selected_trade_slot() if _get_selected_trade_slot() != null else _close_button)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_down"):
+		return true
+	if event.is_action_pressed(&"ui_down"):
 		_defer_focus(_get_first_enabled_trade_button())
-		get_viewport().set_input_as_handled()
+		return true
+	return false
 
 
 func _move_trade_slot_focus(
@@ -201,6 +217,7 @@ func _build_interface() -> void:
 	_quantity.max_value = 9999
 	_quantity.value = 1
 	_quantity.value_changed.connect(func(_value: float) -> void: _refresh_controls())
+	_quantity.get_line_edit().gui_input.connect(_on_quantity_line_edit_gui_input)
 	details_panel.add_child(_quantity)
 	_buy_button = Button.new()
 	_buy_button.text = "Buy selected"
@@ -230,6 +247,7 @@ func _make_grid_section(title_text: String) -> Dictionary:
 	root.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
 	root.add_child(scroll)
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -329,6 +347,20 @@ func _refresh_controls() -> void:
 	var sell_total := sell_slot.unit_price * quantity if sell_slot != null else 0
 	_buy_button.disabled = buy_slot == null or buy_slot.locked or buy_slot.available_quantity < quantity or _player_inventory.get_available_quantity(TradeService.GOLD_ITEM_ID) < buy_total
 	_sell_button.disabled = sell_slot == null or sell_slot.available_quantity < quantity or _merchant_inventory.get_available_quantity(TradeService.GOLD_ITEM_ID) < sell_total
+	if not _refreshing:
+		_configure_focus_navigation()
+		_ensure_valid_focus()
+
+
+func _ensure_valid_focus() -> void:
+	if not visible or not is_inside_tree():
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var focused := vp.gui_get_focus_owner()
+	if focused == null or (focused is BaseButton and (focused as BaseButton).disabled) or not focused.is_visible_in_tree():
+		_focus_first_slot()
 
 
 func _on_buy_pressed() -> void:
@@ -338,6 +370,7 @@ func _on_buy_pressed() -> void:
 	var result := _merchant.buy_from_npc(_player_inventory, slot.item_id, int(_quantity.value))
 	_feedback.text = result.message
 	_refresh()
+	_ensure_valid_focus()
 
 
 func _on_sell_pressed() -> void:
@@ -347,6 +380,7 @@ func _on_sell_pressed() -> void:
 	var result := _merchant.sell_to_npc(_player_inventory, slot.item_id, int(_quantity.value))
 	_feedback.text = result.message
 	_refresh()
+	_ensure_valid_focus()
 
 
 func _connect_signals() -> void:
@@ -386,8 +420,8 @@ func _on_inventory_reset() -> void:
 		_refresh()
 
 
-func _on_favor_changed(owner: Node, other: Node, _favor: float, _delta: float, _relationship: Dictionary) -> void:
-	if visible and _merchant != null and owner == _merchant.get_parent() and other == _merchant.get_trade_player():
+func _on_favor_changed(rel_owner: Node, other: Node, _favor: float, _delta: float, _relationship: Dictionary) -> void:
+	if visible and _merchant != null and rel_owner == _merchant.get_parent() and other == _merchant.get_trade_player():
 		_refresh()
 
 
@@ -410,13 +444,19 @@ func _find_slot(slots: Array[InventoryItemSlot], item_id: StringName) -> Invento
 
 
 func _focus_first_slot() -> void:
+	call_deferred("_apply_initial_focus")
+
+
+func _apply_initial_focus() -> void:
+	if not visible or not is_inside_tree():
+		return
 	var slot := _find_slot(_buy_slots, _buy_selected_id)
 	if slot == null:
 		slot = _find_slot(_sell_slots, _sell_selected_id)
-	if slot != null:
-		slot.grab_focus.call_deferred()
-	elif _close_button != null:
-		_close_button.grab_focus.call_deferred()
+	if slot != null and is_instance_valid(slot) and slot.is_inside_tree():
+		slot.grab_focus()
+	elif _close_button != null and _close_button.is_inside_tree():
+		_close_button.grab_focus()
 
 
 func _configure_focus_navigation() -> void:
@@ -424,44 +464,69 @@ func _configure_focus_navigation() -> void:
 		return
 	var first_detail := _get_quantity_focus_control()
 	var no_slots: Array[InventoryItemSlot] = []
-	_configure_trade_grid_navigation(_buy_slots, _sell_slots, first_detail)
-	_configure_trade_grid_navigation(_sell_slots, no_slots, first_detail)
+	_configure_trade_grid_navigation(_buy_slots, no_slots, _sell_slots, first_detail)
+	_configure_trade_grid_navigation(_sell_slots, _buy_slots, no_slots, first_detail)
 	var detail_controls: Array[Control] = [_get_quantity_focus_control()]
 	if not _buy_button.disabled:
 		detail_controls.append(_buy_button)
 	if not _sell_button.disabled:
 		detail_controls.append(_sell_button)
+	var left_from_detail: Control = _get_selected_trade_slot()
+	if left_from_detail == null:
+		left_from_detail = _sell_slots[-1] if not _sell_slots.is_empty() else (
+			_buy_slots[-1] if not _buy_slots.is_empty() else _close_button
+		)
 	for index in detail_controls.size():
 		var control := detail_controls[index]
-		var previous: Control = _get_selected_trade_slot() if index == 0 else detail_controls[index - 1]
-		if previous == null:
-			previous = _close_button
+		var previous: Control = left_from_detail if index == 0 else detail_controls[index - 1]
 		var next: Control = _close_button if index == detail_controls.size() - 1 else detail_controls[index + 1]
 		control.focus_neighbor_top = control.get_path_to(previous)
 		control.focus_neighbor_bottom = control.get_path_to(next)
+		control.focus_neighbor_left = control.get_path_to(left_from_detail)
+		control.focus_neighbor_right = control.get_path_to(control)
 	var all_slots: Array[InventoryItemSlot] = []
 	all_slots.append_array(_buy_slots)
 	all_slots.append_array(_sell_slots)
 	if not all_slots.is_empty():
 		_close_button.focus_neighbor_top = _close_button.get_path_to(all_slots[-1])
 		_close_button.focus_neighbor_bottom = _close_button.get_path_to(all_slots[0])
+		_close_button.focus_neighbor_left = _close_button.get_path_to(all_slots[0])
+		_close_button.focus_neighbor_right = _close_button.get_path_to(detail_controls[-1])
+	else:
+		_close_button.focus_neighbor_top = _close_button.get_path_to(detail_controls[-1])
+		_close_button.focus_neighbor_bottom = _close_button.get_path_to(detail_controls[0])
+		_close_button.focus_neighbor_left = _close_button.get_path_to(detail_controls[0])
+		_close_button.focus_neighbor_right = _close_button.get_path_to(detail_controls[-1])
 
 
 func _configure_trade_grid_navigation(
 	slots: Array[InventoryItemSlot],
+	prev_section: Array[InventoryItemSlot],
 	next_section: Array[InventoryItemSlot],
 	detail_control: Control
 ) -> void:
 	for index in slots.size():
 		var slot := slots[index]
 		var column := index % 2
+		if column > 0:
+			slot.focus_neighbor_left = slot.get_path_to(slots[index - 1])
+		elif not prev_section.is_empty():
+			slot.focus_neighbor_left = slot.get_path_to(prev_section[mini(index + 1, prev_section.size() - 1)])
+		else:
+			slot.focus_neighbor_left = slot.get_path_to(slot)
 		if index + 1 < slots.size() and column == 0:
 			slot.focus_neighbor_right = slot.get_path_to(slots[index + 1])
 		elif not next_section.is_empty():
 			slot.focus_neighbor_right = slot.get_path_to(next_section[mini(index, next_section.size() - 1)])
 		else:
 			slot.focus_neighbor_right = slot.get_path_to(detail_control)
-		if index + 2 >= slots.size():
+		if index >= 2:
+			slot.focus_neighbor_top = slot.get_path_to(slots[index - 2])
+		else:
+			slot.focus_neighbor_top = slot.get_path_to(_close_button)
+		if index + 2 < slots.size():
+			slot.focus_neighbor_bottom = slot.get_path_to(slots[index + 2])
+		else:
 			slot.focus_neighbor_bottom = slot.get_path_to(_close_button)
 
 

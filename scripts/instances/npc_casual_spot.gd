@@ -16,6 +16,10 @@ class_name NpcCasualSpot extends Node2D
 @export_range(0.0, 100.0, 0.1) var default_preference_weight: float = 1.0
 @export var npc_preference_weights: Dictionary = {}
 
+@export_group("Rest Presentation")
+@export var rest_pose_kind: StringName = &""
+@export var rest_sprite_center_offset: Vector2 = Vector2(0.0, -52.0)
+
 var registered_world_spot_id: StringName = &""
 
 
@@ -32,6 +36,14 @@ func get_persistent_spot_id() -> StringName:
 	if spot_id != &"":
 		return spot_id
 	return StringName(String(get_path())) if is_inside_tree() else &""
+
+
+func get_rest_pose_kind() -> StringName:
+	return rest_pose_kind
+
+
+func get_rest_sprite_center_global_position() -> Vector2:
+	return global_position + rest_sprite_center_offset
 
 
 func can_serve_npc_casual_activity(

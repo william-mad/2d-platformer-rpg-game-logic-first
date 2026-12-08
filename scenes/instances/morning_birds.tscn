@@ -10,4 +10,4 @@ start_hour = 6.0
 end_hour = 13.0
 volume_ratio = 0.5
 fade_seconds = 12.0
-allowed_scene_paths = PackedStringArray("res://scenes/testscenes/realhometest.tscn", "res://scenes/testscenes/realtest1.tscn")
+allowed_scene_paths = PackedStringArray("res://scenes/testscenes/realhometest.tscn", "res://scenes/testscenes/realtest1.tscn", "res://scenes/testscenes/path_to_jungle.tscn", "res://scenes/testscenes/realtest2.tscn")

@@ -16,7 +16,7 @@ length = 0.001
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("VisualRoot/DoorPanel:scale")
+tracks/0/path = NodePath("VisualRoot:scale")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -32,7 +32,7 @@ length = 0.18
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("VisualRoot/DoorPanel:scale")
+tracks/0/path = NodePath("VisualRoot:scale")
 tracks/0/interp = 2
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -48,7 +48,7 @@ length = 0.18
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("VisualRoot/DoorPanel:scale")
+tracks/0/path = NodePath("VisualRoot:scale")
 tracks/0/interp = 2
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -98,22 +98,6 @@ debug_color = Color(0.3, 1, 0.4, 0.16)
 
 [node name="VisualRoot" type="Node2D" parent="." unique_id=1588166947]
 position = Vector2(0, -58)
-
-[node name="DoorFrame" type="Polygon2D" parent="VisualRoot" unique_id=2008319972]
-position = Vector2(0, -19)
-scale = Vector2(1, 1.3166667)
-color = Color(0.18, 0.08, 0.03, 1)
-polygon = PackedVector2Array(-12, -60, 12, -60, 12, 60, 7, 60, 7, -54, -7, -54, -7, 60, -12, 60)
-
-[node name="DoorPanel" type="Polygon2D" parent="VisualRoot" unique_id=1005837170]
-position = Vector2(0, -19.08929)
-color = Color(0.46, 0.22, 0.08, 1)
-polygon = PackedVector2Array(-7, -54, 7, -54, 7, 58, -7, 58)
-
-[node name="DoorKnob" type="Polygon2D" parent="VisualRoot/DoorPanel" unique_id=568092663]
-position = Vector2(14, 2.7368422)
-color = Color(0.95, 0.73, 0.2, 1)
-polygon = PackedVector2Array(-2, -2, 2, -2, 2, 2, -2, 2)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=384163310]
 libraries/ = SubResource("AnimationLibrary_door")

@@ -1,8 +1,7 @@
-[gd_resource type="Resource" script_class="NpcSpotDefinition" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="NpcSpotDefinition" format=3 uid="uid://co8fhcuqvbg8j"]
 
-[ext_resource type="Script" path="res://scripts/resources/npc_spot_definition.gd" id="1_spot_definition"]
-
-[ext_resource type="Script" path="res://scripts/resources/npc_activity_stage.gd" id="2_stage"]
+[ext_resource type="Script" uid="uid://diuxbt87xbkkc" path="res://scripts/resources/npc_spot_definition.gd" id="1_spot_definition"]
+[ext_resource type="Script" uid="uid://bx0wm14g2ujyw" path="res://scripts/resources/npc_activity_stage.gd" id="2_stage"]
 
 [sub_resource type="Resource" id="Stage_wash"]
 script = ExtResource("2_stage")
@@ -14,27 +13,22 @@ game_minutes = 20.0
 script = ExtResource("2_stage")
 stage_id = &"rinse"
 animation_name = &"shower"
-game_minutes = 10.0
 
 [resource]
 script = ExtResource("1_spot_definition")
 spot_id = &"mom_shower"
 scene_path = "res://scenes/testscenes/realhometest.tscn"
-position = Vector2(896, 343)
+position = Vector2(856, 343)
 state_name = &"RoutineTask"
-value_name = &""
-need_threshold = 0.0
-value_delta_per_game_hour = 0.0
 priority = 85
 target_assignment_method = &"assign_routine_task_target"
 require_npc_value_threshold = false
 finish_when_npc_value_sated = false
 capability_tags = Array[StringName]([&"wash"])
+routine_animation_name = &"shower"
+routine_finish_when_value_sated = false
 routine_template_id = &"shower_v1"
 routine_stages = Array[ExtResource("2_stage")]([SubResource("Stage_wash"), SubResource("Stage_rinse")])
-routine_animation_name = &"shower"
-routine_game_minutes = 30.0
-routine_finish_when_value_sated = false
 called_npc_ids = Array[StringName]([&"mom"])
 active_time_windows = Array[Dictionary]([{
 "end_hour": 8.5,

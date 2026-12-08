@@ -214,6 +214,7 @@ var _reprimand_coordinator: NpcReprimandCoordinator
 func _ready() -> void:
 	add_to_group("npc")
 	add_to_group("social_npc")
+	_configure_nonblocking_actor_collisions()
 
 	if not _setup_location_tracking():
 		return
@@ -240,6 +241,21 @@ func _ready() -> void:
 	_setup_reprimands()
 	_setup_event_bus()
 	_setup_autonomous_dialogue()
+
+
+func _configure_nonblocking_actor_collisions() -> void:
+	# Preserve NPC layers for sight, talk, damage, and rope sensors; only the
+	# CharacterBody pair is exempted so people never physically block each other
+	# or the player. Reciprocal exceptions also cover whichever body moves first.
+	if not is_inside_tree():
+		return
+	for group_name in [&"npc", &"player"]:
+		for candidate in get_tree().get_nodes_in_group(group_name):
+			var other_body := candidate as PhysicsBody2D
+			if other_body == null or other_body == self:
+				continue
+			add_collision_exception_with(other_body)
+			other_body.add_collision_exception_with(self)
 
 
 func _exit_tree() -> void:
@@ -454,7 +470,9 @@ func _move_and_slide_with_rope(
 
 
 func get_rope_attach_point() -> Node2D:
-	return rope_attach_point if rope_attach_point != null else self
+	if rope_attach_point != null:
+		return rope_attach_point
+	return self
 
 
 func get_rope_weight() -> float:
@@ -622,6 +640,8 @@ func take_damage(
 	damage_source: Node = null,
 	knockout_damage: float = 0.0
 ) -> void:
+	if CombatLayers.is_combat_immune_pair(damage_source, self):
+		return
 	if amount <= 0.0 or get_hp() <= 0.0:
 		return
 
@@ -969,42 +989,66 @@ func get_npc_scene_path() -> String:
 	return ""
 
 
+func _resolve_npc_inventory() -> NpcInventoryComponent:
+	if (
+		npc_inventory != null
+		and is_instance_valid(npc_inventory)
+		and not npc_inventory.is_queued_for_deletion()
+	):
+		return npc_inventory
+	var candidate := get_node_or_null("NpcInventory") as NpcInventoryComponent
+	if (
+		candidate != null
+		and is_instance_valid(candidate)
+		and not candidate.is_queued_for_deletion()
+	):
+		npc_inventory = candidate
+		return candidate
+	return null
+
+
 func get_inventory() -> InventoryModel:
-	if npc_inventory == null:
+	var inventory_component := _resolve_npc_inventory()
+	if inventory_component == null:
 		push_error("Persistent SocialNpc '%s' is missing its NpcInventory component." % name)
 		return null
-	return npc_inventory.get_inventory()
+	return inventory_component.get_inventory()
 
 
 func has_available_inventory_food() -> bool:
-	return npc_inventory != null and npc_inventory.has_available_food()
+	var inventory_component := _resolve_npc_inventory()
+	return inventory_component != null and inventory_component.has_available_food()
 
 
 func get_best_available_inventory_food() -> StringName:
-	return npc_inventory.get_best_available_food() if npc_inventory != null else &""
+	var inventory_component := _resolve_npc_inventory()
+	return inventory_component.get_best_available_food() if inventory_component != null else &""
 
 
 func get_inventory_save_data() -> Dictionary:
-	if npc_inventory == null:
+	var inventory_component := _resolve_npc_inventory()
+	if inventory_component == null:
 		push_error("Persistent SocialNpc '%s' cannot serialize inventory: component is missing." % name)
 		return {}
-	return npc_inventory.get_save_data()
+	return inventory_component.get_save_data()
 
 
 func apply_inventory_save_data(data: Dictionary) -> InventoryResult:
-	if npc_inventory == null:
+	var inventory_component := _resolve_npc_inventory()
+	if inventory_component == null:
 		return InventoryResult.failed(
 			InventoryResult.Code.INVALID_SAVE_DATA,
 			"Persistent SocialNpc '%s' is missing its NpcInventory component." % name
 		)
-	return npc_inventory.apply_save_data(data)
+	return inventory_component.apply_save_data(data)
 
 
 func reset_inventory() -> void:
-	if npc_inventory == null:
+	var inventory_component := _resolve_npc_inventory()
+	if inventory_component == null:
 		push_error("Persistent SocialNpc '%s' cannot reset inventory: component is missing." % name)
 		return
-	npc_inventory.reset_inventory()
+	inventory_component.reset_inventory()
 
 
 func initialize_merchant_starting_inventory() -> InventoryResult:
@@ -1796,9 +1840,14 @@ func _on_sight_area_body_entered(body: Node2D) -> void:
 	seen_targets.append(body)
 	_try_meet_relationship_target(body)
 
+	var defer_player_colliders := body.has_method("set_defer_collider_changes")
+	if defer_player_colliders:
+		body.call("set_defer_collider_changes", true)
 	if npc_state_machine != null:
 		npc_state_machine.notify_target_seen(body)
 	target_seen.emit(body)
+	if defer_player_colliders and is_instance_valid(body):
+		body.call("set_defer_collider_changes", false)
 
 
 func _on_sight_area_body_exited(body: Node2D) -> void:

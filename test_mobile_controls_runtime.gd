@@ -144,7 +144,7 @@ func _initialize() -> void:
 		_expect(player.current_state == jump, "gesture just before landing launches on contact")
 		var expected_velocity := -jump.active_jump_velocity * (0.5 if short_swipe else 1.0)
 		_expect(is_equal_approx(player.velocity.y, expected_velocity), "buffered jump respects release/hold height")
-		_expect(fall.jump_buffer_timer == 0.0 and not player.air_sprite.is_landing(), "buffer is consumed once and landing cannot cover a new jump")
+		_expect(fall.jump_buffer_timer == 0.0, "buffer is consumed once on floor contact")
 		controls._release_all_actions()
 
 	await _prepare_fall()

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MemoryPolicy = preload("res://scripts/systems/npc_behavior/npc_memory_policy.gd")
+const DIALOGUE_CONTROLLER_SCRIPT = preload("res://scripts/systems/dialogue_controller.gd")
 
 var failures: Array[String] = []
 
@@ -94,12 +95,20 @@ func _initialize() -> void:
 	talk_state.physics_process(1.0)
 	_expect_close(talk_state.talk_timer, timer_before, "Talk timer pauses below dialogue")
 	var dialogue_ui := controller.get_node("ModalDialogueUI") as ModalDialogueUI
-	_expect(
-		dialogue_ui.portrait_presenter.visible
-		and dialogue_ui.portrait_texture.texture == profile.portrait,
-		"Mom's existing portrait slides in for her response"
-	)
-	_test_mom_portrait_animation(dialogue_ui, profile)
+	if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT:
+		_expect(
+			dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == profile.portrait,
+			"Mom's existing portrait slides in for her response"
+		)
+		_test_mom_portrait_animation(dialogue_ui, profile)
+	else:
+		_expect(
+			not dialogue_ui.portrait_presenter.visible
+			and dialogue_ui.portrait_texture.texture == null
+			and not bool(dialogue_ui.portrait_presenter.get_portrait_animation_report().get("configured", false)),
+			"player Talk with Mom displays dialogue without her portrait"
+		)
 	_complete_current_dialogue(controller)
 	_expect(talk_state.talk_completed_successfully, "dialogue completion completes normal Talk")
 	_expect_close(machine.get_value(&"talk_need"), 40.0, "normal Talk owns talk-need reward")
@@ -257,13 +266,14 @@ func _test_flirt_choice_effects(
 	mom: SocialNpc,
 	player: CharacterBody2D,
 	machine: NpcStateMachine,
-	talk_state: NpcStateTalk,
+	_talk_state: NpcStateTalk,
 	relationships: Node
 ) -> void:
 	relationships.call(
 		"set_opinion_metric", mom, player, &"love", 57.0, "flirt_choice_test_setup"
 	)
-	var choice_ids: Array[StringName] = [&"sincere", &"dismissive", &"cautious", &"bold"]
+	# Individualized Mom dialogue adds lead-in lines and names outcomes by quality.
+	var choice_ids: Array[StringName] = [&"warm", &"bad", &"neutral", &"best"]
 	var expected_after_choice := [58.0, 57.0, 57.0, 59.0]
 	var expected_cue_text := ["+1", "-1", "", "+2"]
 	for choice_index in 4:
@@ -283,8 +293,12 @@ func _test_flirt_choice_effects(
 				-1.0
 			)
 			_expect(
-				dialogue_ui.portrait_texture.texture == expected_portrait.get("portrait"),
-				"Flirt opens with Mom's love-stage portrait"
+				dialogue_ui.portrait_texture.texture == (
+					expected_portrait.get("portrait")
+					if DIALOGUE_CONTROLLER_SCRIPT.SHOW_FANTASY_MOM_DIALOGUE_PORTRAIT
+					else null
+				),
+				"Flirt follows Mom's dialogue portrait switch"
 			)
 			_expect(
 				not bool(dialogue_ui.portrait_presenter.get_portrait_animation_report().get(
@@ -293,6 +307,9 @@ func _test_flirt_choice_effects(
 				"pose variants disable the base portrait's misaligned overlays"
 			)
 		var entry := controller.get("current_node") as DialogueNode
+		while entry != null and entry.choices.is_empty() and not entry.terminal:
+			controller.call("advance")
+			entry = controller.get("current_node") as DialogueNode
 		_expect(entry != null and entry.choices.size() == 4, "Flirt choice case %d exposes all outcomes" % choice_index)
 		if entry == null:
 			continue
@@ -471,6 +488,19 @@ func _test_other_npc_dialogue_profiles() -> void:
 			"%s player Talk profile validates" % String(npc_case["name"])
 		)
 		if player_profile != null:
+			var sample_presentation := {"portrait": "sample"}
+			var filtered_presentation := root.get_node("DialogueController").call(
+				"_filter_npc_portrait_presentation", npc, sample_presentation
+			) as Dictionary
+			_expect(
+				filtered_presentation == (
+					sample_presentation
+					if String(npc_case["name"]) != "Maid"
+					or DIALOGUE_CONTROLLER_SCRIPT.SHOW_MAID_DIALOGUE_PORTRAIT
+					else {}
+				),
+				"%s follows its independent dialogue portrait switch" % String(npc_case["name"])
+			)
 			_expect(
 				player_profile.speaker_name == String(npc_case["name"]),
 				"%s responses use the NPC's name" % String(npc_case["name"])
@@ -640,15 +670,15 @@ func _force_primary_state(machine: NpcStateMachine, state_name: StringName) -> v
 
 
 func _add_floor(world: Node2D) -> void:
-	var floor := StaticBody2D.new()
-	floor.collision_layer = 1
+	var floor_body := StaticBody2D.new()
+	floor_body.collision_layer = 1
 	var collision := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(800.0, 20.0)
 	collision.shape = shape
 	collision.position = Vector2(0.0, 10.0)
-	floor.add_child(collision)
-	world.add_child(floor)
+	floor_body.add_child(collision)
+	world.add_child(floor_body)
 
 
 func _settle_player(player: CharacterBody2D) -> void:

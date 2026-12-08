@@ -30,7 +30,12 @@ func enter() -> void:
 	if active_sleep_target == null:
 		# Sleep is spot-driven. Without a valid bed/spot the need keeps rising toward Collapse.
 		sleep_timer = 0.0
-		machine.call_deferred("request_state", &"Idle", null, "missing_sleep_spot", 20)
+		machine.fail_active_action(action_session_id, "missing_sleep_spot")
+		# Do not defer another state request from enter(): Idle rechecks needs and
+		# can enqueue Sleep again in the SAME message-queue flush, freezing the game.
+		# This fallback also handles a bed disappearing after the rule's preflight.
+		next_state = get_state(&"Idle")
+		stop_horizontal()
 		return
 
 	if not is_close_to(active_sleep_target.global_position, machine.stop_distance):
@@ -141,8 +146,22 @@ func _fight_should_interrupt_sleep(actor: Node2D = null) -> bool:
 	return bool(machine.call("evaluate_persistent_combat_reactions", actor))
 
 
+func has_available_sleep_target() -> bool:
+	# Read-only preflight for need rules. Include assigned/configured targets, not
+	# just grouped spots, so authored beds retain the same resolution semantics.
+	return _find_sleep_target() != null
+
+
 func _resolve_sleep_target() -> Node2D:
-	# Target priority: exported path, assigned spot, then closest matching Sleep spot.
+	var target := _find_sleep_target()
+	# An already-assigned bed keeps its existing action/reservation untouched.
+	if machine != null and target != machine.get_sleep_target():
+		machine.set_action_target(&"Sleep", target, action_session_id)
+	return target
+
+
+func _find_sleep_target() -> Node2D:
+	# Target priority: assigned spot, exported path, then closest matching Sleep spot.
 	if machine == null:
 		return null
 
@@ -153,16 +172,9 @@ func _resolve_sleep_target() -> Node2D:
 	if String(sleep_target_path) != "" and machine.npc != null:
 		var configured_target := machine.npc.get_node_or_null(sleep_target_path) as Node2D
 		if _target_can_be_slept_at(configured_target):
-			machine.set_action_target(&"Sleep", configured_target, action_session_id)
 			return configured_target
 
-	machine.set_action_target(&"Sleep", null, action_session_id)
-	var closest_spot := find_closest_need_spot(&"Sleep", sleep_value_name)
-	if closest_spot != null:
-		machine.set_action_target(&"Sleep", closest_spot, action_session_id)
-		return closest_spot
-
-	return null
+	return find_closest_need_spot(&"Sleep", sleep_value_name)
 
 
 func _target_can_be_slept_at(sleep_target: Node2D) -> bool:

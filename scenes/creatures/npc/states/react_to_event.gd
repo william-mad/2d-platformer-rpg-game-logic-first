@@ -2,6 +2,7 @@ class_name NpcStateReactToEvent extends NpcState
 
 @export var reaction_duration: float = -1.0
 @export var negative_favor_speed_multiplier: float = 1.5
+@export var recoil_animation_name: StringName = &"walk"
 
 var reaction_timer: float = 0.0
 var reaction_target: Node2D
@@ -19,6 +20,11 @@ func enter() -> void:
 		reaction_timer = machine.default_reaction_time
 
 	_prepare_reaction()
+
+
+func exit() -> void:
+	reaction_velocity_x = 0.0
+	stop_horizontal()
 
 
 func physics_process(delta: float) -> NpcState:
@@ -63,6 +69,8 @@ func _prepare_reaction() -> void:
 			* machine.get_effective_walk_speed()
 			* negative_favor_speed_multiplier
 		)
+		if recoil_animation_name != &"":
+			play_animation(recoil_animation_name)
 	else:
 		face_x_direction(direction_to_actor)
 		reaction_velocity_x = 0.0

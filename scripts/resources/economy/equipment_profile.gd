@@ -5,6 +5,9 @@ extends Resource
 @export var damage_multiplier: float = 1.0
 @export var knockout_multiplier: float = 1.0
 @export var applicable_attack_tags: Array[StringName] = []
+## A weapon's moves and their XP discipline are authored together, rather than
+## treating any equipped object as a sword or changing the player's Z input.
+@export var moveset: WeaponMovesetDefinition
 
 
 func is_valid_profile() -> bool:

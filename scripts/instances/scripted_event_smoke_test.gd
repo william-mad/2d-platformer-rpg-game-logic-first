@@ -81,8 +81,8 @@ func start_event() -> bool:
 	var existing_claim: Dictionary = _gameplay_flow.call("get_npc_control_claim", _mom)
 	if not existing_claim.is_empty():
 		var owner_ref := existing_claim.get("owner") as WeakRef
-		var owner: Object = owner_ref.get_ref() if owner_ref != null else null
-		var reason := "mom_already_claimed" if owner != self else "stale_own_claim"
+		var claim_owner: Object = owner_ref.get_ref() if owner_ref != null else null
+		var reason := "mom_already_claimed" if claim_owner != self else "stale_own_claim"
 		_print_aborted(reason, 0, int(existing_claim.get("token_id", 0)))
 		_quit_runtime_check(1)
 		return false

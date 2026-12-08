@@ -1,7 +1,9 @@
 class_name PlayerSpecialAttackBurst extends Area2D
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
-const GROUND_SHEET := preload("res://images/sprites/effects/earth/quake.png")
+const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
+const HEAVY_SLAM_FX_ID := &"impacts/ground-slam"
+const EARTHQUAKE_FX_ID := &"nature/quake"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 const CameraShake := preload("res://player/scripts/earth_spell_camera_shake.gd")
 const GROUND_FRAME_SECONDS := 0.07
@@ -29,6 +31,7 @@ var damage_query := PhysicsShapeQueryParameters2D.new()
 
 
 func _ready() -> void:
+	set_meta("progression_tags", PROGRESSION_TAGS)
 	CombatLayers.mark_attack_spell(self)
 	collision_mask = collision_mask_value
 	# Damage is queried once per pulse; the effect does not need overlap monitoring.
@@ -100,28 +103,6 @@ func _process(delta: float) -> void:
 	if elapsed >= lifetime and pulse_visuals.is_empty():
 		queue_free()
 		return
-	var next_step := int(elapsed / (GROUND_FRAME_SECONDS * 0.5))
-	if next_step != visual_step:
-		visual_step = next_step
-		queue_redraw()
-
-
-func _draw() -> void:
-	# At the default radius this is eight cropped sprite tiles per pulse, no
-	# per-pixel runtime drawing, particles, lights, or continuously sampled rings.
-	for start_time in pulse_visuals:
-		var left := -radius
-		while left < radius:
-			var width := minf(100.0, radius - left)
-			var edge_distance := maxf(absf(left + width * 0.5) - width * 0.5, 0.0)
-			var delay := edge_distance / radius * GROUND_RIPPLE_SECONDS
-			var age := elapsed - start_time - delay
-			if age >= 0.0 and age < GROUND_FRAME_SECONDS * 6.0:
-				var frame := mini(int(age / GROUND_FRAME_SECONDS), 5)
-				draw_texture_rect_region(GROUND_SHEET,
-					Rect2(Vector2(left, -48).round(), Vector2(width, 64)),
-					Rect2(frame * 100, 0, width, 64))
-			left += width
 
 
 func _do_pulse() -> void:
@@ -129,8 +110,51 @@ func _do_pulse() -> void:
 		return
 	pulses_done += 1
 	pulse_visuals.append(elapsed)
+	_spawn_pulse_fx(pulses_done)
 	_damage_radius_once()
-	queue_redraw()
+
+
+func _spawn_pulse_fx(pulse_index: int) -> void:
+	var fx_parent := get_parent()
+	if fx_parent == null:
+		return
+	if pulse_index == 1:
+		PIXEL_FX_SCRIPT.spawn(fx_parent, HEAVY_SLAM_FX_ID, global_position, {
+			"scale": 1.1,
+			"speed_scale": 1.6,
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 12,
+		})
+		PIXEL_FX_SCRIPT.spawn(fx_parent, EARTHQUAKE_FX_ID, global_position, {
+			"scale": 1.0,
+			"speed_scale": 1.45,
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 11,
+		})
+	else:
+		var side_offset := clampf(radius * 0.56, 96.0, 220.0)
+		PIXEL_FX_SCRIPT.spawn(fx_parent, EARTHQUAKE_FX_ID, global_position + Vector2(-side_offset, 0.0), {
+			"scale": 0.92,
+			"speed_scale": 1.4,
+			"flip_h": true,
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 11,
+		})
+		PIXEL_FX_SCRIPT.spawn(fx_parent, EARTHQUAKE_FX_ID, global_position + Vector2(side_offset, 0.0), {
+			"scale": 0.92,
+			"speed_scale": 1.4,
+			"flip_h": false,
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 11,
+		})
 
 
 func _damage_radius_once() -> void:
@@ -145,11 +169,15 @@ func _damage_radius_once() -> void:
 		var victim := _get_hit_victim(collider)
 		if victim == null or damaged_victims.has(victim):
 			continue
+		if CombatLayers.is_combat_immune_pair(get_damage_source(), victim):
+			continue
 		damaged_victims.append(victim)
 		var point := Impact.contact_point(collider, global_position)
 		if collider is Damage_Area:
 			collider.take_damage(self)
 		elif collider.has_method("take_damage"):
+			if collider.has_method("set_last_damage_tags"):
+				collider.call("set_last_damage_tags", PROGRESSION_TAGS)
 			collider.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 		if damaged_victims.size() <= 8:
 			Impact.spawn(get_parent(), point, Vector2.UP)

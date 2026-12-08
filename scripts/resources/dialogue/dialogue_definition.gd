@@ -5,6 +5,16 @@ extends Resource
 @export var entry_node_id: StringName = &""
 @export var nodes: Array[DialogueNode] = []
 
+@export_category("Content Mode (optional SFW override)")
+## Optional full replacement dialogue used automatically when SFW mode is active.
+@export var sfw_override: DialogueDefinition
+
+
+func resolve_for_content_mode(sfw_enabled: bool) -> DialogueDefinition:
+	if sfw_enabled and sfw_override != null and sfw_override != self:
+		return sfw_override
+	return self
+
 
 func get_node(node_id: StringName) -> DialogueNode:
 	for dialogue_node in nodes:
@@ -25,7 +35,10 @@ func instantiate_with_context(context: Dictionary = {}) -> DialogueDefinition:
 		var node_copy := DialogueNode.new()
 		node_copy.node_id = source_node.node_id
 		node_copy.speaker_id = source_node.speaker_id
+		node_copy.portrait_character_id = source_node.portrait_character_id
+		node_copy.portrait_side = source_node.portrait_side
 		node_copy.speaker_text = _substitute_context(source_node.speaker_text, context)
+		node_copy.sfw_speaker_text = _substitute_context(source_node.sfw_speaker_text, context)
 		node_copy.next_node_id = source_node.next_node_id
 		node_copy.terminal = source_node.terminal
 		for source_choice in source_node.choices:
@@ -34,12 +47,16 @@ func instantiate_with_context(context: Dictionary = {}) -> DialogueDefinition:
 			var choice_copy := DialogueChoice.new()
 			choice_copy.choice_id = source_choice.choice_id
 			choice_copy.text = _substitute_context(source_choice.text, context)
+			choice_copy.sfw_text = _substitute_context(source_choice.sfw_text, context)
+			choice_copy.nsfw_only = source_choice.nsfw_only
 			choice_copy.next_node_id = source_choice.next_node_id
 			choice_copy.favor_delta = source_choice.favor_delta
 			choice_copy.consequences = source_choice.consequences.duplicate(true)
 			choice_copy.terminal = source_choice.terminal
 			node_copy.choices.append(choice_copy)
 		instance.nodes.append(node_copy)
+	if sfw_override != null and sfw_override != self:
+		instance.sfw_override = sfw_override.instantiate_with_context(context)
 	return instance
 
 

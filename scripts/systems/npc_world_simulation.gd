@@ -29,10 +29,6 @@ const MEAL_OWNER_CLEANUP := "cleanup"
 const MEAL_CYCLE_EPSILON := 0.001
 const INVITE_PLAYER_STATE := &"InvitePlayer"
 const MagicLessonRemoteInvitationScene := preload("res://scripts/instances/magic_lesson_remote_invitation.gd")
-const NpcActivityIdentity = preload("res://scripts/systems/npc_activity_identity.gd")
-const NpcScheduleWindowPolicy = preload(
-	"res://scripts/systems/npc_schedule_window_policy.gd"
-)
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
@@ -42,16 +38,7 @@ const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility
 const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
 const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
 const DecisionQueue = preload("res://scripts/systems/npc_decision_queue.gd")
-const NpcActivitySocialAffinityPolicy = preload(
-	"res://scripts/systems/npc_behavior/npc_activity_social_affinity_policy.gd"
-)
-const NpcSocialConfigurationValidator = preload(
-	"res://scripts/systems/npc_behavior/npc_social_configuration_validator.gd"
-)
 const NpcRouteBridge = preload("res://scripts/systems/npc_scene_route_bridge.gd")
-const NpcRouteLocationCoordinator = preload(
-	"res://scripts/systems/npc_route_location_coordinator.gd"
-)
 const SCHEDULE_METADATA_KEYS := [
 	"schedule_phase",
 	"schedule_occurrence_key",
@@ -76,6 +63,8 @@ const SCHEDULE_METADATA_KEYS := [
 @export_range(0.0, 24.0, 0.01, "suffix:h") var recent_harm_social_delay_game_hours: float = 0.5
 @export_range(0.0, 24.0, 0.001, "suffix:h") var recent_conversation_repeat_delay_game_hours: float = 0.125
 @export var performance_profiling_enabled: bool = false
+# PC integration: the shared queue bounds background decision work without
+# changing desktop input, rope physics or the live combat reaction cadence.
 @export_range(1, 16, 1) var decision_npcs_per_frame: int = 2
 @export_range(0.1, 10.0, 0.1, "suffix:ms") var decision_budget_milliseconds: float = 2.0
 
@@ -1152,7 +1141,8 @@ func _simulate_live_companion_food(live_npc: Node, travel_policy: TravelPolicy) 
 	if live_npc == null or travel_policy == null or not travel_policy.inventory_eating_enabled:
 		return
 	var machine := live_npc.get_node_or_null("NpcStateMachine") as NpcStateMachine
-	if machine == null or String(machine.current_state.name if machine.current_state != null else "") == "Fight":
+	var current_state_name := String(machine.current_state.name) if machine != null and machine.current_state != null else ""
+	if machine == null or current_state_name == "Fight":
 		return
 	var inventory: InventoryModel = live_npc.call("get_inventory")
 	var food_service := FoodConsumptionService.new()
@@ -1575,13 +1565,13 @@ func _get_or_create_remote_invitation_spot(
 		return null
 
 	for node in get_tree().get_nodes_in_group("magic_lesson_remote_invitation"):
-		var remote := node as MagicLessonRemoteInvitation
-		if remote == null or not is_instance_valid(remote):
+		var existing_remote := node as MagicLessonRemoteInvitation
+		if existing_remote == null or not is_instance_valid(existing_remote):
 			continue
-		if String(remote.spot_id) != String(spot_id):
+		if String(existing_remote.spot_id) != String(spot_id):
 			continue
-		remote.configure(definition, activity)
-		return remote
+		existing_remote.configure(definition, activity)
+		return existing_remote
 
 	var remote := MagicLessonRemoteInvitationScene.new() as MagicLessonRemoteInvitation
 	if remote == null:
@@ -5727,8 +5717,8 @@ func _build_activity_candidate_index() -> void:
 		if owners.is_empty() or _definition_is_meal_cycle_managed(definition):
 			_public_activity_definitions[definition.spot_id] = definition
 			continue
-		for owner in owners:
-			var key := String(owner)
+		for owner_id in owners:
+			var key := String(owner_id)
 			if not _owned_activity_definitions.has(key):
 				_owned_activity_definitions[key] = {}
 			_owned_activity_definitions[key][definition.spot_id] = definition

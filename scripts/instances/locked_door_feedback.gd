@@ -3,6 +3,8 @@ extends Node
 ## Interaction adapter for a door that currently denies the Player.
 ## It owns presentation only; the configured door remains the access authority.
 
+signal interaction_attempted(actor: Node)
+
 @export var door_path: NodePath
 @export var interaction_area_path: NodePath
 @export var player_group: StringName = &"player"
@@ -54,6 +56,7 @@ func interact(actor: Node) -> bool:
 	var actor_2d := actor as Node2D
 	if actor_2d == null:
 		return false
+	interaction_attempted.emit(actor)
 	_show_locked_feedback(actor_2d)
 	return true
 
@@ -73,6 +76,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 func get_interaction_position(_actor: Node) -> Vector2:
 	var door_2d := _door as Node2D
 	return door_2d.global_position if door_2d != null else Vector2.ZERO
+
+
+func get_interaction_prompt_position(actor: Node) -> Vector2:
+	return get_interaction_position(actor) + Vector2(0.0, -104.0)
 
 
 func _sync_overlapping_players() -> void:

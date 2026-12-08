@@ -131,12 +131,17 @@ func _initialize() -> void:
 	var title = load("res://scenes/levels/title_screen.tscn").instantiate()
 	root.add_child(title)
 	title.call("_apply_mobile_navigation")
+	var expected_slider_bottom: Control = (
+		title.sfw_mode_toggle
+		if title.sfw_mode_toggle != null and title.sfw_mode_toggle.visible
+		else title.back_options_button
+	)
 	_expect(title.master_volume_slider.get_node_or_null(title.master_volume_slider.focus_neighbor_bottom)
-		== title.back_options_button, "title focus navigation follows the scroll layout")
+		== expected_slider_bottom, "title focus navigation follows the scroll layout")
 	for phone_size in [Vector2i(754, 496), Vector2i(1280, 720)]:
 		root.size = phone_size
 		await _layout_frame()
-		_check_bounds(title.get_node("TitleCenter/MainPanel"), "Title menu")
+		_check_bounds(title.get_node("MenuMargin/TitleStack"), "Title menu")
 		title.call("_show_options_menu")
 		await _layout_frame()
 		_check_bounds(title.get_node("OptionsMenu/OptionsCenter/OptionsPanel"), "Title options")

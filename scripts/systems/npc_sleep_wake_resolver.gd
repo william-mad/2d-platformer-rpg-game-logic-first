@@ -1,10 +1,6 @@
 class_name NpcSleepWakeResolver
 extends RefCounted
 
-const NpcRouteLocationCoordinator = preload(
-	"res://scripts/systems/npc_route_location_coordinator.gd"
-)
-
 
 static func finalize_sleep_skip_record(
 	npc_id: String,

@@ -1,20 +1,67 @@
 [gd_scene format=3 uid="uid://uxc2n3ryf6a3"]
 
 [ext_resource type="Texture2D" uid="uid://c2a8ualk8ibjx" path="res://images/sprites/assets/lamp on.png" id="1_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/lamp on_n.png" id="2_normal"]
+[ext_resource type="Script" path="res://scripts/visual/night_point_light.gd" id="3_night_light"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/lamp off.png" id="4_lamp_off"]
+[ext_resource type="Script" path="res://scripts/visual/day_night_sprite.gd" id="5_day_night_sprite"]
+[ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="6_lantern_flame"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_lamp_off"]
+diffuse_texture = ExtResource("4_lamp_off")
+normal_texture = ExtResource("2_normal")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_lamp"]
+diffuse_texture = ExtResource("1_texture")
+normal_texture = ExtResource("2_normal")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
-size = Vector2(70, 6)
+size = Vector2(72, 4)
 
 [node name="Lamp" type="StaticBody2D" unique_id=1065421283]
 texture_filter = 1
+collision_layer = 1
 collision_mask = 0
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1049207406]
 position = Vector2(0, -100)
-texture = ExtResource("1_texture")
+texture = SubResource("CanvasTexture_lamp_off")
+script = ExtResource("5_day_night_sprite")
+day_texture = SubResource("CanvasTexture_lamp_off")
+night_texture = SubResource("CanvasTexture_lamp")
+
+[node name="LanternLight" type="PointLight2D" parent="."]
+position = Vector2(34, -151)
+enabled = false
+color = Color(1, 0.84, 0.18, 1)
+energy = 0.0
+texture_scale = 1.9
+height = 44.0
+script = ExtResource("3_night_light")
+night_energy = 0.95
+
+[node name="GroundPoolLight" type="PointLight2D" parent="."]
+position = Vector2(34, -32)
+enabled = false
+color = Color(1, 0.82, 0.16, 1)
+energy = 0.0
+texture_scale = 1.65
+height = 36.0
+script = ExtResource("3_night_light")
+night_energy = 0.62
+
+[node name="LanternFlame" type="Node2D" parent="."]
+position = Vector2(34.5, -150.5)
+script = ExtResource("6_lantern_flame")
+cage_size = Vector2(12, 10)
+flame_scale = Vector2(0.76, 0.56)
+wick_offset_y = 0.5
+glow_strength = 0.4
+linked_light_path = NodePath("../LanternLight")
+linked_ground_light_path = NodePath("../GroundPoolLight")
 
 [node name="TopPlatform" type="CollisionShape2D" parent="." unique_id=1078117168]
-position = Vector2(6, -179)
+position = Vector2(6, -181)
 shape = SubResource("RectangleShape2D_top")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0

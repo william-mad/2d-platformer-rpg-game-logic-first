@@ -1,0 +1,177 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://cuw5qnt2demei"]
+
+[ext_resource type="Texture2D" uid="uid://cnibiaq871iek" path="res://images/sprites/monsters/mushroom.png" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://images/sprites/monsters/mushroom_n.png" id="2_sheet_n"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sheet"]
+diffuse_texture = ExtResource("1_sheet")
+normal_texture = ExtResource("2_sheet_n")
+
+[sub_resource type="AtlasTexture" id="Frame01"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame15"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame16"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame13"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame12"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame11"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame14"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame02"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame03"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame04"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame05"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame06"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame07"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame08"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame09"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame10"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 160, 80, 80)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame15")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame16")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}],
+"loop": false,
+"name": &"cap_bounce",
+"speed": 14.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame13")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame12")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame11")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}],
+"loop": false,
+"name": &"jump_land",
+"speed": 16.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame11")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame12")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame13")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame14")
+}],
+"loop": false,
+"name": &"jump_rise",
+"speed": 18.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame02")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame03")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame04")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame05")
+}],
+"loop": false,
+"name": &"spores_intro",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame06")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame07")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame08")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame09")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame10")
+}],
+"loop": true,
+"name": &"spores_loop",
+"speed": 10.0
+}]

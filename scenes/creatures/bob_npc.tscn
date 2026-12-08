@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://data/dialogue/bob_autonomous_dialogue_profile.tres" id="2_autonomous_dialogue"]
 [ext_resource type="Resource" path="res://data/dialogue/bob_player_talk_dialogue_profile.tres" id="3_player_talk_dialogue"]
+[ext_resource type="Resource" path="res://data/character_profiles/bob.tres" id="4_character_profile"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_bob"]
 radius = 25.0
@@ -13,6 +14,7 @@ display_name = "Bob"
 npc_tags = Array[StringName]([&"bob"])
 location_id = &"bob"
 npc_scene_path = "res://scenes/creatures/bob_npc.tscn"
+character_profile = ExtResource("4_character_profile")
 autonomous_dialogue_profile = ExtResource("2_autonomous_dialogue")
 player_talk_dialogue_profile = ExtResource("3_player_talk_dialogue")
 

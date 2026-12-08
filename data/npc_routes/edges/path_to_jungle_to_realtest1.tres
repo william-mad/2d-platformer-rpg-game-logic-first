@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NpcSceneRouteEdge" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_scene_route_edge.gd" id="1_edge"]
+
+[resource]
+resource_name = "Path To Jungle To RealTest1 Outside"
+script = ExtResource("1_edge")
+edge_id = &"household.path_to_jungle_to_realtest1"
+source_scene_path = "res://scenes/testscenes/path_to_jungle.tscn"
+target_scene_path = "res://scenes/testscenes/realtest1.tscn"
+target_arrival_position = Vector2(-4260, 375)
+enabled = true
+allowed_npc_ids = Array[StringName]([])
+blocked_npc_ids = Array[StringName]([])
+notes = "East natural trail boundary from Path to Jungle back to RealTest1."

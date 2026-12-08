@@ -6,7 +6,7 @@
 script = ExtResource("1_spot_definition")
 spot_id = &"dad_meal_eat"
 scene_path = "res://scenes/testscenes/realhometest.tscn"
-position = Vector2(95, 347)
+position = Vector2(169, 347)
 state_name = &"Eat"
 value_name = &"hunger"
 need_threshold = 75.0

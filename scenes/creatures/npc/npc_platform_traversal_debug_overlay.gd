@@ -81,10 +81,10 @@ func _draw_breadcrumb_history() -> void:
 	# traversal. Traversals are drawn as arcs, never as straight history chords.
 	for index in range(breadcrumbs.size() - 1, -1, -1):
 		var breadcrumb: Dictionary = breadcrumbs[index]
-		var position: Vector2 = breadcrumb.get("position", Vector2.ZERO)
+		var point_pos: Vector2 = breadcrumb.get("position", Vector2.ZERO)
 		if bool(breadcrumb.get("completed_traversal", false)):
-			var takeoff: Vector2 = breadcrumb.get("takeoff_position", position)
-			var landing: Vector2 = breadcrumb.get("landing_position", position)
+			var takeoff: Vector2 = breadcrumb.get("takeoff_position", point_pos)
+			var landing: Vector2 = breadcrumb.get("landing_position", point_pos)
 			_draw_traversal_curve(
 				takeoff,
 				landing,
@@ -95,7 +95,7 @@ func _draw_breadcrumb_history() -> void:
 			draw_circle(takeoff, 6.0, Color(1.0, 0.85, 0.1, 0.95))
 			draw_circle(landing, 7.0, Color(1.0, 0.25, 0.8, 0.95))
 		else:
-			draw_circle(position, 3.5, Color(0.15, 0.65, 1.0, 0.8))
+			draw_circle(point_pos, 3.5, Color(0.15, 0.65, 1.0, 0.8))
 
 
 func _draw_active_traversal() -> void:
@@ -137,10 +137,10 @@ func _draw_committed_plan() -> void:
 func _draw_reposition() -> void:
 	if reposition_plan.is_empty():
 		return
-	var position: Vector2 = reposition_plan.get("position", follower.global_position)
-	draw_dashed_line(follower.global_position, position, Color(0.1, 1.0, 1.0, 0.9), 3.0, 10.0)
-	draw_circle(position, 9.0, Color(0.1, 1.0, 1.0, 0.9), false, 3.0)
-	draw_string(ThemeDB.fallback_font, position + Vector2(10.0, -8.0), "REPOSITION", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, Color(0.2, 1.0, 1.0))
+	var target_pos: Vector2 = reposition_plan.get("position", follower.global_position)
+	draw_dashed_line(follower.global_position, target_pos, Color(0.1, 1.0, 1.0, 0.9), 3.0, 10.0)
+	draw_circle(target_pos, 9.0, Color(0.1, 1.0, 1.0, 0.9), false, 3.0)
+	draw_string(ThemeDB.fallback_font, target_pos + Vector2(10.0, -8.0), "REPOSITION", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, Color(0.2, 1.0, 1.0))
 
 
 func _draw_traversal_curve(

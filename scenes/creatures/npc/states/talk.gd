@@ -4,8 +4,6 @@ signal talk_started(talker: Node2D, partner: Node2D)
 signal talk_finished(talker: Node2D, partner: Node2D, changed_values: Dictionary)
 signal talk_cancelled(talker: Node2D, partner: Node2D, reason: String)
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-
 
 class TalkProgressRing:
 	extends Control

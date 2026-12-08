@@ -41,7 +41,7 @@ static func _get_scene_label() -> String:
 		return "none"
 
 	var path := tree.current_scene.scene_file_path
-	return path.get_file() if not path.is_empty() else tree.current_scene.name
+	return path.get_file() if not path.is_empty() else String(tree.current_scene.name)
 
 
 static func _get_world_time_label() -> String:

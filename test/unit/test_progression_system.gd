@@ -1,7 +1,6 @@
 extends "res://test/native_scene_tree_test.gd"
 
 var ProgressionSystemClass := preload("res://scripts/progression/progression_system.gd")
-var ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
 
 var progression: GameProgressionSystem
 
@@ -11,6 +10,62 @@ func before_each() -> void:
 	add_child_autofree(progression)
 	progression.load_definitions()
 	progression.reset_progression(false)
+
+
+func test_combat_mastery_curve_and_rank_signal() -> void:
+	var ranks: Array = []
+	progression.skill_rank_changed.connect(func(domain: StringName, rank: int, previous: int) -> void:
+		ranks.append([domain, rank, previous])
+	)
+	assert_eq(progression.get_skill_rank(&"unarmed"), 1, "unarmed starts at rank one")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"unarmed"), 1.0), "baseline rate")
+	progression.add_skill_xp(&"unarmed", 49)
+	assert_eq(ranks.size(), 0, "no rank signal below threshold")
+	progression.add_skill_xp(&"unarmed", 1)
+	assert_eq(ranks, [[&"unarmed", 2, 1]], "one threshold event")
+	progression.add_skill_xp(&"unarmed", 450)
+	assert_eq(progression.get_skill_rank(&"unarmed"), 5, "500 mastery XP reaches rank five")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"unarmed"), 1.15), "rank five reaches capped rate")
+	progression.add_skill_xp(&"unarmed", 100000)
+	assert_true(is_equal_approx(progression.get_attack_rate(&"unarmed"), 1.15), "XP beyond cap cannot increase speed")
+	assert_eq(progression.get_global_xp(), 0, "mastery does not grant extra global XP")
+	assert_eq(progression.get_skill_xp(&"magic"), 0, "mastery does not grant magic XP")
+
+
+func test_combat_mastery_save_compatibility_and_other_disciplines() -> void:
+	var sword := CombatDisciplineDefinition.new()
+	sword.id = &"sword"
+	sword.display_name = "Sword"
+	sword.rank_xp_thresholds = [0, 20, 80]
+	sword.maximum_attack_rate = 1.1
+	progression.skill_domain_definitions["sword"] = sword
+	progression.add_skill_xp(&"sword", 80)
+	progression.add_skill_xp(&"unarmed", 150)
+	assert_eq(progression.get_skill_rank(&"sword"), 3, "new discipline uses the same rank API")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"sword"), 1.1), "independent speed tuning")
+	var snapshot := progression.get_save_data()
+	progression.reset_progression()
+	progression.apply_save_data(snapshot)
+	assert_eq(progression.get_skill_rank(&"unarmed"), 3, "rank derives from restored XP")
+	assert_eq(progression.get_skill_xp(&"sword"), 80, "registered future disciplines round-trip")
+	progression.apply_save_data({"global_xp": 100, "skill_xp": {"combat": 400}})
+	assert_eq(progression.get_skill_xp(&"unarmed"), 0, "legacy combat XP is not invented unarmed XP")
+	assert_eq(progression.get_global_xp(), 100, "legacy global XP is preserved")
+	assert_true(is_equal_approx(progression.get_attack_rate(&""), 1.0), "untyped attacks are neutral")
+	assert_true(is_equal_approx(progression.get_attack_rate(&"magic"), 1.0), "existing magic timing unchanged")
+
+
+func test_combat_mastery_definition_validation() -> void:
+	var definition := CombatDisciplineDefinition.new()
+	definition.id = &"test"
+	assert_true(definition.is_valid_definition(), "valid default mastery curve")
+	definition.rank_xp_thresholds = [0, 20, 20]
+	assert_false(definition.is_valid_definition(), "duplicate thresholds are rejected")
+	definition.rank_xp_thresholds = [5, 20]
+	assert_false(definition.is_valid_definition(), "rank one must start at zero")
+	definition.rank_xp_thresholds = [0, 20]
+	definition.maximum_attack_rate = 9.0
+	assert_true(is_equal_approx(definition.get_attack_rate_for_xp(20), 1.2), "hand-edited rates still have safety cap")
 
 
 func test_global_xp_increases_and_recalculates_level() -> void:
@@ -33,12 +88,14 @@ func test_damage_increases_by_fifty_percent_per_level() -> void:
 	assert_true(is_equal_approx(progression.level_curve.get_damage_multiplier(10), 5.5), "level 10 damage is additive")
 
 
-func test_dash_auto_unlocks_at_level_one() -> void:
-	assert_eq(progression.get_global_level(), 1, "new progression starts at level 1")
-	assert_true(
-		progression.is_ability_unlocked(ProgressionIds.ABILITY_DASH),
-		"dash auto-unlocks at level 1"
-	)
+func test_dash_auto_unlocks_at_level_four() -> void:
+	assert_false(progression.is_ability_unlocked(ProgressionIds.ABILITY_DASH), "dash starts locked")
+	progression.add_global_xp(349, &"test.dash")
+	assert_eq(progression.get_global_level(), 3, "dash remains locked below level 4")
+	assert_false(progression.is_ability_unlocked(ProgressionIds.ABILITY_DASH), "level 3 cannot dash")
+	progression.add_global_xp(1, &"test.dash")
+	assert_eq(progression.get_global_level(), 4, "dash unlock check reaches level 4")
+	assert_true(progression.is_ability_unlocked(ProgressionIds.ABILITY_DASH), "dash auto-unlocks at level 4")
 
 
 func test_skill_xp_is_independent_from_global_level() -> void:

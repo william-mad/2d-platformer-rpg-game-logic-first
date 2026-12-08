@@ -1,0 +1,243 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/twilight_valley_mist.png" id="1_mist"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/twilight_foothills_bg.png" id="2_foothills"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/twilight_foothills_bg_n.png" id="3_foothills_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_meadow_terrace_strip.png" id="4_terrace"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_meadow_terrace_strip_n.png" id="5_terrace_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_clock_belltower.png" id="6_belltower"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_clock_belltower_n.png" id="7_belltower_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_hillside_windmill.png" id="8_windmill"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_hillside_windmill_n.png" id="9_windmill_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_village_cottage_cluster.png" id="10_cottages"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_village_cottage_cluster_n.png" id="11_cottages_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_stone_creek_bridge.png" id="12_bridge"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/east_village/bg2_stone_creek_bridge_n.png" id="13_bridge_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip.png" id="14_grass"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip_n.png" id="15_grass_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip_start1.png" id="16_grass_start"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip_start1_n.png" id="17_grass_start_n"]
+[ext_resource type="Shader" path="res://shaders/meadow_grass_sway.gdshader" id="18_meadow_sway"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence.png" id="19_wall_fence"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence_n.png" id="20_wall_fence_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence_end.png" id="21_wall_fence_end"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence_end_n.png" id="22_wall_fence_end_n"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_foothills"]
+diffuse_texture = ExtResource("2_foothills")
+normal_texture = ExtResource("3_foothills_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_terrace"]
+diffuse_texture = ExtResource("4_terrace")
+normal_texture = ExtResource("5_terrace_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_belltower"]
+diffuse_texture = ExtResource("6_belltower")
+normal_texture = ExtResource("7_belltower_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_windmill"]
+diffuse_texture = ExtResource("8_windmill")
+normal_texture = ExtResource("9_windmill_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_cottages"]
+diffuse_texture = ExtResource("10_cottages")
+normal_texture = ExtResource("11_cottages_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_bridge"]
+diffuse_texture = ExtResource("12_bridge")
+normal_texture = ExtResource("13_bridge_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_grass"]
+diffuse_texture = ExtResource("14_grass")
+normal_texture = ExtResource("15_grass_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_grass_start"]
+diffuse_texture = ExtResource("16_grass_start")
+normal_texture = ExtResource("17_grass_start_n")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_meadow_sway"]
+shader = ExtResource("18_meadow_sway")
+shader_parameter/wind_speed = 1.55
+shader_parameter/gust_speed = 0.42
+shader_parameter/wave_frequency = 0.024
+shader_parameter/max_sway_px = 3.5
+shader_parameter/pixel_snap = 1.0
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_wall_fence"]
+diffuse_texture = ExtResource("19_wall_fence")
+normal_texture = ExtResource("20_wall_fence_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_wall_fence_end"]
+diffuse_texture = ExtResource("21_wall_fence_end")
+normal_texture = ExtResource("22_wall_fence_end_n")
+
+[node name="RealTest2Layer2" type="Node2D"]
+texture_filter = 1
+
+[node name="ValleyMistParallax" type="Parallax2D" parent="."]
+z_index = -19
+modulate = Color(0.84, 0.9, 0.98, 0.25)
+scroll_scale = Vector2(0.18, 1)
+repeat_size = Vector2(517, 0)
+autoscroll = Vector2(-4, 0)
+repeat_times = 14
+
+[node name="MistStrip" type="Sprite2D" parent="ValleyMistParallax"]
+texture_filter = 1
+position = Vector2(0, 260)
+texture = ExtResource("1_mist")
+
+[node name="FarFoothillsParallax" type="Parallax2D" parent="."]
+z_index = -18
+modulate = Color(0.88, 0.93, 0.98, 1)
+scroll_scale = Vector2(0.28, 1)
+repeat_size = Vector2(562, 0)
+repeat_times = 14
+
+[node name="FoothillsStrip" type="Sprite2D" parent="FarFoothillsParallax"]
+texture_filter = 1
+position = Vector2(0, 250)
+texture = SubResource("CanvasTexture_foothills")
+
+[node name="MeadowTerraceParallax" type="Parallax2D" parent="."]
+z_index = -17
+modulate = Color(0.92, 0.94, 0.96, 1)
+scroll_scale = Vector2(0.45, 1)
+repeat_size = Vector2(1120, 0)
+repeat_times = 8
+
+[node name="TerraceStrip" type="Sprite2D" parent="MeadowTerraceParallax"]
+texture_filter = 1
+position = Vector2(0, 294)
+texture = SubResource("CanvasTexture_terrace")
+
+[node name="VillageLandmarksParallax" type="Parallax2D" parent="."]
+z_index = -16
+modulate = Color(0.94, 0.95, 0.97, 1)
+scroll_scale = Vector2(0.58, 1)
+
+[node name="WestVillageCottages" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(-1080, 282)
+texture = SubResource("CanvasTexture_cottages")
+
+[node name="WestCreekBridge" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(-740, 326)
+texture = SubResource("CanvasTexture_bridge")
+
+[node name="CentralClockBelltower" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(-120, 218)
+texture = SubResource("CanvasTexture_belltower")
+
+[node name="CentralHillsideWindmill" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(170, 246)
+texture = SubResource("CanvasTexture_windmill")
+
+[node name="EastVillageCottages" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(1180, 282)
+texture = SubResource("CanvasTexture_cottages")
+flip_h = true
+
+[node name="EastCreekBridge" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(1500, 326)
+texture = SubResource("CanvasTexture_bridge")
+flip_h = true
+
+[node name="SquareClockBelltower" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(1940, 222)
+texture = SubResource("CanvasTexture_belltower")
+
+[node name="SquareHillsideWindmill" type="Sprite2D" parent="VillageLandmarksParallax"]
+texture_filter = 1
+position = Vector2(2190, 248)
+texture = SubResource("CanvasTexture_windmill")
+flip_h = true
+
+[node name="TallMeadowGrass" type="Node2D" parent="."]
+z_index = -14
+modulate = Color(0.86, 0.9, 0.92, 0.96)
+texture_filter = 1
+
+[node name="WestGrass1" type="Sprite2D" parent="TallMeadowGrass"]
+material = SubResource("ShaderMaterial_meadow_sway")
+position = Vector2(-2360, 350)
+texture = SubResource("CanvasTexture_grass")
+
+[node name="WestGrass2" type="Sprite2D" parent="TallMeadowGrass"]
+material = SubResource("ShaderMaterial_meadow_sway")
+position = Vector2(-2138, 350)
+texture = SubResource("CanvasTexture_grass")
+
+[node name="WestGrass3" type="Sprite2D" parent="TallMeadowGrass"]
+material = SubResource("ShaderMaterial_meadow_sway")
+position = Vector2(-1916, 350)
+texture = SubResource("CanvasTexture_grass")
+
+[node name="WestGrass4" type="Sprite2D" parent="TallMeadowGrass"]
+material = SubResource("ShaderMaterial_meadow_sway")
+position = Vector2(-1694, 350)
+texture = SubResource("CanvasTexture_grass_start")
+
+[node name="EastGardenGrass1" type="Sprite2D" parent="TallMeadowGrass"]
+material = SubResource("ShaderMaterial_meadow_sway")
+position = Vector2(2040, 350)
+texture = SubResource("CanvasTexture_grass_start")
+flip_h = true
+
+[node name="EastGardenGrass2" type="Sprite2D" parent="TallMeadowGrass"]
+material = SubResource("ShaderMaterial_meadow_sway")
+position = Vector2(2262, 350)
+texture = SubResource("CanvasTexture_grass_start")
+
+[node name="MossyStoneWalls" type="Node2D" parent="."]
+z_index = -13
+modulate = Color(0.9, 0.92, 0.95, 1)
+texture_filter = 1
+
+[node name="WestWall1" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-2240, 329)
+texture = SubResource("CanvasTexture_wall_fence")
+
+[node name="WestWall2" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-1826, 329)
+texture = SubResource("CanvasTexture_wall_fence")
+
+[node name="WestWall3" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-1412, 329)
+texture = SubResource("CanvasTexture_wall_fence")
+
+[node name="WestWallEnd" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-1163, 329)
+texture = SubResource("CanvasTexture_wall_fence_end")
+
+[node name="PlazaWallWestEnd" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-500, 329)
+texture = SubResource("CanvasTexture_wall_fence_end")
+flip_h = true
+
+[node name="PlazaWallCenter" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-251, 329)
+texture = SubResource("CanvasTexture_wall_fence")
+
+[node name="PlazaWallEastEnd" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(-2, 329)
+texture = SubResource("CanvasTexture_wall_fence_end")
+
+[node name="EastGardenWallStart" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(1915, 329)
+texture = SubResource("CanvasTexture_wall_fence_end")
+flip_h = true
+
+[node name="EastGardenWallMid" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(2164, 329)
+texture = SubResource("CanvasTexture_wall_fence")
+
+[node name="EastGardenWallEnd" type="Sprite2D" parent="MossyStoneWalls"]
+position = Vector2(2413, 329)
+texture = SubResource("CanvasTexture_wall_fence_end")

@@ -55,31 +55,80 @@ polygon = PackedVector2Array(-13, -4, 14, -4, 18, 8, -15, 8)
 
 [node name="WaterParticles" type="CPUParticles2D" parent="." unique_id=631091355]
 unique_name_in_owner = true
-position = Vector2(2, -163)
-amount = 24
-lifetime = 0.8
-direction = Vector2(0, 1)
-spread = 12.0
-gravity = Vector2(0, 520)
-initial_velocity_min = 70.0
-initial_velocity_max = 150.0
-scale_amount_min = 1.4
-scale_amount_max = 3.2
-color = Color(0.42, 0.82, 1, 0.82)
+position = Vector2(0, -155)
+emitting = false
+amount = 42
+lifetime = 0.56
+preprocess = 0.0
+emission_shape = 3
+emission_rect_extents = Vector2(22, 3)
+direction = Vector2(0.05, 1)
+spread = 11.0
+gravity = Vector2(0, 620)
+initial_velocity_min = 145.0
+initial_velocity_max = 220.0
+scale_amount_min = 0.75
+scale_amount_max = 1.15
+color = Color(0.76, 0.93, 1, 0.55)
+
+[node name="SplashParticles" type="CPUParticles2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0, 32)
+emitting = false
+amount = 22
+lifetime = 0.28
+emission_shape = 3
+emission_rect_extents = Vector2(36, 2)
+direction = Vector2(0, -1)
+spread = 68.0
+gravity = Vector2(0, 360)
+initial_velocity_min = 32.0
+initial_velocity_max = 68.0
+scale_amount_min = 0.65
+scale_amount_max = 1.15
+color = Color(0.86, 0.97, 1, 0.8)
 
 [node name="SteamParticles" type="CPUParticles2D" parent="." unique_id=532578967]
 unique_name_in_owner = true
-position = Vector2(0, 48)
-amount = 10
-lifetime = 1.4
-direction = Vector2(0, -1)
+position = Vector2(0, 16)
+emitting = false
+amount = 16
+lifetime = 2.1
+emission_shape = 3
+emission_rect_extents = Vector2(40, 14)
+direction = Vector2(-0.15, -1)
+spread = 24.0
+gravity = Vector2(-4, -22)
+initial_velocity_min = 16.0
+initial_velocity_max = 34.0
+angular_velocity_min = -18.0
+angular_velocity_max = 18.0
+damping_min = 6.0
+damping_max = 12.0
+scale_amount_min = 0.75
+scale_amount_max = 1.35
+color = Color(0.95, 0.98, 1, 0.28)
+
+[node name="TopSteamParticles" type="CPUParticles2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0, -158)
+emitting = false
+amount = 12
+lifetime = 2.4
+emission_shape = 3
+emission_rect_extents = Vector2(36, 6)
+direction = Vector2(-0.35, -1)
 spread = 34.0
-gravity = Vector2(0, -28)
-initial_velocity_min = 8.0
-initial_velocity_max = 24.0
-scale_amount_min = 4.0
-scale_amount_max = 8.0
-color = Color(0.9, 0.96, 1, 0.42)
+gravity = Vector2(-6, -16)
+initial_velocity_min = 14.0
+initial_velocity_max = 28.0
+angular_velocity_min = -16.0
+angular_velocity_max = 16.0
+damping_min = 6.0
+damping_max = 12.0
+scale_amount_min = 0.95
+scale_amount_max = 1.65
+color = Color(0.95, 0.98, 1, 0.3)
 
 [node name="BathMat" type="Polygon2D" parent="." unique_id=319228562]
 visible = false

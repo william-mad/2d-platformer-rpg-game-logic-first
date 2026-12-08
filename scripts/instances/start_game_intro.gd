@@ -36,6 +36,7 @@ const INTRO_LOCK_REASON := &"phone_call_intro"
 @export_range(0.1, 3.0, 0.05, "suffix:s") var exit_fade_seconds: float = 0.6
 @export_range(0.05, 1.0, 0.05, "suffix:s") var dialogue_backdrop_mute_seconds: float = 0.3
 @export var dialogue_definition: DialogueDefinition
+@export var sfw_dialogue_definition: DialogueDefinition
 @export var dialogue_speaker_names: Dictionary = {
 	&"caller": "Mom",
 	&"player": "Player",
@@ -46,7 +47,7 @@ const INTRO_LOCK_REASON := &"phone_call_intro"
 @onready var opening_blur_overlay: ColorRect = %OpeningBlurOverlay
 @onready var dialogue_backdrop_mute: ColorRect = %DialogueBackdropMute
 @onready var phone_minigame_host: Control = %PhoneMinigameHost
-@onready var portrait_presentation: Control = %PortraitPresentation
+@onready var portrait_presentation: Control = get_node_or_null("%PortraitPresentation") as Control
 @onready var opening_visual_delay_timer: Timer = %OpeningVisualDelayTimer
 @onready var establishing_timer: Timer = %EstablishingTimer
 @onready var establishing_frame_timer: Timer = %EstablishingFrameTimer
@@ -76,7 +77,8 @@ func _ready() -> void:
 		player_hud.visible = false
 
 	phone_minigame_host.visible = false
-	portrait_presentation.visible = false
+	if portrait_presentation != null:
+		portrait_presentation.visible = false
 	fade_overlay.modulate.a = 1.0
 	opening_blur_overlay.visible = true
 	_set_opening_blur_strength(opening_blur_strength)
@@ -260,22 +262,16 @@ func _answer_phone() -> void:
 	_active_tween.finished.connect(_enter_dialogue_phase, CONNECT_ONE_SHOT)
 
 
+# PC integration: retain the authored phone panel and portrait composition.
+# Story/ringing gates are shared; the rotated mobile call screen is not imported.
 func _enter_dialogue_phase() -> void:
 	if current_phase != Phase.ANSWER_TRANSITION:
 		return
-	phone_minigame_host.call("show_dialogue_background")
-	phone_minigame_host.visible = true
-	phone_minigame_host.modulate.a = 0.0
+	phone_minigame_host.visible = false
+	phone_minigame_host.modulate.a = 1.0
 	_set_phase(Phase.DIALOGUE)
 	_backdrop_tween = create_tween()
-	_backdrop_tween.set_parallel(true)
 	_backdrop_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_backdrop_tween.tween_property(
-		phone_minigame_host,
-		"modulate:a",
-		1.0,
-		dialogue_backdrop_mute_seconds
-	)
 	_backdrop_tween.tween_property(
 		dialogue_backdrop_mute,
 		"modulate:a",
@@ -285,20 +281,34 @@ func _enter_dialogue_phase() -> void:
 
 	var dialogue_controller := get_node_or_null("/root/DialogueController")
 	dialogue_requested.emit(dialogue_controller, portrait_presentation)
-	if dialogue_definition == null:
+	var active_dialogue := get_active_dialogue_definition()
+	if active_dialogue == null:
 		push_warning("Phone-call intro dialogue definition is not configured.")
 		return
-	_start_configured_dialogue(dialogue_controller)
+	_start_configured_dialogue(dialogue_controller, active_dialogue)
 
 
-func _start_configured_dialogue(dialogue_controller: Node) -> void:
+func get_active_dialogue_definition() -> DialogueDefinition:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("pick_resource"):
+		return content_mode.call(
+			"pick_resource",
+			dialogue_definition,
+			sfw_dialogue_definition
+		) as DialogueDefinition
+	return dialogue_definition
+
+
+func _start_configured_dialogue(
+	dialogue_controller: Node, active_dialogue: DialogueDefinition
+) -> void:
 	if dialogue_controller == null or not dialogue_controller.has_method("begin_modal_dialogue"):
 		push_warning("Phone-call intro could not find the shared DialogueController.")
 		return
 	var result = dialogue_controller.call(
 		"begin_modal_dialogue",
 		self,
-		dialogue_definition,
+		active_dialogue,
 		dialogue_speaker_names
 	)
 	if not (result is Dictionary) or not bool(result.get("accepted", false)):
@@ -320,7 +330,8 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 func _begin_exit() -> void:
 	_exit_started = true
 	_set_phase(Phase.EXIT)
-	portrait_presentation.visible = false
+	if portrait_presentation != null:
+		portrait_presentation.visible = false
 	phone_ringing.stop()
 
 	_active_tween = create_tween()

@@ -139,7 +139,9 @@ func get_attack_aim_position() -> Vector2:
 
 
 func get_rope_attach_point() -> Node2D:
-	return rope_attach_point if rope_attach_point != null else self
+	if rope_attach_point != null:
+		return rope_attach_point
+	return self
 
 
 func get_rope_weight() -> float:
@@ -394,6 +396,26 @@ func _on_died() -> void:
 	pass
 
 
+func apply_radial_damage(radius: float, damage: float, knockout_damage: float, source_position: Vector2, source: Node) -> int:
+	# Damages every valid combat target within radius of source_position.
+	# Returns how many targets were hit. Never damages other monsters.
+	if not is_inside_tree():
+		return 0
+
+	var radius_squared := radius * radius
+	var hit_count := 0
+	for group_name in target_groups:
+		for candidate in get_tree().get_nodes_in_group(String(group_name)):
+			var candidate_node := candidate as Node2D
+			if not _is_valid_combat_target(candidate_node):
+				continue
+			if source_position.distance_squared_to(candidate_node.global_position) > radius_squared:
+				continue
+			candidate_node.call("take_damage", damage, source_position, source, knockout_damage)
+			hit_count += 1
+	return hit_count
+
+
 func _award_progression_on_death() -> void:
 	if not _last_damage_source_is_player():
 		return
@@ -410,7 +432,12 @@ func _award_progression_on_death() -> void:
 		"monster": name,
 		"monster_groups": _stringify_string_names(monster_groups),
 		"attack_tags": _stringify_string_names(last_damage_tags),
+		"xp_scale": _get_progression_xp_scale(),
 	})
+
+
+func _get_progression_xp_scale() -> float:
+	return 1.0
 
 
 func _get_progression_kill_reward_id() -> StringName:

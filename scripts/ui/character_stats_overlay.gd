@@ -1,6 +1,5 @@
 class_name CharacterStatsOverlay extends CanvasLayer
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialStateSchema = preload("res://scripts/systems/npc_social_state_schema.gd")
 
 @export var toggle_action: StringName = &"stats"
@@ -139,6 +138,9 @@ func _ensure_npc_selector() -> void:
 	npc_selector.name = "NpcSelector"
 	npc_selector.tooltip_text = "NPC record"
 	npc_selector.mouse_filter = Control.MOUSE_FILTER_STOP
+	var selector_popup := npc_selector.get_popup()
+	if selector_popup != null:
+		selector_popup.max_size = Vector2i(260, 220)
 	npc_selector.item_selected.connect(_on_npc_selector_item_selected)
 	panel.get_parent().add_child(npc_selector)
 

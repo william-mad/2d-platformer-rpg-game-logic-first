@@ -1,54 +1,44 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/monster_bell.gd" id="1_bell"]
 [ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="2_damage_area"]
 [ext_resource type="Script" path="res://scripts/systems/npc_radius_event_emitter.gd" id="3_emitter"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/monster_bell_frame.png" id="4_frame"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/monster_bell_frame_n.png" id="5_frame_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/monster_bell_body.png" id="6_body"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/monster_bell_body_n.png" id="7_body_n"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_frame"]
+diffuse_texture = ExtResource("4_frame")
+normal_texture = ExtResource("5_frame_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_bell"]
+diffuse_texture = ExtResource("6_body")
+normal_texture = ExtResource("7_body_n")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bell"]
 size = Vector2(64, 96)
 
 [node name="MonsterBell" type="Node2D" groups=["attack_target", "monster_bell"]]
+z_index = -5
+texture_filter = 1
 script = ExtResource("1_bell")
+
+[node name="BellVisual" type="Node2D" parent="."]
+position = Vector2(0, -110)
+
+[node name="BellSprite" type="Sprite2D" parent="BellVisual"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_bell")
+centered = false
+offset = Vector2(-24, -5)
 
 [node name="Frame" type="Node2D" parent="."]
 
-[node name="LeftPost" type="Polygon2D" parent="Frame"]
-color = Color(0.27, 0.14, 0.07, 1)
-polygon = PackedVector2Array(-48, -112, -36, -112, -36, 0, -48, 0)
-
-[node name="RightPost" type="Polygon2D" parent="Frame"]
-color = Color(0.27, 0.14, 0.07, 1)
-polygon = PackedVector2Array(36, -112, 48, -112, 48, 0, 36, 0)
-
-[node name="Crossbar" type="Polygon2D" parent="Frame"]
-color = Color(0.38, 0.21, 0.09, 1)
-polygon = PackedVector2Array(-55, -119, 55, -119, 55, -105, -55, -105)
-
-[node name="Base" type="Polygon2D" parent="Frame"]
-color = Color(0.22, 0.12, 0.06, 1)
-polygon = PackedVector2Array(-62, -7, 62, -7, 70, 1, -70, 1)
-
-[node name="BellVisual" type="Node2D" parent="."]
-position = Vector2(0, -102)
-
-[node name="Hanger" type="Polygon2D" parent="BellVisual"]
-color = Color(0.36, 0.22, 0.08, 1)
-polygon = PackedVector2Array(-4, 0, 4, 0, 4, 25, -4, 25)
-
-[node name="Bell" type="Polygon2D" parent="BellVisual"]
-position = Vector2(0, 48)
-color = Color(0.88, 0.66, 0.12, 1)
-polygon = PackedVector2Array(-12, -28, 12, -28, 25, 4, 31, 19, -31, 19, -25, 4)
-
-[node name="BellHighlight" type="Polygon2D" parent="BellVisual"]
-position = Vector2(0, 48)
-color = Color(1, 0.86, 0.31, 1)
-polygon = PackedVector2Array(-9, -23, -3, -25, -12, 12, -20, 13)
-
-[node name="Clapper" type="Polygon2D" parent="BellVisual"]
-position = Vector2(0, 76)
-color = Color(0.3, 0.2, 0.08, 1)
-polygon = PackedVector2Array(-3, -12, 3, -12, 3, 2, 7, 7, -7, 7, -3, 2)
+[node name="FrameSprite" type="Sprite2D" parent="Frame"]
+texture_filter = 1
+position = Vector2(0, -71)
+texture = SubResource("CanvasTexture_frame")
 
 [node name="Damage_Area" type="Area2D" parent="."]
 position = Vector2(0, -57)

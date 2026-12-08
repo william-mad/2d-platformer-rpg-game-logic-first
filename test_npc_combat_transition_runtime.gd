@@ -482,7 +482,8 @@ func test_combat_decisions_are_bounded_and_committed_chase_stops_accurately() ->
 	target.position = Vector2(400.0, 0.0)
 	for _frame in 60:
 		fight.physics_process(1.0 / 60.0)
-	assert_true(fight.decisions >= 2 and fight.decisions <= 4, "one second of combat makes a few decisions, not sixty")
+	# PC uses the shorter 0.1-second budget, while still avoiding per-frame decisions.
+	assert_true(fight.decisions >= 8 and fight.decisions <= 11, "desktop combat stays responsive with bounded decisions, not sixty")
 	fight.move_toward_position(Vector2(12.0, 0.0), 400.0, 2.0)
 	for _frame in 8:
 		fight._continue_committed_chase(1.0 / 60.0)

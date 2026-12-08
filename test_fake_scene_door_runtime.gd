@@ -34,7 +34,7 @@ func _initialize() -> void:
 		var definition := door.get("dialogue_definition") as DialogueDefinition
 		var shape := door.get_node_or_null("CollisionShape2D") as CollisionShape2D
 		var rectangle := shape.shape as RectangleShape2D if shape != null else null
-		_expect(door.position == Vector2(528.0, 368.0), "fake door aligns with the painted door before Bathroom")
+		_expect(door.position == Vector2(545.0, 368.0), "fake door aligns with the painted door before Bathroom")
 		_expect(rectangle != null and rectangle.size == Vector2(64.0, 116.0), "fake door has a focused doorway interaction area")
 		_expect(definition != null and definition.get_validation_error().is_empty(), "fake-door dialogue resource validates")
 

@@ -286,8 +286,8 @@ const ENTRIES := {
 		"replace_policy": Cue.REPLACE_LOWER,
 	},
 	"anger_high": {
-		"fallback_text": "In danger",
-		"icon_key": &"emergency",
+		"fallback_text": "Angry",
+		"icon_key": &"anger",
 		"priority": 100,
 		"duration_seconds": 2.0,
 		"maximum_lifetime_seconds": 4.0,

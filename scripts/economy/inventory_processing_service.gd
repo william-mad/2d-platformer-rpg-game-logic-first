@@ -11,6 +11,7 @@ func get_maximum_batches(inventory: InventoryModel, recipe: ProcessingRecipeDefi
 	var maximum := 9223372036854775807
 	for raw_id: Variant in recipe.input_items:
 		var item_id := StringName(String(raw_id))
+		@warning_ignore("integer_division")
 		maximum = mini(maximum, inventory.get_available_quantity(item_id) / int(recipe.input_items[raw_id]))
 	return maxi(maximum, 0)
 

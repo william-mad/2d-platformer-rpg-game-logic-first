@@ -1,8 +1,6 @@
 class_name NpcThrownAttack extends Area2D
 
-const CombatLayers := preload("res://scripts/systems/combat_layers.gd")
-
-signal victim_hit(victim: Node, intended_target_hit: bool)
+signal victim_hit(victim: Node, intended_target_hit: bool, contact_position: Vector2)
 
 @export var damage: float = 3.0
 @export var knockout_damage: float = 40.0
@@ -22,6 +20,8 @@ var target_position: Vector2
 var elapsed: float = 0.0
 var launched: bool = false
 var has_hit: bool = false
+var animated_visual: AnimatedSprite2D
+var rotate_visual_to_motion: bool = false
 
 
 func _ready() -> void:
@@ -69,6 +69,36 @@ func launch(
 	global_position = start_position
 	elapsed = 0.0
 	launched = true
+	if animated_visual != null:
+		# Straight shots keep the aim rotation assigned by the owner. Curved
+		# shots update this rotation from their actual travel tangent below.
+		animated_visual.rotation = (target_position - start_position).angle()
+
+
+func configure_animated_visual(
+	frames: SpriteFrames,
+	animation_name: StringName,
+	should_rotate_to_motion: bool,
+	initial_rotation: float = 0.0
+) -> void:
+	if frames == null or not frames.has_animation(animation_name):
+		return
+
+	rotate_visual_to_motion = should_rotate_to_motion
+	if animated_visual == null:
+		animated_visual = AnimatedSprite2D.new()
+		animated_visual.name = "MomAttackSprite"
+		animated_visual.centered = true
+		animated_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		animated_visual.z_index = 2
+		add_child(animated_visual)
+		for child in get_children():
+			if child is Polygon2D:
+				(child as Polygon2D).visible = false
+	animated_visual.sprite_frames = frames
+	animated_visual.animation = animation_name
+	animated_visual.rotation = initial_rotation
+	animated_visual.play()
 
 
 func get_damage_source() -> Node:
@@ -88,9 +118,14 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 
+	var previous_position := global_position
 	var progress := clampf(elapsed / maxf(flight_time, 0.001), 0.0, 1.0)
 	var arc_offset := Vector2(0.0, -sin(progress * PI) * arc_height)
 	global_position = start_position.lerp(target_position, progress) + arc_offset
+	if rotate_visual_to_motion and animated_visual != null:
+		var motion := global_position - previous_position
+		if motion.length_squared() > 0.001:
+			animated_visual.rotation = motion.angle()
 
 	if progress >= 1.0:
 		queue_free()
@@ -110,10 +145,14 @@ func _try_hit(hit_node: Node) -> void:
 
 	if _is_source_or_child(hit_node):
 		return
+	if CombatLayers.is_combat_immune_pair(get_damage_source(), hit_node):
+		return
 
 	var victim := _get_hit_victim(hit_node)
 	if victim == null:
 		_stop_on_world_hit(hit_node)
+		return
+	if CombatLayers.is_combat_immune_pair(get_damage_source(), victim):
 		return
 	if _should_ignore_person_bystander(victim):
 		return
@@ -126,7 +165,7 @@ func _try_hit(hit_node: Node) -> void:
 
 	_apply_friendly_fire_penalty(victim)
 	_apply_anger_hit_relief(victim)
-	victim_hit.emit(victim, _is_intended_target(victim))
+	victim_hit.emit(victim, _is_intended_target(victim), global_position)
 	queue_free()
 
 

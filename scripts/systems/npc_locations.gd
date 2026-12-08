@@ -1,16 +1,8 @@
 extends Node
 
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
-const NpcIdentityPersistence = preload(
-	"res://scripts/systems/npc_identity_persistence.gd"
-)
-
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
 const RoutineStages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
 const WorkIntention = preload("res://scripts/systems/npc_behavior/npc_work_intention.gd")
-const NpcRouteLocationCoordinator = preload(
-	"res://scripts/systems/npc_route_location_coordinator.gd"
-)
 
 signal npc_registered(npc_id: String, npc: Node, scene_path: String)
 signal npc_travelled(npc_id: String, from_scene_path: String, to_scene_path: String)
@@ -58,8 +50,10 @@ func register_npc(npc: Node) -> bool:
 		)
 		return false
 
-	var existing_npc = live_npcs.get(npc_id, null) as Node
-	if existing_npc != null and is_instance_valid(existing_npc) and not existing_npc.is_queued_for_deletion() and existing_npc != npc:
+	var existing_npc := _get_live_npc_entry(npc_id)
+	if live_npcs.has(npc_id) and existing_npc == null:
+		live_npcs.erase(npc_id)
+	if existing_npc != null and not existing_npc.is_queued_for_deletion() and existing_npc != npc:
 		_breadcrumb("npc_locations:register_duplicate", npc_id)
 		return false
 	if not _has_live_inventory_api(npc):
@@ -124,7 +118,14 @@ func unregister_npc(npc: Node) -> void:
 	if npc_id.is_empty():
 		return
 
-	var existing_npc = live_npcs.get(npc_id, null) as Node
+	if not live_npcs.has(npc_id):
+		return
+
+	var raw_existing: Variant = live_npcs[npc_id]
+	if not is_instance_valid(raw_existing):
+		live_npcs.erase(npc_id)
+		return
+	var existing_npc := raw_existing as Node
 	if existing_npc == npc:
 		_breadcrumb("npc_locations:unregister", npc_id)
 		if npc_records.has(npc_id):
@@ -245,16 +246,23 @@ func get_all_locations() -> Dictionary:
 	return get_records_snapshot()
 
 
+func _get_live_npc_entry(npc_id_key: Variant) -> Node:
+	var candidate: Variant = live_npcs.get(npc_id_key, null)
+	if candidate == null or not is_instance_valid(candidate):
+		return null
+	return candidate as Node
+
+
 func is_npc_live(npc_id: String) -> bool:
-	var npc = live_npcs.get(npc_id, null) as Node
-	return npc != null and is_instance_valid(npc) and not npc.is_queued_for_deletion()
+	var npc := _get_live_npc_entry(npc_id)
+	return npc != null and not npc.is_queued_for_deletion()
 
 
 func get_live_npc(npc_id: String) -> Node:
 	if not is_npc_live(npc_id):
 		return null
 
-	return live_npcs.get(npc_id, null) as Node
+	return _get_live_npc_entry(npc_id)
 
 
 func is_npc_available_for_scheduled_activity(
@@ -425,7 +433,7 @@ func resume_pending_scheduled_travel(npc_id: String, departure_door: Node2D) -> 
 
 func _request_pending_travel_movement(
 	machine: Node,
-	npc_id: String,
+	_npc_id: String,
 	pending_travel: Dictionary,
 	departure_door: Node2D,
 	record: Dictionary
@@ -1088,7 +1096,7 @@ func update_simulated_record(npc_id: String, record: Dictionary) -> void:
 func sync_live_action_descriptor(npc_id: String, npc: Node, descriptor: Dictionary) -> bool:
 	if npc_id.is_empty() or not npc_records.has(npc_id):
 		return false
-	var registered_npc = live_npcs.get(npc_id, null)
+	var registered_npc := _get_live_npc_entry(npc_id)
 	if registered_npc != null and registered_npc != npc:
 		return false
 	var record: Dictionary = npc_records[npc_id]
@@ -1424,8 +1432,8 @@ func transition_scheduled_activity(
 	if relocate_npc:
 		if target_scene_path.is_empty() or not (target_position is Vector2):
 			return {"accepted": false, "reason": "invalid_relocation_destination"}
-		var live_npc := get_live_npc(npc_key)
-		if live_npc != null and not _capture_live_npc_into_record(npc_key, live_npc, updated_record):
+		var capture_npc := get_live_npc(npc_key)
+		if capture_npc != null and not _capture_live_npc_into_record(npc_key, capture_npc, updated_record):
 			return {"accepted": false, "reason": "live_npc_capture_failed"}
 		# Capture refreshes the action descriptor; restore the validated transition copy.
 		updated_record["activity"] = updated_activity
@@ -1507,6 +1515,11 @@ func apply_simulated_record(
 	var accepted_live_npc := get_live_npc(npc_id)
 	if accepted_live_npc != null:
 		_capture_live_inventory_into_record(npc_id, accepted_live_npc, record)
+	record["character_profile"] = _normalize_character_profile_snapshot(
+		record.get("character_profile", {}),
+		String(record.get("node_name", npc_id)),
+		npc_id
+	)
 
 	npc_records[npc_id] = record.duplicate(true)
 	if not apply_to_live_npc:
@@ -1746,8 +1759,8 @@ func _refresh_record_from_node(record: Dictionary, npc: Node, npc_scene_path: St
 func _refresh_live_records_for_save() -> void:
 	for npc_id_key in live_npcs.keys():
 		var npc_id := String(npc_id_key)
-		var live_npc = live_npcs[npc_id_key] as Node
-		if live_npc == null or not is_instance_valid(live_npc) or live_npc.is_queued_for_deletion():
+		var live_npc := _get_live_npc_entry(npc_id_key)
+		if live_npc == null or live_npc.is_queued_for_deletion():
 			live_npcs.erase(npc_id_key)
 			continue
 
@@ -1840,7 +1853,7 @@ func _cancel_repaired_live_action(
 		live_npc == null
 		or not is_instance_valid(live_npc)
 		or live_npc.is_queued_for_deletion()
-		or live_npcs.get(npc_id, null) != live_npc
+		or _get_live_npc_entry(npc_id) != live_npc
 	):
 		return
 	var machine := live_npc.get_node_or_null("NpcStateMachine")
@@ -1978,13 +1991,16 @@ func _get_character_profile_snapshot(npc: Node) -> Dictionary:
 
 func _normalize_character_profile_snapshot(
 	profile_value: Variant,
-	fallback_name: String = ""
+	fallback_name: String = "",
+	npc_id: String = ""
 ) -> Dictionary:
 	var profile: Dictionary = (
 		profile_value.duplicate(true)
 		if profile_value is Dictionary
 		else {}
 	)
+	if not npc_id.is_empty():
+		profile = NpcCharacterProfile.apply_authored_defaults(profile, npc_id)
 	var clean_display_name := String(
 		profile.get("display_name", fallback_name)
 	).strip_edges()
@@ -2022,7 +2038,8 @@ func _normalize_loaded_record(npc_id: String, saved_record: Dictionary) -> Dicti
 	record["node_name"] = String(record.get("node_name", npc_id))
 	record["character_profile"] = _normalize_character_profile_snapshot(
 		record.get("character_profile", {}),
-		String(record["node_name"])
+		String(record["node_name"]),
+		npc_id
 	)
 	record["npc_scene_path"] = String(record.get("npc_scene_path", ""))
 	record["home_scene_path"] = String(record.get("home_scene_path", ""))
@@ -2344,8 +2361,8 @@ func _spawn_missing_npcs_for_active_scene() -> void:
 			_breadcrumb("npc_locations:spawn_skip_realtest1", String(npc_id))
 			continue
 
-		var live_npc = live_npcs.get(npc_id, null) as Node
-		if live_npc != null and is_instance_valid(live_npc) and not live_npc.is_queued_for_deletion():
+		var live_npc := _get_live_npc_entry(npc_id)
+		if live_npc != null and not live_npc.is_queued_for_deletion():
 			var should_randomize_position := bool(record.get("spawn_random", false))
 			_apply_record_to_npc(live_npc, record, should_randomize_position)
 			_capture_live_npc_into_record(String(npc_id), live_npc, record)
@@ -2380,7 +2397,7 @@ func _spawn_record_in_active_scene(npc_id: String, record: Dictionary) -> bool:
 		return false
 
 	var parent := _get_context_spawn_parent(active_scene_context)
-	if parent == null:
+	if parent == null or not is_instance_valid(parent) or parent.is_queued_for_deletion():
 		_breadcrumb("npc_locations:spawn_record_no_parent", npc_id)
 		return false
 
@@ -2408,6 +2425,9 @@ func _spawn_record_in_active_scene(npc_id: String, record: Dictionary) -> bool:
 		npc_2d.position = spawn_position
 
 	parent.add_child(npc)
+	if not is_instance_valid(npc) or npc.is_queued_for_deletion():
+		_breadcrumb("npc_locations:spawn_record_rejected", npc_id)
+		return false
 
 	_place_npc(npc, spawn_position)
 

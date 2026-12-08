@@ -9,13 +9,13 @@ func init() -> void:
 func enter() -> void:
 	player.animation_player.play(&"ledge_grab")
 	player.animation_player.advance(0.0)
-	player.ledgegrabcolider.disabled = false
+	player.set_collider_disabled(player.ledgegrabcolider, false)
 	pass
 
 
 
 func exit() -> void:
-	player.ledgegrabcolider.disabled = true
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 	pass
 
 

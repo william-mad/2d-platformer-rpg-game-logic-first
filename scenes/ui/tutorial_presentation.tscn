@@ -1,0 +1,67 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/tutorial_presentation.gd" id="1_presentation"]
+[ext_resource type="PackedScene" path="res://scenes/ui/tutorial_highlight.tscn" id="2_highlight"]
+[ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="3_theme"]
+
+[sub_resource type="StyleBoxFlat" id="TutorialPanel"]
+bg_color = Color(0.12, 0.10, 0.075, 0.91)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.65, 0.51, 0.30, 0.8)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[node name="TutorialPresentation" type="CanvasLayer"]
+layer = 60
+script = ExtResource("1_presentation")
+
+[node name="Highlight" parent="." instance=ExtResource("2_highlight")]
+
+[node name="Objective" type="Panel" parent="."]
+visible = false
+offset_left = 137.0
+offset_top = 96.0
+offset_right = 617.0
+offset_bottom = 132.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+theme_override_styles/panel = SubResource("TutorialPanel")
+
+[node name="Label" type="Label" parent="Objective"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 464.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.90, 0.77, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+
+[node name="Reward" type="Panel" parent="."]
+visible = false
+offset_left = 197.0
+offset_top = 170.0
+offset_right = 557.0
+offset_bottom = 206.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+theme_override_styles/panel = SubResource("TutorialPanel")
+
+[node name="Label" type="Label" parent="Reward"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 344.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.83, 0.36, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true

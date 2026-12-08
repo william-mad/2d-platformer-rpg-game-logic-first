@@ -74,7 +74,8 @@ func get_unavailable_reason(npc: Node, player: Node) -> String:
 		return "Traveler is missing movement or inventory support."
 	if machine.get_value(&"disabled") >= 1.0 or machine.get_value(&"hp") <= 0.0:
 		return "Traveler is not able to leave."
-	if String(machine.current_state.name if machine.current_state != null else "") in ["Downed", "DisabledDead"]:
+	var current_state_name := String(machine.current_state.name) if machine.current_state != null else ""
+	if current_state_name in ["Downed", "DisabledDead"]:
 		return "Traveler must recover first."
 	if npc.has_method("get_relationship_favor_for"):
 		if float(npc.call("get_relationship_favor_for", player, 0.0)) < minimum_favor_required:
@@ -376,7 +377,7 @@ func _debug_event(event_name: String) -> void:
 	if not coordinator_debug_enabled or not OS.is_debug_build():
 		return
 	print("TravelCompanion[%s] %s %s" % [
-		_npc.name if _npc != null else "NPC",
+		String(_npc.name) if _npc != null else "NPC",
 		event_name,
 		str(get_debug_snapshot()),
 	])

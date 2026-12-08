@@ -3,15 +3,17 @@ class_name GameSaveSystem extends Node
 signal save_finished(success: bool, save_path: String)
 signal load_finished(success: bool, save_path: String)
 
-const SAVE_VERSION: int = 6
+const SAVE_VERSION: int = 8
 const DEFAULT_SLOT: String = "slot_1"
 const SAVEABLE_GROUP: StringName = &"saveable"
 const SAVE_DIR: String = "user://saves"
 const WORLD_TIME_PATH: String = "/root/WorldTime"
+const WEATHER_SYSTEM_PATH: String = "/root/WeatherSystem"
 const NPC_MEMORY_PATH: String = "/root/NpcMemoryRuntimeRepository"
 const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
 const NPC_WORLD_SIMULATION_PATH: String = "/root/NpcWorldSimulation"
 const RELATIONSHIPS_PATH: String = "/root/Relationships"
+const FAVOR_VARIABILITY_PATH: String = "/root/FavorVariabilitySystem"
 const PROGRESSION_PATH: String = "/root/ProgressionSystem"
 const PLAYER_RUNTIME_PATH: String = "/root/PlayerRuntime"
 
@@ -59,18 +61,25 @@ func load_game(slot: String = "") -> bool:
 		load_finished.emit(false, save_path)
 		return false
 
+	var scene_path := String(save_data.get("scene_path", "")).strip_edges()
+	if not scene_path.is_empty() and not ResourceLoader.exists(scene_path, "PackedScene"):
+		push_warning("Could not load saved scene (resource missing): %s" % scene_path)
+		load_finished.emit(false, save_path)
+		return false
+
 	pending_save_data = save_data
 	var loaded_global_values = _decode_value(save_data.get("global_values", {}))
 	global_values = loaded_global_values if loaded_global_values is Dictionary else {}
 	_apply_system_save_data(WORLD_TIME_PATH, save_data.get("world_time", {}))
+	_apply_system_save_data(WEATHER_SYSTEM_PATH, save_data.get("weather_system", {}))
 	_apply_system_save_data(NPC_MEMORY_PATH, save_data.get("npc_memory", {}))
 	_apply_system_save_data(RELATIONSHIPS_PATH, save_data.get("relationships", {}))
+	_apply_system_save_data(FAVOR_VARIABILITY_PATH, save_data.get("favor_variability", {}))
 	_apply_system_save_data(PROGRESSION_PATH, save_data.get("progression", {}))
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, save_data.get("npc_world_simulation", {}))
 	_apply_system_save_data(NPC_LOCATIONS_PATH, save_data.get("npc_locations", {}))
 	_apply_system_save_data(PLAYER_RUNTIME_PATH, save_data.get("player_runtime", {}))
 
-	var scene_path := String(save_data.get("scene_path", ""))
 	if scene_path.is_empty():
 		call_deferred("_apply_pending_save_data")
 		return true
@@ -251,8 +260,10 @@ func clear_runtime_values() -> void:
 	global_values.clear()
 	pending_save_data.clear()
 	_apply_system_save_data(WORLD_TIME_PATH, {})
+	_apply_system_save_data(WEATHER_SYSTEM_PATH, {})
 	_apply_system_save_data(NPC_MEMORY_PATH, {})
 	_apply_system_save_data(RELATIONSHIPS_PATH, {})
+	_apply_system_save_data(FAVOR_VARIABILITY_PATH, {})
 	_apply_system_save_data(PROGRESSION_PATH, {})
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, {})
 	_apply_system_save_data(NPC_LOCATIONS_PATH, {})
@@ -271,10 +282,12 @@ func _build_save_data() -> Dictionary:
 		"scene_path": scene_path,
 		"global_values": _encode_value(global_values),
 		"world_time": _encode_value(_get_system_save_data(WORLD_TIME_PATH)),
+		"weather_system": _encode_value(_get_system_save_data(WEATHER_SYSTEM_PATH)),
 		"npc_locations": _encode_value(_get_system_save_data(NPC_LOCATIONS_PATH)),
 		"npc_memory": _encode_value(_get_system_save_data(NPC_MEMORY_PATH)),
 		"npc_world_simulation": _encode_value(_get_system_save_data(NPC_WORLD_SIMULATION_PATH)),
 		"relationships": _encode_value(_get_system_save_data(RELATIONSHIPS_PATH)),
+		"favor_variability": _encode_value(_get_system_save_data(FAVOR_VARIABILITY_PATH)),
 		"progression": _encode_value(_get_system_save_data(PROGRESSION_PATH)),
 		"player_runtime": _encode_value(_get_system_save_data(PLAYER_RUNTIME_PATH)),
 		"nodes": {},

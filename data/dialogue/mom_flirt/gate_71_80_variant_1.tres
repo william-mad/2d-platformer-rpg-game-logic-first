@@ -1,8 +1,22 @@
-[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3 uid="uid://bo435j5x22ywl"]
 
-[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
-[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
-[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+[ext_resource type="Script" uid="uid://bsmeen4ahl14e" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://csithy7k1fddw" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" uid="uid://cytm50bmpbyao" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="Node_entry"]
+script = ExtResource("2_node")
+node_id = &"entry"
+speaker_id = &"mom"
+speaker_text = "You keep standing exactly close enough to ruin my train of thought."
+next_node_id = &"setup_2"
+
+[sub_resource type="Resource" id="Node_setup_2"]
+script = ExtResource("2_node")
+node_id = &"setup_2"
+speaker_id = &"mom"
+speaker_text = "And then you look innocent."
+next_node_id = &"question"
 
 [sub_resource type="Resource" id="Choice_best"]
 script = ExtResource("3_choice")
@@ -47,20 +61,6 @@ consequences = {
 "love": -1.0
 }
 }
-
-[sub_resource type="Resource" id="Node_entry"]
-script = ExtResource("2_node")
-node_id = &"entry"
-speaker_id = &"mom"
-speaker_text = "You keep standing exactly close enough to ruin my train of thought."
-next_node_id = &"setup_2"
-
-[sub_resource type="Resource" id="Node_setup_2"]
-script = ExtResource("2_node")
-node_id = &"setup_2"
-speaker_id = &"mom"
-speaker_text = "And then you look innocent."
-next_node_id = &"question"
 
 [sub_resource type="Resource" id="Node_question"]
 script = ExtResource("2_node")

@@ -555,7 +555,7 @@ func test_conversation_start_completion_and_non_npc_cancellation() -> void:
 
 func test_commitment_rejection_does_not_become_social_refusal() -> void:
 	var npc := _full_npc_fixture(&"committed")
-	var partner := _full_npc_fixture(&"partner")
+	var _partner := _full_npc_fixture(&"partner")
 	var current := BehaviorIntent.create(
 		&"Eat", &"Eat", &"need", "hungry", 50, "table", "meal", 20.0, 15
 	)

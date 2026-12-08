@@ -1,10 +1,9 @@
 [gd_scene format=4 uid="uid://boq8wini4huvg"]
 
-[ext_resource type="Texture2D" uid="uid://ccmh11d5xjwap" path="res://images/backgrounds/ChatGPT Image 21 de mai. de 2026, 15_21_21.png" id="1_3040p"]
-[ext_resource type="Texture2D" uid="uid://clymdki0w7gnc" path="res://images/backgrounds/ChatGPT Image 25 de mai.png" id="2_yycyj"]
-[ext_resource type="Texture2D" uid="uid://dpovqj2p2nf5v" path="res://images/backgrounds/ChatGPT Image 25 de mai. de 2026, 17_29_38.png" id="3_b5vik"]
+[ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
+[ext_resource type="PackedScene" path="res://scenes/instances/dummy_practice_progression.tscn" id="47_dummy_practice"]
+
 [ext_resource type="PackedScene" path="res://scenes/things/movable_big_box_hidden_spot.tscn" id="7_ju3ft"]
-[ext_resource type="Texture2D" uid="uid://ci6agdxh5ivvj" path="res://images/sprites/assets/ChatGPT Image 25 de mai. de 2026, 14_27_48.png" id="8_5rj4s"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="10_b7a4s"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="12_aas6m"]
 [ext_resource type="PackedScene" path="res://scenes/things/save_spot.tscn" id="13_12mqf"]
@@ -21,20 +20,73 @@
 [ext_resource type="Texture2D" uid="uid://cxni1nl08ssfo" path="res://images/sprites/tilesets/tileset 1.png" id="28_gmeiq"]
 [ext_resource type="PackedScene" path="res://scenes/instances/practice_dummy.tscn" id="28_practice_dummy"]
 [ext_resource type="Script" uid="uid://bwvh30h8x6rcw" path="res://scripts/monsters/slime_hourly_spawner.gd" id="29_slime_hourly"]
-[ext_resource type="PackedScene" path="res://scenes/things/slime_spawner.tscn" id="30_slime_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/things/monster_summon_station.tscn" id="79_monster_summon_station"]
+[ext_resource type="PackedScene" path="res://scenes/things/pixelfx_preview_station.tscn" id="80_pixelfx_preview_station"]
 [ext_resource type="PackedScene" path="res://scenes/things/npc_travel_door.tscn" id="31_route_door"]
 [ext_resource type="Script" uid="uid://dn42doidkbj0h" path="res://scripts/instances/scripted_event_smoke_test.gd" id="32_scripted_event_smoke"]
 [ext_resource type="PackedScene" path="res://scenes/items/world_loot_container.tscn" id="33_debug_sword_pickup"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realhometest.tres" id="34_yard_home_route"]
+[ext_resource type="Script" path="res://scripts/monsters/sporeling_hourly_spawner.gd" id="45_sporeling_hourly"]
+[ext_resource type="Script" path="res://scripts/monsters/puffshroom_hourly_spawner.gd" id="55_puffshroom_hourly"]
+[ext_resource type="Script" path="res://scripts/monsters/spore_rocket_hourly_spawner.gd" id="57_rocket_hourly"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_background.tscn" id="35_handmade_background"]
+[ext_resource type="PackedScene" path="res://scenes/art/realtest1_layer2.tscn" id="64_layer2"]
 [ext_resource type="PackedScene" path="res://scenes/art/realtest1_props.tscn" id="36_handmade_props"]
 [ext_resource type="PackedScene" path="res://scenes/things/monster_bell.tscn" id="37_monster_bell"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/maid_npc.tscn" id="38_maid_npc"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/bob_npc.tscn" id="39_bob_npc"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_dad_workplace.tres" id="40_yard_dad_work_route"]
+[ext_resource type="PackedScene" path="res://scenes/things/dad_training_spot.tscn" id="41_dad_training_spot"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_path_to_jungle.tres" id="59_yard_to_path_to_jungle"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest1_to_realtest2.tres" id="60_yard_to_realtest2"]
+[ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="61_scene_boundary"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/pinkgirl_npc.tscn" id="62_pinkgirl_npc"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_exterior_no_windows_day.png" id="63_house_ext_day"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_exterior_no_windows_day_n.png" id="65_house_ext_day_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/tilesets/tileset 1_n.png" id="66_tileset_n"]
+[ext_resource type="Script" path="res://scripts/visual/night_point_light.gd" id="67_night_light"]
+[ext_resource type="Script" path="res://scripts/visual/house_exterior_day_night.gd" id="68_house_day_night"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_exterior_no_windows_night.png" id="69_house_ext_night"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_exterior_no_windows_night_n.png" id="70_house_ext_night_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_day.png" id="71_house_win_day"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_day_n.png" id="72_house_win_day_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_night.png" id="73_house_win_night"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_night_n.png" id="74_house_win_night_n"]
+[ext_resource type="Script" path="res://scripts/visual/world_night_modulate.gd" id="75_world_night_modulate"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed.png" id="76_house_win_closed"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed_n.png" id="77_house_win_closed_n"]
+[ext_resource type="Script" path="res://scripts/visual/house_window.gd" id="78_house_window"]
+[ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="81_lantern_flame"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
+diffuse_texture = ExtResource("63_house_ext_day")
+normal_texture = ExtResource("65_house_ext_day_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_night"]
+diffuse_texture = ExtResource("69_house_ext_night")
+normal_texture = ExtResource("70_house_ext_night_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_windows_closed"]
+diffuse_texture = ExtResource("76_house_win_closed")
+normal_texture = ExtResource("77_house_win_closed_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_windows_day"]
+diffuse_texture = ExtResource("71_house_win_day")
+normal_texture = ExtResource("72_house_win_day_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_windows_night"]
+diffuse_texture = ExtResource("73_house_win_night")
+normal_texture = ExtResource("74_house_win_night_n")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_house_window"]
+size = Vector2(62, 130)
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_tileset1"]
+diffuse_texture = ExtResource("28_gmeiq")
+normal_texture = ExtResource("66_tileset_n")
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
-texture = ExtResource("28_gmeiq")
+texture = SubResource("CanvasTexture_tileset1")
 texture_region_size = Vector2i(64, 64)
 0:0/0 = 0
 0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-32, -31, 32, -31, 32, 32, -32, 32)
@@ -69,110 +121,18 @@ spawn_x_max = 2700.0
 
 [node name="HandmadeBackground" parent="." unique_id=748070679 instance=ExtResource("35_handmade_background")]
 
+[node name="WorldNightModulate" type="CanvasModulate" parent="."]
+script = ExtResource("75_world_night_modulate")
+
+[node name="RealTest1Layer2" parent="." instance=ExtResource("64_layer2")]
+
 [node name="HandmadeProps" parent="." unique_id=1114410720 instance=ExtResource("36_handmade_props")]
-
-[node name="moving sky" type="Parallax2D" parent="." unique_id=88205550]
-visible = false
-scroll_scale = Vector2(0.1, 1)
-repeat_size = Vector2(2940, 0)
-autoscroll = Vector2(-5, 0)
-repeat_times = 5
-
-[node name="Sprite2D" type="Sprite2D" parent="moving sky" unique_id=912056071]
-position = Vector2(1141, -188.96402)
-scale = Vector2(1.4122939, 1.6050719)
-texture = ExtResource("1_3040p")
-
-[node name="SunPath" type="Path2D" parent="." unique_id=575129209]
-
-[node name="SunFollow" type="PathFollow2D" parent="SunPath" unique_id=1687305721]
-rotates = false
-loop = false
-
-[node name="SunGlow" type="Polygon2D" parent="SunPath/SunFollow" unique_id=784360860]
-color = Color(1, 0.6784314, 0.16078432, 0.17254902)
-
-[node name="SunDisc" type="Polygon2D" parent="SunPath/SunFollow" unique_id=226728392]
-color = Color(1, 0.85, 0.32, 1)
-
-[node name="houses bg" type="Parallax2D" parent="." unique_id=1413532021]
-visible = false
-scroll_scale = Vector2(1.1, 1)
-scroll_offset = Vector2(0.1, 0)
-repeat_size = Vector2(2940, 0)
-repeat_times = 5
-
-[node name="Sprite2D" type="Sprite2D" parent="houses bg" unique_id=1655362054]
-position = Vector2(1619.3998, -328.96405)
-scale = Vector2(2.0391345, 1.991812)
-texture = ExtResource("2_yycyj")
-
-[node name="frontlayer" type="Parallax2D" parent="." unique_id=1069388208]
-visible = false
-
-[node name="Sprite2D" type="Sprite2D" parent="frontlayer" unique_id=1684050392]
-position = Vector2(-3077, 20)
-scale = Vector2(0.667602, 0.80611813)
-texture = ExtResource("3_b5vik")
-
-[node name="Sprite2D2" type="Sprite2D" parent="frontlayer" unique_id=1401522450]
-position = Vector2(1330, 21)
-scale = Vector2(0.71616024, 0.8017956)
-texture = ExtResource("3_b5vik")
-flip_h = true
 
 [node name="HiddenSpot" parent="." unique_id=525282655 instance=ExtResource("7_ju3ft")]
 position = Vector2(2035, 385)
 
-[node name="Sprite2D5" type="Sprite2D" parent="." unique_id=750089689]
-visible = false
-position = Vector2(2379.0002, 78)
-scale = Vector2(0.9317898, 0.64514816)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D6" type="Sprite2D" parent="." unique_id=1723231132]
-visible = false
-position = Vector2(1896, 87)
-scale = Vector2(0.9317898, 0.64514816)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D2" type="Sprite2D" parent="." unique_id=317710436]
-visible = false
-position = Vector2(-2386.9998, 112)
-scale = Vector2(0.8760281, 0.58679706)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-
-[node name="Sprite2D3" type="Sprite2D" parent="." unique_id=37406372]
-visible = false
-position = Vector2(2572, 106.00001)
-scale = Vector2(0.8760281, 0.58679706)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D4" type="Sprite2D" parent="." unique_id=394316656]
-visible = false
-position = Vector2(2695, 74.00001)
-scale = Vector2(0.9317898, 0.6451481)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 1
-
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1699070372]
-visible = false
-position = Vector2(-3607, 38.000023)
-scale = Vector2(0.8755189, 0.7302026)
-texture = ExtResource("8_5rj4s")
-hframes = 3
-frame = 2
-
 [node name="FixedHiddenSpot" parent="." unique_id=237761450 instance=ExtResource("10_b7a4s")]
-position = Vector2(-1471, 385)
+position = Vector2(-1515, 385)
 
 [node name="Player" parent="." unique_id=500096349 instance=ExtResource("12_aas6m")]
 position = Vector2(-240, 381)
@@ -189,11 +149,167 @@ position = Vector2(300, 367)
 
 [node name="CharacterStatsOverlay" parent="." unique_id=1082242331 instance=ExtResource("19_stats_overlay")]
 
+[node name="HouseExterior" type="Sprite2D" parent="."]
+z_index = -12
+texture_filter = 1
+position = Vector2(-320, 194)
+texture = SubResource("CanvasTexture_house_exterior_day")
+script = ExtResource("68_house_day_night")
+day_exterior_texture = SubResource("CanvasTexture_house_exterior_day")
+night_exterior_texture = SubResource("CanvasTexture_house_exterior_night")
+closed_windows_texture = SubResource("CanvasTexture_house_windows_closed")
+day_windows_texture = SubResource("CanvasTexture_house_windows_day")
+night_windows_texture = SubResource("CanvasTexture_house_windows_night")
+
+[node name="HouseWindows" type="Node2D" parent="HouseExterior"]
+
+[node name="WindowLeftOuter" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(-223, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"left_outer"
+window_region = Rect2(52, 260, 72, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(52, 260, 72, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="WindowLeftInner" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(-143, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"left_inner"
+window_region = Rect2(132, 260, 72, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(132, 260, 72, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="WindowRightInner" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(148, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"right_inner"
+window_region = Rect2(424, 260, 70, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(424, 260, 70, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="WindowRightOuter" type="Area2D" parent="HouseExterior/HouseWindows"]
+position = Vector2(228, 102)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("78_house_window")
+window_id = &"right_outer"
+window_region = Rect2(504, 260, 70, 76)
+
+[node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
+texture_filter = 1
+texture = SubResource("CanvasTexture_house_windows_closed")
+region_enabled = true
+region_rect = Rect2(504, 260, 70, 76)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_house_window")
+debug_color = Color(0.95, 0.72, 0.2, 0.25)
+
+[node name="WindowLight" type="PointLight2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
+position = Vector2(0, -4)
+enabled = false
+color = Color(1, 0.86, 0.22, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 38.0
+
+[node name="DoorLanternLight" type="PointLight2D" parent="HouseExterior"]
+position = Vector2(60, 82)
+enabled = false
+color = Color(1, 0.83, 0.16, 1)
+energy = 0.0
+texture_scale = 1.8
+height = 42.0
+script = ExtResource("67_night_light")
+night_energy = 0.92
+
+[node name="DoorLanternFlame" type="Node2D" parent="HouseExterior"]
+position = Vector2(60.5, 92.5)
+script = ExtResource("81_lantern_flame")
+cage_size = Vector2(11, 9)
+flame_scale = Vector2(0.72, 0.52)
+wick_offset_y = 0.5
+glow_strength = 0.42
+linked_light_path = NodePath("../DoorLanternLight")
+
+[node name="AtticWindowLight" type="PointLight2D" parent="HouseExterior"]
+position = Vector2(0, -34)
+enabled = false
+color = Color(1, 0.86, 0.24, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 36.0
+script = ExtResource("67_night_light")
+night_energy = 0.46
+
 [node name="RealHomeDoor" parent="." unique_id=579890697 instance=ExtResource("31_route_door")]
 position = Vector2(-320, 384)
 target_scene_path = "res://scenes/testscenes/realhometest.tscn"
 target_spawn_id = &"from_realtest1"
 route_edge = ExtResource("34_yard_home_route")
+hide_door_visual = true
 owner_ids = Array[StringName]([&"mom", &"dad", &"maid", &"player"])
 
 [node name="PlayerSpawnFromHome" type="Marker2D" parent="." unique_id=1165842368]
@@ -226,11 +342,6 @@ spawn_id = &"from_companion_route"
 [node name="CompanionSpawn" type="Marker2D" parent="." unique_id=1330606883 groups=["companion_spawn"]]
 position = Vector2(-318, 376)
 
-[node name="CompanionRouteDoor" parent="." unique_id=1119289482 instance=ExtResource("31_route_door")]
-position = Vector2(-4352, 387)
-target_scene_path = "res://scenes/levels/level_1.tscn"
-target_spawn_id = &"travel_route_entry"
-
 [node name="DadWorkExit" parent="." instance=ExtResource("31_route_door")]
 visible = false
 position = Vector2(-4200, 387)
@@ -238,46 +349,39 @@ target_scene_path = "res://scenes/simulated/dad_workplace.tscn"
 route_edge = ExtResource("40_yard_dad_work_route")
 owner_ids = Array[StringName]([&"dad"])
 
-[node name="DadWorkExitSign" type="Node2D" parent="."]
-position = Vector2(-4140, 366)
-
-[node name="Post" type="Polygon2D" parent="DadWorkExitSign"]
-position = Vector2(0, -44)
-color = Color(0.24, 0.13, 0.05, 1)
-polygon = PackedVector2Array(-4, 44, 4, 44, 4, -28, -4, -28)
-
-[node name="Board" type="Polygon2D" parent="DadWorkExitSign"]
-position = Vector2(0, -79)
-color = Color(0.52, 0.3, 0.1, 1)
-polygon = PackedVector2Array(-62, 20, 62, 20, 62, -20, -62, -20)
-
-[node name="Label" type="Label" parent="DadWorkExitSign"]
-offset_left = -58.0
-offset_top = -111.0
-offset_right = 58.0
-offset_bottom = -71.0
-theme_override_colors/font_color = Color(1, 0.91, 0.64, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-text = "← WORK"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="PracticeDummy" parent="." unique_id=1318855900 instance=ExtResource("28_practice_dummy")]
-position = Vector2(-520, 384)
+position = Vector2(-760, 384)
+
+[node name="DadTrainingSpot" parent="." instance=ExtResource("41_dad_training_spot")]
+position = Vector2(-660, 384)
+practice_dummy_path = NodePath("../PracticeDummy")
 
 [node name="MonsterBell" parent="." instance=ExtResource("37_monster_bell")]
-position = Vector2(-700, 384)
+position = Vector2(-1400, 384)
 
 [node name="SlimeHourlySpawner" type="Node2D" parent="." unique_id=1043976664]
 script = ExtResource("29_slime_hourly")
 
-[node name="SlimeSpawner" parent="." unique_id=1881361577 instance=ExtResource("30_slime_spawner")]
-position = Vector2(2520, 368)
+[node name="SporelingHourlySpawner" type="Node2D" parent="." unique_id=1914266337]
+script = ExtResource("45_sporeling_hourly")
+
+[node name="PuffshroomHourlySpawner" type="Node2D" parent="." unique_id=1977321543]
+script = ExtResource("55_puffshroom_hourly")
+
+[node name="SporeRocketHourlySpawner" type="Node2D" parent="." unique_id=1845029137]
+script = ExtResource("57_rocket_hourly")
+
+[node name="MonsterSummonStation" parent="." instance=ExtResource("79_monster_summon_station")]
+position = Vector2(2320, 368)
+
+[node name="PixelFxPreviewStation" parent="." instance=ExtResource("80_pixelfx_preview_station")]
+position = Vector2(2460, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)
+
+[node name="PinkGirlNpc" parent="." instance=ExtResource("62_pinkgirl_npc")]
+position = Vector2(1050, 384)
 
 [node name="ScriptedEventSmokeDestination" type="Marker2D" parent="." unique_id=27045210]
 position = Vector2(180, 368)
@@ -296,7 +400,7 @@ npc_preference_weights = {
 }
 
 [node name="OutsideRestSpot" parent="." unique_id=1037082136 instance=ExtResource("26_rest_spot")]
-position = Vector2(-80, 368)
+position = Vector2(110, 368)
 npc_preference_weights = {
 "mom": 1.0
 }
@@ -305,6 +409,13 @@ npc_preference_weights = {
 position = Vector2(1443, 346)
 world_definition = ExtResource("23_mom_work_definition")
 restrict_to_target_npc = false
+
+[node name="FirstCombatTutorial" parent="." instance=ExtResource("46_first_combat")]
+dummy_path = NodePath("../PracticeDummy")
+
+[node name="DummyPracticeProgression" parent="." instance=ExtResource("47_dummy_practice")]
+dummy_path = NodePath("../PracticeDummy")
+training_spot_path = NodePath("../DadTrainingSpot")
 
 [node name="DadNpc" parent="." instance=ExtResource("18_dad_npc")]
 position = Vector2(1460, 384)
@@ -315,6 +426,50 @@ starts_moving_right = false
 
 [node name="BobNpc" parent="." instance=ExtResource("39_bob_npc")]
 position = Vector2(2100, 384)
+
+[node name="PathToJungleBoundary" parent="." instance=ExtResource("61_scene_boundary")]
+position = Vector2(-4396, 384)
+target_scene_path = "res://scenes/testscenes/path_to_jungle.tscn"
+target_spawn_id = &"from_realtest1"
+npc_arrival_offset = Vector2(136, 0)
+route_edge = ExtResource("59_yard_to_path_to_jungle")
+interaction_prompt = "To Path to Jungle"
+auto_trigger_for_player = true
+hide_door_visual = true
+player_travel_enabled = false
+owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
+
+[node name="PlayerSpawnFromPathToJungle" type="Marker2D" parent="."]
+position = Vector2(-4260, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_path_to_jungle"
+
+[node name="CompanionSpawnFromPathToJungle" type="Marker2D" parent="." groups=["companion_spawn"]]
+position = Vector2(-4196, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_path_to_jungle"
+
+[node name="RealTest2Boundary" parent="." instance=ExtResource("61_scene_boundary")]
+position = Vector2(2792, 384)
+target_scene_path = "res://scenes/testscenes/realtest2.tscn"
+target_spawn_id = &"from_realtest1"
+npc_arrival_offset = Vector2(-132, 0)
+route_edge = ExtResource("60_yard_to_realtest2")
+interaction_prompt = "To East Street"
+auto_trigger_for_player = true
+hide_door_visual = true
+player_travel_enabled = false
+owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
+
+[node name="PlayerSpawnFromRealTest2" type="Marker2D" parent="."]
+position = Vector2(2660, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_realtest2"
+
+[node name="CompanionSpawnFromRealTest2" type="Marker2D" parent="." groups=["companion_spawn"]]
+position = Vector2(2596, 375)
+script = ExtResource("27_player_spawn")
+spawn_id = &"from_realtest2"
 
 [node name="ground" type="TileMapLayer" parent="." unique_id=1304660112]
 tile_map_data = PackedByteArray("AAAsAAUAAAACAAAAAAAsAAQAAAACAAAAAAAsAAMAAAACAAAAAAAsAAIAAAACAAAAAAAsAAEAAAACAAAAAAAsAAAAAAACAAAAAAAsAP//AAACAAAAAAAsAP7/AAACAAAAAAAsAP3/AAACAAAAAAAsAPz/AAACAAAAAAAsAPv/AAACAAAAAAAsAPr/AAACAAAAAAAsAPn/AAACAAAAAAAsAPj/AAACAAAAAAAsAPf/AAACAAAAAAAsAPb/AAACAAAAAAAsAPX/AAACAAAAAAAsAPT/AAACAAAAAAAsAPP/AAACAAAAAAAsAPL/AAACAAAAAAAsAPH/AAACAAAAAAAsAPD/AAACAAAAAAAsAO//AAACAAAAAAAsAO7/AAACAAAAAAAsAO3/AAACAAAAAAAsAOz/AAACAAAAAAAsAOv/AAACAAAAAAAsAOr/AAACAAAAAAAsAOn/AAACAAAAAAAsAOj/AAACAAAAAAAsAOf/AAACAAAAAAAsAOb/AAACAAAAAAAsAOX/AAACAAAAAAAsAOT/AAACAAAAAAC7/9//AAACAAAAAAC8/9//AAACAAAAAAC9/9//AAACAAAAAAC+/9//AAACAAAAAAC//9//AAACAAAAAADA/9//AAACAAAAAADB/9//AAACAAAAAADC/9//AAACAAAAAADD/9//AAACAAAAAADE/9//AAACAAAAAADF/9//AAACAAAAAADG/9//AAACAAAAAADH/9//AAACAAAAAADI/9//AAACAAAAAADJ/9//AAACAAAAAADK/9//AAACAAAAAADL/9//AAACAAAAAADM/9//AAACAAAAAADN/9//AAACAAAAAADO/9//AAACAAAAAADP/9//AAACAAAAAADQ/9//AAACAAAAAADR/9//AAACAAAAAADS/9//AAACAAAAAADT/9//AAACAAAAAADU/9//AAACAAAAAADV/9//AAACAAAAAADW/9//AAACAAAAAADX/9//AAACAAAAAADY/9//AAACAAAAAADZ/9//AAACAAAAAADa/9//AAACAAAAAADb/9//AAACAAAAAADc/9//AAACAAAAAADd/9//AAACAAAAAADe/9//AAACAAAAAADf/9//AAACAAAAAADg/9//AAACAAAAAADh/9//AAACAAAAAADi/9//AAACAAAAAADj/9//AAACAAAAAADk/9//AAACAAAAAADl/9//AAACAAAAAADm/9//AAACAAAAAADn/9//AAACAAAAAADo/9//AAACAAAAAADp/9//AAACAAAAAADq/9//AAACAAAAAADr/9//AAACAAAAAADs/9//AAACAAAAAADt/9//AAACAAAAAADu/9//AAACAAAAAADv/9//AAACAAAAAADw/9//AAACAAAAAADx/9//AAACAAAAAADy/9//AAACAAAAAADz/9//AAACAAAAAAD0/9//AAACAAAAAAD1/9//AAACAAAAAAD2/9//AAACAAAAAAD3/9//AAACAAAAAAD4/9//AAACAAAAAAD5/9//AAACAAAAAAD6/9//AAACAAAAAAD7/9//AAACAAAAAAD8/9//AAACAAAAAAD9/9//AAACAAAAAAD+/9//AAACAAAAAAD//9//AAACAAAAAAAAAN//AAACAAAAAAABAN//AAACAAAAAAACAN//AAACAAAAAAADAN//AAACAAAAAAAEAN//AAACAAAAAAAFAN//AAACAAAAAAAGAN//AAACAAAAAAAHAN//AAACAAAAAAAIAN//AAACAAAAAAAJAN//AAACAAAAAAAKAN//AAACAAAAAAALAN//AAACAAAAAAAMAN//AAACAAAAAAANAN//AAACAAAAAAAOAN//AAACAAAAAAAPAN//AAACAAAAAAAQAN//AAACAAAAAAARAN//AAACAAAAAAASAN//AAACAAAAAAATAN//AAACAAAAAAAUAN//AAACAAAAAAAVAN//AAACAAAAAAAWAN//AAACAAAAAAAXAN//AAACAAAAAAAYAN//AAACAAAAAAAZAN//AAACAAAAAAAaAN//AAACAAAAAAAbAN//AAACAAAAAAAcAN//AAACAAAAAAAdAN//AAACAAAAAAAeAN//AAACAAAAAAAfAN//AAACAAAAAAAgAN//AAACAAAAAAAhAN//AAACAAAAAAAiAN//AAACAAAAAAAjAN//AAACAAAAAAAkAN//AAACAAAAAAAlAN//AAACAAAAAAAmAN//AAACAAAAAAAnAN//AAACAAAAAAAoAN//AAACAAAAAAApAN//AAACAAAAAAAqAN//AAACAAAAAAArAN//AAACAAAAAAAsAN//AAACAAAAAAAsAOD/AAACAAAAAAAsAOH/AAACAAAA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")

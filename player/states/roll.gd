@@ -1,7 +1,8 @@
 class_name PlayerStateRoll extends PlayerState
 
 @export_group("Roll Feel")
-@export_range(0.05, 1.0, 0.01, "suffix:s") var roll_duration: float = 0.28
+@export_range(0.05, 1.0, 0.01, "suffix:s") var roll_duration: float = 0.44
+@export_range(0.0, 1.0, 0.01, "suffix:s") var roll_invulnerability_duration: float = 0.42
 @export var minimum_roll_speed: float = 650.0
 @export_range(0.0, 1.5, 0.05) var dash_speed_retention: float = 0.55
 @export_range(0.0, 1.0, 0.05) var roll_exit_speed_multiplier: float = 0.45
@@ -10,15 +11,17 @@ class_name PlayerStateRoll extends PlayerState
 @export_group("Collision")
 @export_range(1, 32, 1) var normal_player_layer: int = 2
 @export_range(1, 32, 1) var roll_collision_layer: int = 12
+@export_range(1, 32, 1) var monster_collision_layer: int = 3
 
 @export_group("Visuals")
-@export var animation_name: StringName = &"crouch_hold"
-@export_range(0.0, 2.0, 0.05) var visual_turns: float = 1.0
+@export var animation_name: StringName = &"slide"
+@export_range(0.0, 2.0, 0.05) var visual_turns: float = 0.0
 
 var roll_direction: float = 1.0
 var entry_speed: float = 0.0
 var elapsed: float = 0.0
 var previous_collision_layer: int = 0
+var previous_collision_mask: int = 0
 var roll_visual: Sprite2D = null
 var previous_visual_rotation: float = 0.0
 var previous_visual_position := Vector2.ZERO
@@ -34,12 +37,17 @@ func prepare_from_dash(direction_x: float, dash_speed: float) -> void:
 func enter() -> void:
 	next_state = null
 	elapsed = 0.0
+	player.start_damage_invulnerability(roll_invulnerability_duration)
 	run.enable_running()
 	player.ledgegrabcolider.disabled = true
 
 	previous_collision_layer = player.collision_layer
+	previous_collision_mask = player.collision_mask
 	player.set_collision_layer_value(normal_player_layer, false)
 	player.set_collision_layer_value(roll_collision_layer, true)
+	# Normal movement collides with monsters; remove that scan only during a roll
+	# so crossing a large enemy remains intentional, then restore it on exit.
+	player.set_collision_mask_value(monster_collision_layer, false)
 
 	if animation_name != &"" and player.animation_player.has_animation(animation_name):
 		player.animation_player.play(animation_name)
@@ -62,6 +70,7 @@ func enter() -> void:
 
 func exit() -> void:
 	player.collision_layer = previous_collision_layer
+	player.collision_mask = previous_collision_mask
 	if roll_visual != null and is_instance_valid(roll_visual):
 		roll_visual.rotation = previous_visual_rotation
 		roll_visual.position = previous_visual_position

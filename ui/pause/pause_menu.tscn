@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_script"]
 [ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="2_theme"]
-[ext_resource type="Script" path="res://scripts/ui/control_hints.gd" id="3_hints"]
+[ext_resource type="Script" path="res://scripts/ui/village_map_canvas.gd" id="3_map_canvas"]
+[ext_resource type="Script" path="res://scripts/ui/control_hints.gd" id="4_hints"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
@@ -59,6 +60,14 @@ theme_override_constants/separation = 7
 
 [node name="Header" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout"]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BackButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Header"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+text = "‹ BACK"
 
 [node name="PausedTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Header"]
 layout_mode = 2
@@ -75,13 +84,6 @@ layout_mode = 2
 theme_type_variation = &"SectionTitle"
 text = "Pause Menu"
 vertical_alignment = 1
-
-[node name="BackButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Header"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(88, 34)
-layout_mode = 2
-text = "‹ BACK"
 
 [node name="HeaderSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout"]
 layout_mode = 2
@@ -129,14 +131,22 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 focus_neighbor_top = NodePath("../InventoryButton")
-focus_neighbor_bottom = NodePath("../SaveButton")
+focus_neighbor_bottom = NodePath("../MapButton")
 text = "CHARACTERS"
+
+[node name="MapButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+focus_neighbor_top = NodePath("../CharactersButton")
+focus_neighbor_bottom = NodePath("../SaveButton")
+text = "MAP"
 
 [node name="SaveButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_neighbor_top = NodePath("../CharactersButton")
+focus_neighbor_top = NodePath("../MapButton")
 focus_neighbor_bottom = NodePath("../LoadButton")
 text = "SAVE"
 
@@ -164,7 +174,6 @@ size_flags_vertical = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-theme_type_variation = &"DangerButton"
 focus_neighbor_top = NodePath("../OptionsButton")
 focus_neighbor_bottom = NodePath("../ResumeButton")
 text = "RETURN TO TITLE"
@@ -206,7 +215,7 @@ horizontal_alignment = 1
 
 [node name="LandingCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LandingView"]
 layout_mode = 2
-text = "Check your inventory, review known characters,\nmanage save files, or change options."
+text = "Review known characters, inspect the village map, manage save files, or change options.\nRelationship pages always show who holds an opinion and who it is about."
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -214,7 +223,7 @@ autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "↑ / ↓ navigate  •  Z select  •  Esc resume"
+text = "↑ / ↓ navigate  •  Z select  •  M map  •  Esc resume"
 horizontal_alignment = 1
 
 [node name="CharactersView" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
@@ -254,6 +263,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = true
 horizontal_scroll_mode = 0
 
 [node name="OwnerList" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/OwnerPanel/OwnerMargin/OwnerColumn/OwnerScroll"]
@@ -388,6 +398,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = true
 horizontal_scroll_mode = 0
 
 [node name="SocialColumn" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody/SocialScroll"]
@@ -414,9 +425,9 @@ theme_override_constants/separation = 4
 
 [node name="RecentChangesToggle" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/CharactersView/CharacterDetail/DetailBody/SocialScroll/SocialColumn"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-text = "Recent changes ▸"
+text = "Recent changes (+)"
 toggle_mode = true
 alignment = 0
 
@@ -457,6 +468,122 @@ autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
+
+[node name="MapView" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 5
+
+[node name="MapHeaderRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MapHeaderTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionTitle"
+theme_override_font_sizes/font_size = 13
+text = "VILLAGE 1 — WORLD & SIMULATED LOCATIONS"
+
+[node name="MapClockLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 11
+text = "Day 1 • 08:00"
+horizontal_alignment = 2
+
+[node name="MapZoomOutButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Zoom out (X or - or Mouse Wheel Down)"
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="MapZoomResetButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(42, 18)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Toggle zoom on selected part / Reset to 100%"
+theme_override_font_sizes/font_size = 10
+text = "100%"
+
+[node name="MapZoomInButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Zoom in on selected scene/character (C or + or Mouse Wheel Up)"
+theme_override_font_sizes/font_size = 11
+text = "+"
+
+[node name="MapCanvas" type="Control" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(524, 256)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("3_map_canvas")
+
+[node name="MapDetailPanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+
+[node name="DetailMargin" type="MarginContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 5
+
+[node name="DetailRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel/DetailMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DetailInfo" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel/DetailMargin/DetailRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="MapDetailTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel/DetailMargin/DetailRow/DetailInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+theme_override_font_sizes/font_size = 13
+text = "[2] REALTEST • Exterior Road"
+clip_text = true
+
+[node name="MapDetailStatus" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel/DetailMargin/DetailRow/DetailInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Characters here: Player"
+clip_text = true
+
+[node name="MapDetailSubtext" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel/DetailMargin/DetailRow/DetailInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 11
+text = "Select a character button or scene node on the map to inspect."
+clip_text = true
+
+[node name="MapOpenProfileButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/MapView/MapDetailPanel/DetailMargin/DetailRow"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(96, 34)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Open this character's social profile"
+text = "PROFILE"
 
 [node name="SaveView" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
 unique_name_in_owner = true
@@ -533,7 +660,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 5
 
 [node name="OptionsTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 unique_name_in_owner = true
@@ -575,9 +702,15 @@ vertical_alignment = 1
 
 [node name="FullscreenToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 text = "Fullscreen"
+
+[node name="SfwModeToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "SFW Mode"
 
 [node name="OptionsSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 layout_mode = 2
@@ -590,7 +723,7 @@ text = "CONTROLS"
 [node name="ControlsGrid" type="GridContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 unique_name_in_owner = true
 layout_mode = 2
-script = ExtResource("3_hints")
+script = ExtResource("4_hints")
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 3
 columns = 4
@@ -791,7 +924,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"DangerButton"
 focus_neighbor_left = NodePath("../CancelTitleButton")
 focus_neighbor_top = NodePath("../CancelTitleButton")
 focus_neighbor_right = NodePath("../CancelTitleButton")

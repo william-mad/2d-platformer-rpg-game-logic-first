@@ -2,17 +2,12 @@ class_name NpcStateMachine extends Node
 
 const GoalUtility = preload("res://scripts/systems/npc_behavior/npc_goal_utility_policy.gd")
 
-const NpcActivityIdentity = preload("res://scripts/systems/npc_activity_identity.gd")
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialWriteRouter = preload(
 	"res://scripts/systems/npc_social_write_router.gd"
 )
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
-)
-const NpcBehaviorFeedbackFormatter = preload(
-	"res://scripts/systems/npc_behavior/npc_behavior_feedback_formatter.gd"
 )
 const NpcSocialMemoryPolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_social_memory_policy.gd"
@@ -23,14 +18,8 @@ const NpcSocialCandidateScorerModel = preload(
 const NpcSocialAcceptancePolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_social_acceptance_policy.gd"
 )
-const NpcSocialConfigurationValidator = preload(
-	"res://scripts/systems/npc_behavior/npc_social_configuration_validator.gd"
-)
 const NpcTargetMemoryPolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_target_memory_policy.gd"
-)
-const NpcActivitySocialAffinityPolicy = preload(
-	"res://scripts/systems/npc_behavior/npc_activity_social_affinity_policy.gd"
 )
 const NpcPlayerInteractionMemoryPolicyModel = preload(
 	"res://scripts/systems/npc_behavior/npc_player_interaction_memory_policy.gd"
@@ -529,6 +518,7 @@ var memory_observer: NpcMemoryObserver
 var memory_runtime_binding: NpcMemoryRuntimeBinding
 var feedback_presenter: Node
 var feedback_adapter: Node
+var mood_state_indicator: Node
 var _behavior_action_replacement_in_progress: bool = false
 var _social_memory_policy := NpcSocialMemoryPolicyModel.new()
 var _social_candidate_scorer := NpcSocialCandidateScorerModel.new()
@@ -543,6 +533,7 @@ var _last_social_acceptance_descriptor: Dictionary = {}
 var _target_selection_feedback: Dictionary = {}
 var _last_player_interaction_memory_policy: Dictionary = {}
 var _social_configuration_validation_issues: Array[Dictionary] = []
+var _damage_hop_was_active: bool = false
 
 
 func _set(property: StringName, value: Variant) -> bool:
@@ -671,10 +662,16 @@ func _physics_process(delta: float) -> void:
 	apply_gravity(delta)
 	velocity_after_gravity = npc.velocity
 	if _process_npc_damage_hop(delta):
+		_damage_hop_was_active = true
 		_update_passive_needs(delta)
 		if auto_move_and_slide:
 			_move_npc_with_rope(delta, velocity_after_gravity)
 		return
+	if _damage_hop_was_active:
+		_damage_hop_was_active = false
+		npc.velocity.x = 0.0
+		if current_state != null and current_state.has_method("on_external_displacement_ended"):
+			current_state.call("on_external_displacement_ended")
 
 	if _player_interaction_hold_is_active():
 		var hold_gate := can_begin_player_interaction(player_interaction_hold_actor)
@@ -878,7 +875,7 @@ func set_scripted_facing_target(claim_token: int, target_node: Node) -> bool:
 	if not _scripted_control_claim_token_is_current(claim_token):
 		_warn_stale_scripted_control_command(&"set_scripted_facing_target", claim_token)
 		return false
-	if target_node != null and not is_instance_valid(target_node):
+	if typeof(target_node) == TYPE_OBJECT and not is_instance_valid(target_node):
 		return false
 	_scripted_facing_target = weakref(target_node) if target_node != null else null
 	return true
@@ -1453,6 +1450,12 @@ func _request_state_direct(
 	var requested_state := get_state(state_name)
 	if requested_state == null:
 		return _reject_state_request(state_name, "Missing state: %s" % String(state_name))
+	if (
+		String(requested_state.name) == "Fight"
+		and actor != null
+		and CombatLayers.is_combat_immune_pair(npc, actor)
+	):
+		return _reject_state_request(state_name, "combat_immune_target")
 	if String(requested_state.name) == "Talk":
 		var requested_partner := actor if actor != null else get_talk_target()
 		# Explicit behavior intents already carry their authority. Preserve that
@@ -1657,9 +1660,9 @@ func _build_behavior_candidate(
 	if requested_state == null or behavior_controller == null:
 		return null
 
-	var primary_state := StringName(requested_state.name)
-	var logical_action := primary_state
-	if primary_state == &"MoveToTarget":
+	var requested_primary_state := StringName(requested_state.name)
+	var logical_action := requested_primary_state
+	if requested_primary_state == &"MoveToTarget":
 		logical_action = StringName(String(request_context.get(
 			"destination_action_kind",
 			state_after_move if state_after_move != &"" else &"MoveToTarget"
@@ -1679,7 +1682,7 @@ func _build_behavior_candidate(
 			if explicit_margin <= 0:
 				explicit_margin = behavior_controller.autonomous_interruption_margin
 		return explicit_behavior_intent.refreshed_copy({
-			"requested_primary_state": primary_state,
+			"requested_primary_state": requested_primary_state,
 			"logical_action_kind": (
 				explicit_behavior_intent.logical_action_kind
 				if explicit_behavior_intent.logical_action_kind != &""
@@ -1694,7 +1697,7 @@ func _build_behavior_candidate(
 			"interrupt_priority_margin": explicit_margin,
 			"lifecycle_only": (
 				explicit_behavior_intent.lifecycle_only
-				or _request_is_lifecycle_only(primary_state, reason, request_context)
+				or _request_is_lifecycle_only(requested_primary_state, reason, request_context)
 			),
 			"metadata": explicit_metadata,
 		})
@@ -1743,7 +1746,7 @@ func _build_behavior_candidate(
 	if source == &"":
 		source = _get_action_source(reason, actor, logical_action)
 		legacy_derived = true
-		_record_legacy_behavior_request(primary_state, logical_action, reason)
+		_record_legacy_behavior_request(requested_primary_state, logical_action, reason)
 	source = _canonical_behavior_source(source)
 	var autonomous := NpcBehaviorIntentModel.is_autonomous_source(source)
 	var commitment_seconds := (
@@ -1769,7 +1772,7 @@ func _build_behavior_candidate(
 	if request_context.has("arrival_state"):
 		metadata["arrival_state"] = String(request_context["arrival_state"])
 	return NpcBehaviorIntentModel.create(
-		primary_state,
+		requested_primary_state,
 		logical_action,
 		source,
 		reason,
@@ -1782,7 +1785,7 @@ func _build_behavior_candidate(
 		reason_code,
 		feedback_text,
 		origin_value,
-		_request_is_lifecycle_only(primary_state, reason, request_context)
+		_request_is_lifecycle_only(requested_primary_state, reason, request_context)
 	)
 
 
@@ -1841,13 +1844,13 @@ func _canonical_behavior_source(source: StringName) -> StringName:
 
 
 func _request_is_lifecycle_only(
-	primary_state: StringName,
+	requested_primary_state: StringName,
 	reason: String,
 	request_context: Dictionary
 ) -> bool:
 	if bool(request_context.get("internal_lifecycle_transition", false)):
 		return true
-	if primary_state == &"Idle" and not bool(
+	if requested_primary_state == &"Idle" and not bool(
 		request_context.get("explicit_goal_intent", false)
 	):
 		return true
@@ -1860,12 +1863,12 @@ func _request_is_lifecycle_only(
 
 
 func _record_legacy_behavior_request(
-	primary_state: StringName,
+	requested_primary_state: StringName,
 	logical_action: StringName,
 	reason: String
 ) -> void:
 	var signature := "%s|%s|%s" % [
-		String(primary_state), String(logical_action), reason
+		String(requested_primary_state), String(logical_action), reason
 	]
 	_legacy_behavior_request_counts[signature] = int(
 		_legacy_behavior_request_counts.get(signature, 0)
@@ -3552,7 +3555,7 @@ func notify_target_lost(lost_target: Node2D) -> void:
 
 
 func select_combat_target(new_target: Node2D) -> void:
-	if new_target != null and not is_instance_valid(new_target):
+	if not is_instance_valid(new_target):
 		new_target = null
 	if new_target == npc:
 		new_target = null
@@ -5432,6 +5435,19 @@ func evaluate_value_reactions(
 				request_actor
 			)
 		return accepted
+	if state_name in [&"Talk", &"LookForTalkTarget"]:
+		# Older scene/save rules have no behavior metadata. These requests still
+		# originate from the NPC's needs, not from the person being addressed.
+		# Inferring "player" from that recipient bypasses autonomous dialogue and
+		# silently completes the Talk timer because no player-menu owner exists.
+		request_context["request_source"] = StringName(String(matching_rule.get(
+			"behavior_source", "social_ai"
+		)))
+		return _request_state_direct(
+			state_name, request_actor,
+			String(matching_rule.get("reason", "value_rule")), priority,
+			request_context
+		)
 	return request_state(
 		state_name,
 		request_actor,
@@ -6085,6 +6101,9 @@ func _cache_feedback_components() -> void:
 	feedback_adapter = get_node_or_null(
 		"NpcFeedbackAdapter"
 	)
+	mood_state_indicator = get_node_or_null(
+		"NpcMoodStateIndicator"
+	)
 	if feedback_presenter != null:
 		feedback_presenter.set(
 			"player_feedback_enabled",
@@ -6099,6 +6118,13 @@ func _cache_feedback_components() -> void:
 			short_term_memory,
 			feedback_presenter
 		)
+	if mood_state_indicator != null:
+		mood_state_indicator.set(
+			"indicator_enabled",
+			player_feedback_enabled
+		)
+		if mood_state_indicator.has_method("bind"):
+			mood_state_indicator.call("bind", self, feedback_presenter)
 
 
 func _on_memory_changed() -> void:
@@ -6225,6 +6251,11 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 		var state_name := StringName(String(rule_dictionary.get("state", "")))
 		var configured_state := get_state(state_name)
 		if state_name == &"" or configured_state == null:
+			continue
+		# Sleep cannot happen in place. Legacy/saved rules may omit
+		# requires_need_spot; a tired NPC with no usable bed must remain eligible
+		# for other needs, not bounce Idle -> Sleep -> Idle at the night boundary.
+		if configured_state is NpcStateSleep and not configured_state.has_available_sleep_target():
 			continue
 		if (
 			state_name == &"Fight"

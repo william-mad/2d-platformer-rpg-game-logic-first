@@ -14,7 +14,7 @@ func _initialize() -> void:
 	_add_platform(Vector2(0, 10), Vector2(1000, 20))
 	_add_platform(Vector2(1800, -70), Vector2(160, 20))
 	player = PlayerScene.instantiate()
-	player.force_mobile_gameplay = true
+	# PC integration: validate poses with desktop physics and the rope enabled.
 	player.position = Vector2(0, -20)
 	world.add_child(player)
 	for step in range(90):
@@ -75,21 +75,21 @@ func _initialize() -> void:
 		_expect(player.current_state == ledge, "real ledge contact enters grab, facing left: %s" % facing_left)
 		if player.current_state != ledge:
 			continue
-		_expect(player.stance_sprite.visible and not player.air_sprite.visible and not player.air_sprite.is_landing(), "catch replaces the air pose without a ground landing flash")
+		_expect(player.wall_sprite.visible and not player.air_sprite.visible and not player.air_sprite.is_landing(), "catch replaces the air pose without a ground landing flash")
 		var catch_position := player.position
 		var away: StringName = &"right" if facing_left else &"left"
 		Input.action_press(away)
 		await create_timer(0.32).timeout
 		Input.action_release(away)
 		_expect(player.current_state == ledge and player.position.distance_to(catch_position) < 0.2, "opposite input cannot rotate the detector away from its support")
-		_expect(player.stance_sprite.flip_h == facing_left and player.animation_player.current_animation == &"ledge_hold", "hanging settles and keeps facing the ledge")
+		_expect(player.wall_sprite.flip_h == facing_left and player.animation_player.current_animation == &"ledge_hold", "hanging settles and keeps facing the ledge")
 		# Cell row 36 is local y=-64; hands stay on the platform's y=-80 top.
 		_expect(absf(player.position.y - 64.0 + 80.0) < 1.0, "authored grip height matches the actual collision ledge")
 		player.set_process(false)
 		player.set_physics_process(false)
 		player.change_state(ledge.handle_input(_event(&"jump")))
-		_expect(player.current_state == jump and player.air_sprite.frame == 0 and not player.stance_sprite.visible, "jumping from a ledge immediately restores windup")
-		_expect(is_equal_approx(player.velocity.y, -jump.ledge_jump_velocity * player.get_jump_velocity_multiplier()), "ledge jump strength remains unchanged")
+		_expect(player.current_state == jump and player.air_sprite.frame == 0 and not player.wall_sprite.visible, "jumping from a ledge immediately restores windup")
+		_expect(is_equal_approx(player.velocity.y, -jump.ledge_jump_velocity), "PC ledge jump strength remains unchanged")
 		player.change_state(ledge)
 		var before_drop := player.position.y
 		player.change_state(ledge.handle_input(_event(&"crouch")))

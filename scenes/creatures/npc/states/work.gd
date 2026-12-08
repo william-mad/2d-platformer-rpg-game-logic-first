@@ -192,7 +192,7 @@ func _resolve_work_target() -> Node2D:
 	return null
 
 
-func _walk_to_work_target(work_target: Node2D) -> void:
+func _walk_to_work_target(_work_target: Node2D) -> void:
 	# MoveToTarget will return to Work, where progress can start once the NPC arrives.
 	machine.call_deferred(
 		"request_active_action_approach", action_session_id, "walk_to_work", 20

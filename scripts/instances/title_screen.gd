@@ -1,16 +1,18 @@
 class_name TitleScreen extends Control
 
-const MobileUi = preload("res://scripts/ui/mobile_ui.gd")
 const FOCUS_COLOR := Color(0.721569, 0.368627, 0.262745, 1.0)
 const OPTION_LABEL_COLOR := Color(0.14902, 0.192157, 0.180392, 1.0)
-const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
+const FOCUS_ACCENT_COLOR := Color(1.0, 0.905882, 0.639216, 1.0)
+const MobileUi = preload("res://scripts/ui/mobile_ui.gd")
 
 @export_file("*.tscn") var start_scene_path: String = "res://scenes/levels/start_game_intro.tscn"
 @export var preload_scenes_on_title: bool = false
 
+@onready var atmosphere_fx: Control = get_node_or_null("%AtmosphereFx") as Control
 @onready var start_button: Button = %StartButton
 @onready var load_button: Button = _get_load_button()
 @onready var options_button: Button = %OptionsButton
+@onready var content_mode_button: Button = get_node_or_null("%ContentModeButton") as Button
 @onready var save_file_menu: Control = get_node_or_null("%SaveFileMenu") as Control
 @onready var no_saves_label: Label = get_node_or_null("%NoSavesLabel") as Label
 @onready var close_load_menu_button: Button = get_node_or_null("%CloseLoadMenuButton") as Button
@@ -19,10 +21,14 @@ const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
 @onready var master_volume_slider: HSlider = %MasterVolumeSlider
 @onready var master_volume_value: Label = %MasterVolumeValue
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
+@onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
 @onready var back_options_button: Button = %BackOptionsButton
 
 var save_slot_buttons: Array[Button] = []
 var _syncing_options := false
+var _fx_time := 0.0
+var _fx_redraw_accum := 0.0
+var _motes: Array[Dictionary] = []
 var _mobile_ui_enabled := false
 var _mobile_layout_queued := false
 
@@ -30,6 +36,8 @@ var _mobile_layout_queued := false
 func _ready() -> void:
 	if has_node("/root/PlayerHud"):
 		get_node("/root/PlayerHud").set("visible", false)
+
+	_setup_atmosphere_fx()
 
 	if preload_scenes_on_title:
 		_preload_scene(start_scene_path)
@@ -39,14 +47,94 @@ func _ready() -> void:
 	_refresh_load_button()
 
 	options_button.pressed.connect(_show_options_menu)
+	if content_mode_button != null:
+		content_mode_button.pressed.connect(_on_content_mode_button_pressed)
 	master_volume_slider.value_changed.connect(_on_master_volume_changed)
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
+	if sfw_mode_toggle != null:
+		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
 	back_options_button.pressed.connect(_hide_options_menu)
+	_bind_content_mode_signals()
 	_sync_options_controls()
+	_configure_main_menu_focus()
+	_configure_options_menu_focus()
 	_configure_focus_cues()
 	if OS.has_feature("mobile"):
 		_apply_mobile_navigation()
 	start_button.grab_focus.call_deferred()
+
+
+func _process(delta: float) -> void:
+	if atmosphere_fx == null:
+		return
+	_fx_time += delta
+	if _mobile_ui_enabled:
+		_fx_redraw_accum += delta
+		if _fx_redraw_accum < 0.033:
+			return
+		_fx_redraw_accum = 0.0
+	atmosphere_fx.queue_redraw()
+
+
+func _setup_atmosphere_fx() -> void:
+	if atmosphere_fx == null:
+		return
+	_motes.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4217
+	var mote_count := 10 if OS.has_feature("mobile") else 16
+	for _i in range(mote_count):
+		_motes.append({
+			"x": rng.randf_range(0.32, 0.96),
+			"y": rng.randf_range(0.42, 0.96),
+			"speed": rng.randf_range(0.012, 0.026),
+			"drift": rng.randf_range(0.008, 0.020),
+			"phase": rng.randf_range(0.0, TAU),
+			"size": 2.0 if rng.randf() < 0.72 else 3.0,
+		})
+	atmosphere_fx.draw.connect(_on_atmosphere_fx_draw)
+
+
+func _on_atmosphere_fx_draw() -> void:
+	if atmosphere_fx == null:
+		return
+	var vp := atmosphere_fx.size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	# Gentle breathing glow over the cottage porch lantern and warm windows
+	var lantern_pulse := 0.5 + 0.5 * sin(_fx_time * 2.4)
+	var window_pulse := 0.5 + 0.5 * sin(_fx_time * 1.5 + 0.9)
+	var glow_anchors := [
+		[Vector2(516.6 / 754.0, 359.1 / 496.0), 22.0, 0.14 + 0.08 * lantern_pulse],
+		[Vector2(483.1 / 754.0, 283.6 / 496.0), 20.0, 0.08 + 0.04 * window_pulse],
+		[Vector2(409.3 / 754.0, 356.0 / 496.0), 22.0, 0.07 + 0.04 * window_pulse],
+		[Vector2(594.1 / 754.0, 355.2 / 496.0), 26.0, 0.07 + 0.04 * window_pulse],
+	]
+	for item in glow_anchors:
+		var center := Vector2(vp.x * item[0].x, vp.y * item[0].y)
+		var base_r := float(item[1])
+		var alpha := float(item[2])
+		atmosphere_fx.draw_circle(center, base_r, Color(1.0, 0.74, 0.32, alpha * 0.45))
+		atmosphere_fx.draw_circle(center, base_r * 0.55, Color(1.0, 0.86, 0.48, alpha))
+
+	# Soft warm golden meadow motes drifting gently in the golden-hour breeze
+	for mote in _motes:
+		var cycle := fposmod(float(mote["y"]) - _fx_time * float(mote["speed"]) - 0.36, 0.62)
+		var norm_y := 0.36 + cycle
+		var norm_x := float(mote["x"]) + sin(_fx_time * 0.85 + float(mote["phase"])) * float(mote["drift"])
+		var fade := sin((cycle / 0.62) * PI)
+		var twinkle := 0.6 + 0.4 * sin(_fx_time * 2.8 + float(mote["phase"]))
+		var mote_alpha := clampf(fade * twinkle * 0.78, 0.0, 0.85)
+		var pos := Vector2(roundf(norm_x * vp.x), roundf(norm_y * vp.y))
+		var sz := float(mote["size"])
+		atmosphere_fx.draw_rect(
+			Rect2(pos - Vector2(1.0, 1.0), Vector2(sz + 2.0, sz + 2.0)),
+			Color(1.0, 0.82, 0.42, mote_alpha * 0.35)
+		)
+		atmosphere_fx.draw_rect(
+			Rect2(pos, Vector2(sz, sz)),
+			Color(1.0, 0.96, 0.78, mote_alpha)
+		)
 
 
 func _apply_mobile_navigation() -> void:
@@ -54,8 +142,25 @@ func _apply_mobile_navigation() -> void:
 		return
 	_mobile_ui_enabled = true
 	MobileUi.apply_theme(self)
-	%ControlsHint.text = "Tap an option to begin"
-	%OptionsHint.text = "Drag to adjust volume  •  Tap Back to return"
+	var menu_margin := get_node_or_null("MenuMargin") as MarginContainer
+	if menu_margin != null:
+		menu_margin.add_theme_constant_override("margin_left", 14)
+		menu_margin.add_theme_constant_override("margin_top", 8)
+		menu_margin.add_theme_constant_override("margin_right", 14)
+		menu_margin.add_theme_constant_override("margin_bottom", 8)
+	var menu_spacer := get_node_or_null("MenuMargin/TitleStack/MenuSpacer") as Control
+	if menu_spacer != null:
+		menu_spacer.custom_minimum_size.y = 8.0
+	var button_stack := get_node_or_null("MenuMargin/TitleStack/ButtonStack") as VBoxContainer
+	if button_stack != null:
+		button_stack.add_theme_constant_override("separation", 6)
+	var title_label := get_node_or_null("MenuMargin/TitleStack/Title") as Label
+	if title_label != null:
+		title_label.add_theme_font_size_override("font_size", 50)
+	if has_node("%ControlsHint"):
+		%ControlsHint.text = "Tap an option to begin"
+	if has_node("%OptionsHint"):
+		%OptionsHint.text = "Drag to adjust volume  •  Tap Back to return"
 	if close_load_menu_button != null:
 		close_load_menu_button.text = "‹ BACK"
 	back_options_button.text = "‹ BACK"
@@ -71,16 +176,16 @@ func _apply_mobile_navigation() -> void:
 		if child == content or child == back_options_button or child.name == &"OptionsTitle":
 			continue
 		child.reparent(content, false)
-	content.get_node("OptionsOrnament").visible = false
-	content.get_node("ControlsGrid").call("_apply_touch_hints")
+	if content.has_node("OptionsOrnament"):
+		content.get_node("OptionsOrnament").visible = false
+	if content.has_node("ControlsGrid"):
+		content.get_node("ControlsGrid").call("_apply_touch_hints")
 	MobileUi.wrap_in_scroll(content, "OptionsScroll")
-	master_volume_slider.focus_neighbor_top = master_volume_slider.get_path_to(back_options_button)
-	master_volume_slider.focus_neighbor_bottom = master_volume_slider.get_path_to(back_options_button)
-	back_options_button.focus_neighbor_top = back_options_button.get_path_to(master_volume_slider)
-	back_options_button.focus_neighbor_bottom = back_options_button.get_path_to(master_volume_slider)
+	_configure_options_menu_focus()
 	for button in save_slot_buttons:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	get_viewport().size_changed.connect(_queue_mobile_layout)
+	if not get_viewport().size_changed.is_connected(_queue_mobile_layout):
+		get_viewport().size_changed.connect(_queue_mobile_layout)
 	_refresh_mobile_layout()
 
 
@@ -96,11 +201,23 @@ func _refresh_mobile_layout() -> void:
 	if not _mobile_ui_enabled:
 		return
 	var safe := MobileUi.get_safe_rect(get_viewport())
-	$OptionsMenu/OptionsCenter/OptionsPanel.custom_minimum_size = Vector2(
-		minf(660.0, safe.size.x), minf(448.0, safe.size.y))
-	MobileUi.set_bounds($TitleCenter, safe)
-	MobileUi.set_bounds($OptionsMenu/OptionsCenter, safe)
-	MobileUi.set_bounds($SaveFileMenu/LoadMenuCenter, safe)
+	var options_panel := get_node_or_null("OptionsMenu/OptionsCenter/OptionsPanel") as Control
+	if options_panel != null:
+		options_panel.custom_minimum_size = Vector2(
+			minf(660.0, safe.size.x), minf(448.0, safe.size.y)
+		)
+	var load_panel := get_node_or_null("SaveFileMenu/LoadMenuCenter/LoadPanel") as Control
+	if load_panel != null:
+		load_panel.custom_minimum_size.x = minf(466.0, safe.size.x)
+	var menu_margin := get_node_or_null("MenuMargin") as Control
+	if menu_margin != null:
+		MobileUi.set_bounds(menu_margin, safe)
+	var options_center := get_node_or_null("OptionsMenu/OptionsCenter") as Control
+	if options_center != null:
+		MobileUi.set_bounds(options_center, safe)
+	var load_center := get_node_or_null("SaveFileMenu/LoadMenuCenter") as Control
+	if load_center != null:
+		MobileUi.set_bounds(load_center, safe)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -121,11 +238,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _configure_focus_cues() -> void:
-	for button in [start_button, load_button, options_button]:
+	for button in [start_button, load_button, options_button, content_mode_button]:
+		_register_focus_button(button)
+	for button in save_slot_buttons:
 		_register_focus_button(button)
 	_register_focus_button(close_load_menu_button)
 	_register_focus_button(fullscreen_toggle)
+	_register_focus_button(sfw_mode_toggle)
 	_register_focus_button(back_options_button)
+	_setup_volume_focus_accent()
 	master_volume_slider.focus_entered.connect(_on_volume_focus_entered)
 	master_volume_slider.focus_exited.connect(_on_volume_focus_exited)
 
@@ -134,47 +255,71 @@ func _register_focus_button(button: Button) -> void:
 	if button == null or button.has_meta("focus_cue_registered"):
 		return
 	button.set_meta("focus_cue_registered", true)
-	var cue := Label.new()
-	cue.name = "FocusCue"
-	cue.text = "▶"
-	cue.visible = false
-	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cue.z_index = 1
-	cue.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	cue.offset_left = 7.0
-	cue.offset_right = 23.0
-	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cue.add_theme_color_override(
-		"font_color",
-		FOCUS_COLOR if button is CheckButton else FILLED_FOCUS_COLOR
-	)
-	button.add_child(cue)
-	button.set_meta("focus_cue_label", cue)
+	var accent := ColorRect.new()
+	accent.name = "FocusAccent"
+	accent.visible = false
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	accent.color = FOCUS_COLOR if button is CheckButton else FOCUS_ACCENT_COLOR
+	accent.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	accent.offset_left = 6.0
+	accent.offset_right = 10.0
+	accent.offset_top = 6.0
+	accent.offset_bottom = -6.0
+	button.add_child(accent)
+	button.set_meta("focus_accent_bar", accent)
 	button.focus_entered.connect(_on_focus_button_entered.bind(button))
 	button.focus_exited.connect(_on_focus_button_exited.bind(button))
+	button.mouse_entered.connect(_on_focus_button_mouse_entered.bind(button))
 
 
 func _on_focus_button_entered(button: Button) -> void:
-	var cue := button.get_meta("focus_cue_label") as Label
-	if cue != null:
-		cue.visible = true
+	var accent := button.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = true
 
 
 func _on_focus_button_exited(button: Button) -> void:
-	var cue := button.get_meta("focus_cue_label") as Label
-	if cue != null:
-		cue.visible = false
+	var accent := button.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = false
+
+
+func _on_focus_button_mouse_entered(button: Button) -> void:
+	if button == null or button.disabled or not button.is_visible_in_tree():
+		return
+	if button.focus_mode != Control.FOCUS_NONE:
+		button.grab_focus()
+
+
+func _setup_volume_focus_accent() -> void:
+	if volume_label == null or volume_label.has_meta("focus_accent_bar"):
+		return
+	var accent := ColorRect.new()
+	accent.name = "VolumeFocusAccent"
+	accent.visible = false
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	accent.color = FOCUS_COLOR
+	accent.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	accent.offset_top = -2.0
+	accent.offset_bottom = 0.0
+	volume_label.add_child(accent)
+	volume_label.set_meta("focus_accent_bar", accent)
 
 
 func _on_volume_focus_entered() -> void:
-	volume_label.text = "▶  MASTER VOLUME"
+	volume_label.text = "MASTER VOLUME"
 	volume_label.add_theme_color_override("font_color", FOCUS_COLOR)
+	var accent := volume_label.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = true
 
 
 func _on_volume_focus_exited() -> void:
 	volume_label.text = "MASTER VOLUME"
 	volume_label.add_theme_color_override("font_color", OPTION_LABEL_COLOR)
+	var accent := volume_label.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = false
 
 
 func _on_start_button_pressed() -> void:
@@ -230,10 +375,38 @@ func _configure_load_menu() -> void:
 
 
 func _refresh_load_button() -> void:
-	if load_button == null:
-		return
+	if load_button != null:
+		load_button.disabled = not has_node("/root/SaveSystem")
+	_configure_main_menu_focus()
 
-	load_button.disabled = not has_node("/root/SaveSystem")
+
+func _configure_main_menu_focus() -> void:
+	var controls: Array[Control] = []
+	for button in [start_button, load_button, options_button, content_mode_button]:
+		if button != null and button.visible and not button.disabled:
+			controls.append(button)
+	_wire_vertical_focus_loop(controls)
+
+
+func _configure_options_menu_focus() -> void:
+	var controls: Array[Control] = []
+	for control: Control in [master_volume_slider, fullscreen_toggle, sfw_mode_toggle, back_options_button]:
+		if control != null and control.visible:
+			controls.append(control)
+	_wire_vertical_focus_loop(controls)
+
+
+func _wire_vertical_focus_loop(controls: Array[Control]) -> void:
+	if controls.is_empty():
+		return
+	for index in controls.size():
+		var control := controls[index]
+		var previous := controls[wrapi(index - 1, 0, controls.size())]
+		var next := controls[wrapi(index + 1, 0, controls.size())]
+		control.focus_neighbor_top = control.get_path_to(previous)
+		control.focus_neighbor_bottom = control.get_path_to(next)
+		control.focus_neighbor_left = control.get_path_to(control)
+		control.focus_neighbor_right = control.get_path_to(control)
 
 
 func _show_save_file_menu() -> void:
@@ -286,7 +459,77 @@ func _sync_options_controls() -> void:
 				game_settings.call("is_fullscreen")
 			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
+	_sync_content_mode_controls()
 	_syncing_options = false
+
+
+func _bind_content_mode_signals() -> void:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode == null or not content_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_content_mode_changed")
+	if not content_mode.is_connected(&"mode_changed", callback):
+		content_mode.connect(&"mode_changed", callback)
+
+
+func _on_content_mode_changed(_sfw_enabled: bool) -> void:
+	var was_syncing := _syncing_options
+	_syncing_options = true
+	_sync_content_mode_controls()
+	_syncing_options = was_syncing
+
+
+func _sync_content_mode_controls() -> void:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	var toggle_visible := true
+	var sfw_enabled := false
+	if content_mode != null:
+		if content_mode.has_method("is_toggle_visible"):
+			toggle_visible = bool(content_mode.call("is_toggle_visible"))
+		if content_mode.has_method("is_sfw"):
+			sfw_enabled = bool(content_mode.call("is_sfw"))
+	else:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null and game_settings.has_method("is_sfw_mode"):
+			sfw_enabled = bool(game_settings.call("is_sfw_mode"))
+
+	if content_mode_button != null:
+		content_mode_button.visible = toggle_visible
+		content_mode_button.disabled = not toggle_visible
+		content_mode_button.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
+		content_mode_button.text = "MODE: %s" % ("SFW" if sfw_enabled else "NSFW")
+	if sfw_mode_toggle != null:
+		sfw_mode_toggle.visible = toggle_visible
+		sfw_mode_toggle.disabled = not toggle_visible
+		sfw_mode_toggle.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
+		sfw_mode_toggle.button_pressed = sfw_enabled
+	_configure_main_menu_focus()
+	_configure_options_menu_focus()
+
+
+func _on_content_mode_button_pressed() -> void:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("toggle_sfw_mode"):
+		content_mode.call("toggle_sfw_mode")
+		_sync_options_controls()
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_sfw_mode"):
+		var current := bool(game_settings.call("is_sfw_mode")) if game_settings.has_method("is_sfw_mode") else false
+		game_settings.call("set_sfw_mode", not current)
+		_sync_options_controls()
+
+
+func _on_sfw_mode_toggled(enabled: bool) -> void:
+	if _syncing_options:
+		return
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("set_sfw_mode"):
+		content_mode.call("set_sfw_mode", enabled)
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_sfw_mode"):
+		game_settings.call("set_sfw_mode", enabled)
 
 
 func _on_master_volume_changed(value: float) -> void:
@@ -342,17 +585,12 @@ func _refresh_save_file_menu() -> void:
 func _configure_load_menu_focus() -> void:
 	if close_load_menu_button == null:
 		return
-	var controls: Array[Button] = []
+	var controls: Array[Control] = []
 	for button in save_slot_buttons:
 		if button.visible and not button.disabled:
 			controls.append(button)
 	controls.append(close_load_menu_button)
-	for index in controls.size():
-		var button := controls[index]
-		var previous := controls[wrapi(index - 1, 0, controls.size())]
-		var next := controls[wrapi(index + 1, 0, controls.size())]
-		button.focus_neighbor_top = button.get_path_to(previous)
-		button.focus_neighbor_bottom = button.get_path_to(next)
+	_wire_vertical_focus_loop(controls)
 
 
 func _on_save_slot_button_pressed(slot_index: int) -> void:

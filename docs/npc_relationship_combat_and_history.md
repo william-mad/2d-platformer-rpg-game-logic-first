@@ -34,8 +34,11 @@ relationships. No polling or new physics processing is involved.
 2. Hit an NPC directly. Existing damage, favor, anger, and reprimand behavior
    should still occur. Check Recent changes for the actual consequence.
 3. Switch the relationship subject or character. The history should follow that
-   pair. Collapse it and use Back normally on a phone.
+   pair. Scroll the existing PC detail column or use keyboard focus to reach the
+   new history toggle. Escape resumes normally; no touch navigation is imported.
 4. Load a save. Relationship values remain saved; the session history starts empty.
 
 Focused automated coverage: `test_npc_relationship_events_runtime.gd`, existing
-social-write routing and reprimand checks, and expanded-history mobile layouts.
+social-write routing and reprimand checks, and desktop history/layout coverage
+in `test_pc_story_presentation_runtime.gd`. The original PC theme, two-column
+layout and 34-pixel navigation size are retained.

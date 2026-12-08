@@ -1,25 +1,191 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://data/dialogue/dad_autonomous_dialogue_profile.tres" id="2_autonomous_dialogue"]
 [ext_resource type="Resource" path="res://data/dialogue/dad_player_talk_dialogue_profile.tres" id="3_player_talk_dialogue"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/dad/dad_sprites.png" id="4_idle"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/dad/dad_walk_1.png" id="5_walk"]
+[ext_resource type="Script" path="res://scripts/creatures/dad_npc.gd" id="6_dad_script"]
+[ext_resource type="Script" path="res://scenes/creatures/npc/states/dad_fight.gd" id="7_dad_fight"]
+[ext_resource type="Resource" path="res://data/character_profiles/dad.tres" id="8_character_profile"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_dad"]
 radius = 16.0
 height = 124.0
 
+[sub_resource type="Animation" id="Animation_dad_idle"]
+resource_name = "idle"
+length = 0.1
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BodyVisual/DadSprite:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("4_idle")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BodyVisual/DadSprite:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BodyVisual/DadSprite:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [3]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("BodyVisual/DadSprite:frame")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [0]
+}
+
+[sub_resource type="Animation" id="Animation_dad_walk"]
+resource_name = "walk"
+length = 0.72
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BodyVisual/DadSprite:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("5_walk")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BodyVisual/DadSprite:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BodyVisual/DadSprite:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("BodyVisual/DadSprite:frame")
+tracks/3/interp = 1
+; Frame indices hold at each key; wrapping would blend the last frame back into the first.
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.24, 0.36, 0.48, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_dad"]
+_data = {
+&"idle": SubResource("Animation_dad_idle"),
+&"walk": SubResource("Animation_dad_walk")
+}
+
 [node name="DadNpc" instance=ExtResource("1_npc")]
+script = ExtResource("6_dad_script")
 display_name = "Dad"
 npc_tags = Array[StringName]([&"dad", &"family"])
 location_id = &"dad"
 npc_scene_path = "res://scenes/creatures/dad_npc.tscn"
+character_profile = ExtResource("8_character_profile")
 autonomous_dialogue_profile = ExtResource("2_autonomous_dialogue")
 player_talk_dialogue_profile = ExtResource("3_player_talk_dialogue")
 
 [node name="BodyVisual" parent="."]
 position = Vector2(0, -62)
-color = Color(0.78, 0.62, 0.2, 1)
-polygon = PackedVector2Array(0, -62, 8, -60, 14, -54, 16, -46, 16, 46, 14, 54, 8, 60, 0, 62, -8, 60, -14, 54, -16, 46, -16, -46, -14, -54, -8, -60)
+polygon = PackedVector2Array()
+
+[node name="DadSprite" type="Sprite2D" parent="BodyVisual"]
+texture_filter = 1
+position = Vector2(0, -38)
+texture = ExtResource("4_idle")
+hframes = 6
+vframes = 3
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_dad")
+autoplay = &"idle"
+
+[node name="NpcAnimationController" parent="."]
+sprite_path = NodePath("BodyVisual/DadSprite")
+animation_aliases = {
+"collapse": "idle",
+"dead": "idle",
+"disabled": "idle",
+"downed": "idle",
+"eat": "idle",
+"eating": "idle",
+"fight": "walk",
+"fighting": "walk",
+"flee": "walk",
+"fleeing": "walk",
+"lesson": "idle",
+"meal_prep": "idle",
+"move": "walk",
+"moving": "walk",
+"recreation": "idle",
+"rest": "idle",
+"resting": "idle",
+"routine_task": "idle",
+"see_player": "idle",
+"shower": "idle",
+"sleep": "idle",
+"sleeping": "idle",
+"talk": "idle",
+"talking": "idle",
+"walk_1": "walk",
+"walking": "walk",
+"work": "idle",
+"working": "idle",
+"work_1": "idle",
+"run": "walk"
+}
+grounded_locomotion_enabled = true
 
 [node name="CollisionShape2D" parent="."]
 position = Vector2(0, -62)
@@ -42,6 +208,9 @@ offset_left = -36.0
 offset_top = -137.0
 offset_right = 36.0
 offset_bottom = -129.0
+
+[node name="Fight" parent="NpcStateMachine"]
+script = ExtResource("7_dad_fight")
 
 [node name="NameLabel" parent="."]
 offset_left = -80.0

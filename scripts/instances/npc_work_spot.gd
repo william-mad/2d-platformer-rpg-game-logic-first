@@ -357,6 +357,10 @@ func get_interaction_prompt(actor: Node) -> String:
 	return ""
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -62.0)
+
+
 func _player_can_eat(player: Node2D) -> bool:
 	if _debug_mom_meal_spot_disabled():
 		_log_debug_disabled_once()
@@ -1385,12 +1389,12 @@ func _get_eat_owner_debug_text() -> String:
 
 
 func _get_meal_cycle_owner_debug_text(owner_type: String) -> String:
-	var owner_ids := _get_meal_cycle_owner_ids(owner_type)
-	if owner_ids.is_empty():
+	var cycle_owner_ids := _get_meal_cycle_owner_ids(owner_type)
+	if cycle_owner_ids.is_empty():
 		return "owners:any"
 
 	var owner_texts: Array[String] = []
-	for owner_id in owner_ids:
+	for owner_id in cycle_owner_ids:
 		owner_texts.append(String(owner_id))
 
 	return "owners:%s" % ",".join(owner_texts)

@@ -1,9 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://images/sprites/assets/stand.png" id="1_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/stand_n.png" id="2_normal"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_stand"]
+diffuse_texture = ExtResource("1_texture")
+normal_texture = ExtResource("2_normal")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
-size = Vector2(210, 6)
+size = Vector2(202, 4)
 
 [node name="Stand" type="StaticBody2D"]
 texture_filter = 1
@@ -12,10 +17,10 @@ collision_mask = 0
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(0, -100)
-texture = ExtResource("1_texture")
+texture = SubResource("CanvasTexture_stand")
 
 [node name="TopPlatform" type="CollisionShape2D" parent="."]
-position = Vector2(-1.5, -192)
+position = Vector2(-0.5, -193)
 shape = SubResource("RectangleShape2D_top")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0

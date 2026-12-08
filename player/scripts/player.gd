@@ -4,7 +4,16 @@ class_name Player extends CharacterBody2D
 signal player_defeated
 signal hunger_changed(current_hunger: float, changed_by: float)
 
-const MOVEMENT_ANIMATIONS: Array[StringName] = [&"walk", &"run"]
+const MOVEMENT_ANIMATIONS: Array[StringName] = [
+	&"walk",
+	&"run",
+	&"jump",
+	&"fall",
+	&"slide",
+	&"ledge_grab",
+	&"ledge_hold",
+	&"wall_slide",
+]
 const GAMEPLAY_CONTROL_UI_ONLY: StringName = &"ui_only"
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
 const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
@@ -22,10 +31,17 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 @onready var movement_sprite: Sprite2D = $MovementSprite
 @onready var idle_sprite: Sprite2D = $IdleSprite
 @onready var combat_sprite: Sprite2D = $CombatSprite
+@onready var sword_sprite: Sprite2D = $SwordSprite
 @onready var cast_sprite: Sprite2D = $CastSprite
-@onready var air_sprite: PlayerAirVisual = $AirSprite
+@onready var special1_sprite: Sprite2D = $Special1Sprite
+@onready var special1_effect_sprite: Sprite2D = $Special1EffectSprite
 @onready var stance_sprite: Sprite2D = $StanceSprite
+@onready var sit_sprite: Sprite2D = get_node_or_null("SitSprite") as Sprite2D
+@onready var player_fall_sprite: Sprite2D = get_node_or_null("PlayerFallSprite") as Sprite2D
+@onready var sit_state: PlayerState = get_node_or_null("%Sit") as PlayerState
 
+# PC integration: import the authored animation poses at the existing player
+# scale; movement, collisions and rope physics retain their desktop contracts.
 # Manually driven animations contain discrete sprite poses. Cache their keys so
 # a held pose does not repeatedly evaluate AnimationPlayer's property tracks.
 var _sampled_animation: Animation
@@ -34,6 +50,7 @@ var _pose_key_index: int = -1
 var _pose_sprite: Sprite2D
 @onready var colider_stand: CollisionShape2D = $colider_stand
 @onready var colider_crouch: CollisionShape2D = $colider_crouch
+@onready var colider_downed: CollisionShape2D = get_node_or_null("colider_downed") as CollisionShape2D
 @onready var ongrounddetection: ShapeCast2D = $ongrounddetection
 @onready var small_platform_detection: RayCast2D = $"small platform detection"
 @onready var ledgegrabcolider: CollisionShape2D = %ledgegrabcolider
@@ -78,6 +95,10 @@ var _pose_sprite: Sprite2D
 @export var damage_flash_fade_color: Color = Color(1.0, 0.12, 0.06, 1.0)
 @export_range(0.01, 0.5, 0.01, "suffix:s") var damage_flash_peak_seconds: float = 0.04
 @export_range(0.01, 1.0, 0.01, "suffix:s") var damage_flash_fade_seconds: float = 0.16
+@export_group("Damage Protection")
+@export_range(0.0, 2.0, 0.05, "suffix:s") var post_hit_invulnerability_seconds: float = 0.5
+@export_range(0.02, 0.25, 0.01, "suffix:s") var damage_blink_interval_seconds: float = 0.08
+@export_range(0.0, 1.0, 0.05) var damage_blink_alpha: float = 0.2
 @export_group("Knockout")
 @export var max_knockout: float = 100.0
 @export var knockout_decay_per_second: float = 55.0
@@ -103,6 +124,12 @@ var mana_amount: float = 0.0
 @export var mana_2_starts_full: bool = true
 @export var mana_2_charge_rate: float = 50.0
 var mana_2_amount: float = 0.0
+@export_group("Scene Locomotion")
+@export var use_walk_locomotion: bool = false
+@export_group("Camera Smoothing")
+@export var camera_smoothing_enabled: bool = true
+@export_range(0.5, 30.0, 0.25) var camera_smoothing_speed: float = 6.5
+@export_range(0.5, 20.0, 0.25) var camera_settle_smoothing_speed: float = 3.5
 @export_group("Needs")
 @export var player_needs_enabled: bool = true
 @export_range(0.0, 100.0, 0.1) var hunger: float = 20.0
@@ -120,6 +147,8 @@ var knockout_active: bool = false
 var is_downed: bool = false
 var active_spot_action: StringName = &""
 var active_spot: Node
+var _table_eat_seat: Node2D = null
+var _table_eat_active: bool = false
 var movement_lock_source: Node
 var movement_lock_action: StringName = &""
 #endregion
@@ -146,6 +175,12 @@ var direction : Vector2 = Vector2.ZERO
 var gravity : float = 1500.0
 var gravity_multiplier : float = 1.0
 var knockback_timer: float = 0.0
+var damage_invulnerability_timer: float = 0.0
+var _damage_blink_elapsed: float = 0.0
+var _damage_blink_active: bool = false
+var _damage_blink_visible: bool = true
+var _damage_blink_original_alpha: float = 1.0
+var _trampoline_bounce_pending_state_frame: bool = false
 var gameplay_control_claim_token: int = 0
 var gameplay_control_claim_owner: WeakRef
 var gameplay_control_claim_reason: StringName = &""
@@ -153,17 +188,22 @@ var gameplay_control_mode: StringName = &""
 var _gameplay_input_resume_frame: int = 0
 var _claim_suppressed_actions: Dictionary = {}
 var _damage_flash := DamageFlash.new()
+var _defer_collider_changes: bool = false
+var _camera_smooth_initialized: bool = false
+var _camera_smooth_world_pos: Vector2 = Vector2.ZERO
+var _camera_applied_lag_offset: Vector2 = Vector2.ZERO
+var _active_camera_smoothing_speed: float = 6.5
 var player_hud
 var _intro_walk_movement_profile: bool = false
 
 func _ready() -> void:
 	add_to_group(&"saveable")
 	_register_relationship_identity()
+	SpriteNormalMapBinder.apply_to_subtree(self)
 	player_hud = get_node_or_null("/root/PlayerHud")
 	var animation_callback := Callable(self, "_on_player_animation_started")
 	if not animation_player.animation_started.is_connected(animation_callback):
 		animation_player.animation_started.connect(animation_callback)
-	air_sprite.landing_finished.connect(_on_landing_pose_finished)
 	animation_player.animation_finished.connect(_on_player_animation_finished)
 	_sync_player_animation_visual(animation_player.current_animation)
 	rope.configure(self, rope_origin, rope_detector)
@@ -173,6 +213,7 @@ func _ready() -> void:
 		rope.detach()
 		rope_detector.monitoring = false
 		rope_detector.monitorable = false
+	_configure_player_camera(true)
 	if player_hud != null:
 		player_hud.visible = true
 	hp = max_hp
@@ -184,13 +225,28 @@ func _ready() -> void:
 	sync_stats_to_hud()
 	#initialize states
 	initialize_states()
+	_configure_nonblocking_npc_collisions()
 	if player_equipment != null:
 		player_equipment.bind_inventory(get_inventory())
+		player_equipment.equipment_changed.connect(_on_equipment_moveset_changed)
 	_apply_pending_runtime_state()
 	_bind_gameplay_control_claim_notifications()
 	if player_hud != null and player_hud.has_method("bind_player_inventory"):
 		player_hud.call("bind_player_inventory", get_inventory(), self)
 	pass
+
+
+func _configure_nonblocking_npc_collisions() -> void:
+	# Keep NPC collision layers active for their sensors and combat hurtboxes;
+	# only their solid bodies are exempt from colliding with this player body.
+	if not is_inside_tree():
+		return
+	for candidate in get_tree().get_nodes_in_group(&"npc"):
+		var npc_body := candidate as PhysicsBody2D
+		if npc_body == null or npc_body == self:
+			continue
+		add_collision_exception_with(npc_body)
+		npc_body.add_collision_exception_with(self)
 
 
 func _register_relationship_identity() -> void:
@@ -203,6 +259,8 @@ func _register_relationship_identity() -> void:
 
 
 func _exit_tree() -> void:
+	if not states.is_empty() and sit_state != null and current_state == sit_state:
+		sit_state.exit()
 	_stop_damage_flash()
 	if player_hud != null and player_hud.has_method("unbind_player_inventory"):
 		player_hud.call("unbind_player_inventory", get_inventory())
@@ -241,6 +299,7 @@ func apply_save_data(data: Dictionary) -> void:
 	# Keep this forgiving so older save files can still load after you add new values.
 	if data.has("global_position") and data["global_position"] is Vector2:
 		global_position = data["global_position"]
+		reset_camera_smoothing()
 
 	max_hp = float(data.get("max_hp", max_hp))
 	hp = clampf(float(data.get("hp", hp)), 0.0, max_hp)
@@ -370,7 +429,7 @@ func is_mobile_gameplay() -> bool:
 
 
 func uses_mobile_run_profile() -> bool:
-	return is_mobile_gameplay() and not _intro_walk_movement_profile
+	return is_mobile_gameplay() and not _intro_walk_movement_profile and not use_walk_locomotion
 
 
 func set_intro_walk_movement_profile(enabled: bool) -> void:
@@ -387,6 +446,10 @@ func get_jump_velocity_multiplier() -> float:
 	return 1.0
 
 
+
+
+
+
 func get_level_damage_multiplier() -> float:
 	if progression_system == null:
 		return 1.0
@@ -396,6 +459,33 @@ func get_level_damage_multiplier() -> float:
 
 func get_scaled_attack_damage(base_damage: float) -> float:
 	return maxf(base_damage, 0.0) * get_level_damage_multiplier()
+
+
+func get_attack_mastery_rate(definition: AttackDefinition) -> float:
+	if definition == null or progression_system == null:
+		return 1.0
+	return progression_system.get_attack_rate(definition.discipline_id)
+
+
+func get_attack_combo(fallback: ComboDefinition, slot: StringName = &"standing") -> ComboDefinition:
+	if player_equipment != null:
+		var profile := player_equipment.get_equipped_profile(&"weapon")
+		if profile != null and profile.moveset != null:
+			var equipped_combo := profile.moveset.get_combo(slot)
+			if equipped_combo != null and equipped_combo.has_attack(0):
+				return equipped_combo
+	return fallback
+
+
+func _on_equipment_moveset_changed(_slot: StringName, _previous: StringName, _next: StringName) -> void:
+	# Inventory can be opened during recovery. End only the old melee strike so
+	# switching/unequipping cannot leave a sword hitbox or buffered combo behind.
+	# Mana charge, spells, rope and ordinary locomotion are deliberately untouched.
+	if not states.is_empty() and current_state is PlayerComboAttackState:
+		var recovery: PlayerState = current_state.fall
+		if is_on_floor():
+			recovery = current_state.idle
+		change_state(recovery)
 
 
 func get_attack_equipment_modifiers(attack_definition: AttackDefinition) -> Dictionary:
@@ -492,6 +582,9 @@ func _unhandled_input( event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	# Keep protection on the same gameplay clock as roll and hit reactions.
+	damage_invulnerability_timer = maxf(damage_invulnerability_timer - _delta, 0.0)
+	_update_damage_blink(_delta)
 	if is_gameplay_control_claimed() or _gameplay_input_release_is_pending():
 		direction = Vector2.ZERO
 		velocity.x = 0.0
@@ -499,6 +592,7 @@ func _process(_delta: float) -> void:
 		update_mana_2_charge(_delta)
 		update_player_needs(_delta)
 		update_passive_healing(_delta)
+		_update_smooth_camera(_delta)
 		return
 
 	_refresh_claim_suppressed_actions()
@@ -509,6 +603,7 @@ func _process(_delta: float) -> void:
 		update_mana_2_charge(_delta)
 		update_player_needs(_delta)
 		update_passive_healing(_delta)
+		_update_smooth_camera(_delta)
 		return
 
 	update_direction()
@@ -519,6 +614,7 @@ func _process(_delta: float) -> void:
 	update_player_needs(_delta)
 	update_passive_healing(_delta)
 	change_state(current_state.process(_delta))
+	_update_smooth_camera(_delta)
 	
 	
 func _physics_process(_delta: float) -> void:
@@ -577,20 +673,69 @@ func _physics_process(_delta: float) -> void:
 			direction.x,
 			_delta
 		)
-	var was_airborne := not is_on_floor()
 	_move_and_slide_with_rope(_delta)
-	var just_landed := was_airborne and is_on_floor()
-	change_state(current_state.physics_update_after_move(_delta))
-	if just_landed and _can_show_landing_pose():
-		air_sprite.show_landing()
-		_sync_player_animation_visual(animation_player.current_animation)
+	var bounced_on_trampoline := _trampoline_bounce_pending_state_frame
+	if bounced_on_trampoline:
+		# Keep the airborne state selected by the trampoline instead of letting
+		# this same contact frame immediately classify the player as grounded.
+		_trampoline_bounce_pending_state_frame = false
+	else:
+		change_state(current_state.physics_update_after_move(_delta))
 	pass
 
 
 func _move_and_slide_with_rope(delta: float) -> void:
 	velocity = Rope.constrain_attached_velocity(self, velocity, delta)
+	var incoming_velocity := velocity
 	move_and_slide()
+	if incoming_velocity.y > 0.0:
+		_check_sporeling_trampoline_contact()
+	elif incoming_velocity.y < 0.0:
+		_notify_sporeling_head_contact()
+	if _table_eat_active:
+		_sync_table_eat_seat()
 	_update_run_animation_playback(delta)
+
+
+func _check_sporeling_trampoline_contact() -> void:
+	for collision_index in get_slide_collision_count():
+		var collision := get_slide_collision(collision_index)
+		if collision.get_normal().y > -0.65:
+			continue
+		var collider := collision.get_collider() as Node
+		if collider == null or not collider.has_method("bounce_player_from_cap"):
+			continue
+		if bool(collider.call("bounce_player_from_cap", self)):
+			return
+
+
+func _notify_sporeling_head_contact() -> void:
+	for collision_index in get_slide_collision_count():
+		var collision := get_slide_collision(collision_index)
+		if collision.get_normal().y < 0.65:
+			continue
+		var collider := collision.get_collider() as Node
+		if collider != null and collider.has_method("bump_away_from_player"):
+			collider.call("bump_away_from_player", self)
+
+
+func launch_from_trampoline(upward_speed: float) -> bool:
+	if (
+		dead
+		or is_downed
+		or is_movement_locked()
+		or is_gameplay_control_claimed()
+		or knockback_timer > 0.0
+	):
+		return false
+
+	# An active rope limits the bounce through the normal rope solver; it should
+	# not silently cancel the mushroom's launch before that solver can respond.
+	velocity.y = -absf(upward_speed)
+	if not states.is_empty():
+		change_state(current_state.fall)
+	_trampoline_bounce_pending_state_frame = true
+	return true
 
 
 func get_rope_weight() -> float:
@@ -599,6 +744,136 @@ func get_rope_weight() -> float:
 
 func is_rope_immovable() -> bool:
 	return false
+
+
+func set_collider_disabled(col: CollisionShape2D, disabled: bool) -> void:
+	if col == null or col.disabled == disabled:
+		return
+	if _defer_collider_changes:
+		col.set_deferred(&"disabled", disabled)
+	else:
+		col.disabled = disabled
+
+
+func set_defer_collider_changes(enabled: bool) -> void:
+	_defer_collider_changes = enabled
+
+
+func get_player_camera() -> Camera2D:
+	var direct := get_node_or_null("Camera2D") as Camera2D
+	if direct != null:
+		return direct
+	for child in get_children():
+		if child is Camera2D:
+			return child as Camera2D
+	return null
+
+
+func _configure_player_camera(snap_to_current: bool = false) -> void:
+	_active_camera_smoothing_speed = maxf(camera_smoothing_speed, 0.1)
+	var camera := get_player_camera()
+	if camera == null:
+		return
+	# Drive integer-pixel-snapped smoothing ourselves so viewport-stretched pixel art
+	# glides smoothly without subpixel 1px jitter while centering on the player.
+	camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
+	camera.position_smoothing_enabled = false
+	if snap_to_current or not _camera_smooth_initialized:
+		reset_camera_smoothing()
+
+
+func set_camera_smoothing_speed(speed: float) -> void:
+	_active_camera_smoothing_speed = maxf(speed, 0.1)
+
+
+func restore_default_camera_smoothing() -> void:
+	_active_camera_smoothing_speed = maxf(camera_smoothing_speed, 0.1)
+
+
+func get_active_camera_smoothing_speed() -> float:
+	return _active_camera_smoothing_speed
+
+
+func reset_camera_smoothing() -> void:
+	var camera := get_player_camera()
+	if camera == null:
+		_camera_smooth_world_pos = global_position
+		_camera_smooth_initialized = true
+		_camera_applied_lag_offset = Vector2.ZERO
+		return
+	var raw_center := camera.global_position if camera.is_inside_tree() else (global_position + camera.position)
+	_camera_smooth_world_pos = _clamp_camera_center_to_limits(camera, raw_center)
+	_camera_smooth_initialized = true
+	camera.offset -= _camera_applied_lag_offset
+	_camera_applied_lag_offset = Vector2.ZERO
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+
+
+func _clamp_camera_center_to_limits(camera: Camera2D, raw_center: Vector2) -> Vector2:
+	var viewport := camera.get_viewport()
+	if viewport == null:
+		return raw_center
+	var zoom_x := maxf(camera.zoom.x, 0.001)
+	var zoom_y := maxf(camera.zoom.y, 0.001)
+	var half_view := (viewport.get_visible_rect().size * 0.5) / Vector2(zoom_x, zoom_y)
+	var clamped := raw_center
+	# Match Godot Camera2D's exact limit clamp order (right->left, bottom->top)
+	# so offset-based smoothing can never push the view outside scene limits.
+	if clamped.x + half_view.x > float(camera.limit_right):
+		clamped.x = float(camera.limit_right) - half_view.x
+	if clamped.x - half_view.x < float(camera.limit_left):
+		clamped.x = float(camera.limit_left) + half_view.x
+	if clamped.y + half_view.y > float(camera.limit_bottom):
+		clamped.y = float(camera.limit_bottom) - half_view.y
+	if clamped.y - half_view.y < float(camera.limit_top):
+		clamped.y = float(camera.limit_top) + half_view.y
+	return clamped
+
+
+func _update_smooth_camera(delta: float) -> void:
+	var camera := get_player_camera()
+	if camera == null:
+		return
+	var raw_center := camera.global_position if camera.is_inside_tree() else (global_position + camera.position)
+	var target_center := _clamp_camera_center_to_limits(camera, raw_center)
+	if not camera_smoothing_enabled:
+		if _camera_applied_lag_offset != Vector2.ZERO:
+			camera.offset -= _camera_applied_lag_offset
+			_camera_applied_lag_offset = Vector2.ZERO
+		if camera.is_inside_tree():
+			camera.force_update_scroll()
+		_camera_smooth_world_pos = target_center
+		_camera_smooth_initialized = true
+		return
+	if not _camera_smooth_initialized:
+		_camera_smooth_world_pos = target_center
+		_camera_smooth_initialized = true
+
+	var speed := maxf(_active_camera_smoothing_speed, 0.1)
+	var alpha := 1.0 - exp(-speed * maxf(delta, 0.0))
+	_camera_smooth_world_pos = _camera_smooth_world_pos.lerp(target_center, alpha)
+	_camera_smooth_world_pos = _clamp_camera_center_to_limits(camera, _camera_smooth_world_pos)
+
+	var zoom_x := maxf(camera.zoom.x, 0.001)
+	var zoom_y := maxf(camera.zoom.y, 0.001)
+	var settle_eps := 0.25 / maxf(zoom_x, zoom_y)
+	if _camera_smooth_world_pos.distance_to(target_center) <= settle_eps:
+		_camera_smooth_world_pos = target_center
+
+	var snapped_center := Vector2(
+		roundf(_camera_smooth_world_pos.x * zoom_x) / zoom_x,
+		roundf(_camera_smooth_world_pos.y * zoom_y) / zoom_y
+	)
+	snapped_center = _clamp_camera_center_to_limits(camera, snapped_center)
+	var next_lag := snapped_center - target_center
+	var base_offset := camera.offset - _camera_applied_lag_offset
+	var desired_offset := base_offset + next_lag
+	_camera_applied_lag_offset = next_lag
+	if camera.offset != desired_offset:
+		camera.offset = desired_offset
+	if camera.is_inside_tree():
+		camera.force_update_scroll()
 
 
 func initialize_states () -> void:
@@ -665,22 +940,48 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	var direction_x := -1.0 if is_facing_left else 1.0
 
 	sprite_2d.flip_h = is_facing_left
-	movement_sprite.flip_h = is_facing_left
+	movement_sprite.flip_h = _resolved_movement_sprite_flip_h(is_facing_left)
 	idle_sprite.flip_h = is_facing_left
 	combat_sprite.flip_h = is_facing_left
+	sword_sprite.flip_h = is_facing_left
 	cast_sprite.flip_h = is_facing_left
-	air_sprite.flip_h = is_facing_left
+	special1_sprite.flip_h = is_facing_left
+	special1_effect_sprite.flip_h = is_facing_left
 	stance_sprite.flip_h = is_facing_left
+	if player_fall_sprite != null:
+		player_fall_sprite.flip_h = is_facing_left
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
 
 
+func _resolved_movement_sprite_flip_h(
+	facing_left: bool, animation_name: StringName = &""
+) -> bool:
+	var active_animation := animation_name
+	if active_animation == &"" and animation_player != null:
+		active_animation = animation_player.current_animation
+	var active_state: PlayerState = null if states.is_empty() else current_state
+	# Frame 23 braces back/hand against a left wall while facing right; mirror against right walls.
+	if active_animation == &"wall_slide" or active_state is PlayerStateWallSlide:
+		var wall_slide_state := active_state as PlayerStateWallSlide
+		if wall_slide_state != null and not is_zero_approx(wall_slide_state.wall_side):
+			return wall_slide_state.wall_side > 0.0
+		return not facing_left
+	return facing_left
+
+
 func get_active_visual_sprite() -> Sprite2D:
+	if player_fall_sprite != null and player_fall_sprite.visible:
+		return player_fall_sprite
+	if sit_sprite != null and sit_sprite.visible:
+		return sit_sprite
+	if sword_sprite != null and sword_sprite.visible:
+		return sword_sprite
+	if special1_sprite != null and special1_sprite.visible:
+		return special1_sprite
 	if stance_sprite != null and stance_sprite.visible:
 		return stance_sprite
-	if air_sprite != null and air_sprite.visible:
-		return air_sprite
 	if cast_sprite != null and cast_sprite.visible:
 		return cast_sprite
 	if combat_sprite != null and combat_sprite.visible:
@@ -704,6 +1005,7 @@ func _on_player_animation_started(animation_name: StringName) -> void:
 		)
 	else:
 		animation_player.speed_scale = 1.0
+	animation_player.advance(0.0)
 
 
 func _on_player_animation_finished(animation_name: StringName) -> void:
@@ -781,42 +1083,38 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
-	# Landing only covers grounded locomotion. Another jump, spell, attack, dash,
-	# ledge grab or hidden/downed state replaces it immediately through this hook.
-	if air_sprite.is_landing() and (
-		not _can_show_landing_pose()
-		or animation_name not in [&"idle", &"walk", &"run", &"crouch", &"crouch_hold"]
-	):
-		air_sprite.cancel_landing()
-	var uses_air_sprite := animation_name == &"jump" or air_sprite.is_landing()
-	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name) and not uses_air_sprite
-	var uses_idle_sprite := animation_name == &"idle" and not uses_air_sprite
+	if _table_eat_active:
+		animation_name = &"sit"
+	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
+	var uses_idle_sprite := animation_name == &"idle"
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
+	# A padded canvas gives the blade room without scaling or moving PC body art.
+	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
 	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
-	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold", &"ledge_grab", &"ledge_hold"] and not uses_air_sprite
+	var uses_special1_sprite := animation_name == &"player_special1"
+	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"]
+	var uses_sit_sprite := animation_name == &"sit"
+	var uses_player_fall_sprite := animation_name == &"player_fall"
 	var visual_hidden := _player_visual_is_hidden()
+	if player_fall_sprite != null:
+		player_fall_sprite.visible = uses_player_fall_sprite and not visual_hidden
+	if sit_sprite != null:
+		sit_sprite.visible = uses_sit_sprite and not visual_hidden
 	stance_sprite.visible = uses_stance_sprite and not visual_hidden
-	air_sprite.visible = uses_air_sprite and not visual_hidden
+	special1_sprite.visible = uses_special1_sprite and not visual_hidden
+	special1_effect_sprite.visible = uses_special1_sprite and not visual_hidden
 	cast_sprite.visible = uses_cast_sprite and not visual_hidden
+	movement_sprite.flip_h = _resolved_movement_sprite_flip_h(sprite_2d.flip_h, animation_name)
 	movement_sprite.visible = uses_movement_sprite and not visual_hidden
 	idle_sprite.visible = uses_idle_sprite and not visual_hidden
 	combat_sprite.visible = uses_combat_sprite and not visual_hidden
+	sword_sprite.visible = uses_sword_sprite and not visual_hidden
 	sprite_2d.visible = (
 		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
-		and not uses_cast_sprite and not uses_air_sprite and not uses_stance_sprite and not visual_hidden
+		and not uses_sword_sprite and not uses_cast_sprite and not uses_special1_sprite
+		and not uses_stance_sprite and not uses_sit_sprite and not uses_player_fall_sprite
+		and not visual_hidden
 	)
-
-
-func _can_show_landing_pose() -> bool:
-	return (
-		is_on_floor() and not states.is_empty()
-		and (current_state is PlayerStateIdle or current_state is PlayerStateWalk
-			or current_state is PlayerStateRun or current_state is PlayerStateCrouch)
-	)
-
-
-func _on_landing_pose_finished() -> void:
-	_sync_player_animation_visual(animation_player.current_animation)
 
 
 func _player_visual_is_hidden() -> bool:
@@ -918,8 +1216,10 @@ func take_damage(
 	damage_source: Node = null,
 	knockout_damage: float = 0.0
 ) -> void:
+	if CombatLayers.is_combat_immune_pair(damage_source, self):
+		return
 	# A defeated player ignores further damage so the death overlay is the only reaction.
-	if dead:
+	if dead or damage_invulnerability_timer > 0.0:
 		return
 
 	var previous_hp := hp
@@ -931,6 +1231,9 @@ func take_damage(
 	if player_hud != null:
 		player_hud.set_hp(hp)
 	if damage_taken > 0.0:
+		if hp > 0.0:
+			start_damage_invulnerability(post_hit_invulnerability_seconds)
+			_start_damage_blink()
 		_play_damage_feedback()
 
 	if hp <= 0:
@@ -945,10 +1248,72 @@ func take_damage(
 		apply_knockback(damage_source_position)
 
 
+func start_damage_invulnerability(duration: float) -> void:
+	# Dash and roll may extend protection, while a hit never shortens an active window.
+	damage_invulnerability_timer = maxf(damage_invulnerability_timer, maxf(duration, 0.0))
+
+
+func _start_damage_blink() -> void:
+	if not _damage_blink_active:
+		_damage_blink_original_alpha = modulate.a
+	_damage_blink_active = true
+	_damage_blink_elapsed = 0.0
+	_damage_blink_visible = false
+	_apply_damage_blink_alpha()
+
+
+func _update_damage_blink(delta: float) -> void:
+	if not _damage_blink_active:
+		return
+	if damage_invulnerability_timer <= 0.0:
+		_stop_damage_blink()
+		return
+
+	_damage_blink_elapsed += delta
+	var interval := maxf(damage_blink_interval_seconds, 0.02)
+	while _damage_blink_elapsed >= interval:
+		_damage_blink_elapsed -= interval
+		_damage_blink_visible = not _damage_blink_visible
+		_apply_damage_blink_alpha()
+
+
+func _apply_damage_blink_alpha() -> void:
+	var blink_modulate := modulate
+	blink_modulate.a = _damage_blink_original_alpha * (
+		1.0 if _damage_blink_visible else clampf(damage_blink_alpha, 0.0, 1.0)
+	)
+	modulate = blink_modulate
+
+
+func _stop_damage_blink() -> void:
+	if not _damage_blink_active:
+		return
+	_damage_blink_active = false
+	_damage_blink_elapsed = 0.0
+	_damage_blink_visible = true
+	var restored_modulate := modulate
+	restored_modulate.a = _damage_blink_original_alpha
+	modulate = restored_modulate
+
+
+func receive_practice_knockdown(source_position: Vector2) -> void:
+	if dead or is_downed or max_knockout <= 0.0:
+		return
+	# Training should visibly land like a hit, without HP damage, mana penalties
+	# or artificial damage events. Reuse the bright impact/red fade on every pose.
+	apply_knockout(max_knockout)
+	_play_damage_feedback()
+	# Downed entry clears velocity: apply recoil afterwards so the ordinary
+	# knockback physics moves the body before recovery, keeping rope constraints.
+	apply_knockback(source_position)
+
+
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
-	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, cast_sprite, air_sprite, stance_sprite]
+	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, stance_sprite, special1_sprite]
+	if player_fall_sprite != null:
+		visuals.append(player_fall_sprite)
 	_damage_flash.play(
 		self,
 		visuals,
@@ -969,6 +1334,7 @@ func _defeat() -> void:
 		return
 
 	dead = true
+	_stop_damage_blink()
 	if rope != null:
 		rope.cancel_pending_throw()
 	velocity = Vector2.ZERO
@@ -1102,7 +1468,7 @@ func update_player_needs(delta: float) -> void:
 
 	if active_spot_action != &"eat":
 		apply_hunger_delta(hunger_growth_per_game_hour * game_hours)
-	if active_spot_action != &"sleep":
+	if active_spot_action != &"sleep" and active_spot_action != &"rest":
 		apply_sleep_need_delta(sleep_need_growth_per_game_hour * game_hours)
 
 
@@ -1144,6 +1510,107 @@ func can_eat() -> bool:
 
 func can_sleep() -> bool:
 	return sleep_need > 0.0
+
+
+func is_sitting_on_bench() -> bool:
+	return not states.is_empty() and sit_state != null and current_state == sit_state
+
+
+func is_seated_at_table() -> bool:
+	return _table_eat_active and _table_eat_seat != null and is_instance_valid(_table_eat_seat)
+
+
+func begin_table_eat_seat(seat: Node2D) -> bool:
+	if seat == null or not is_instance_valid(seat) or dead or is_downed:
+		return false
+	_table_eat_seat = seat
+	_table_eat_active = true
+	velocity.x = 0.0
+	direction = Vector2.ZERO
+	_sync_table_eat_seat()
+	if animation_player != null and animation_player.has_animation(&"sit"):
+		animation_player.play(&"sit")
+		animation_player.advance(0.0)
+	_sync_player_animation_visual(&"sit")
+	_refresh_mood_state_indicator()
+	return true
+
+
+func end_table_eat_seat() -> void:
+	if not _table_eat_active and _table_eat_seat == null:
+		return
+	_table_eat_active = false
+	_table_eat_seat = null
+	if sit_sprite != null:
+		sit_sprite.position = Vector2(-10.0, -71.0)
+	if animation_player != null:
+		if not is_sitting_on_bench() and animation_player.current_animation == &"sit" and animation_player.has_animation(&"idle"):
+			animation_player.play(&"idle")
+			animation_player.advance(0.0)
+		_sync_player_animation_visual(animation_player.current_animation)
+	_refresh_mood_state_indicator()
+
+
+func _refresh_mood_state_indicator() -> void:
+	var indicator := get_node_or_null("PlayerMoodStateIndicator")
+	if indicator != null and indicator.has_method("refresh_now"):
+		indicator.call("refresh_now")
+
+
+func _sync_table_eat_seat() -> void:
+	if not _table_eat_active:
+		return
+	if _table_eat_seat == null or not is_instance_valid(_table_eat_seat):
+		end_table_eat_seat()
+		return
+	velocity.x = 0.0
+	direction = Vector2.ZERO
+	global_position.x = roundf(_table_eat_seat.global_position.x)
+	if sit_sprite != null:
+		sit_sprite.centered = false
+		sit_sprite.flip_h = false
+		if _table_eat_seat.has_method("get_player_table_sit_top_left_global_position"):
+			sit_sprite.global_position = _table_eat_seat.call("get_player_table_sit_top_left_global_position") as Vector2
+		else:
+			sit_sprite.global_position = Vector2(
+				roundf(_table_eat_seat.global_position.x - 10.0),
+				roundf(_table_eat_seat.global_position.y - 58.0)
+			)
+	_sync_player_animation_visual(&"sit")
+
+
+func sit_on_bench_seat(
+	seat: NpcBenchRestSeat,
+	bench_sprite_center_y: float = NAN,
+	bench_spot: NpcBenchRestSpot = null
+) -> bool:
+	if (
+		seat == null
+		or not is_instance_valid(seat)
+		or sit_state == null
+		or dead
+		or is_downed
+		or is_movement_locked()
+		or is_gameplay_control_claimed()
+		or not is_on_floor()
+	):
+		return false
+	var sit_handler := sit_state as PlayerStateSit
+	if sit_handler == null:
+		return false
+	sit_handler.bench_seat = seat
+	sit_handler.bench_spot = bench_spot
+	sit_handler.bench_sprite_center_y = bench_sprite_center_y
+	change_state(sit_handler)
+	return current_state == sit_handler
+
+
+func stand_up_from_bench() -> void:
+	if not is_sitting_on_bench() or states.is_empty():
+		return
+	var idle_state := get_node_or_null("%Idle") as PlayerState
+	if idle_state != null:
+		change_state(idle_state)
 
 
 func begin_spot_action(spot: Node, action_name: StringName) -> void:
@@ -1191,7 +1658,7 @@ func end_movement_lock(
 
 
 func is_movement_locked() -> bool:
-	if movement_lock_source != null and not is_instance_valid(movement_lock_source):
+	if typeof(movement_lock_source) == TYPE_OBJECT and not is_instance_valid(movement_lock_source):
 		movement_lock_source = null
 		movement_lock_action = &""
 		if active_spot_action == &"magic_lesson":
@@ -1431,14 +1898,19 @@ func _is_game_over_handling_active() -> bool:
 	)
 
 
-func _on_spot_action_started(_spot: Node, _action_name: StringName) -> void:
-	# Animation hook: start player work/eat/sleep animations here.
-	pass
+func _on_spot_action_started(spot: Node, action_name: StringName) -> void:
+	if (
+		action_name == &"eat"
+		and spot is Node2D
+		and spot.has_method("is_table_eat_seat")
+		and bool(spot.call("is_table_eat_seat"))
+	):
+		begin_table_eat_seat(spot as Node2D)
 
 
-func _on_spot_action_finished(_spot: Node, _action_name: StringName, _completed: bool) -> void:
-	# Animation hook: stop or swap back from player work/eat/sleep animations here.
-	pass
+func _on_spot_action_finished(spot: Node, action_name: StringName, _completed: bool) -> void:
+	if action_name == &"eat" or (_table_eat_active and _table_eat_seat == spot):
+		end_table_eat_seat()
 
 
 func _get_game_hours_for_real_seconds(real_seconds: float) -> float:
@@ -1598,7 +2070,7 @@ func apply_knockback(damage_source_position: Vector2) -> void:
 
 
 func force_flee_from(threat: Node2D, duration: float = 1.2, speed: float = 700.0) -> void:
-	if dead:
+	if dead or CombatLayers.is_combat_immune_pair(threat, self):
 		return
 
 	var threat_position := global_position

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NpcSceneRouteEdge" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_scene_route_edge.gd" id="1_edge"]
+
+[resource]
+resource_name = "RealTest2 Transit Street To RealTest1 Outside"
+script = ExtResource("1_edge")
+edge_id = &"household.realtest2_to_realtest1"
+source_scene_path = "res://scenes/testscenes/realtest2.tscn"
+target_scene_path = "res://scenes/testscenes/realtest1.tscn"
+target_arrival_position = Vector2(2660, 375)
+enabled = true
+allowed_npc_ids = Array[StringName]([])
+blocked_npc_ids = Array[StringName]([])
+notes = "West exterior road boundary from RealTest2 transit street back to RealTest1."

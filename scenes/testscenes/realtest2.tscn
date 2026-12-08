@@ -1,0 +1,157 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" uid="uid://dmk04b5rdyj3l" path="res://scripts/testscenes/realtest1_time_view.gd" id="1_time_view"]
+[ext_resource type="Script" uid="uid://ctcqm70yhr0sv" path="res://scripts/systems/npc_location_scene.gd" id="2_npc_location_scene"]
+[ext_resource type="PackedScene" path="res://scenes/art/realtest1_background.tscn" id="3_handmade_background"]
+[ext_resource type="PackedScene" path="res://scenes/art/realtest2_props.tscn" id="4_realtest2_props"]
+[ext_resource type="TileSet" path="res://resources/tilesets/village_ground_tileset.tres" id="5_tileset"]
+[ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="6_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/character_stats_overlay.tscn" id="7_stats_overlay"]
+[ext_resource type="Script" uid="uid://bamkt5f56h1bc" path="res://scripts/instances/player_spawn.gd" id="8_player_spawn"]
+[ext_resource type="PackedScene" path="res://scenes/things/npc_travel_door.tscn" id="9_route_door"]
+[ext_resource type="Resource" path="res://data/npc_routes/edges/realtest2_to_realtest1.tres" id="10_route_to_realtest1"]
+[ext_resource type="PackedScene" path="res://scenes/things/npc_work_spot.tscn" id="11_work_spot"]
+[ext_resource type="PackedScene" path="res://scenes/things/npc_bench_rest_spot.tscn" id="12_bench_rest_spot"]
+[ext_resource type="PackedScene" path="res://scenes/things/npc_recreation_spot.tscn" id="13_recreation_spot"]
+[ext_resource type="PackedScene" path="res://scenes/things/save_spot.tscn" id="14_save_spot"]
+[ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="15_fixed_bush_hidden"]
+[ext_resource type="PackedScene" path="res://scenes/things/movable_big_box_hidden_spot.tscn" id="16_movable_box_hidden"]
+[ext_resource type="Script" path="res://scripts/instances/locked_door_feedback.gd" id="17_locked_door_feedback"]
+[ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="18_scene_boundary"]
+
+[node name="RealTest2" type="Node2D"]
+script = ExtResource("1_time_view")
+gradient_overlay_path = NodePath("")
+
+[node name="NpcLocationScene" type="Node" parent="."]
+script = ExtResource("2_npc_location_scene")
+scene_path = "res://scenes/testscenes/realtest2.tscn"
+spawn_x_min = -2350.0
+spawn_x_max = 3500.0
+
+[node name="HandmadeBackground" parent="." instance=ExtResource("3_handmade_background")]
+
+[node name="RealTest2Props" parent="." instance=ExtResource("4_realtest2_props")]
+
+[node name="ground" type="TileMapLayer" parent="." groups=["ground"]]
+z_index = -5
+texture_filter = 1
+tile_map_data = PackedByteArray("AADY/+D/AAAFAAAAAAA8AOD/AAAFAAAAAADY/+H/AAAFAAAAAAA8AOH/AAAFAAAAAADY/+L/AAAFAAAAAAA8AOL/AAAFAAAAAADY/+P/AAAFAAAAAAA8AOP/AAAFAAAAAADY/+T/AAAFAAAAAAA8AOT/AAAFAAAAAADY/+X/AAAFAAAAAAA8AOX/AAAFAAAAAADY/+b/AAAFAAAAAAA8AOb/AAAFAAAAAADY/+f/AAAFAAAAAAA8AOf/AAAFAAAAAADY/+j/AAAFAAAAAAA8AOj/AAAFAAAAAADY/+n/AAAFAAAAAAA8AOn/AAAFAAAAAADY/+r/AAAFAAAAAAA8AOr/AAAFAAAAAADY/+v/AAAFAAAAAAA8AOv/AAAFAAAAAADY/+z/AAAFAAAAAAA8AOz/AAAFAAAAAADY/+3/AAAFAAAAAAA8AO3/AAAFAAAAAADY/+7/AAAFAAAAAAA8AO7/AAAFAAAAAADY/+//AAAFAAAAAAA8AO//AAAFAAAAAADY//D/AAAFAAAAAAA8APD/AAAFAAAAAADY//H/AAAFAAAAAAA8APH/AAAFAAAAAADY//L/AAAFAAAAAAA8APL/AAAFAAAAAADY//P/AAAFAAAAAAA8APP/AAAFAAAAAADY//T/AAAFAAAAAAA8APT/AAAFAAAAAADY//X/AAAFAAAAAAA8APX/AAAFAAAAAADY//b/AAAFAAAAAAA8APb/AAAFAAAAAADY//f/AAAFAAAAAAA8APf/AAAFAAAAAADY//j/AAAFAAAAAAA8APj/AAAFAAAAAADY//n/AAAFAAAAAAA8APn/AAAFAAAAAADY//r/AAAFAAAAAAA8APr/AAAFAAAAAADY//v/AAAFAAAAAAA8APv/AAAFAAAAAADY//z/AAAFAAAAAAA8APz/AAAFAAAAAADY//3/AAAFAAAAAAA8AP3/AAAFAAAAAADY//7/AAAFAAAAAAA8AP7/AAAFAAAAAADY////AAAFAAAAAAA8AP//AAAFAAAAAADY/wAAAAAFAAAAAAA8AAAAAAAFAAAAAADY/wEAAAAFAAAAAAA8AAEAAAAFAAAAAADY/wIAAAAFAAAAAAA8AAIAAAAFAAAAAADY/wMAAAAFAAAAAAA8AAMAAAAFAAAAAADY/wQAAAAFAAAAAAA8AAQAAAAFAAAAAADY/wUAAAAFAAAAAAA8AAUAAAAFAAAAAADY/9//AAAFAAAAAADZ/9//AAAFAAAAAADa/9//AAAFAAAAAADb/9//AAAFAAAAAADc/9//AAAFAAAAAADd/9//AAAFAAAAAADe/9//AAAFAAAAAADf/9//AAAFAAAAAADg/9//AAAFAAAAAADh/9//AAAFAAAAAADi/9//AAAFAAAAAADj/9//AAAFAAAAAADk/9//AAAFAAAAAADl/9//AAAFAAAAAADm/9//AAAFAAAAAADn/9//AAAFAAAAAADo/9//AAAFAAAAAADp/9//AAAFAAAAAADq/9//AAAFAAAAAADr/9//AAAFAAAAAADs/9//AAAFAAAAAADt/9//AAAFAAAAAADu/9//AAAFAAAAAADv/9//AAAFAAAAAADw/9//AAAFAAAAAADx/9//AAAFAAAAAADy/9//AAAFAAAAAADz/9//AAAFAAAAAAD0/9//AAAFAAAAAAD1/9//AAAFAAAAAAD2/9//AAAFAAAAAAD3/9//AAAFAAAAAAD4/9//AAAFAAAAAAD5/9//AAAFAAAAAAD6/9//AAAFAAAAAAD7/9//AAAFAAAAAAD8/9//AAAFAAAAAAD9/9//AAAFAAAAAAD+/9//AAAFAAAAAAD//9//AAAFAAAAAAAAAN//AAAFAAAAAAABAN//AAAFAAAAAAACAN//AAAFAAAAAAADAN//AAAFAAAAAAAEAN//AAAFAAAAAAAFAN//AAAFAAAAAAAGAN//AAAFAAAAAAAHAN//AAAFAAAAAAAIAN//AAAFAAAAAAAJAN//AAAFAAAAAAAKAN//AAAFAAAAAAALAN//AAAFAAAAAAAMAN//AAAFAAAAAAANAN//AAAFAAAAAAAOAN//AAAFAAAAAAAPAN//AAAFAAAAAAAQAN//AAAFAAAAAAARAN//AAAFAAAAAAASAN//AAAFAAAAAAATAN//AAAFAAAAAAAUAN//AAAFAAAAAAAVAN//AAAFAAAAAAAWAN//AAAFAAAAAAAXAN//AAAFAAAAAAAYAN//AAAFAAAAAAAZAN//AAAFAAAAAAAaAN//AAAFAAAAAAAbAN//AAAFAAAAAAAcAN//AAAFAAAAAAAdAN//AAAFAAAAAAAeAN//AAAFAAAAAAAfAN//AAAFAAAAAAAgAN//AAAFAAAAAAAhAN//AAAFAAAAAAAiAN//AAAFAAAAAAAjAN//AAAFAAAAAAAkAN//AAAFAAAAAAAlAN//AAAFAAAAAAAmAN//AAAFAAAAAAAnAN//AAAFAAAAAAAoAN//AAAFAAAAAAApAN//AAAFAAAAAAAqAN//AAAFAAAAAAArAN//AAAFAAAAAAAsAN//AAAFAAAAAAAtAN//AAAFAAAAAAAuAN//AAAFAAAAAAAvAN//AAAFAAAAAAAwAN//AAAFAAAAAAAxAN//AAAFAAAAAAAyAN//AAAFAAAAAAAzAN//AAAFAAAAAAA0AN//AAAFAAAAAAA1AN//AAAFAAAAAAA2AN//AAAFAAAAAAA3AN//AAAFAAAAAAA4AN//AAAFAAAAAAA5AN//AAAFAAAAAAA6AN//AAAFAAAAAAA7AN//AAAFAAAAAAA8AN//AAAFAAAAAADX/wYAAAABAAAAAADY/wYAAAAAAAAAAADZ/wYAAAABAAAAAADa/wYAAAAAAAUAAADb/wYAAAAFAAUAAADc/wYAAAACAAUAAADd/wYAAAADAAUAAADe/wYAAAAAAAAAAADf/wYAAAAEAAIAAADg/wYAAAACAAIAAADh/wYAAAADAAIAAADi/wYAAAACAAIAAADj/wYAAAADAAIAAADk/wYAAAACAAIAAADl/wYAAAAFAAIAAADm/wYAAAADAAYAAADn/wYAAAAEAAYAAADo/wYAAAAEAAYAAADp/wYAAAAFAAYAAADq/wYAAAAAAAAAAADr/wYAAAABAAAAAADs/wYAAAAHAAAAAADt/wYAAAAAAAIAAADu/wYAAAAGAAYAAADv/wYAAAABAAEAAADw/wYAAAAAAAEAAADx/wYAAAABAAEAAADy/wYAAAACAAEAAADz/wYAAAAAAAEAAAD0/wYAAAAGAAYAAAD1/wYAAAABAAEAAAD2/wYAAAAAAAEAAAD3/wYAAAABAAEAAAD4/wYAAAADAAEAAAD5/wYAAAABAAEAAAD6/wYAAAADAAEAAAD7/wYAAAACAAEAAAD8/wYAAAADAAEAAAD9/wYAAAAAAAEAAAD+/wYAAAADAAEAAAD//wYAAAABAAEAAAAAAAYAAAADAAEAAAABAAYAAAACAAEAAAACAAYAAAADAAEAAAADAAYAAAAAAAEAAAAEAAYAAAADAAEAAAAFAAYAAAABAAEAAAAGAAYAAAADAAEAAAAHAAYAAAACAAEAAAAIAAYAAAADAAEAAAAJAAYAAAAAAAEAAAAKAAYAAAADAAEAAAALAAYAAAABAAEAAAAMAAYAAAADAAEAAAANAAYAAAACAAEAAAAOAAYAAAADAAEAAAAPAAYAAAAAAAEAAAAQAAYAAAADAAEAAAARAAYAAAABAAEAAAASAAYAAAABAAIAAAATAAYAAAABAAAAAAAUAAYAAAAAAAAAAAAVAAYAAAAAAAIAAAAWAAYAAAAHAAYAAAAXAAYAAAAHAAYAAAAYAAYAAAAGAAYAAAAZAAYAAAAHAAYAAAAaAAYAAAAGAAYAAAAbAAYAAAAHAAYAAAAcAAYAAAABAAIAAAAdAAYAAAACAAAAAAAeAAYAAAAAAAAAAAAfAAYAAAAAAAYAAAAgAAYAAAABAAYAAAAhAAYAAAABAAYAAAAiAAYAAAACAAYAAAAjAAYAAAACAAAAAAAkAAYAAAAAAAAAAAAlAAYAAAAAAAIAAAAmAAYAAAAAAAEAAAAnAAYAAAABAAEAAAAoAAYAAAACAAEAAAApAAYAAAAAAAEAAAAqAAYAAAAGAAYAAAArAAYAAAABAAEAAAAsAAYAAAAAAAEAAAAtAAYAAAABAAEAAAAuAAYAAAACAAEAAAAvAAYAAAAAAAEAAAAwAAYAAAAGAAYAAAAxAAYAAAABAAEAAAAyAAYAAAAAAAEAAAAzAAYAAAABAAEAAAA0AAYAAAADAAEAAAA1AAYAAAABAAEAAAA2AAYAAAADAAEAAAA3AAYAAAACAAEAAAA4AAYAAAADAAEAAAA5AAYAAAAAAAEAAAA6AAYAAAADAAEAAAA7AAYAAAABAAEAAAA8AAYAAAADAAEAAADm/wUAAAAGAAUAAADn/wUAAAAGAAUAAADo/wUAAAAGAAUAAADp/wUAAAAGAAUAAAAfAAUAAAAHAAUAAAAgAAUAAAAHAAUAAAAhAAUAAAAHAAUAAAAiAAUAAAAHAAUAAADb/wQAAAAGAAcAAADc/wQAAAAHAAcAAADm/wQAAAADAAcAAADn/wQAAAAEAAcAAADo/wQAAAAFAAcAAADq/wMAAAAAAAcAAADr/wMAAAABAAcAAADs/wMAAAABAAcAAADt/wMAAAACAAcAAAD7/wQAAAAAAAMAAAD8/wQAAAABAAMAAAD9/wQAAAACAAMAAAAAAAMAAAAAAAcAAAABAAMAAAABAAcAAAACAAMAAAABAAcAAAADAAMAAAABAAcAAAAEAAMAAAABAAcAAAAFAAMAAAACAAcAAAAOAAQAAAAGAAQAAAAPAAQAAAAHAAQAAAASAAMAAAADAAcAAAATAAMAAAAEAAcAAAAUAAMAAAAFAAcAAAAgAAQAAAADAAcAAAAhAAQAAAAEAAcAAAAiAAQAAAAFAAcAAAAiAAMAAAAAAAcAAAAjAAMAAAABAAcAAAAkAAMAAAABAAcAAAAlAAMAAAACAAcAAAAwAAQAAAADAAMAAAAxAAQAAAAEAAMAAAAyAAQAAAAFAAMAAAA=")
+tile_set = ExtResource("5_tileset")
+
+[node name="Neighbor2Door" parent="." instance=ExtResource("9_route_door")]
+position = Vector2(-840, 384)
+target_scene_path = "res://scenes/testscenes/realtest2.tscn"
+target_spawn_id = &"from_neighbor_2"
+interaction_prompt = "Neighbor 2's Cottage"
+hide_door_visual = true
+owner_ids = Array[StringName]([&"neighbor_2"])
+
+[node name="Neighbor2LockedFeedback" type="Node" parent="Neighbor2Door"]
+script = ExtResource("17_locked_door_feedback")
+door_path = NodePath("..")
+interaction_area_path = NodePath("..")
+feedback_text = "Neighbor 2's door is locked."
+
+[node name="Neighbor3Door" parent="." instance=ExtResource("9_route_door")]
+position = Vector2(1560, 384)
+target_scene_path = "res://scenes/testscenes/realtest2.tscn"
+target_spawn_id = &"from_neighbor_3"
+interaction_prompt = "Neighbor 3's Townhouse"
+hide_door_visual = true
+owner_ids = Array[StringName]([&"neighbor_3"])
+
+[node name="Neighbor3LockedFeedback" type="Node" parent="Neighbor3Door"]
+script = ExtResource("17_locked_door_feedback")
+door_path = NodePath("..")
+interaction_area_path = NodePath("..")
+feedback_text = "Neighbor 3's door is locked."
+
+[node name="TransitWestBenchRestSpot" parent="." instance=ExtResource("12_bench_rest_spot")]
+position = Vector2(-1140, 385)
+spot_id = &"realtest2_west_bench_rest"
+
+[node name="TransitCentralMarketWorkSpot" parent="." instance=ExtResource("11_work_spot")]
+position = Vector2(220, 384)
+spot_id = &"realtest2_market_work"
+label_prefix = "Merchant Stall"
+work_needed = 80.0
+reservation_capacity = 4
+
+[node name="TransitPlazaRecreationSpot" parent="." instance=ExtResource("13_recreation_spot")]
+position = Vector2(980, 384)
+spot_id = &"realtest2_street_recreation"
+
+[node name="TransitEastBenchRestSpot" parent="." instance=ExtResource("12_bench_rest_spot")]
+position = Vector2(2260, 385)
+spot_id = &"realtest2_east_bench_rest"
+
+[node name="TransitEastCargoWorkSpot" parent="." instance=ExtResource("11_work_spot")]
+position = Vector2(2920, 384)
+spot_id = &"realtest2_cargo_work"
+label_prefix = "Supply Sorting"
+work_needed = 70.0
+reservation_capacity = 4
+
+[node name="FixedHiddenSpotWest" parent="." instance=ExtResource("15_fixed_bush_hidden")]
+position = Vector2(-1390, 385)
+
+[node name="FixedHiddenSpotEast" parent="." instance=ExtResource("15_fixed_bush_hidden")]
+position = Vector2(1880, 385)
+
+[node name="MovableHiddenBox" parent="." instance=ExtResource("16_movable_box_hidden")]
+position = Vector2(620, 385)
+
+[node name="SaveSpot" parent="." instance=ExtResource("14_save_spot")]
+position = Vector2(-260, 384)
+
+[node name="RealTest1Boundary" parent="." instance=ExtResource("18_scene_boundary")]
+position = Vector2(-2472, 384)
+target_scene_path = "res://scenes/testscenes/realtest1.tscn"
+target_spawn_id = &"from_realtest2"
+npc_arrival_offset = Vector2(132, 0)
+route_edge = ExtResource("10_route_to_realtest1")
+interaction_prompt = "To West Village Road"
+auto_trigger_for_player = true
+hide_door_visual = true
+owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
+
+[node name="PlayerSpawnFromRealTest1" type="Marker2D" parent="."]
+position = Vector2(-2340, 375)
+script = ExtResource("8_player_spawn")
+spawn_id = &"from_realtest1"
+is_default_spawn = true
+
+[node name="CompanionSpawnFromRealTest1" type="Marker2D" parent="." groups=["companion_spawn"]]
+position = Vector2(-2276, 375)
+script = ExtResource("8_player_spawn")
+spawn_id = &"from_realtest1"
+is_default_spawn = true
+
+[node name="PlayerSpawnFromNeighbor2" type="Marker2D" parent="."]
+position = Vector2(-840, 375)
+script = ExtResource("8_player_spawn")
+spawn_id = &"from_neighbor_2"
+
+[node name="PlayerSpawnFromNeighbor3" type="Marker2D" parent="."]
+position = Vector2(1560, 375)
+script = ExtResource("8_player_spawn")
+spawn_id = &"from_neighbor_3"
+
+[node name="PlayerSpawnFromVillageSquare" type="Marker2D" parent="."]
+position = Vector2(3480, 375)
+script = ExtResource("8_player_spawn")
+spawn_id = &"from_village_square"
+
+[node name="Player" parent="." instance=ExtResource("6_player")]
+z_index = -5
+position = Vector2(-2340, 375)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+limit_left = -2491
+limit_top = -764
+limit_right = 3835
+limit_bottom = 442
+
+[node name="CharacterStatsOverlay" parent="." instance=ExtResource("7_stats_overlay")]
+

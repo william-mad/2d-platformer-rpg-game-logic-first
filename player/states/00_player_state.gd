@@ -26,6 +26,8 @@ var _legacy_physics_transition: PlayerState = null
 @onready var special_attack_1: PlayerState = %SpecialAttack1
 @onready var ledge_grab: PlayerStateLedgeGrab = %LedgeGrab
 @onready var downed: PlayerStateDowned = %Downed
+# Optional state: scenes without the WallSlide node simply resolve to null.
+@onready var wall_slide: PlayerStateWallSlide = get_node_or_null("%WallSlide") as PlayerStateWallSlide
 
 
 
@@ -73,12 +75,23 @@ func can_hide() -> bool:
 	return get_current_hidden_spot() != null
 
 
+func can_hide_airborne() -> bool:
+	var spot := get_current_hidden_spot()
+	return (
+		spot != null
+		and spot.has_method("allows_airborne_hide")
+		and bool(spot.call("allows_airborne_hide"))
+	)
+
+
 func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
 	return dash_state.get_dash_state_from_input(_event)
 
 
 func get_ground_movement_state() -> PlayerState:
-	return get_ground_movement_state_for_profile(run.is_running)
+	# Gameplay movement always resumes in Run. Walk remains available as an
+	# explicitly enabled scene override for scripted scenes and special occasions.
+	return get_ground_movement_state_for_profile(not player.use_walk_locomotion)
 
 
 func get_ground_movement_state_for_profile(use_running_profile: bool) -> PlayerState:
@@ -87,8 +100,10 @@ func get_ground_movement_state_for_profile(use_running_profile: bool) -> PlayerS
 	return run if _resolve_running_profile(use_running_profile) else walk
 
 
-func get_profile_movement_speed(use_running_profile: bool) -> float:
-	return player.get_run_speed() if _resolve_running_profile(use_running_profile) else walk.walk_speed
+func get_profile_movement_speed(_use_running_profile: bool) -> float:
+	# Keep horizontal air control identical to the player's live run speed,
+	# including when a scene explicitly places the player in Walk.
+	return player.get_run_speed()
 
 
 func _resolve_running_profile(requested_running_profile: bool) -> bool:

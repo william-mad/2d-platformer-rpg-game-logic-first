@@ -863,10 +863,10 @@ func _test_social_search_checks_start_distance_before_talk() -> void:
 	partner.add_to_group("player")
 	machine.values["talk_need"] = 73.0
 	var talk_state := machine.get_state(&"Talk") as NpcStateTalk
-	var started_count := 0
+	var started_count := [0]
 	talk_state.talk_started.connect(
 		func(_talker: Node2D, _partner: Node2D) -> void:
-			started_count += 1
+			started_count[0] += 1
 	)
 	var session_id := "social-start-distance-viability"
 
@@ -883,7 +883,7 @@ func _test_social_search_checks_start_distance_before_talk() -> void:
 	machine._physics_process(0.01)
 	_expect_primary_state(machine, "Idle", "nonviable vertical target returns to Idle")
 	_expect_true(machine.interaction_overlay == null, "nonviable target creates no Talk overlay")
-	_expect_equal(started_count, 0, "nonviable target emits no conversation start")
+	_expect_equal(started_count[0], 0, "nonviable target emits no conversation start")
 	_expect_equal(
 		String(machine.get_active_action_descriptor().get("reason", "")),
 		"talk_target_outside_maximum_distance",

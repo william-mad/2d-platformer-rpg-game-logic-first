@@ -1,0 +1,224 @@
+[gd_resource type="SpriteFrames" load_steps=30 format=3]
+
+[ext_resource type="Texture2D" path="res://images/sprites/monsters/earthball_bombshroom.png" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://images/sprites/monsters/earthball_bombshroom_n.png" id="2_sheet_n"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sheet"]
+diffuse_texture = ExtResource("1_sheet")
+normal_texture = ExtResource("2_sheet_n")
+
+[sub_resource type="AtlasTexture" id="Frame01"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame02"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame03"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame04"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame05"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(320, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame06"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(400, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame07"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame08"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame09"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame10"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame11"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(320, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame12"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(400, 80, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame13"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame14"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame15"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame16"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame17"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(320, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame18"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(400, 160, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame19"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame20"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame21"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(160, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame22"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(240, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame23"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(320, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame24"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(400, 240, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame25"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(0, 320, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Frame26"]
+atlas = SubResource("CanvasTexture_sheet")
+region = Rect2(80, 320, 80, 80)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame02")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame03")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame04")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame05")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame06")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame07")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame08")
+}],
+"loop": false,
+"name": &"alert",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame09")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame10")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame11")
+}],
+"loop": true,
+"name": &"run",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame12")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame13")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame14")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame15")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame16")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame17")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame18")
+}],
+"loop": false,
+"name": &"fuse",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Frame19")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame20")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame21")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame22")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame23")
+}, {
+"duration": 1.0,
+"texture": SubResource("Frame24")
+}, {
+"duration": 5.0,
+"texture": SubResource("Frame25")
+}, {
+"duration": 5.0,
+"texture": SubResource("Frame26")
+}],
+"loop": false,
+"name": &"explode",
+"speed": 12.0
+}]

@@ -1,7 +1,5 @@
 class_name PlayerStateDash extends PlayerState
 
-const ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
-
 @export_group("Dash Feel")
 @export var dash_speed: float = 1650.0
 @export var dash_duration: float = 0.16
@@ -9,6 +7,7 @@ const ProgressionIds := preload("res://scripts/progression/progression_ids.gd")
 @export var dash_ease_power: float = 1.85
 @export var air_vertical_velocity_multiplier: float = 0.22
 @export var dash_gravity_multiplier: float = 0.0
+@export_range(0.0, 0.5, 0.01, "suffix:s") var dash_invulnerability_duration: float = 0.16
 @export_group("Mobile Dash")
 @export_range(1.0, 2.0, 0.05) var mobile_dash_speed_multiplier: float = 1.15
 @export_range(1.0, 2.0, 0.05) var mobile_dash_duration_multiplier: float = 1.2
@@ -46,6 +45,7 @@ func init() -> void:
 
 
 func enter() -> void:
+	player.start_damage_invulnerability(dash_invulnerability_duration)
 	run.enable_running()
 	active_dash_duration = get_effective_dash_duration()
 	dash_timer = active_dash_duration
@@ -139,7 +139,7 @@ func physics_process(_delta: float) -> PlayerState:
 	return null
 
 
-func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
+func get_dash_state_from_input(_event: InputEvent, apply_facing: bool = true) -> PlayerState:
 	if _event is InputEventKey and (_event as InputEventKey).echo:
 		return null
 	if not _event.is_action_pressed("dash"):
@@ -152,7 +152,9 @@ func get_dash_state_from_input(_event: InputEvent) -> PlayerState:
 		return null
 
 	dash_direction = _resolve_dash_direction()
-	player.apply_facing_left(dash_direction < 0.0)
+	# Attack recovery may buffer a dash without turning the still-active fist/blade.
+	if apply_facing:
+		player.apply_facing_left(dash_direction < 0.0)
 	run.enable_running()
 	return self
 

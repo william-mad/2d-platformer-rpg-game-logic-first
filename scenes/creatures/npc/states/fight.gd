@@ -265,6 +265,8 @@ func _can_target_for_fight(candidate: Node2D) -> bool:
 		return false
 	if _target_is_defeated(candidate):
 		return false
+	if CombatLayers.is_combat_immune_pair(npc, candidate):
+		return false
 
 	if _target_is_monster(candidate):
 		return candidate.has_method("take_damage")

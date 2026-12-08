@@ -31,11 +31,18 @@ Attack definitions live in `player/combat/attacks/`:
 - `light_2.tres`
 - `light_3.tres`
 - `crouch_attack.tres`
+- `sword_slash.tres`, `sword_overhead.tres`, `sword_thrust.tres`
 
 Combo definitions live in `player/combat/combos/`:
 
 - `standing_light_combo.tres`
 - `crouch_combo.tres`
+- `sword_combo.tres`
+
+Equipment can override the standing/crouching combo through
+`WeaponMovesetDefinition`. See `docs/equipment_movesets.md` for inventory controls,
+heavy sword timings, independent XP and adding more weapons. Missing moveset
+slots retain the player's base combo rather than returning an invalid attack.
 
 ## Standing Combo Mapping
 
@@ -51,6 +58,10 @@ window, recovery and reach are authored around the moving fists. See
 `art/player_attacks/README.md` for the frame and timing table.
 
 ## Editing An Attack
+
+For discipline XP, rank-based speed, and the new recovery input settings, see
+`docs/combat_mastery.md`. All four hand moves explicitly use `discipline_id =
+&"unarmed"`; weapon equipment alone does not change an attack's discipline.
 
 Open an `AttackDefinition` Resource and edit:
 
@@ -95,8 +106,10 @@ once per swing. It defaults to zero for unrelated attack definitions. The four
 hand attacks use 25–45 ms. The pause freezes physics, the attack clock, world
 time and the first impact frame together. The pause owner uses real time to
 resume, preserves other clock locks, and hands ownership to menus without
-automatically closing them. Mobile directions remain held and combat taps made
-during hit-stop are replayed after resume. No global time-scale changes are used.
+automatically closing them. Desktop directions remain held; attack taps,
+double-tap direction events and both rope endpoint press/releases made during
+hit-stop are replayed after resume without mutating held input state. The PC
+rope handlers and physics are unchanged. No global time-scale changes are used.
 
 ## Crouch Attack
 

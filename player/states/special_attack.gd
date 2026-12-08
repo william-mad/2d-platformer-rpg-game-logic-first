@@ -3,6 +3,7 @@ class_name PlayerSpecialAttack extends PlayerState
 const SPECIAL_ATTACK_PROJECTILE_SCRIPT := preload("res://player/scripts/special_attack_projectile.gd")
 const SPECIAL_ATTACK_WALL_SCRIPT := preload("res://player/scripts/special_attack_wall.gd")
 const SPECIAL_ATTACK_BURST_SCRIPT := preload("res://player/scripts/special_attack_burst.gd")
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 
 enum Tier3Phase {
 	NONE,
@@ -16,14 +17,14 @@ enum Tier3Phase {
 @export var hitbox_duration: float = 0.16
 @export var move_speed_multiplier: float = 0.25
 @export_group("Tier 1 Projectile")
-@export var tier_1_windup: float = 0.18
+@export var tier_1_windup: float = 0.27
 @export var tier_1_damage: float = 15.0
 @export var tier_1_knockout_damage: float = 0.0
 @export var tier_1_projectile_speed: float = 560.0
 @export var tier_1_projectile_lifetime: float = 1.1
 @export var tier_1_projectile_radius: float = 17.0
 @export var tier_1_projectile_collision_mask: int = 129
-@export var tier_1_spawn_offset: Vector2 = Vector2(30.0, -45.0)
+@export var tier_1_spawn_offset: Vector2 = Vector2(30.0, -34.0)
 @export_group("Tier 2 Wall")
 @export var tier_2_windup: float = 0.2
 @export var tier_2_damage: float = 25.0
@@ -65,6 +66,8 @@ func init() -> void:
 
 
 func enter() -> void:
+	# Spells share melee's combat-ready locomotion without interrupting their cast.
+	run.enable_running()
 	cast_facing_x = -1.0 if player.sprite_2d.flip_h else 1.0
 	cast_elapsed = 0.0
 	tier_3_phase = Tier3Phase.NONE
@@ -112,7 +115,7 @@ func process(delta: float) -> PlayerState:
 		return null
 
 	if player.is_on_floor():
-		return idle
+		return get_ground_movement_state()
 
 	return fall
 
@@ -126,7 +129,7 @@ func physics_process(_delta: float) -> PlayerState:
 
 
 func do_special_attack() -> void:
-	var animation_name: StringName = [&"cast_rock", &"cast_wall", &"cast_quake"][clampi(attack_tier - 1, 0, 2)]
+	var animation_name: StringName = [&"player_special1", &"cast_wall", &"cast_quake"][clampi(attack_tier - 1, 0, 2)]
 	player.animation_player.play(animation_name)
 	player.animation_player.advance(0.0)
 	player.animation_player.pause()
@@ -134,8 +137,8 @@ func do_special_attack() -> void:
 
 func _seek_cast_pose(time: float, windup: float, total: float) -> void:
 	# Damage/release and the contact pose share this state's clock, including slow frames.
-	var contact_time: float = [0.18, 0.20, 0.24][clampi(attack_tier - 1, 0, 2)]
-	var animation_length := 0.62 if attack_tier == 3 else 0.45
+	var contact_time: float = [0.27, 0.20, 0.24][clampi(attack_tier - 1, 0, 2)]
+	var animation_length := 0.54 if attack_tier == 1 else (0.62 if attack_tier == 3 else 0.45)
 	var position_in_animation: float
 	if time < windup:
 		position_in_animation = contact_time * time / maxf(windup, 0.001)
@@ -191,6 +194,14 @@ func process_tier_3(delta: float) -> PlayerState:
 	match tier_3_phase:
 		Tier3Phase.SLAM:
 			if player.is_on_floor():
+				PIXEL_FX_SCRIPT.spawn(get_projectile_parent(), &"impacts/heavy-landing", player.global_position, {
+					"scale": 1.0,
+					"speed_scale": 1.3,
+					"loop": false,
+					"auto_free": true,
+					"unshaded": true,
+					"z_index": 12,
+				})
 				begin_tier_3_ground_windup()
 			return null
 		Tier3Phase.WINDUP:
@@ -215,7 +226,7 @@ func process_tier_3(delta: float) -> PlayerState:
 				return null
 
 			if player.is_on_floor():
-				return idle
+				return get_ground_movement_state()
 
 			return fall
 

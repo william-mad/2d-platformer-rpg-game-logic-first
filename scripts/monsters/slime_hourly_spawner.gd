@@ -10,6 +10,7 @@ extends Node2D
 @export var scene_max_x: float = 2700.0
 @export var ground_y: float = 368.0
 @export var edge_inset: float = 96.0
+@export var spawn_points_root_path: NodePath
 @export var spawn_parent_path: NodePath
 
 var rng := RandomNumberGenerator.new()
@@ -21,10 +22,28 @@ func _ready() -> void:
 	_connect_world_time()
 
 
-func spawn_slime_at_random_edge() -> Slime:
+func spawn_slime_at_random_point() -> Slime:
+	var points := _get_spawn_points()
+	if not points.is_empty():
+		var point := points[rng.randi_range(0, points.size() - 1)] as Node2D
+		return spawn_slime(point.global_position)
+
 	var side := -1 if rng.randf() < 0.5 else 1
 	var spawn_x := scene_min_x + edge_inset if side < 0 else scene_max_x - edge_inset
 	return spawn_slime(Vector2(spawn_x, ground_y))
+
+
+func _get_spawn_points() -> Array[Node]:
+	var points: Array[Node] = []
+	if spawn_points_root_path.is_empty():
+		return points
+	var root := get_node_or_null(spawn_points_root_path)
+	if root == null:
+		return points
+	for child in root.get_children():
+		if child is Node2D:
+			points.append(child)
+	return points
 
 
 func spawn_slime(spawn_position: Vector2) -> Slime:
@@ -54,7 +73,7 @@ func try_spawn_for_hour(hour: int, snapshot: Dictionary = {}) -> Slime:
 	if rng.randf() > spawn_chance_per_hour:
 		return null
 
-	return spawn_slime_at_random_edge()
+	return spawn_slime_at_random_point()
 
 
 func _connect_world_time() -> void:

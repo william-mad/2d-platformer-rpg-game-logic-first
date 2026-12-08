@@ -21,7 +21,11 @@ static func get_theme() -> Theme:
 		_theme.set_font_size("font_size", "SectionTitle", 20)
 		_theme.set_font_size("font_size", "DirectionLabel", 20)
 		for type_name in ["HScrollBar", "VScrollBar"]:
+			if not _theme.has_stylebox("scroll", type_name):
+				continue
 			var track := _theme.get_stylebox("scroll", type_name).duplicate() as StyleBox
+			if track == null:
+				continue
 			track.content_margin_left = 8.0
 			track.content_margin_right = 8.0
 			track.content_margin_top = 8.0

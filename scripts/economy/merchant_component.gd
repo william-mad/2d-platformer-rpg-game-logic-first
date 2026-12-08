@@ -142,8 +142,8 @@ func initialize_starting_inventory() -> InventoryResult:
 func _favor_multiplier(to_player: bool) -> float:
 	var favor := get_current_favor()
 	if favor <= 50.0:
-		var weight := favor / 50.0
-		return lerpf(worst_price_to_player_multiplier, neutral_price_to_player_multiplier, weight) if to_player else lerpf(worst_price_from_player_multiplier, neutral_price_from_player_multiplier, weight)
+		var low_weight := favor / 50.0
+		return lerpf(worst_price_to_player_multiplier, neutral_price_to_player_multiplier, low_weight) if to_player else lerpf(worst_price_from_player_multiplier, neutral_price_from_player_multiplier, low_weight)
 	var weight := (favor - 50.0) / 50.0
 	return lerpf(neutral_price_to_player_multiplier, best_price_to_player_multiplier, weight) if to_player else lerpf(neutral_price_from_player_multiplier, best_price_from_player_multiplier, weight)
 

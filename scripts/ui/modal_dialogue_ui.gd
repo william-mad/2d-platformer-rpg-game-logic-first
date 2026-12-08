@@ -15,8 +15,11 @@ const MOBILE_PORTRAIT_BASELINE_RATIO := 0.62
 const MOBILE_PORTRAIT_CHEST_CUTOFF_RATIO := 0.34
 
 @export_range(1.0, 120.0, 1.0, "suffix: chars/s") var characters_per_second: float = 36.0
-@export_range(1.0, 10.0, 0.25, "suffix:x") var held_advance_speed_multiplier: float = 4.0
+@export_range(1.0, 10.0, 0.25, "suffix:x") var held_advance_speed_multiplier: float = 8.0
 @export var advance_action: StringName = &"attack"
+@export_range(0.1, 0.5, 0.01, "suffix:s") var advance_tap_seconds := 0.25
+@export_category("Square Speaker Portraits")
+@export var portrait_catalog: DialogueBoxPortraitCatalog
 
 @onready var panel: PanelContainer = %Panel
 @onready var speaker_label: Label = %SpeakerName
@@ -28,12 +31,17 @@ const MOBILE_PORTRAIT_CHEST_CUTOFF_RATIO := 0.34
 @onready var portrait_blink_overlay: TextureRect = %DialoguePortraitBlinkOverlay
 @onready var portrait_talk_overlay: TextureRect = %DialoguePortraitTalkOverlay
 @onready var relationship_change_cue: Control = %RelationshipChangeCue
+@onready var speech_row: HBoxContainer = %SpeechRow
+# Optional module: removing the scene instance leaves the dialogue usable.
+@onready var box_portrait: DialogueBoxPortraitView = get_node_or_null("%SpeakerPortrait")
 
 var active_session_id: StringName = &""
 var input_enabled: bool = false
 var _revealed_characters: float = 0.0
 var _text_character_count: int = 0
 var _portrait_revealed_session_id: StringName = &""
+var _advance_press_started := -1
+var _advance_tap_eligible := false
 var _portrait_layout_refresh_queued: bool = false
 
 
@@ -43,8 +51,6 @@ func _ready() -> void:
 	set_process_unhandled_input(true)
 	if not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
-	# Dialogue text/choices keep their authored layout. Only the portrait gets a
-	# separate phone-aware presentation size.
 	hide_and_clear()
 
 
@@ -58,6 +64,7 @@ func _process(delta: float) -> void:
 		return
 	var speed := characters_per_second
 	if Input.is_action_pressed(advance_action):
+		_advance_tap_eligible = false
 		speed *= held_advance_speed_multiplier
 	_revealed_characters = minf(
 		float(_text_character_count),
@@ -73,34 +80,44 @@ func _process(delta: float) -> void:
 func display_node(
 	session_id: StringName,
 	speaker_name: String,
-	dialogue_node: DialogueNode
+	dialogue_node: DialogueNode,
+	portrait_character_id: StringName = &""
 ) -> bool:
 	if session_id == &"" or dialogue_node == null:
 		return false
 
 	_clear_choices()
+	_advance_tap_eligible = false
+	_advance_press_started = -1
+	var sfw_enabled := _is_sfw_mode()
+	var effective_speaker_text := dialogue_node.get_effective_speaker_text(sfw_enabled)
 	active_session_id = session_id
 	speaker_label.text = speaker_name
-	dialogue_label.text = dialogue_node.speaker_text
-	_text_character_count = dialogue_node.speaker_text.length()
+	dialogue_label.text = effective_speaker_text
+	_text_character_count = effective_speaker_text.length()
 	_revealed_characters = 0.0
 	dialogue_label.visible_characters = 0
 	input_enabled = true
 	visible = true
 	panel.visible = true
 	choice_container.visible = false
+	_update_box_portrait(dialogue_node, portrait_character_id)
 	_queue_mobile_portrait_layout_refresh()
 
-	for choice in dialogue_node.choices:
+	var visible_choices := _filter_choices_for_content_mode(dialogue_node.choices, sfw_enabled)
+	for choice in visible_choices:
 		if choice == null:
 			continue
 		var button := Button.new()
 		button.name = "Choice_%s" % String(choice.choice_id)
 		button.set_meta(&"choice_id", choice.choice_id)
-		button.text = choice.text
+		button.text = choice.get_effective_text(sfw_enabled)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.focus_mode = Control.FOCUS_ALL
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if OS.has_feature("mobile"):
+			button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 44.0)
 		button.disabled = true
 		button.pressed.connect(
 			_on_choice_button_pressed.bind(session_id, choice.choice_id)
@@ -114,8 +131,34 @@ func display_node(
 	return true
 
 
+func _update_box_portrait(dialogue_node: DialogueNode, character_id: StringName) -> void:
+	if not is_instance_valid(box_portrait):
+		return
+	box_portrait.clear()
+	if portrait_catalog == null or dialogue_node.portrait_side == DialogueNode.BoxPortraitSide.HIDDEN:
+		return
+	if dialogue_node.portrait_character_id != &"":
+		character_id = dialogue_node.portrait_character_id
+	elif character_id == &"":
+		character_id = dialogue_node.speaker_id
+	var portrait := portrait_catalog.get_portrait(character_id)
+	if portrait == null:
+		return
+	var side: int = portrait.side
+	if dialogue_node.portrait_side == DialogueNode.BoxPortraitSide.LEFT:
+		side = DialogueBoxPortrait.PortraitSide.LEFT
+	elif dialogue_node.portrait_side == DialogueNode.BoxPortraitSide.RIGHT:
+		side = DialogueBoxPortrait.PortraitSide.RIGHT
+	speech_row.move_child(
+		box_portrait, 0 if side == DialogueBoxPortrait.PortraitSide.LEFT else speech_row.get_child_count() - 1
+	)
+	box_portrait.show_portrait(portrait)
+
+
 func disable_input() -> void:
 	input_enabled = false
+	_advance_tap_eligible = false
+	_advance_press_started = -1
 	for child in choice_container.get_children():
 		var button := child as Button
 		if button != null:
@@ -186,10 +229,6 @@ func _apply_queued_mobile_portrait_layout() -> void:
 
 
 func _get_phone_canvas_rect() -> Rect2:
-	# The expanded game viewport is the phone/game surface. Using the Android
-	# process window here also includes the Godot editor chrome when running the
-	# project inside the mobile editor, which pushed portraits and controls beyond
-	# the embedded game view.
 	return get_viewport().get_visible_rect()
 
 
@@ -222,11 +261,6 @@ func _configure_mobile_portrait_layout(texture: Texture2D) -> void:
 	portrait_slot.offset_bottom = slot_rect.end.y
 	portrait_slot.clip_contents = true
 
-	# The image is deliberately allowed to begin above the game surface. Its fixed
-	# lower framing stays unchanged when choices make the dialogue panel taller;
-	# the panel simply draws over the lower torso while the hair clips at screen top.
-	# Blink/talk overlays remain children of this rect and therefore keep the same
-	# framing, scale, clipping and presenter motion as the base portrait.
 	var current_motion_x := portrait_texture.position.x
 	portrait_texture.anchor_left = 0.0
 	portrait_texture.anchor_top = 0.0
@@ -318,6 +352,8 @@ func reveal_portrait_presentation(session_id: StringName) -> bool:
 
 func hide_and_clear() -> void:
 	disable_input()
+	if is_instance_valid(box_portrait):
+		box_portrait.clear()
 	active_session_id = &""
 	visible = (
 		relationship_change_cue != null
@@ -338,73 +374,46 @@ func hide_and_clear() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not input_enabled or active_session_id == &"" or not visible:
+	if not visible or active_session_id == &"":
 		return
 	var touch := event as InputEventScreenTouch
-	if touch == null or not touch.pressed:
-		return
-
-	get_viewport().set_input_as_handled()
-	if not _is_text_fully_revealed():
-		_finish_text_reveal()
-		return
-
-	var touched_choice := _get_choice_button_at_position(touch.position)
-	if touched_choice != null:
-		_on_choice_button_pressed(
-			active_session_id,
-			StringName(touched_choice.get_meta(&"choice_id", &""))
-		)
-		return
-	if _has_visible_choices():
-		return
-	_emit_advance_requested()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled or active_session_id == &"":
-		return
-	if event.is_action_pressed(&"pause"):
-		return
-	var key_event := event as InputEventKey
-	if key_event != null and key_event.echo:
-		return
-	if event.is_action_pressed(advance_action):
+	if touch != null:
+		if not input_enabled or not touch.pressed:
+			return
 		get_viewport().set_input_as_handled()
-		_handle_advance_press(true)
-		return
-	if not event.is_action_pressed(&"ui_cancel"):
-		return
-	var session_id := active_session_id
-	disable_input()
-	get_viewport().set_input_as_handled()
-	cancel_requested.emit(session_id)
-
-
-func _handle_advance_press(allow_choice_fallback: bool) -> void:
-	if not _is_text_fully_revealed():
-		_finish_text_reveal()
-		return
-
-	var session_id := active_session_id
-	if _has_visible_choices():
-		var focused_button := get_viewport().gui_get_focus_owner() as Button
-		if focused_button != null and focused_button.get_parent() == choice_container:
+		if not _is_text_fully_revealed():
+			_finish_text_reveal()
+			return
+		var touched_choice := _get_choice_button_at_position(touch.position)
+		if touched_choice != null:
 			_on_choice_button_pressed(
-				session_id,
-				StringName(focused_button.get_meta(&"choice_id", &""))
+				active_session_id,
+				StringName(touched_choice.get_meta(&"choice_id", &""))
 			)
 			return
-		if allow_choice_fallback:
-			var first_button := _get_first_choice_button()
-			if first_button != null:
-				_on_choice_button_pressed(
-					session_id,
-					StringName(first_button.get_meta(&"choice_id", &""))
-				)
+		if _has_visible_choices():
+			return
+		_emit_advance_requested()
 		return
-
-	_emit_advance_requested()
+	if not event.is_action(advance_action):
+		return
+	# Z is also ui_accept. Consume it BEFORE focused choice Buttons see it, so
+	# keyboard repeats cannot choose answers while the player is holding to read.
+	get_viewport().set_input_as_handled()
+	if not input_enabled:
+		return
+	if event is InputEventKey and event.echo:
+		return
+	if event.is_action_pressed(advance_action):
+		_advance_press_started = Time.get_ticks_msec()
+		_advance_tap_eligible = _is_text_fully_revealed()
+	elif event.is_action_released(advance_action):
+		var is_tap := _advance_press_started >= 0 and Time.get_ticks_msec() - _advance_press_started <= advance_tap_seconds * 1000.0
+		var should_advance := is_tap and _advance_tap_eligible
+		_advance_press_started = -1
+		_advance_tap_eligible = false
+		if should_advance:
+			_request_advance()
 
 
 func _finish_text_reveal() -> void:
@@ -432,6 +441,59 @@ func _on_choice_button_gui_input(
 	if touch == null or not touch.pressed:
 		return
 	_on_choice_button_pressed(session_id, choice_id)
+
+
+func _has_visible_choices() -> bool:
+	return choice_container != null and choice_container.visible and _get_first_choice_button() != null
+
+
+func _get_choice_button_at_position(position: Vector2) -> Button:
+	if choice_container == null or not choice_container.visible:
+		return null
+	for child in choice_container.get_children():
+		var button := child as Button
+		if (
+			button != null
+			and button.visible
+			and not button.disabled
+			and button.get_global_rect().has_point(position)
+		):
+			return button
+	return null
+
+
+func _request_advance() -> void:
+	if not input_enabled or not _is_text_fully_revealed():
+		return
+	var session_id := active_session_id
+	var focused_button := get_viewport().gui_get_focus_owner() as Button
+	if focused_button != null and focused_button.get_parent() == choice_container:
+		_on_choice_button_pressed(session_id, StringName(focused_button.get_meta(&"choice_id", &"")))
+		return
+	var first_button := _get_first_choice_button()
+	if first_button != null:
+		_on_choice_button_pressed(session_id, StringName(first_button.get_meta(&"choice_id", &"")))
+		return
+	disable_input()
+	advance_requested.emit(session_id)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not input_enabled or active_session_id == &"":
+		return
+	# Escape belongs to PauseSystem in this project. A separate ui_cancel binding may
+	# still cancel dialogue without competing with the pause action.
+	if event.is_action_pressed(&"pause"):
+		return
+	var key_event := event as InputEventKey
+	if key_event != null and key_event.echo:
+		return
+	if not event.is_action_pressed(&"ui_cancel"):
+		return
+	var session_id := active_session_id
+	disable_input()
+	get_viewport().set_input_as_handled()
+	cancel_requested.emit(session_id)
 
 
 func _on_choice_button_pressed(session_id: StringName, choice_id: StringName) -> void:
@@ -478,38 +540,47 @@ func _get_first_choice_button() -> Button:
 	return null
 
 
-func _has_visible_choices() -> bool:
-	return choice_container != null and choice_container.visible and _get_first_choice_button() != null
-
-
-func _get_choice_button_at_position(position: Vector2) -> Button:
-	if choice_container == null or not choice_container.visible:
-		return null
-	for child in choice_container.get_children():
-		var button := child as Button
-		if (
-			button != null
-			and button.visible
-			and not button.disabled
-			and button.get_global_rect().has_point(position)
-		):
-			return button
-	return null
-
-
 func _reveal_choices_if_text_finished() -> void:
 	if choice_container == null or not _is_text_fully_revealed():
 		return
-	var first_button: Button
+	var enabled_buttons: Array[Button] = []
 	for child in choice_container.get_children():
 		var button := child as Button
 		if button == null:
 			continue
 		button.disabled = not input_enabled
-		if first_button == null:
-			first_button = button
+		if not button.disabled:
+			enabled_buttons.append(button)
+	for index in enabled_buttons.size():
+		var button := enabled_buttons[index]
+		var previous := enabled_buttons[wrapi(index - 1, 0, enabled_buttons.size())]
+		var next := enabled_buttons[wrapi(index + 1, 0, enabled_buttons.size())]
+		button.focus_neighbor_top = button.get_path_to(previous)
+		button.focus_neighbor_bottom = button.get_path_to(next)
+		button.focus_neighbor_left = button.get_path_to(button)
+		button.focus_neighbor_right = button.get_path_to(button)
+	var first_button: Button = enabled_buttons[0] if not enabled_buttons.is_empty() else _get_first_choice_button()
 	choice_container.visible = first_button != null
 	if first_button != null and input_enabled:
 		call_deferred(
 			"_focus_first_choice", active_session_id, weakref(first_button)
 		)
+
+
+func _is_sfw_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("is_sfw"):
+		return bool(content_mode.call("is_sfw"))
+	return false
+
+
+func _filter_choices_for_content_mode(
+	choices: Array[DialogueChoice], sfw_enabled: bool
+) -> Array[DialogueChoice]:
+	if not sfw_enabled:
+		return choices
+	var filtered: Array[DialogueChoice] = []
+	for choice in choices:
+		if choice != null and not choice.nsfw_only:
+			filtered.append(choice)
+	return filtered if not filtered.is_empty() else choices

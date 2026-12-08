@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3 uid="uid://b6uelg5wsy8in"]
+[gd_scene load_steps=37 format=3 uid="uid://b6uelg5wsy8in"]
 
 [ext_resource type="Script" path="res://scripts/instances/start_game_intro.gd" id="1_intro"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro1.png" id="2_intro_frame_1"]
@@ -6,69 +6,55 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro3.png" id="20_intro_frame_3"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro4.png" id="21_intro_frame_4"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/fullscreen_illustration_intro5.png" id="22_intro_frame_5"]
-[ext_resource type="Texture2D" uid="uid://csftbdufw5ge3" path="res://images/square_imgs/story_ilustrations_1phone 1.png" id="3_phone_ready"]
-[ext_resource type="Texture2D" uid="uid://xpexoiq73rdp" path="res://images/square_imgs/story_ilustrations_1phone 2.png" id="4_phone_answered"]
-[ext_resource type="Texture2D" uid="uid://cot6120boq7d7" path="res://images/square_imgs/story_ilustrations1.png" id="5_phone_background_a"]
-[ext_resource type="Texture2D" uid="uid://b63j5ukvu0no" path="res://images/square_imgs/story_caller_mom_clean.png" id="6_phone_caller_clean"]
+[ext_resource type="Texture2D" uid="uid://csftbdufw5ge3" path="res://images/square_imgs/story_ilustrations_1phone 1.png" id="3_phone_background_a"]
+[ext_resource type="Texture2D" uid="uid://xpexoiq73rdp" path="res://images/square_imgs/story_ilustrations_1phone 2.png" id="4_phone_background_b"]
+[ext_resource type="Texture2D" path="res://images/square_imgs/story_ilustrations_1phone 1 sfw.png" id="29_phone_background_a_sfw"]
+[ext_resource type="Texture2D" path="res://images/square_imgs/story_ilustrations_1phone 2 sfw.png" id="30_phone_background_b_sfw"]
+[ext_resource type="Texture2D" uid="uid://ckmqxglai04dy" path="res://images/square_imgs/story_ilustrations_green 1.png" id="5_phone_handle_a"]
+[ext_resource type="Texture2D" uid="uid://b8vcbrqmgb7pt" path="res://images/square_imgs/story_ilustrations_green 2.png" id="6_phone_handle_b"]
 [ext_resource type="AudioStream" uid="uid://cfxnd3ecrge0l" path="res://sounds/city muffled.mp3" id="12_city"]
 [ext_resource type="AudioStream" uid="uid://bhcrv6ukvv7m8" path="res://sounds/phone ring2.mp3" id="13_ring"]
 [ext_resource type="Script" path="res://scripts/instances/intro_phone_minigame.gd" id="14_phone_minigame"]
 [ext_resource type="Texture2D" uid="uid://3580uh7rt0di" path="res://images/interactables/hand.png" id="15_hand"]
 [ext_resource type="AudioStream" uid="uid://c4066gjx0e3qs" path="res://sounds/answer_phone.mp3" id="16_answer_feedback"]
 [ext_resource type="Resource" path="res://data/dialogue/intro_phone_call.tres" id="18_intro_dialogue"]
+[ext_resource type="Resource" path="res://data/dialogue/intro_phone_call_sfw.tres" id="31_intro_dialogue_sfw"]
+[ext_resource type="Texture2D" uid="uid://bxslsilcbc1ps" path="res://images/backgrounds/intro/fullscreen_illustration_intro1_n.png" id="23_intro_frame_1_n"]
+[ext_resource type="Texture2D" uid="uid://xc38wo7pf4ga" path="res://images/backgrounds/intro/fullscreen_illustration_intro2_n.png" id="24_intro_frame_2_n"]
+[ext_resource type="Texture2D" uid="uid://bawdqnd8ivwg0" path="res://images/backgrounds/intro/fullscreen_illustration_intro3_n.png" id="25_intro_frame_3_n"]
+[ext_resource type="Texture2D" uid="uid://cc0kf4ptxswom" path="res://images/backgrounds/intro/fullscreen_illustration_intro4_n.png" id="26_intro_frame_4_n"]
+[ext_resource type="Texture2D" uid="uid://dem4ap738hq84" path="res://images/backgrounds/intro/fullscreen_illustration_intro5_n.png" id="27_intro_frame_5_n"]
+[ext_resource type="Script" path="res://scripts/instances/intro_mouse_test_light.gd" id="28_mouse_light"]
 
-[ext_resource type="Script" path="res://scripts/instances/intro_caller_portrait_presenter.gd" id="23_caller_presenter"]
-[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real1.png" id="caller_frame_1"]
-[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real2.png" id="caller_frame_2"]
-[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real3.png" id="caller_frame_3"]
-[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real4.png" id="caller_frame_4"]
-[ext_resource type="Texture2D" path="res://images/dialog/real_mom/portrait_1_mom_Real5.png" id="caller_frame_5"]
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_1"]
+diffuse_texture = ExtResource("2_intro_frame_1")
+normal_texture = ExtResource("23_intro_frame_1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_2"]
+diffuse_texture = ExtResource("19_intro_frame_2")
+normal_texture = ExtResource("24_intro_frame_2_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_3"]
+diffuse_texture = ExtResource("20_intro_frame_3")
+normal_texture = ExtResource("25_intro_frame_3_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_4"]
+diffuse_texture = ExtResource("21_intro_frame_4")
+normal_texture = ExtResource("26_intro_frame_4_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_intro_frame_5"]
+diffuse_texture = ExtResource("22_intro_frame_5")
+normal_texture = ExtResource("27_intro_frame_5_n")
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_answer_handle"]
-atlas = ExtResource("3_phone_ready")
-region = Rect2(64, 181, 30, 31)
+atlas = ExtResource("5_phone_handle_a")
+region = Rect2(64, 203, 30, 27)
 filter_clip = true
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_track_a"]
-atlas = ExtResource("3_phone_ready")
-region = Rect2(91, 181, 39, 31)
+[sub_resource type="AtlasTexture" id="AtlasTexture_answer_handle_b"]
+atlas = ExtResource("6_phone_handle_b")
+region = Rect2(64, 203, 30, 27)
 filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_track_b"]
-atlas = ExtResource("4_phone_answered")
-region = Rect2(91, 181, 39, 31)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_caller_name"]
-atlas = ExtResource("5_phone_background_a")
-region = Rect2(0, 218, 248, 30)
-filter_clip = true
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_slider_pill"]
-bg_color = Color(0.035, 0.04, 0.05, 0.78)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.42, 0.44, 0.48, 0.72)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_connected_call"]
-bg_color = Color(0.025, 0.035, 0.045, 0.94)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.24, 0.72, 0.36, 0.9)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-anti_aliasing = false
 
 [sub_resource type="Shader" id="Shader_phone_blur"]
 code = "shader_type canvas_item;\nrender_mode unshaded;\n\nuniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;\nuniform float blur_strength : hint_range(0.0, 4.0) = 0.0;\n\nvoid fragment() {\n\tCOLOR = textureLod(screen_texture, SCREEN_UV, blur_strength);\n}\n"
@@ -80,6 +66,12 @@ shader_parameter/blur_strength = 0.0
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_opening_blur"]
 shader = SubResource("Shader_phone_blur")
 shader_parameter/blur_strength = 3.0
+
+[sub_resource type="Shader" id="Shader_intro_normals"]
+code = "shader_type canvas_item;\n\nvoid fragment() {\n\tNORMAL_MAP = texture(NORMAL_TEXTURE, UV).rgb;\n}\n\nvoid light() {\n\tfloat cNdotL = max(0.0, dot(NORMAL, LIGHT_DIRECTION));\n\tvec3 half_vec = normalize(LIGHT_DIRECTION + vec3(0.0, 0.0, 1.0));\n\tfloat spec = pow(max(0.0, dot(NORMAL, half_vec)), 6.0) * cNdotL * 0.48;\n\tvec3 lit = (COLOR.rgb * 1.45 * cNdotL) + vec3(spec);\n\tLIGHT = vec4(lit * LIGHT_COLOR.rgb * LIGHT_ENERGY, LIGHT_COLOR.a * COLOR.a);\n}\n"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_intro_normals"]
+shader = SubResource("Shader_intro_normals")
 
 [node name="PhoneCallIntro" type="Node"]
 
@@ -96,6 +88,7 @@ mouse_filter = 2
 
 [node name="EstablishingIllustration" type="TextureRect" parent="EstablishingLayer/Screen"]
 unique_name_in_owner = true
+material = SubResource("ShaderMaterial_intro_normals")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -103,9 +96,20 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("2_intro_frame_1")
+texture = SubResource("CanvasTexture_intro_frame_1")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="MouseTestLight" type="PointLight2D" parent="EstablishingLayer"]
+unique_name_in_owner = true
+color = Color(1, 0.96, 0.88, 1)
+energy = 1.9
+range_layer_min = 0
+range_layer_max = 1
+texture_scale = 1.4
+height = 38.0
+script = ExtResource("28_mouse_light")
+follow_in_screen_space = true
 
 [node name="OpeningBlurLayer" type="CanvasLayer" parent="."]
 layer = 10
@@ -133,20 +137,11 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("14_phone_minigame")
-
-[node name="PhoneInteractionBackdrop" type="ColorRect" parent="PhoneInteractionLayer/PhoneMinigameHost"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.14, 0.15, 0.17, 1)
+answer_handle_frames = [SubResource("AtlasTexture_answer_handle"), SubResource("AtlasTexture_answer_handle_b")]
+sfw_phone_background_frame_a = ExtResource("29_phone_background_a_sfw")
+sfw_phone_background_frame_b = ExtResource("30_phone_background_b_sfw")
 
 [node name="PhonePanelCenter" type="CenterContainer" parent="PhoneInteractionLayer/PhoneMinigameHost"]
-unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -157,127 +152,46 @@ mouse_filter = 2
 
 [node name="PhoneInteractionPanel" type="Control" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(248, 600)
+custom_minimum_size = Vector2(248, 248)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="PhoneTransformRoot" type="Control" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
+[node name="PhoneBackgroundFrameA" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
 unique_name_in_owner = true
-layout_mode = 0
-offset_right = 248.0
-offset_bottom = 600.0
-pivot_offset = Vector2(124, 300)
-rotation = -1.5708
-scale = Vector2(1.86, 1.86)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-
-[node name="PhoneBackgroundFrameA" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-unique_name_in_owner = true
-texture_filter = 1
-layout_mode = 0
-offset_left = -23.0
-offset_top = -4.0
-offset_right = 271.0
-offset_bottom = 416.0
-mouse_filter = 2
-texture = ExtResource("6_phone_caller_clean")
+texture = ExtResource("3_phone_background_a")
 expand_mode = 1
-stretch_mode = 5
 
-[node name="PhoneBackgroundFrameB" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
+[node name="PhoneBackgroundFrameB" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
 unique_name_in_owner = true
 visible = false
-self_modulate = Color(0.91, 0.95, 1, 1)
-texture_filter = 1
-layout_mode = 0
-offset_left = -23.0
-offset_top = -4.0
-offset_right = 271.0
-offset_bottom = 416.0
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("6_phone_caller_clean")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="CallerNameArt" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-layout_mode = 0
-offset_top = 423.0
-offset_right = 248.0
-offset_bottom = 453.0
-mouse_filter = 2
-texture = SubResource("AtlasTexture_caller_name")
+texture = ExtResource("4_phone_background_b")
 expand_mode = 1
 
-[node name="CallerStatusLabel" type="Label" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_top = 460.0
-offset_right = 248.0
-offset_bottom = 484.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.7, 0.72, 0.76, 1)
-theme_override_font_sizes/font_size = 12
-text = "INCOMING CALL"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="SliderInstructionLabel" type="Label" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_top = 515.0
-offset_right = 248.0
-offset_bottom = 539.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.58, 0.6, 0.64, 1)
-theme_override_font_sizes/font_size = 12
-text = "SLIDE TO ANSWER"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="SliderPill" type="Panel" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 55.0
-offset_top = 548.0
-offset_right = 183.0
-offset_bottom = 580.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBox_slider_pill")
-
-[node name="SliderTrackFrameA" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 91.0
-offset_top = 548.0
-offset_right = 130.0
-offset_bottom = 579.0
-mouse_filter = 2
-texture = SubResource("AtlasTexture_track_a")
-expand_mode = 1
-
-[node name="SliderTrackFrameB" type="TextureRect" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 0
-offset_left = 91.0
-offset_top = 548.0
-offset_right = 130.0
-offset_bottom = 579.0
-mouse_filter = 2
-texture = SubResource("AtlasTexture_track_b")
-expand_mode = 1
-
-[node name="AnswerHandle" type="Sprite2D" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
+[node name="AnswerHandle" type="Sprite2D" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
 unique_name_in_owner = true
 z_index = 5
-position = Vector2(79, 564)
+position = Vector2(79, 216.5)
 texture = SubResource("AtlasTexture_answer_handle")
 
-[node name="HandSprite" type="Sprite2D" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel/PhoneTransformRoot"]
+[node name="HandSprite" type="Sprite2D" parent="PhoneInteractionLayer/PhoneMinigameHost/PhonePanelCenter/PhoneInteractionPanel"]
 unique_name_in_owner = true
 z_index = 110
 texture_filter = 1
-position = Vector2(120, 490)
+position = Vector2(150, 105)
 texture = ExtResource("15_hand")
 offset = Vector2(13, 51)
 
@@ -309,9 +223,6 @@ one_shot = true
 unique_name_in_owner = true
 stream = ExtResource("16_answer_feedback")
 
-[node name="DialoguePortraitLayer" type="CanvasLayer" parent="."]
-layer = 80
-
 [node name="DialogueBackdropMuteLayer" type="CanvasLayer" parent="."]
 layer = 70
 
@@ -323,133 +234,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.62, 0.65, 0.68, 0.94)
-
-[node name="PortraitPresentation" type="Control" parent="DialoguePortraitLayer"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-script = ExtResource("23_caller_presenter")
-
-[node name="PortraitSlot" type="Control" parent="DialoguePortraitLayer/PortraitPresentation"]
-layout_mode = 1
-anchor_left = 0.72
-anchor_top = 0.08
-anchor_right = 0.98
-anchor_bottom = 0.78
-mouse_filter = 2
-clip_contents = true
-
-[node name="DialogueSlideSprite" type="Control" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-
-[node name="DialogueSlideFrame1" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-texture = ExtResource("caller_frame_1")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="DialogueSlideFrame2" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-texture = ExtResource("caller_frame_2")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="DialogueSlideFrame3" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-texture = ExtResource("caller_frame_3")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="DialogueSlideFrame4" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-texture = ExtResource("caller_frame_4")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="DialogueSlideFrame5" type="TextureRect" parent="DialoguePortraitLayer/PortraitPresentation/PortraitSlot/DialogueSlideSprite"]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-texture = ExtResource("caller_frame_5")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="DialogueSlideTimer" type="Timer" parent="DialoguePortraitLayer/PortraitPresentation"]
-unique_name_in_owner = true
-wait_time = 0.11
-
-[node name="ConnectedCallIndicator" type="PanelContainer" parent="DialoguePortraitLayer"]
-unique_name_in_owner = true
-visible = false
-anchors_preset = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -142.0
-offset_top = 12.0
-offset_right = 142.0
-offset_bottom = 58.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBox_connected_call")
-
-[node name="Margin" type="MarginContainer" parent="DialoguePortraitLayer/ConnectedCallIndicator"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 6
-
-[node name="Content" type="HBoxContainer" parent="DialoguePortraitLayer/ConnectedCallIndicator/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 9
-alignment = 1
-
-[node name="PhoneIcon" type="TextureRect" parent="DialoguePortraitLayer/ConnectedCallIndicator/Margin/Content"]
-custom_minimum_size = Vector2(30, 31)
-layout_mode = 2
-mouse_filter = 2
-texture = SubResource("AtlasTexture_answer_handle")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="ConnectedCallLabel" type="Label" parent="DialoguePortraitLayer/ConnectedCallIndicator/Margin/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.72, 1, 0.78, 1)
-theme_override_font_sizes/font_size = 13
-text = "MOM  ·  CALL CONNECTED"
-vertical_alignment = 1
+color = Color(0.035, 0.045, 0.06, 0.22)
 
 [node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 85
@@ -493,5 +278,6 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 script = ExtResource("1_intro")
 next_scene_path = "res://scenes/levels/intro_walk_interlude.tscn"
-establishing_frames = Array[Texture2D]([ExtResource("2_intro_frame_1"), ExtResource("19_intro_frame_2"), ExtResource("20_intro_frame_3"), ExtResource("21_intro_frame_4"), ExtResource("22_intro_frame_5")])
+establishing_frames = Array[Texture2D]([SubResource("CanvasTexture_intro_frame_1"), SubResource("CanvasTexture_intro_frame_2"), SubResource("CanvasTexture_intro_frame_3"), SubResource("CanvasTexture_intro_frame_4"), SubResource("CanvasTexture_intro_frame_5")])
 dialogue_definition = ExtResource("18_intro_dialogue")
+sfw_dialogue_definition = ExtResource("31_intro_dialogue_sfw")

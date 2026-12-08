@@ -1,59 +1,35 @@
-[gd_resource type="Theme" load_steps=20 format=3]
+[gd_resource type="Theme" format=3 uid="uid://cstxlujvh52mf"]
 
-[ext_resource type="FontFile" path="res://fonts/theme_showcase/PixelifySans-Variable.ttf" id="1_ui_font"]
-[ext_resource type="FontFile" path="res://fonts/theme_showcase/AlegreyaSC-Bold.ttf" id="2_title_font"]
+[ext_resource type="FontFile" uid="uid://bw567qthvell0" path="res://fonts/theme_showcase/PixelifySans-Variable.ttf" id="1_ui_font"]
+[ext_resource type="FontFile" uid="uid://cxub4trm222m5" path="res://fonts/theme_showcase/AlegreyaSC-Bold.ttf" id="2_title_font"]
 
-[sub_resource type="StyleBoxFlat" id="Panel"]
-bg_color = Color(0.917647, 0.85098, 0.678431, 0.98)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.501961, 0.4, 0.278431, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-shadow_color = Color(0.14902, 0.192157, 0.180392, 0.36)
-shadow_size = 5
+[sub_resource type="FontVariation" id="DefaultUIFont"]
+base_font = ExtResource("1_ui_font")
+fallbacks = Array[Font]([ExtResource("2_title_font")])
 
-[sub_resource type="StyleBoxFlat" id="Shell"]
-bg_color = Color(0.917647, 0.85098, 0.678431, 0.99)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.501961, 0.4, 0.278431, 1)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
-shadow_color = Color(0.14902, 0.192157, 0.180392, 0.48)
-shadow_size = 8
-
-[sub_resource type="StyleBoxFlat" id="Inset"]
-bg_color = Color(0.862745, 0.796078, 0.619608, 0.94)
+[sub_resource type="StyleBoxFlat" id="ButtonDisabled"]
+content_margin_left = 12.0
+content_margin_top = 7.0
+content_margin_right = 12.0
+content_margin_bottom = 7.0
+bg_color = Color(0.788235, 0.745098, 0.607843, 0.72)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.501961, 0.4, 0.278431, 0.84)
+border_color = Color(0.501961, 0.4, 0.278431, 0.5)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="ButtonNormal"]
-content_margin_left = 12.0
-content_margin_top = 7.0
-content_margin_right = 12.0
-content_margin_bottom = 7.0
-bg_color = Color(0.862745, 0.796078, 0.619608, 0.96)
+[sub_resource type="StyleBoxFlat" id="ButtonFocus"]
+bg_color = Color(0.721569, 0.368627, 0.262745, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.501961, 0.4, 0.278431, 0.95)
+border_color = Color(0.4, 0.501961, 0.376471, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -75,6 +51,22 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="ButtonNormal"]
+content_margin_left = 12.0
+content_margin_top = 7.0
+content_margin_right = 12.0
+content_margin_bottom = 7.0
+bg_color = Color(0.862745, 0.796078, 0.619608, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.501961, 0.4, 0.278431, 0.95)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxFlat" id="ButtonPressed"]
 content_margin_left = 12.0
 content_margin_top = 7.0
@@ -91,29 +83,12 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="ButtonFocus"]
-bg_color = Color(0.721569, 0.368627, 0.262745, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.4, 0.501961, 0.376471, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="ButtonDisabled"]
-content_margin_left = 12.0
-content_margin_top = 7.0
+[sub_resource type="StyleBoxFlat" id="CheckSurface"]
+content_margin_left = 26.0
+content_margin_top = 4.0
 content_margin_right = 12.0
-content_margin_bottom = 7.0
-bg_color = Color(0.788235, 0.745098, 0.607843, 0.72)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.501961, 0.4, 0.278431, 0.5)
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -126,17 +101,6 @@ border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.721569, 0.368627, 0.262745, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="CheckSurface"]
-content_margin_left = 26.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0, 0, 0, 0)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -158,6 +122,25 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxFlat" id="CreatureHealthMissing"]
+bg_color = Color(0.4, 0.501961, 0.376471, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.501961, 0.4, 0.278431, 0.9)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="CreatureHealthRemaining"]
+bg_color = Color(0.917647, 0.85098, 0.678431, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [sub_resource type="StyleBoxFlat" id="DangerNormal"]
 content_margin_left = 12.0
 content_margin_top = 7.0
@@ -173,54 +156,6 @@ corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="LineEditNormal"]
-content_margin_left = 8.0
-content_margin_top = 5.0
-content_margin_right = 8.0
-content_margin_bottom = 5.0
-bg_color = Color(0.956863, 0.901961, 0.752941, 0.96)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.501961, 0.4, 0.278431, 0.9)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="LineEditFocus"]
-content_margin_left = 8.0
-content_margin_top = 5.0
-content_margin_right = 8.0
-content_margin_bottom = 5.0
-bg_color = Color(1, 0.945098, 0.823529, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.721569, 0.368627, 0.262745, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxLine" id="Separator"]
-color = Color(0.501961, 0.4, 0.278431, 0.55)
-thickness = 1
-
-[sub_resource type="StyleBoxFlat" id="ProgressBack"]
-bg_color = Color(0.788235, 0.745098, 0.607843, 0.92)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.501961, 0.4, 0.278431, 0.9)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="ProgressFill"]
 bg_color = Color(0.4, 0.501961, 0.376471, 1)
@@ -241,8 +176,8 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[sub_resource type="StyleBoxFlat" id="CreatureHealthMissing"]
-bg_color = Color(0.4, 0.501961, 0.376471, 1)
+[sub_resource type="StyleBoxFlat" id="ProgressBack"]
+bg_color = Color(0.788235, 0.745098, 0.607843, 0.92)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -253,19 +188,85 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[sub_resource type="StyleBoxFlat" id="CreatureHealthRemaining"]
-bg_color = Color(0.917647, 0.85098, 0.678431, 1)
+[sub_resource type="StyleBoxLine" id="Separator"]
+color = Color(0.501961, 0.4, 0.278431, 0.55)
+
+[sub_resource type="StyleBoxFlat" id="LineEditFocus"]
+content_margin_left = 8.0
+content_margin_top = 5.0
+content_margin_right = 8.0
+content_margin_bottom = 5.0
+bg_color = Color(1, 0.945098, 0.823529, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.721569, 0.368627, 0.262745, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
+[sub_resource type="StyleBoxFlat" id="LineEditNormal"]
+content_margin_left = 8.0
+content_margin_top = 5.0
+content_margin_right = 8.0
+content_margin_bottom = 5.0
+bg_color = Color(0.956863, 0.901961, 0.752941, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.501961, 0.4, 0.278431, 0.9)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="Inset"]
+bg_color = Color(0.862745, 0.796078, 0.619608, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.501961, 0.4, 0.278431, 0.84)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="Shell"]
+bg_color = Color(0.917647, 0.85098, 0.678431, 0.99)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.501961, 0.4, 0.278431, 1)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_right = 9
+corner_radius_bottom_left = 9
+shadow_color = Color(0.14902, 0.192157, 0.180392, 0.48)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+bg_color = Color(0.917647, 0.85098, 0.678431, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.501961, 0.4, 0.278431, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0.14902, 0.192157, 0.180392, 0.36)
+shadow_size = 5
+
 [resource]
 default_base_scale = 1.0
-default_font = ExtResource("1_ui_font")
+default_font = SubResource("DefaultUIFont")
 default_font_size = 14
-Label/colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-Label/colors/font_shadow_color = Color(0.501961, 0.4, 0.278431, 0.18)
 Button/colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 Button/colors/font_disabled_color = Color(0.352941, 0.396078, 0.368627, 0.62)
 Button/colors/font_focus_color = Color(1, 0.945098, 0.823529, 1)
@@ -317,14 +318,16 @@ DialogueSpeaker/font_sizes/font_size = 20
 DirectionLabel/base_type = &"Label"
 DirectionLabel/colors/font_color = Color(0.721569, 0.368627, 0.262745, 1)
 DirectionLabel/font_sizes/font_size = 20
-HSeparator/styles/separator = SubResource("Separator")
 HScrollBar/styles/grabber = SubResource("ProgressFill")
 HScrollBar/styles/grabber_highlight = SubResource("ProgressFillHighlight")
 HScrollBar/styles/grabber_pressed = SubResource("ProgressFillHighlight")
 HScrollBar/styles/scroll = SubResource("ProgressBack")
+HSeparator/styles/separator = SubResource("Separator")
 HSlider/styles/grabber_area = SubResource("ProgressFill")
 HSlider/styles/grabber_area_highlight = SubResource("ProgressFillHighlight")
 HSlider/styles/slider = SubResource("ProgressBack")
+Label/colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+Label/colors/font_shadow_color = Color(0.501961, 0.4, 0.278431, 0.18)
 LineEdit/colors/caret_color = Color(0.721569, 0.368627, 0.262745, 1)
 LineEdit/colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 LineEdit/colors/font_placeholder_color = Color(0.352941, 0.396078, 0.368627, 0.72)
@@ -361,7 +364,7 @@ VScrollBar/styles/grabber = SubResource("ProgressFill")
 VScrollBar/styles/grabber_highlight = SubResource("ProgressFillHighlight")
 VScrollBar/styles/grabber_pressed = SubResource("ProgressFillHighlight")
 VScrollBar/styles/scroll = SubResource("ProgressBack")
+VSeparator/styles/separator = SubResource("Separator")
 VSlider/styles/grabber_area = SubResource("ProgressFill")
 VSlider/styles/grabber_area_highlight = SubResource("ProgressFillHighlight")
 VSlider/styles/slider = SubResource("ProgressBack")
-VSeparator/styles/separator = SubResource("Separator")

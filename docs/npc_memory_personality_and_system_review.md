@@ -1,5 +1,9 @@
 # NPC memory, personality, and system review
 
+Historical mobile-branch review retained for the shared system's design context.
+For the current desktop port, exclusions, timings and verification results, see
+[PC integration notes](pc_mobile_integration.md).
+
 Reviewed on 2026-09-09, starting from `mobile-dev` commit `f1bd2c1` and including
 step 5 in this change. This covers the NPC architecture introduced in steps 1–5,
 its surrounding schedule/social/combat systems, and source-level mobile costs.

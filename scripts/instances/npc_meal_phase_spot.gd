@@ -1,5 +1,25 @@
 class_name NpcMealPhaseSpot extends NpcWorkSpot
 
+@export_group("Table Seat Alignment")
+@export var table_seat_enabled: bool = true
+@export var npc_eat_sprite_center_offset: Vector2 = Vector2(0.0, -34.0)
+@export var player_sit_top_offset: Vector2 = Vector2(-10.0, -58.0)
+
+
+func is_table_eat_seat() -> bool:
+	return table_seat_enabled and _configured_stage() == MEAL_STAGE_FOOD
+
+
+func get_eat_sprite_center_global_position() -> Vector2:
+	return global_position + npc_eat_sprite_center_offset
+
+
+func get_player_table_sit_top_left_global_position() -> Vector2:
+	return Vector2(
+		roundf(global_position.x + player_sit_top_offset.x),
+		roundf(global_position.y + player_sit_top_offset.y)
+	)
+
 
 func _apply_world_definition() -> void:
 	super._apply_world_definition()
@@ -46,6 +66,18 @@ func can_player_work(player: Node2D) -> bool:
 	if _configured_stage() != MEAL_STAGE_CLEANUP_WORK:
 		return false
 	return super.can_player_work(player)
+
+
+func has_food_available() -> bool:
+	if _configured_stage() != MEAL_STAGE_FOOD:
+		return false
+	return super.has_food_available()
+
+
+func _player_can_eat(player: Node2D) -> bool:
+	if _configured_stage() != MEAL_STAGE_FOOD:
+		return false
+	return super._player_can_eat(player)
 
 
 func can_serve_npc_need(

@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/items/world_loot_container.gd" id="1_loot"]
+[ext_resource type="Texture2D" path="res://images/sprites/things/loot_bag.png" id="2_bag"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_loot"]
 radius = 160.0
@@ -15,15 +16,11 @@ script = ExtResource("1_loot")
 position = Vector2(0, -22)
 shape = SubResource("CircleShape2D_loot")
 
-[node name="BagVisual" type="Polygon2D" parent="."]
-position = Vector2(0, -20)
-color = Color(0.62, 0.42, 0.18, 1)
-polygon = PackedVector2Array(-20, -10, -13, -27, 13, -27, 20, -10, 17, 16, -17, 16)
-
-[node name="TieVisual" type="Polygon2D" parent="."]
-position = Vector2(0, -20)
-color = Color(0.92, 0.76, 0.36, 1)
-polygon = PackedVector2Array(-15, -15, 15, -15, 12, -9, -12, -9)
+[node name="BagSprite" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -26)
+scale = Vector2(2, 2)
+texture = ExtResource("2_bag")
 
 [node name="CountLabel" type="Label" parent="."]
 unique_name_in_owner = true

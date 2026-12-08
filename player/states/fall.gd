@@ -23,7 +23,7 @@ func enter() -> void:
 	_capture_air_profile()
 	if player.previous_state != crouch:
 		player.ledgedetec.enabled = true
-	player.animation_player.play("jump")
+	player.animation_player.play("fall")
 	player.animation_player.pause()
 	#fall faster
 	if player.gravity_multiplier < fall_gravity_multiplier:
@@ -54,6 +54,9 @@ func handle_input(_event : InputEvent) -> PlayerState:
 	if requested_dash != null:
 		return requested_dash
 	
+	if _event.is_action_pressed("charm") and can_hide_airborne():
+		return hidden
+
 	if _event.is_action_released("attack"):
 		return get_attack_release_state()
 	
@@ -89,6 +92,7 @@ func physics_update_before_move(_delta: float) -> void:
 	var disable_grip := not player.ledgedetec.is_colliding()
 	if player.ledgegrabcolider.disabled != disable_grip:
 		player.ledgegrabcolider.disabled = disable_grip
+	air_movement_speed = player.get_run_speed()
 	player.velocity.x = player.direction.x * air_movement_speed
 
 
@@ -109,8 +113,15 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 			return ledge_grab
 		else:
 			return get_ground_movement_state_for_profile(using_running_profile)
+	# Optional wall slide (null-safe: absent without the WallSlide scene node).
+	if wall_slide != null:
+		var wall_slide_state := wall_slide.try_enter_from_fall()
+		if wall_slide_state != null:
+			return wall_slide_state
 	set_jump_frame()
 	return next_state
+
+
 
 
 func _clear_jump_buffer() -> void:
@@ -118,16 +129,25 @@ func _clear_jump_buffer() -> void:
 	buffered_jump_released = false
 
 
-
 func set_jump_frame() -> void:
-	# Preserve the second-half velocity mapping, including rising motion after
-	# an aerial attack. Frame 7 at 1.0 is reserved for actual floor contact.
+	# Use the rising sheet while an interrupted jump still has upward velocity;
+	# switch to the dedicated three-frame fall animation at the apex.
+	if player.velocity.y < 0.0:
+		if player.animation_player.assigned_animation != &"jump":
+			player.animation_player.play("jump")
+			player.animation_player.pause()
+		jump.set_jump_frame()
+		return
+
+	if player.animation_player.assigned_animation != &"fall":
+		player.animation_player.play("fall")
+		player.animation_player.pause()
 	var frame_time := remap(player.velocity.y, 0.0, 1000.0, 0.5, 1.0)
-	player.seek_animation_pose(clampf(frame_time, 0.05, 0.999))
+	player.seek_animation_pose(clampf(frame_time, 0.5, 0.999))
 
 
 func get_air_movement_speed() -> float:
-	return air_movement_speed
+	return player.get_run_speed()
 
 
 func is_using_running_profile() -> bool:
@@ -145,10 +165,7 @@ func _capture_air_profile() -> void:
 		air_movement_speed = jump.get_air_movement_speed()
 		return
 
-	using_running_profile = (
-		player.previous_state == run
-		or player.previous_state == dash_state
-		or player.previous_state == roll
-		or (player.previous_state == idle and run.is_running)
-	)
+	# Grounded gameplay states always resume as Run; preserve Walk only when a
+	# scene explicitly selected its walk locomotion profile.
+	using_running_profile = not player.use_walk_locomotion and player.previous_state != walk
 	air_movement_speed = get_profile_movement_speed(using_running_profile)

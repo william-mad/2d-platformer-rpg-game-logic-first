@@ -216,7 +216,9 @@ func _update_event_lines(delta: float) -> void:
 
 func _format_event_text(event_name: StringName, payload: Dictionary) -> String:
 	var event_text := String(event_name)
-	if payload.has("period"):
+	if payload.has("weather_label"):
+		event_text += "  %s" % String(payload["weather_label"])
+	elif payload.has("period"):
 		event_text += "  %s" % String(payload["period"])
 	elif payload.has("hour") and payload.has("minute"):
 		event_text += "  %02d:%02d" % [int(payload["hour"]), int(payload["minute"])]

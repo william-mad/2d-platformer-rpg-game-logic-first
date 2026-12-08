@@ -2,11 +2,14 @@ class_name GameSettingsSystem extends Node
 
 signal master_volume_changed(linear_value: float)
 signal fullscreen_changed(enabled: bool)
+signal sfw_mode_changed(enabled: bool)
 
 const AUDIO_SECTION := "audio"
 const DISPLAY_SECTION := "display"
+const CONTENT_SECTION := "content"
 const MASTER_VOLUME_KEY := "master_volume"
 const FULLSCREEN_KEY := "fullscreen"
+const SFW_MODE_KEY := "sfw_mode"
 const SILENT_DB := -80.0
 const WINDOWED_CLIENT_SIZE := Vector2i(754, 496)
 
@@ -14,6 +17,7 @@ const WINDOWED_CLIENT_SIZE := Vector2i(754, 496)
 
 var master_volume: float = 1.0
 var fullscreen: bool = false
+var sfw_mode: bool = false
 
 
 func _ready() -> void:
@@ -38,6 +42,11 @@ func load_settings() -> void:
 		FULLSCREEN_KEY,
 		fullscreen
 	))
+	sfw_mode = bool(config.get_value(
+		CONTENT_SECTION,
+		SFW_MODE_KEY,
+		sfw_mode
+	))
 	_apply_master_volume()
 	_apply_fullscreen()
 
@@ -46,6 +55,7 @@ func save_settings() -> bool:
 	var config := ConfigFile.new()
 	config.set_value(AUDIO_SECTION, MASTER_VOLUME_KEY, master_volume)
 	config.set_value(DISPLAY_SECTION, FULLSCREEN_KEY, fullscreen)
+	config.set_value(CONTENT_SECTION, SFW_MODE_KEY, sfw_mode)
 	var save_error := config.save(settings_path)
 	if save_error != OK:
 		push_warning("Could not save game settings: %s" % error_string(save_error))
@@ -84,6 +94,21 @@ func set_fullscreen(enabled: bool, persist: bool = true) -> void:
 
 func is_fullscreen() -> bool:
 	return fullscreen
+
+
+func set_sfw_mode(enabled: bool, persist: bool = true) -> void:
+	if sfw_mode == enabled:
+		if persist:
+			save_settings()
+		return
+	sfw_mode = enabled
+	sfw_mode_changed.emit(sfw_mode)
+	if persist:
+		save_settings()
+
+
+func is_sfw_mode() -> bool:
+	return sfw_mode
 
 
 func _apply_master_volume() -> void:

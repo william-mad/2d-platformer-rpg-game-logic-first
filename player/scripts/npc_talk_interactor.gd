@@ -13,12 +13,14 @@ const DEFAULT_DIALOGUE_METADATA := &"default_dialogue_definition"
 const DEFAULT_PLAYER_TALK_PROFILE := preload(
 	"res://data/dialogue/generic_player_talk_dialogue_profile.tres"
 )
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialStateSchema = preload(
 	"res://scripts/systems/npc_social_state_schema.gd"
 )
 const FeedbackCatalog = preload(
 	"res://scripts/systems/npc_behavior/feedback/npc_feedback_catalog.gd"
+)
+const MoodIcons = preload(
+	"res://scripts/systems/npc_behavior/feedback/npc_mood_state_icons.gd"
 )
 const FLIRT_LOVE_GAIN_LIMIT: float = 100.0
 const CHOICE_OPINION_DELTA_KEY := &"player_talk_opinion_delta"
@@ -67,7 +69,7 @@ const INSULT_CONFRONTATION_SOCIAL_REASONS := {
 	&"gossip",
 ]
 ## Checked once when the Talk menu opens. NPC profiles carry a readable
-## unspecified/male/female tag; mobile does not poll identity every frame.
+## unspecified/male/female tag; identity is not polled every frame.
 @export var player_flirt_gender_tags: Array[StringName] = [&"female", &"unspecified"]
 @export_range(1, 5, 1) var gossip_talk_option_number: int = 5
 @export var talk_option_deltas: Array[Dictionary] = [
@@ -156,6 +158,11 @@ func _ready() -> void:
 		var choice_callback := Callable(self, "_on_player_talk_choice_committed")
 		if not dialogue_controller.dialogue_choice_committed.is_connected(choice_callback):
 			dialogue_controller.dialogue_choice_committed.connect(choice_callback)
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_signal(&"mode_changed"):
+		var mode_callback := Callable(self, "_on_content_mode_changed")
+		if not content_mode.is_connected(&"mode_changed", mode_callback):
+			content_mode.connect(&"mode_changed", mode_callback)
 
 
 func _exit_tree() -> void:
@@ -228,6 +235,17 @@ func get_interaction_prompt(_actor: Node) -> String:
 func get_interaction_position(_actor: Node) -> Vector2:
 	var target_npc := menu_target_npc if _menu_is_open() else _get_closest_npc()
 	return target_npc.global_position if target_npc != null else global_position
+
+
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	var target_npc := menu_target_npc if _menu_is_open() else _get_closest_npc()
+	if target_npc != null and is_instance_valid(target_npc):
+		return (
+			target_npc.global_position
+			+ MoodIcons.resolve_character_head_anchor(target_npc, false)
+			+ Vector2(0.0, -16.0)
+		)
+	return global_position + Vector2(0.0, -84.0)
 
 
 func is_world_interaction_ui_open() -> bool:
@@ -391,12 +409,14 @@ func _show_talk_menu(feedback: String = "") -> void:
 			and category != NpcPlayerTalkDialogueProfile.CATEGORY_INSULT
 		):
 			continue
-		if (
-			category == NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT
-			and profile != null
-			and not profile.is_player_flirt_available(player_flirt_gender_tags)
-		):
-			continue
+		if category == NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT:
+			if not _is_flirt_allowed_by_content_mode():
+				continue
+			if (
+				profile != null
+				and not profile.is_player_flirt_available(player_flirt_gender_tags)
+			):
+				continue
 		options.append(talk_option_texts[source_index])
 		talk_menu_source_indices.append(source_index)
 	_show_menu("Talk: %s" % npc_label, options, feedback)
@@ -579,6 +599,12 @@ func _handle_talk_option(selected_index: int) -> void:
 		return
 
 	var category := _get_talk_option_id(source_index)
+	if (
+		category == NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT
+		and not _is_flirt_allowed_by_content_mode()
+	):
+		_show_talk_menu()
+		return
 	var selected_interaction_id := StringName("talk_%s" % String(category))
 	if (
 		category == NpcPlayerTalkDialogueProfile.CATEGORY_INSULT
@@ -644,6 +670,18 @@ func _get_talk_menu_source_index(visible_index: int) -> int:
 	if visible_index < 0 or visible_index >= talk_menu_source_indices.size():
 		return -1
 	return talk_menu_source_indices[visible_index]
+
+
+func _is_flirt_allowed_by_content_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("allows_feature"):
+		return bool(content_mode.call("allows_feature", &"flirt"))
+	return true
+
+
+func _on_content_mode_changed(_sfw_enabled: bool) -> void:
+	if active_menu == MENU_TALK and _menu_target_is_still_valid():
+		_show_talk_menu()
 
 
 func _begin_player_talk_response(
@@ -923,7 +961,7 @@ func _on_player_talk_dialogue_finished(result: Dictionary) -> void:
 	var talk_state := _get_active_player_talk_state()
 	var target_npc := _get_active_player_talk_target()
 	var talk_session_id := String(_active_player_talk.get("talk_session_id", ""))
-	var interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
+	var active_interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
 	var profile := _active_player_talk.get("profile") as NpcPlayerTalkDialogueProfile
 	var insult_action := StringName(_active_player_talk.get("insult_action", &""))
 	var effect_delta: Dictionary = _active_player_talk.get("effect_delta", {}).duplicate(true)
@@ -950,14 +988,14 @@ func _on_player_talk_dialogue_finished(result: Dictionary) -> void:
 
 	if bool(result.get("completed", false)) and talk_is_current:
 		_apply_interaction_effects(
-			target_npc, effect_delta, effect_set_values, interaction_id
+			target_npc, effect_delta, effect_set_values, active_interaction_id
 		)
 		if not gossip_subject.is_empty():
 			_call_gossip_hook(target_npc, gossip_subject, effect_delta)
 		var insult_fight_trigger := _get_completed_insult_fight_trigger(
 			target_npc,
 			profile,
-			interaction_id,
+			active_interaction_id,
 			insult_action
 		)
 		if insult_fight_trigger != &"":
@@ -970,12 +1008,12 @@ func _on_player_talk_dialogue_finished(result: Dictionary) -> void:
 				interaction_blocked.emit(
 					player,
 					target_npc,
-					interaction_id,
+					active_interaction_id,
 					"player_insult_fight_unavailable"
 				)
 		else:
 			talk_state.complete_talk_with(player, "player_dialogue_completed")
-		interaction_applied.emit(player, target_npc, interaction_id)
+		interaction_applied.emit(player, target_npc, active_interaction_id)
 	elif talk_is_current:
 		talk_state.cancel_talk_session(
 			"dialogue_%s" % String(result.get("reason", "cancelled"))
@@ -994,7 +1032,7 @@ func _on_player_talk_cancelled(
 	if _active_player_talk.is_empty():
 		return
 	var target_npc := _get_active_player_talk_target()
-	var interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
+	var active_interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
 	var dialogue_session_id := StringName(
 		_active_player_talk.get("dialogue_session_id", &"")
 	)
@@ -1007,7 +1045,7 @@ func _on_player_talk_cancelled(
 			"talk_cancelled_%s" % reason
 		)
 	if target_npc != null and is_instance_valid(target_npc):
-		interaction_blocked.emit(player, target_npc, interaction_id, reason)
+		interaction_blocked.emit(player, target_npc, active_interaction_id, reason)
 		_start_target_interaction_cooldown(target_npc)
 	cooldown = cooldown_seconds
 
@@ -1015,12 +1053,12 @@ func _on_player_talk_cancelled(
 func _fail_active_player_talk(reason: String) -> void:
 	var talk_state := _get_active_player_talk_state()
 	var target_npc := _get_active_player_talk_target()
-	var interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
+	var active_interaction_id := StringName(_active_player_talk.get("interaction_id", &"talk"))
 	_clear_active_player_talk()
 	if talk_state != null:
 		talk_state.cancel_talk_session(reason)
 	if target_npc != null and is_instance_valid(target_npc):
-		interaction_blocked.emit(player, target_npc, interaction_id, reason)
+		interaction_blocked.emit(player, target_npc, active_interaction_id, reason)
 		_start_target_interaction_cooldown(target_npc)
 	cooldown = cooldown_seconds
 

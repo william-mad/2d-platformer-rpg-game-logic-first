@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="NpcSpotDefinition" format=3 uid="uid://bbtfqurpq1qxs"]
+
+[ext_resource type="Script" uid="uid://diuxbt87xbkkc" path="res://scripts/resources/npc_spot_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://bx0wm14g2ujyw" path="res://scripts/resources/npc_activity_stage.gd" id="2_stage"]
+
+[sub_resource type="Resource" id="Stage_coach"]
+script = ExtResource("2_stage")
+stage_id = &"coach"
+animation_name = &"idle"
+game_minutes = 110.0
+
+[resource]
+resource_name = "Dad Daily Dummy Training (07:40-09:30)"
+script = ExtResource("1_definition")
+spot_id = &"dad_training"
+scene_path = "res://scenes/testscenes/realtest1.tscn"
+position = Vector2(-660, 384)
+state_name = &"RoutineTask"
+priority = 88
+target_assignment_method = &"assign_routine_task_target"
+require_npc_value_threshold = false
+finish_when_npc_value_sated = false
+capability_tags = Array[StringName]([&"combat_training"])
+routine_animation_name = &"idle"
+routine_game_minutes = 110.0
+routine_finish_when_value_sated = false
+routine_template_id = &"dad_dummy_coaching_v1"
+routine_stages = Array[ExtResource("2_stage")]([SubResource("Stage_coach")])
+owner_ids = Array[StringName]([&"dad"])
+called_npc_ids = Array[StringName]([&"dad"])
+active_time_windows = Array[Dictionary]([{
+"completion_policy": "stop_at_window_end",
+"end_hour": 9.5,
+"start_hour": 7.666666666666667,
+"start_policy": "hard"
+}])

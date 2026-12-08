@@ -103,12 +103,12 @@ func _test_stuck_movement_fails_once() -> void:
 	var machine: NpcStateMachine = fixture["machine"]
 	_configure_fast_watchdog(move_state)
 	var stuck_publications: Array[Dictionary] = []
-	machine.action_session_changed.connect(func(descriptor: Dictionary) -> void:
+	machine.action_session_changed.connect(func(emitted_descriptor: Dictionary) -> void:
 		if (
-			String(descriptor.get("status", "")) == "failed"
-			and String(descriptor.get("reason", "")) == "movement_stuck"
+			String(emitted_descriptor.get("status", "")) == "failed"
+			and String(emitted_descriptor.get("reason", "")) == "movement_stuck"
 		):
-			stuck_publications.append(descriptor)
+			stuck_publications.append(emitted_descriptor)
 	)
 
 	var result: NpcState

@@ -1,4 +1,4 @@
-# Scheduled work continuity and mobile decision budget
+# Scheduled work continuity and shared decision budget
 
 Ordinary scheduled Work can survive a Fight, Flee or LookForMonster interruption.
 This also covers approaching a work spot and an outbound scheduled scene route.
@@ -72,7 +72,7 @@ at selection/commit time. Indexes last only for the current decision pass.
 configured limits, the last decision-batch duration and the last global
 maintenance duration. Existing world-simulation stage counters remain available.
 Global maintenance is still synchronous and outside the actor budget; its cost
-should be measured separately on a phone. These changes provide work limits and
+should be measured separately on the target PC. These changes provide work limits and
 narrower queries, not a promised frame-rate increase.
 
 Focused coverage lives in `test_npc_work_intention_runtime.gd` and

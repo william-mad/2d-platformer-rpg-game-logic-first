@@ -4,6 +4,7 @@ signal hit_stop_started(seconds: float)
 signal hit_stop_finished()
 
 @export var pause_action: StringName = &"pause"
+@export var map_action: StringName = &"map"
 @export var pause_menu_scene: PackedScene = preload("res://ui/pause/pause_menu.tscn")
 @export var stats_overlay_scene: PackedScene = preload("res://scenes/ui/character_stats_overlay.tscn")
 @export_file("*.tscn") var title_scene_path: String = "res://scenes/levels/title_screen.tscn"
@@ -159,13 +160,33 @@ func _unhandled_input(event: InputEvent) -> void:
 					_buffered_combat_inputs.append(event.duplicate() as InputEvent)
 				get_viewport().set_input_as_handled()
 				return
-	if pause_action == &"" or not event.is_action_pressed(pause_action):
+	var is_pause_pressed := pause_action != &"" and event.is_action_pressed(pause_action)
+	var is_map_pressed := (
+		map_action != &""
+		and InputMap.has_action(map_action)
+		and event.is_action_pressed(map_action)
+	)
+	if not is_pause_pressed and not is_map_pressed:
 		return
 	if _is_game_over_active():
 		return
 
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
+		return
+
+	if is_map_pressed:
+		if is_pause_menu_open():
+			get_viewport().set_input_as_handled()
+			if pause_menu != null and pause_menu.get_current_page() == PauseMenu.PAGE_MAP:
+				close_pause_menu()
+			elif pause_menu != null:
+				pause_menu.show_map_page()
+			return
+		if (get_tree().paused and not is_hit_stop_only()) or not _is_gameplay_available():
+			return
+		get_viewport().set_input_as_handled()
+		open_map_menu()
 		return
 
 	if is_pause_menu_open():
@@ -208,6 +229,24 @@ func open_pause_menu() -> void:
 	if _is_game_over_active() or not _is_gameplay_available():
 		return
 	set_paused(true, true)
+
+
+func open_map_menu() -> void:
+	if _is_game_over_active() or not _is_gameplay_available():
+		return
+	set_paused(true, true)
+	if pause_menu != null:
+		pause_menu.show_map_page()
+
+
+func toggle_map_menu() -> void:
+	if is_pause_menu_open():
+		if pause_menu != null and pause_menu.get_current_page() == PauseMenu.PAGE_MAP:
+			close_pause_menu()
+		elif pause_menu != null:
+			pause_menu.show_map_page()
+		return
+	open_map_menu()
 
 
 func close_pause_menu() -> void:
@@ -254,6 +293,7 @@ func _on_inventory_requested() -> void:
 	var hud := get_node_or_null("/root/PlayerHud")
 	if hud != null:
 		hud.call("open_inventory", true)
+
 
 
 func _on_load_slot_requested(slot: String) -> void:

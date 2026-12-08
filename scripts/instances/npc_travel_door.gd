@@ -1,5 +1,7 @@
 class_name NpcTravelDoor extends Area2D
 
+signal interaction_attempted(actor: Node)
+
 @export_file("*.tscn") var target_scene_path: String = ""
 @export var target_spawn_id: StringName = &""
 @export var traveller_groups: Array[StringName] = [&"npc"]
@@ -11,6 +13,9 @@ class_name NpcTravelDoor extends Area2D
 @export var route_edge: NpcSceneRouteEdge
 @export var interaction_priority: int = 35
 @export var interaction_prompt: String = "Travel"
+@export var auto_trigger_for_player: bool = false
+@export var hide_door_visual: bool = true
+@export var player_travel_enabled: bool = true
 
 @export_group("Owners")
 @export var owner_ids: Array[StringName] = []
@@ -47,6 +52,11 @@ func _has_player_story_lock() -> bool:
 
 
 func _ready() -> void:
+	if hide_door_visual:
+		for visual_name in ["Visual", "DoorVisual", "DoorKnob"]:
+			var door_visual := get_node_or_null(visual_name) as CanvasItem
+			if door_visual != null:
+				door_visual.visible = false
 	_validate_route_configuration()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
@@ -63,6 +73,8 @@ func _process(delta: float) -> void:
 
 
 func load_target_scene() -> bool:
+	if not player_travel_enabled:
+		return false
 	if _has_player_story_lock():
 		LockedDoorCue.show(_get_active_player(), _player_story_message)
 		return false
@@ -78,12 +90,13 @@ func load_target_scene() -> bool:
 		if not scene_loader.has_method("request_player_scene_transition"):
 			_log_player_transition_result(false, &"transaction_api_unavailable")
 			return false
+		var transition_reason := &"scene_boundary" if auto_trigger_for_player else &"npc_travel_door"
 		var result: Dictionary = scene_loader.call(
 			"request_player_scene_transition",
 			player,
 			target_scene_path,
 			target_spawn_id,
-			&"npc_travel_door"
+			transition_reason
 		)
 		player_transition_accepted = bool(result.get("accepted", false))
 		if (
@@ -104,6 +117,8 @@ func load_target_scene() -> bool:
 
 
 func can_interact(actor: Node) -> bool:
+	if auto_trigger_for_player or not player_travel_enabled:
+		return false
 	return (
 		actor != null
 		and is_instance_valid(actor)
@@ -119,6 +134,7 @@ func can_interact(actor: Node) -> bool:
 func interact(actor: Node) -> bool:
 	if not can_interact(actor):
 		return false
+	interaction_attempted.emit(actor)
 	return load_target_scene()
 
 
@@ -136,6 +152,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 	return interaction_prompt
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -104.0)
+
+
 func _on_player_scene_load_finished(success: bool, scene_path: String) -> void:
 	if scene_path == target_scene_path and not success:
 		player_transition_accepted = false
@@ -147,13 +167,18 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 
 	if body.is_in_group(String(player_group)):
+		if not player_travel_enabled:
+			return
 		if not _owner_id_is_allowed(player_owner_id):
 			return
 		player_inside = true
 		active_player = body
+		_preload_target_scene()
+		if auto_trigger_for_player:
+			call_deferred("load_target_scene")
+			return
 		if body.has_method("register_interaction_candidate"):
 			body.call("register_interaction_candidate", self)
-		_preload_target_scene()
 		return
 
 	if not _is_traveller(body):
@@ -185,9 +210,11 @@ func try_travel_npc(body: Node2D) -> bool:
 			route_edge.edge_id,
 			target_scene_path
 		)):
+			interaction_attempted.emit(body)
 			return true
 	elif tracker.has_method("complete_pending_scheduled_travel"):
 		if bool(tracker.call("complete_pending_scheduled_travel", body, target_scene_path)):
+			interaction_attempted.emit(body)
 			return true
 
 	# Idle wandering near a door must not silently move an NPC to another scene.
@@ -195,6 +222,7 @@ func try_travel_npc(body: Node2D) -> bool:
 		cooldowns.erase(traveller_id)
 		return false
 
+	interaction_attempted.emit(body)
 	tracker.call("request_travel", body, target_scene_path)
 	return true
 

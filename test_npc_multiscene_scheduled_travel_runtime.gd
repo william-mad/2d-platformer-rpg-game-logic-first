@@ -1,9 +1,6 @@
 extends SceneTree
 
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
-const NpcRouteLocationCoordinator = preload(
-	"res://scripts/systems/npc_route_location_coordinator.gd"
-)
 
 const MOM_ID := "mom"
 const MOM_BED_ID := &"mom_bed"

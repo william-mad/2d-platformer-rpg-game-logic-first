@@ -76,6 +76,10 @@ func get_interaction_prompt(_actor: Node) -> String:
 	return ready_text
 
 
+func get_interaction_prompt_position(_actor: Node) -> Vector2:
+	return global_position + Vector2(0.0, -68.0)
+
+
 func set_interaction_focused(_actor: Node, focused: bool) -> void:
 	interaction_focused = focused
 	_update_label_visibility()
@@ -129,7 +133,7 @@ func _update_label(message: String) -> void:
 
 func _update_label_visibility() -> void:
 	if label != null:
-		label.visible = interaction_focused or feedback_timer > 0.0
+		label.visible = feedback_timer > 0.0
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -311,6 +315,7 @@ func _refresh_save_menu() -> void:
 		for button in save_menu_slot_buttons:
 			button.text = missing_system_text
 			button.disabled = true
+		_configure_save_menu_focus()
 		return
 
 	var summaries: Array = SaveSystem.get_save_summaries()
@@ -330,6 +335,24 @@ func _refresh_save_menu() -> void:
 
 	if save_menu_cancel_button != null:
 		save_menu_cancel_button.text = save_menu_cancel_text
+	_configure_save_menu_focus()
+
+
+func _configure_save_menu_focus() -> void:
+	var controls: Array[Control] = []
+	for button in save_menu_slot_buttons:
+		if button != null and button.visible and not button.disabled:
+			controls.append(button)
+	if save_menu_cancel_button != null and save_menu_cancel_button.visible and not save_menu_cancel_button.disabled:
+		controls.append(save_menu_cancel_button)
+	for index in controls.size():
+		var control := controls[index]
+		var previous := controls[wrapi(index - 1, 0, controls.size())]
+		var next := controls[wrapi(index + 1, 0, controls.size())]
+		control.focus_neighbor_top = control.get_path_to(previous)
+		control.focus_neighbor_bottom = control.get_path_to(next)
+		control.focus_neighbor_left = control.get_path_to(control)
+		control.focus_neighbor_right = control.get_path_to(control)
 
 
 func _on_save_menu_slot_pressed(slot_index: int) -> void:

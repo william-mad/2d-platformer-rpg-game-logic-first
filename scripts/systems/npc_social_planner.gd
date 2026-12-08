@@ -3,7 +3,6 @@ extends RefCounted
 
 
 const PLAYER_SOCIAL_TARGET_ID := "__player__"
-const NpcIdentity = preload("res://scripts/systems/npc_identity.gd")
 const SocialMemoryPolicy = preload(
 	"res://scripts/systems/npc_behavior/npc_social_memory_policy.gd"
 )
@@ -217,7 +216,7 @@ func choose_candidate(
 	settings: Dictionary,
 	relationships: Node,
 	player: Node2D,
-	rng: RandomNumberGenerator,
+	_rng: RandomNumberGenerator,
 	candidate_evaluated: Callable = Callable(),
 	short_term_memory: NpcShortTermMemory = null,
 	now_game_hours: float = 0.0,

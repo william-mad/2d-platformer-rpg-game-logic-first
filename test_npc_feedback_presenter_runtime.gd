@@ -405,8 +405,8 @@ func test_visible_timing_pauses_hidden_and_presents_only_once() -> void:
 func test_unseen_lifetime_expires_without_cooldown() -> void:
 	var presenter: Presenter = _presenter_fixture(true).presenter
 	var finished: Array[Dictionary] = []
-	presenter.cue_finished.connect(func(descriptor: Dictionary) -> void:
-		finished.append(descriptor)
+	presenter.cue_finished.connect(func(finished_descriptor: Dictionary) -> void:
+		finished.append(finished_descriptor)
 	)
 	var cue: Cue = Cue.create(&"unseen", {
 		"fallback_text": "Unseen",
@@ -448,8 +448,8 @@ func test_unseen_lifetime_expires_without_cooldown() -> void:
 func test_presented_hidden_cue_has_bounded_absolute_lifetime() -> void:
 	var presenter: Presenter = _presenter_fixture().presenter
 	var finished: Array[Dictionary] = []
-	presenter.cue_finished.connect(func(descriptor: Dictionary) -> void:
-		finished.append(descriptor)
+	presenter.cue_finished.connect(func(finished_descriptor: Dictionary) -> void:
+		finished.append(finished_descriptor)
 	)
 	presenter.submit_cue(Cue.create(&"bounded_hidden", {
 		"fallback_text": "Bounded",
@@ -472,8 +472,8 @@ func test_presented_hidden_cue_has_bounded_absolute_lifetime() -> void:
 func test_unseen_refresh_preserves_identity_and_absolute_lifetime() -> void:
 	var presenter: Presenter = _presenter_fixture(true).presenter
 	var finished: Array[Dictionary] = []
-	presenter.cue_finished.connect(func(descriptor: Dictionary) -> void:
-		finished.append(descriptor)
+	presenter.cue_finished.connect(func(finished_descriptor: Dictionary) -> void:
+		finished.append(finished_descriptor)
 	)
 	var original: Cue = Cue.create(&"unseen_refresh", {
 		"fallback_text": "Unseen refresh",
