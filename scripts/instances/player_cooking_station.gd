@@ -17,6 +17,7 @@ var _panel_layer: CanvasLayer
 var _quantity: SpinBox
 var _maximum_label: Label
 var _process_button: Button
+var _close_button: Button
 var _feedback: Label
 var _processing_service := InventoryProcessingService.new()
 var _catalog := ItemCatalog.new()
@@ -86,7 +87,7 @@ func open_panel(player: Node2D) -> bool:
 	_connect_inventory_signals()
 	_refresh_panel()
 	_set_paused(true)
-	_process_button.grab_focus.call_deferred()
+	_focus_preferred_control()
 	return true
 
 
@@ -98,6 +99,7 @@ func close_panel() -> void:
 	_quantity = null
 	_maximum_label = null
 	_process_button = null
+	_close_button = null
 	_feedback = null
 	_inventory = null
 	_active_player = null
@@ -147,6 +149,7 @@ func _build_panel() -> void:
 	_quantity.min_value = 1
 	_quantity.value = 1
 	_quantity.value_changed.connect(func(_value: float) -> void: _refresh_controls())
+	_quantity.get_line_edit().gui_input.connect(_on_quantity_line_edit_gui_input)
 	quantity_row.add_child(_quantity)
 	_process_button = Button.new()
 	_process_button.text = "Process"
@@ -156,10 +159,10 @@ func _build_panel() -> void:
 	_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_feedback)
-	var close_button := Button.new()
-	close_button.text = "Close"
-	close_button.pressed.connect(close_panel)
-	root.add_child(close_button)
+	_close_button = Button.new()
+	_close_button.text = "Close"
+	_close_button.pressed.connect(close_panel)
+	root.add_child(_close_button)
 
 
 func _make_recipe_flow() -> Control:
@@ -214,6 +217,59 @@ func _refresh_controls() -> void:
 		return
 	var maximum := _processing_service.get_maximum_batches(_inventory, recipe)
 	_process_button.disabled = maximum <= 0 or int(_quantity.value) > maximum
+	_configure_focus_navigation()
+	if _panel_layer != null and is_inside_tree():
+		var vp := get_viewport()
+		if vp != null and vp.gui_get_focus_owner() == _process_button and _process_button.disabled:
+			_focus_preferred_control()
+
+
+func _configure_focus_navigation() -> void:
+	var controls: Array[Control] = []
+	if _quantity != null:
+		controls.append(_quantity.get_line_edit())
+	if _process_button != null and not _process_button.disabled:
+		controls.append(_process_button)
+	if _close_button != null:
+		controls.append(_close_button)
+	for index in controls.size():
+		var control := controls[index]
+		var previous := controls[wrapi(index - 1, 0, controls.size())]
+		var next := controls[wrapi(index + 1, 0, controls.size())]
+		control.focus_neighbor_top = control.get_path_to(previous)
+		control.focus_neighbor_bottom = control.get_path_to(next)
+		control.focus_neighbor_left = control.get_path_to(control)
+		control.focus_neighbor_right = control.get_path_to(control)
+
+
+func _focus_preferred_control() -> void:
+	if _process_button != null and not _process_button.disabled:
+		_process_button.grab_focus.call_deferred()
+	elif _close_button != null:
+		_close_button.grab_focus.call_deferred()
+	elif _quantity != null:
+		_quantity.get_line_edit().grab_focus.call_deferred()
+
+
+func _on_quantity_line_edit_gui_input(event: InputEvent) -> void:
+	if _quantity == null:
+		return
+	var line_edit := _quantity.get_line_edit()
+	if event.is_action_pressed(&"ui_left"):
+		_quantity.value = maxf(_quantity.value - 1.0, _quantity.min_value)
+		line_edit.accept_event()
+	elif event.is_action_pressed(&"ui_right"):
+		_quantity.value = minf(_quantity.value + 1.0, _quantity.max_value)
+		line_edit.accept_event()
+	elif event.is_action_pressed(&"ui_up"):
+		if _close_button != null:
+			_close_button.grab_focus()
+		line_edit.accept_event()
+	elif event.is_action_pressed(&"ui_down"):
+		var target: Control = _process_button if (_process_button != null and not _process_button.disabled) else _close_button
+		if target != null:
+			target.grab_focus()
+		line_edit.accept_event()
 
 
 func _connect_inventory_signals() -> void:

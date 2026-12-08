@@ -3,6 +3,10 @@
 [ext_resource type="FontFile" uid="uid://bw567qthvell0" path="res://fonts/theme_showcase/PixelifySans-Variable.ttf" id="1_ui_font"]
 [ext_resource type="FontFile" uid="uid://cxub4trm222m5" path="res://fonts/theme_showcase/AlegreyaSC-Bold.ttf" id="2_title_font"]
 
+[sub_resource type="FontVariation" id="DefaultUIFont"]
+base_font = ExtResource("1_ui_font")
+fallbacks = Array[Font]([ExtResource("2_title_font")])
+
 [sub_resource type="StyleBoxFlat" id="ButtonDisabled"]
 content_margin_left = 12.0
 content_margin_top = 7.0
@@ -261,7 +265,7 @@ shadow_size = 5
 
 [resource]
 default_base_scale = 1.0
-default_font = ExtResource("1_ui_font")
+default_font = SubResource("DefaultUIFont")
 default_font_size = 14
 Button/colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 Button/colors/font_disabled_color = Color(0.352941, 0.396078, 0.368627, 0.62)

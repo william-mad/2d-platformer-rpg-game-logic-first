@@ -436,6 +436,7 @@ route_edge = ExtResource("59_yard_to_path_to_jungle")
 interaction_prompt = "To Path to Jungle"
 auto_trigger_for_player = true
 hide_door_visual = true
+player_travel_enabled = false
 owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
 
 [node name="PlayerSpawnFromPathToJungle" type="Marker2D" parent="."]
@@ -457,6 +458,7 @@ route_edge = ExtResource("60_yard_to_realtest2")
 interaction_prompt = "To East Street"
 auto_trigger_for_player = true
 hide_door_visual = true
+player_travel_enabled = false
 owner_ids = Array[StringName]([&"player", &"mom", &"dad", &"maid", &"bob"])
 
 [node name="PlayerSpawnFromRealTest2" type="Marker2D" parent="."]

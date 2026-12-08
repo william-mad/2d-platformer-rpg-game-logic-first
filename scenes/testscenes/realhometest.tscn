@@ -23,8 +23,6 @@
 [ext_resource type="Script" uid="uid://dd4s28glmoxa6" path="res://scripts/instances/intro_bed_arrival.gd" id="21_intro_bed_arrival"]
 [ext_resource type="AudioStream" uid="uid://brj46n6bnd7sh" path="res://sounds/birds.mp3" id="22_intro_birds"]
 [ext_resource type="Resource" uid="uid://bjlepgbvcnoco" path="res://data/dialogue/intro_memory_home_epilogue.tres" id="23_intro_memory_epilogue"]
-[ext_resource type="Script" uid="uid://wborgguuldxd" path="res://scripts/instances/intro_memory_portrait_presenter.gd" id="24_memory_portrait_presenter"]
-[ext_resource type="Texture2D" uid="uid://cc5ghxbp2jvmh" path="res://images/dialog/mom/portrait_1_mom7.png" id="25_memory_portrait"]
 [ext_resource type="Script" uid="uid://dninfdqdtix1o" path="res://scripts/testscenes/realhome_bathroom_privacy.gd" id="26_bathroom_privacy"]
 [ext_resource type="Script" uid="uid://ciarx48ccamy3" path="res://scripts/instances/locked_door_feedback.gd" id="27_locked_door_feedback"]
 [ext_resource type="Texture2D" uid="uid://bpcmqrwbvg0pe" path="res://images/backgrounds/realhome_second_floor_light_clipped.png" id="27_second_floor_light_clipped"]
@@ -59,6 +57,10 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable_oc1.png" id="59_house_interactable_oc1"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_interactable_oc1_n.png" id="60_house_interactable_oc1_n"]
 [ext_resource type="Script" path="res://scripts/testscenes/realhome_house_layers.gd" id="61_house_layers_script"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_window.png" id="62_house_bedroom_window"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_window_n.png" id="63_house_bedroom_window_n"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_player_bed.png" id="64_house_player_bed"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_player_bed_n.png" id="65_house_player_bed_n"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -928,6 +930,14 @@ normal_texture = ExtResource("58_house_interactable2_n")
 diffuse_texture = ExtResource("59_house_interactable_oc1")
 normal_texture = ExtResource("60_house_interactable_oc1_n")
 
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_bedroom_window"]
+diffuse_texture = ExtResource("62_house_bedroom_window")
+normal_texture = ExtResource("63_house_bedroom_window_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_house_player_bed"]
+diffuse_texture = ExtResource("64_house_player_bed")
+normal_texture = ExtResource("65_house_player_bed_n")
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_room_blackout_feather"]
 shader = ExtResource("51_blackout_feather_shader")
 shader_parameter/lit_rect = Vector4(-561.5, 111, 686, 4096)
@@ -1033,10 +1043,20 @@ texture = SubResource("CanvasTexture_house_interactable1_turn")
 region_enabled = true
 region_rect = Rect2(1512, 662, 116, 158)
 
+[node name="BedroomWindowOverlay" type="Sprite2D" parent="HouseInteractable1"]
+position = Vector2(-896, 176)
+texture = SubResource("CanvasTexture_house_bedroom_window")
+hframes = 4
+
 [node name="HouseInteractable2" type="Sprite2D" parent="."]
 z_index = -8
 position = Vector2(0, 55)
 texture = SubResource("CanvasTexture_house_interactable2")
+
+[node name="PlayerBedOverlay" type="Sprite2D" parent="HouseInteractable2"]
+position = Vector2(-872, 264)
+texture = SubResource("CanvasTexture_house_player_bed")
+hframes = 4
 
 [node name="HouseInteractableOC1" type="Sprite2D" parent="."]
 z_index = -6
@@ -1375,7 +1395,7 @@ script = ExtResource("9_player_spawn")
 spawn_id = &"intro_bed"
 
 [node name="MomShowerRoutineSpot" parent="." unique_id=613272069 instance=ExtResource("11_shower_spot")]
-position = Vector2(896, 343)
+position = Vector2(856, 343)
 scale = Vector2(0.7, 0.7)
 save_id = "realhometest_mom_shower"
 spot_id = &"mom_shower"
@@ -1410,22 +1430,22 @@ world_definition = ExtResource("34_mom_eat_prep_definition")
 restrict_to_target_npc = false
 
 [node name="MomMealSeat" parent="." unique_id=849035836 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(60, 347)
+position = Vector2(49, 347)
 world_definition = ExtResource("33_mom_eat_definition")
 restrict_to_target_npc = false
 
 [node name="DadMealSeat" parent="." unique_id=2142335196 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(95, 347)
+position = Vector2(169, 347)
 world_definition = ExtResource("37_dad_meal_eat")
 restrict_to_target_npc = false
 
 [node name="MaidMealSeat" parent="." unique_id=1439300982 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(130, 347)
+position = Vector2(214, 347)
 world_definition = ExtResource("38_maid_meal_eat")
 restrict_to_target_npc = false
 
 [node name="PlayerMealSeat" parent="." unique_id=1225739978 instance=ExtResource("36_meal_phase_spot")]
-position = Vector2(165, 347)
+position = Vector2(110, 347)
 world_definition = ExtResource("39_player_meal_eat")
 restrict_to_target_npc = false
 
@@ -1484,61 +1504,6 @@ color = Color(0, 0, 0, 1)
 unique_name_in_owner = true
 stream = ExtResource("22_intro_birds")
 volume_db = -7.0
-
-[node name="MemoryDialogueBackdropLayer" type="CanvasLayer" parent="." unique_id=341550133]
-layer = 70
-
-[node name="MemoryDialogueBackdropMute" type="ColorRect" parent="MemoryDialogueBackdropLayer" unique_id=882945497]
-unique_name_in_owner = true
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.035, 0.045, 0.06, 0.22)
-
-[node name="MemoryPortraitLayer" type="CanvasLayer" parent="." unique_id=2057558093]
-layer = 80
-
-[node name="MemoryPortraitPresentation" type="Control" parent="MemoryPortraitLayer" unique_id=527323634]
-unique_name_in_owner = true
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("24_memory_portrait_presenter")
-dialogue_id = &"intro_memory_home_epilogue"
-
-[node name="MemoryDialoguePortraitSlot" type="Control" parent="MemoryPortraitLayer/MemoryPortraitPresentation" unique_id=334286803]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -248.0
-offset_top = -496.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-
-[node name="MemoryDialoguePortrait" type="TextureRect" parent="MemoryPortraitLayer/MemoryPortraitPresentation/MemoryDialoguePortraitSlot" unique_id=1659125585]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("25_memory_portrait")
-expand_mode = 1
-stretch_mode = 5
 
 [connection signal="area_entered" from="RoomVisibilityTriggers/Bedroom" to="RoomVisibilityAnimation" method="play" unbinds=1 binds= [&"bedroom"]]
 [connection signal="area_entered" from="RoomVisibilityTriggers/Classroom" to="RoomVisibilityAnimation" method="play" unbinds=1 binds= [&"classroom"]]

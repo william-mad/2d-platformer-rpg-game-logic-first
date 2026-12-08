@@ -4,6 +4,7 @@ const MOON_TEXTURE: Texture2D = preload("res://images/backgrounds/handmade/celes
 
 @export_group("World Time")
 @export var use_world_time: bool = true
+@export var enable_world_weather: bool = true
 @export var poll_world_time_visuals: bool = true
 @export_range(0.0, 5.0, 0.05, "suffix:s") var world_time_poll_seconds: float = 0.25
 
@@ -59,6 +60,22 @@ func _ready() -> void:
 	if not child_entered_tree.is_connected(_on_child_entered_tree):
 		child_entered_tree.connect(_on_child_entered_tree)
 	set_process(use_world_time and poll_world_time_visuals)
+	if enable_world_weather:
+		call_deferred("_sync_world_weather")
+
+
+func supports_world_weather() -> bool:
+	return enable_world_weather
+
+
+func _sync_world_weather() -> void:
+	if not enable_world_weather or not is_inside_tree():
+		return
+	if get_tree().current_scene != self:
+		return
+	var weather_system := get_node_or_null("/root/WeatherSystem")
+	if weather_system != null and weather_system.has_method("sync_scene"):
+		weather_system.call("sync_scene", self)
 
 
 func _on_child_entered_tree(node: Node) -> void:

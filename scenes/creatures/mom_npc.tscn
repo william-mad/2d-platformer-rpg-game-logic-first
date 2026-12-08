@@ -108,6 +108,18 @@ tracks/5/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Sprite2D/TopOverlaySprite2D:visible")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
 
 [sub_resource type="Animation" id="Animation_ccr8n"]
 resource_name = "class_1"
@@ -370,6 +382,18 @@ tracks/5/path = NodePath("Sprite2D:flip_h")
 tracks/5/interp = 1
 tracks/5/loop_wrap = true
 tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Sprite2D/TopOverlaySprite2D:visible")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
@@ -706,6 +730,18 @@ tracks/5/path = NodePath("Sprite2D:flip_h")
 tracks/5/interp = 1
 tracks/5/loop_wrap = true
 tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Sprite2D/TopOverlaySprite2D:visible")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
@@ -1100,6 +1136,95 @@ tracks/4/keys = {
 "values": [35, 36, 37, 38, 39, 40, 41]
 }
 
+[sub_resource type="Animation" id="Animation_mom_eat"]
+resource_name = "eat"
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("12_wgv2s")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [8]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite2D:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [8]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite2D:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, -60)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Sprite2D:frame")
+tracks/4/interp = 0
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.24, 0.48, 0.72, 0.96),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [14, 15, 16, 17, 18]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Sprite2D/TopOverlaySprite2D:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Sprite2D/TopOverlaySprite2D:frame")
+tracks/6/interp = 0
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [42]
+}
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_vhose"]
 _data = {
 &"RESET": SubResource("Animation_v2734"),
@@ -1108,7 +1233,7 @@ _data = {
 &"dead": SubResource("Animation_3jl8l"),
 &"disabled": SubResource("Animation_3jl8l"),
 &"downed": SubResource("Animation_3jl8l"),
-&"eat": SubResource("Animation_3jl8l"),
+&"eat": SubResource("Animation_mom_eat"),
 &"idle": SubResource("Animation_3jl8l"),
 &"jump_fall": SubResource("Animation_mom_jump_fall"),
 &"meal_prep_1": SubResource("Animation_p2j31"),
@@ -1284,7 +1409,7 @@ animation_aliases = {
 "walk_1": "walk",
 "work": "work_1"
 }
-force_unflipped_animation_names = PackedStringArray("meal_prep_1", "work_1", "rest_sit", "rest_sit_page_flip", "rest_couch_1", "rest_couch_2", "rest_couch_2_occasional", "rest_couch_3")
+force_unflipped_animation_names = PackedStringArray("meal_prep_1", "work_1", "eat", "rest_sit", "rest_sit_page_flip", "rest_couch_1", "rest_couch_2", "rest_couch_2_occasional", "rest_couch_3")
 grounded_locomotion_enabled = true
 run_enter_speed = 200.0
 run_exit_speed = 165.0
@@ -1355,6 +1480,13 @@ position = Vector2(0, -64)
 texture = ExtResource("12_wgv2s")
 hframes = 8
 vframes = 8
+
+[node name="TopOverlaySprite2D" type="Sprite2D" parent="Sprite2D"]
+visible = false
+texture = ExtResource("12_wgv2s")
+hframes = 8
+vframes = 8
+frame = 42
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1102354660]
 libraries/ = SubResource("AnimationLibrary_vhose")

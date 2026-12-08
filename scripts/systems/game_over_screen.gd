@@ -62,8 +62,25 @@ func show_game_over() -> void:
 		continue_button.text = "LOAD GAME" if can_continue else "NO SAVE"
 
 	visible = true
-	if continue_button != null:
-		continue_button.grab_focus()
+	_configure_focus_navigation()
+	var initial_focus := continue_button if (continue_button != null and not continue_button.disabled) else title_button
+	if initial_focus != null:
+		initial_focus.grab_focus()
+
+
+func _configure_focus_navigation() -> void:
+	var controls: Array[Control] = []
+	for button: Button in [continue_button, title_button]:
+		if button != null and button.visible and not button.disabled:
+			controls.append(button)
+	for index in controls.size():
+		var control := controls[index]
+		var previous := controls[wrapi(index - 1, 0, controls.size())]
+		var next := controls[wrapi(index + 1, 0, controls.size())]
+		control.focus_neighbor_top = control.get_path_to(previous)
+		control.focus_neighbor_bottom = control.get_path_to(next)
+		control.focus_neighbor_left = control.get_path_to(control)
+		control.focus_neighbor_right = control.get_path_to(control)
 
 
 func is_game_over_active() -> bool:

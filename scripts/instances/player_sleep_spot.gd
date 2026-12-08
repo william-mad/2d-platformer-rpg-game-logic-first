@@ -1,5 +1,10 @@
 class_name PlayerSleepSpot extends Area2D
 
+const BED_FRAME_EMPTY: int = 0
+const BED_FRAME_AWAKE: int = 1
+const BED_FRAME_DROWSY: int = 2
+const BED_FRAME_ASLEEP: int = 3
+
 @export var player_group: StringName = &"player"
 @export var interaction_action: StringName = &"charm"
 @export var interaction_priority: int = 100
@@ -27,7 +32,9 @@ class_name PlayerSleepSpot extends Area2D
 var nearby_players: Array[Node2D] = []
 var active_player: Node2D
 var sleep_timer: float = 0.0
+var sleep_elapsed_seconds: float = 0.0
 var sleep_transition_running: bool = false
+var sleep_waking_up: bool = false
 var sleep_overlay_layer: CanvasLayer
 var sleep_overlay: ColorRect
 
@@ -80,10 +87,33 @@ func get_interaction_prompt_position(_actor: Node) -> Vector2:
 	return global_position + Vector2(0.0, -90.0)
 
 
+func is_player_sleeping() -> bool:
+	return active_player != null and is_instance_valid(active_player)
+
+
+func get_sleep_bed_frame() -> int:
+	if active_player == null or not is_instance_valid(active_player):
+		return BED_FRAME_EMPTY
+	if sleep_waking_up:
+		return BED_FRAME_AWAKE
+	if sleep_transition_running:
+		return BED_FRAME_ASLEEP
+	var duration := maxf(sleep_duration_seconds, 0.05)
+	var settle_time := minf(0.25, duration * 0.25)
+	var asleep_time := minf(0.50, duration * 0.50)
+	if sleep_elapsed_seconds < settle_time:
+		return BED_FRAME_AWAKE
+	if sleep_elapsed_seconds < asleep_time:
+		return BED_FRAME_DROWSY
+	return BED_FRAME_ASLEEP
+
+
 func _start_sleep(player: Node2D) -> void:
 	active_player = player
 	sleep_timer = maxf(sleep_duration_seconds, 0.05)
+	sleep_elapsed_seconds = 0.0
 	sleep_transition_running = false
+	sleep_waking_up = false
 	if active_player.has_method("begin_spot_action"):
 		active_player.call("begin_spot_action", self, &"sleep")
 	_update_label()
@@ -98,6 +128,7 @@ func _update_sleep_action(delta: float) -> void:
 	var clock := get_node_or_null("/root/WorldTime")
 	if clock != null and not clock.is_clock_advancing():
 		return
+	sleep_elapsed_seconds += maxf(delta, 0.0)
 	sleep_timer -= delta
 	if sleep_timer > 0.0:
 		_update_label()
@@ -118,7 +149,9 @@ func _cancel_sleep() -> void:
 func _clear_sleep() -> void:
 	active_player = null
 	sleep_timer = 0.0
+	sleep_elapsed_seconds = 0.0
 	sleep_transition_running = false
+	sleep_waking_up = false
 	_update_label()
 
 
@@ -173,6 +206,7 @@ func _run_sleep_transition(slept_player: Node2D) -> void:
 	_restore_live_character_health_after_sleep(slept_player)
 	_simulate_npc_sleep_skip(sleep_skip)
 	_apply_world_sleep_time(sleep_skip)
+	sleep_waking_up = true
 
 	await get_tree().process_frame
 	await _fade_sleep_overlay(0.0, fade_in_seconds)

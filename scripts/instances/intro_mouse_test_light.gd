@@ -2,6 +2,9 @@ class_name IntroMouseTestLight
 extends PointLight2D
 
 const POINTER_TEXTURE := preload("res://images/system/ui/mouse_pointer.png")
+# Embedded PopupMenus / OptionButton dropdowns render on Godot's internal
+# SUBWINDOW_CANVAS_LAYER (1024), so the software pointer must sit above it.
+const POINTER_CANVAS_LAYER := 4096
 const LIGHT_COLORS: Array[Color] = [
 	Color(1.0, 0.96, 0.88, 1.0), # 1. Warm Torch White
 	Color(1.0, 0.68, 0.24, 1.0), # 2. Golden Amber
@@ -202,7 +205,7 @@ func _ensure_pointer_overlay() -> void:
 	if not _is_pointer_owner() or _pointer_layer != null:
 		return
 	_pointer_layer = CanvasLayer.new()
-	_pointer_layer.layer = 126
+	_pointer_layer.layer = POINTER_CANVAS_LAYER
 	_pointer_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_pointer_layer)
 

@@ -28,20 +28,24 @@ func _run_tests() -> void:
 	var interactable1 := home.get_node_or_null("HouseInteractable1") as Sprite2D
 	var mom_overlay := home.get_node_or_null("HouseInteractable1/MomDoorKnobOverlay") as Sprite2D
 	var maid_overlay := home.get_node_or_null("HouseInteractable1/MaidDoorKnobOverlay") as Sprite2D
+	var window_overlay := home.get_node_or_null("HouseInteractable1/BedroomWindowOverlay") as Sprite2D
 	var interactable2 := home.get_node_or_null("HouseInteractable2") as Sprite2D
+	var bed_overlay := home.get_node_or_null("HouseInteractable2/PlayerBedOverlay") as Sprite2D
 	var oc1 := home.get_node_or_null("HouseInteractableOC1") as Sprite2D
 	var overplayer := home.get_node_or_null("HouseOverPlayerColliders") as Sprite2D
 	var controller := home.get_node_or_null("HouseLayerController") as RealHomeHouseLayers
 	var player := home.get_node_or_null("Player") as CharacterBody2D
+	var sleep_spot := home.get_node_or_null("PlayerSleepSpot") as PlayerSleepSpot
 	var maid_door := home.get_node_or_null("LockedSideRoomDoor") as Area2D
 	var mom_door := home.get_node_or_null("MomBedroomDoor") as Area2D
 	var mom_locked := home.get_node_or_null("MomBedroomLockedDoorFeedback")
 
 	_expect(
 		layout != null and interactable1 != null and mom_overlay != null and maid_overlay != null
-		and interactable2 != null and oc1 != null and overplayer != null and controller != null
-		and player != null and maid_door != null and mom_door != null and mom_locked != null,
-		"All realhouse1 layers, overlays, controller, and doors exist in realhometest.tscn"
+		and window_overlay != null and interactable2 != null and bed_overlay != null
+		and oc1 != null and overplayer != null and controller != null
+		and player != null and sleep_spot != null and maid_door != null and mom_door != null and mom_locked != null,
+		"All realhouse1 layers, overlays, controller, sleep spot, and doors exist in realhometest.tscn"
 	)
 	if controller == null or player == null:
 		home.queue_free()
@@ -55,6 +59,10 @@ func _run_tests() -> void:
 	_check_canvas_layer(overplayer, "realhouse1/layout_house_overplayercolliders.png", "realhouse1/layout_house_overplayercolliders_n.png", 15, Vector2(0, 55))
 	_check_canvas_layer(mom_overlay, "realhouse1/layout_house_interactable1(1).png", "realhouse1/layout_house_interactable1(1)_n.png", 0, Vector2(-248, 229))
 	_check_canvas_layer(maid_overlay, "realhouse1/layout_house_interactable1(1).png", "realhouse1/layout_house_interactable1(1)_n.png", 0, Vector2(546, 229))
+	_check_canvas_layer(window_overlay, "realhouse1/layout_house2_interactable_window.png", "realhouse1/layout_house2_interactable_window_n.png", 0, Vector2(-896, 176))
+	_check_canvas_layer(bed_overlay, "realhouse1/layout_house2_interactable_player_bed.png", "realhouse1/layout_house2_interactable_player_bed_n.png", 0, Vector2(-872, 264))
+	_expect(window_overlay.hframes == 4 and bed_overlay.hframes == 4, "Bedroom window and player bed overlays both use 4 horizontal frames")
+	_expect(bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_EMPTY, "Player bed starts empty during normal house entry")
 	_expect(not mom_overlay.visible and not maid_overlay.visible, "Door knob overlays start hidden")
 
 	# 2) Verify Maid's bedroom door and Mom's bedroom door align to the painted doors.
@@ -148,7 +156,190 @@ func _run_tests() -> void:
 					mom.z_index == 0 and not controller.is_character_under_oc1(mom),
 					"NPC restores z_index=0 when no longer performing table action"
 				)
+
+				# 6) Test bathroom shower off-when-idle, procedural water/steam FX, and translucent bather in front of curtain:
+				var shower_spot := home.get_node_or_null("MomShowerRoutineSpot") as NpcShowerSpot
+				_expect(
+					shower_spot != null and shower_spot.position == Vector2(856.0, 343.0),
+					"MomShowerRoutineSpot centers behind the painted shower curtain (856, 343)"
+				)
+				if shower_spot != null:
+					shower_spot.refresh_shower_state_now()
+					_expect(
+						not shower_spot.is_shower_running()
+						and not shower_spot.water_particles.emitting
+						and not shower_spot.splash_particles.emitting
+						and not shower_spot.steam_particles.emitting
+						and not shower_spot.top_steam_particles.emitting,
+						"Shower stays off when nobody is using it"
+					)
+					_expect(
+						shower_spot.water_particles.texture != null
+						and shower_spot.splash_particles.texture != null
+						and shower_spot.steam_particles.texture != null
+						and shower_spot.top_steam_particles.texture != null,
+						"Shower water, splash, and steam use custom procedural textures"
+					)
+
+				var mom_sprite := mom.get_node_or_null("Sprite2D") as Sprite2D
+				var mom_top_overlay := mom.get_node_or_null("Sprite2D/TopOverlaySprite2D") as Sprite2D
+				var orig_sprite_offset := mom_sprite.offset if mom_sprite != null else Vector2.ZERO
+				var orig_overlay_offset := mom_top_overlay.offset if mom_top_overlay != null else Vector2.ZERO
+				mom.position = Vector2(856.0, 374.0)
+				controller.refresh_oc1_now()
+				if shower_spot != null:
+					shower_spot.refresh_shower_state_now()
+				_expect(
+					mom.z_index == 0
+					and not controller.is_character_showering_in_curtain(mom)
+					and (shower_spot == null or not shower_spot.is_shower_running()),
+					"Standing in bathroom without showering leaves shower off and character opaque at z=0"
+				)
+
+				machine.call("set_scripted_hold_animation", token, &"shower")
+				controller.refresh_oc1_now()
+				if shower_spot != null:
+					shower_spot.refresh_shower_state_now()
+				await _step_frames(3)
+				var expected_lift_y := -(9.0 / (mom_sprite.global_scale.y if mom_sprite != null and absf(mom_sprite.global_scale.y) > 0.001 else 1.0))
+				var expected_overlay_lift_y := -(9.0 / (mom_top_overlay.global_scale.y if mom_top_overlay != null and absf(mom_top_overlay.global_scale.y) > 0.001 else 1.0))
+				_expect(
+					shower_spot != null
+					and shower_spot.is_shower_running()
+					and shower_spot.water_particles.emitting
+					and shower_spot.splash_particles.emitting
+					and shower_spot.steam_particles.emitting
+					and shower_spot.top_steam_particles.emitting,
+					"Shower water, splash, and steam turn on while someone is actively showering"
+				)
+				_expect(
+					controller.is_character_showering_in_curtain(mom)
+					and mom.visible
+					and mom.z_index == -5
+					and mom.z_index > oc1.z_index
+					and mom.z_index < player.z_index,
+					"Showering NPC stays visible in front of shower curtain (-5 > -6) and behind walking characters (0)"
+				)
+				_expect(
+					mom_sprite != null
+					and mom_sprite.modulate.a > 0.15
+					and mom_sprite.modulate.a < 0.5,
+					"Showering NPC body sprite alpha lowers to translucent frosted curtain level (got %s)" % [str(mom_sprite.modulate.a if mom_sprite != null else -1.0)]
+				)
+				_expect(
+					mom_sprite != null
+					and is_equal_approx(mom_sprite.offset.y, orig_sprite_offset.y + expected_lift_y)
+					and (mom_top_overlay == null or is_equal_approx(mom_top_overlay.offset.y, orig_overlay_offset.y + expected_overlay_lift_y)),
+					"Showering NPC visual sprites lift upward by 9 px for second depth plane (sprite offset=%s, overlay offset=%s)" % [
+						str(mom_sprite.offset if mom_sprite != null else Vector2.ZERO),
+						str(mom_top_overlay.offset if mom_top_overlay != null else Vector2.ZERO),
+					]
+				)
+
+				machine.call("set_scripted_hold_animation", token, &"idle")
+				controller.refresh_oc1_now()
+				if shower_spot != null:
+					shower_spot.refresh_shower_state_now()
+				_expect(
+					mom.z_index == 0
+					and not controller.is_character_showering_in_curtain(mom)
+					and (mom_sprite == null or (is_equal_approx(mom_sprite.modulate.a, 1.0) and mom_sprite.offset.is_equal_approx(orig_sprite_offset)))
+					and (mom_top_overlay == null or mom_top_overlay.offset.is_equal_approx(orig_overlay_offset))
+					and (shower_spot == null or (not shower_spot.is_shower_running() and not shower_spot.water_particles.emitting and not shower_spot.steam_particles.emitting)),
+					"Finishing shower restores z_index=0, full sprite alpha=1.0, original sprite offsets, and turns off shower particles"
+				)
 				flow.call("release_npc_control_claim", token, home)
+
+	# 7) Test bedroom window day/twilight/night/deep-night progression synced to WorldTime:
+	var world_time := root.get_node_or_null("WorldTime")
+	_expect(world_time != null, "WorldTime autoload exists for bedroom window checks")
+	if world_time != null:
+		var window_cases: Array = [
+			[13.0, RealHomeHouseLayers.WINDOW_FRAME_DAY, "midday"],
+			[7.0, RealHomeHouseLayers.WINDOW_FRAME_DAY, "morning 07:00"],
+			[18.75, RealHomeHouseLayers.WINDOW_FRAME_TWILIGHT, "dusk 18:45"],
+			[6.0, RealHomeHouseLayers.WINDOW_FRAME_TWILIGHT, "dawn 06:00"],
+			[19.75, RealHomeHouseLayers.WINDOW_FRAME_NIGHT, "evening 19:45"],
+			[22.0, RealHomeHouseLayers.WINDOW_FRAME_DEEP_NIGHT, "deep night 22:00"],
+			[3.0, RealHomeHouseLayers.WINDOW_FRAME_DEEP_NIGHT, "late night 03:00"],
+		]
+		for case_item in window_cases:
+			var test_hour := float(case_item[0])
+			var expected_frame := int(case_item[1])
+			var case_label := String(case_item[2])
+			world_time.call("set_time", 0, test_hour)
+			controller.refresh_window_now()
+			_expect(
+				window_overlay.frame == expected_frame and controller.get_bedroom_window_frame() == expected_frame,
+				"Bedroom window uses frame %d at %s (got %d)" % [expected_frame, case_label, window_overlay.frame]
+			)
+
+	# 8) Test sleeping player bed overlay during PlayerSleepSpot sleep, cancel, and overnight completion:
+	if sleep_spot != null and world_time != null:
+		world_time.call("set_time", 0, 22.0)
+		controller.refresh_window_now()
+		player.global_position = sleep_spot.global_position
+		player.set("sleep_need", 100.0)
+		sleep_spot.call("_on_body_entered", player)
+		sleep_spot.sleep_duration_seconds = 1.2
+		sleep_spot.fade_out_seconds = 0.0
+		sleep_spot.black_hold_seconds = 0.0
+		sleep_spot.fade_in_seconds = 0.0
+		var idle_sprite := player.get_node_or_null("IdleSprite") as Sprite2D
+		var move_sprite := player.get_node_or_null("MovementSprite") as Sprite2D
+		_expect(sleep_spot.interact(player), "Player starts sleeping at PlayerSleepSpot")
+		controller.refresh_bed_now()
+		_expect(
+			bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_AWAKE
+			and controller.is_player_in_bed()
+			and idle_sprite != null and is_zero_approx(idle_sprite.modulate.a)
+			and move_sprite != null and is_zero_approx(move_sprite.modulate.a),
+			"Getting into bed shows awake-in-bed frame 1 and hides standing player body sprites"
+		)
+		sleep_spot._update_sleep_action(0.30)
+		controller.refresh_bed_now()
+		_expect(
+			bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_DROWSY,
+			"Drifting off in bed advances to drowsy half-open frame 2 (got %d)" % bed_overlay.frame
+		)
+		sleep_spot._update_sleep_action(0.30)
+		controller.refresh_bed_now()
+		_expect(
+			bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_ASLEEP,
+			"Falling asleep switches to eyes-closed frame 3 (got %d)" % bed_overlay.frame
+		)
+		# Cancel sleep -> immediately clears bed back to empty and restores standing player sprites.
+		sleep_spot.call("_cancel_sleep")
+		controller.refresh_bed_now()
+		_expect(
+			bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_EMPTY
+			and not controller.is_player_in_bed()
+			and idle_sprite != null and is_equal_approx(idle_sprite.modulate.a, 1.0)
+			and move_sprite != null and is_equal_approx(move_sprite.modulate.a, 1.0),
+			"Cancelling sleep restores empty bed frame 0 and full standing player sprite alpha"
+		)
+
+		# Complete full overnight sleep -> window updates from deep night (3) to dawn (1) and player exits bed.
+		sleep_spot.sleep_duration_seconds = 0.05
+		player.set("sleep_need", 100.0)
+		_expect(sleep_spot.interact(player), "Player starts overnight sleep transition")
+		for _tick in range(40):
+			if not sleep_spot.is_player_sleeping():
+				break
+			await _step_frames(1)
+		controller.refresh_bed_now()
+		controller.refresh_window_now()
+		_expect(
+			not sleep_spot.is_player_sleeping()
+			and bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_EMPTY
+			and idle_sprite != null and is_equal_approx(idle_sprite.modulate.a, 1.0),
+			"Completing overnight sleep returns bed to empty frame 0 and restores player visuals"
+		)
+		_expect(
+			window_overlay.frame == RealHomeHouseLayers.WINDOW_FRAME_TWILIGHT,
+			"Overnight sleep to 06:00 shifts bedroom window from deep night to dawn twilight frame 1 (got %d)" % window_overlay.frame
+		)
+		sleep_spot.call("_on_body_exited", player)
 
 	home.queue_free()
 	await _step_frames(2)

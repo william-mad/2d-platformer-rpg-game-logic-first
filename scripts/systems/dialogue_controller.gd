@@ -116,6 +116,7 @@ func _exit_tree() -> void:
 
 
 func begin_dialogue(player: Node, npc: Node, definition: Resource) -> Dictionary:
+	definition = _resolve_definition_for_content_mode(definition)
 	var rejection_reason := _get_begin_rejection_reason(player, npc, definition)
 	if not rejection_reason.is_empty():
 		_debug_log("Dialogue rejected: reason=%s" % rejection_reason)
@@ -212,6 +213,7 @@ func begin_modal_dialogue(
 	speaker_names: Dictionary = {},
 	player: Node2D = null
 ) -> Dictionary:
+	definition = _resolve_definition_for_content_mode(definition)
 	var rejection_reason := _get_modal_begin_rejection_reason(dialogue_owner, definition, player)
 	if not rejection_reason.is_empty():
 		_debug_log("Dialogue rejected: reason=%s" % rejection_reason)
@@ -315,6 +317,7 @@ func _begin_talk_owned_dialogue(
 	speaker_names: Dictionary,
 	portrait_presentation: Dictionary
 ) -> Dictionary:
+	definition = _resolve_definition_for_content_mode(definition)
 	var rejection_reason := _get_talk_owned_begin_rejection_reason(
 		dialogue_owner, player, npc, definition
 	)
@@ -382,6 +385,8 @@ func choose(choice_id: StringName) -> bool:
 		return false
 	var choice := current_node.get_choice(choice_id)
 	if choice == null:
+		return false
+	if _is_choice_gated_out(current_node, choice):
 		return false
 
 	# Commit before invoking an effect API so repeated input cannot apply it twice.
@@ -478,6 +483,29 @@ func cancel_dialogue_session(
 
 func is_dialogue_active() -> bool:
 	return current_session_id != &""
+
+
+func _is_sfw_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("is_sfw"):
+		return bool(content_mode.call("is_sfw"))
+	return false
+
+
+func _resolve_definition_for_content_mode(definition: Resource) -> Resource:
+	var dialogue_definition := definition as DialogueDefinition
+	if dialogue_definition == null:
+		return definition
+	return dialogue_definition.resolve_for_content_mode(_is_sfw_mode())
+
+
+func _is_choice_gated_out(node: DialogueNode, choice: DialogueChoice) -> bool:
+	if node == null or choice == null or not choice.nsfw_only or not _is_sfw_mode():
+		return false
+	for candidate in node.choices:
+		if candidate != null and not candidate.nsfw_only:
+			return true
+	return false
 
 
 func set_session_input_enabled(expected_session_id: StringName, enabled: bool) -> bool:

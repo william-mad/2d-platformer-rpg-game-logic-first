@@ -338,7 +338,53 @@ static func resolve_character_head_anchor(
 			var circle := col.shape as CircleShape2D
 			head_top_y = col.position.y - circle.radius
 
+	var sit_sprite := actor.get_node_or_null("SitSprite") as Sprite2D
+	if sit_sprite != null and sit_sprite.visible:
+		var sit_top_y := (
+			sit_sprite.global_position.y - actor.global_position.y
+			if actor.is_inside_tree() and sit_sprite.is_inside_tree()
+			else sit_sprite.position.y
+		)
+		head_top_y = minf(head_top_y, sit_top_y)
+
 	return Vector2(0.0, roundf(head_top_y - 18.0))
+
+
+static func resolve_visual_head_top_y(actor: Node2D) -> float:
+	if actor == null or not is_instance_valid(actor):
+		return -64.0
+	var sit_sprite := actor.get_node_or_null("SitSprite") as Sprite2D
+	if sit_sprite != null and sit_sprite.visible:
+		return (
+			sit_sprite.global_position.y - actor.global_position.y
+			if actor.is_inside_tree() and sit_sprite.is_inside_tree()
+			else sit_sprite.position.y
+		)
+	var idle_sprite := actor.get_node_or_null("IdleSprite") as Sprite2D
+	if idle_sprite != null and idle_sprite.visible:
+		return idle_sprite.position.y - 18.0
+	var movement_sprite := actor.get_node_or_null("MovementSprite") as Sprite2D
+	if movement_sprite != null and movement_sprite.visible:
+		return movement_sprite.position.y - 15.0
+	var fallback := resolve_character_head_anchor(actor, false)
+	return fallback.y + 18.0
+
+
+static func resolve_collision_free_badge_anchor(
+	actor: Node2D,
+	frame_style: StringName = FRAME_STYLE_BUBBLE,
+	prefer_side_when_bars_close: bool = false
+) -> Vector2:
+	var anchor := resolve_character_head_anchor(actor, prefer_side_when_bars_close)
+	if actor == null or not is_instance_valid(actor):
+		return anchor
+	var visual_head_top_y := resolve_visual_head_top_y(actor)
+	var badge_bottom_reach := 14.0 if frame_style == FRAME_STYLE_SQUARE else 16.0
+	var min_clearance := 6.0
+	var max_safe_anchor_y := roundf(visual_head_top_y - (badge_bottom_reach + min_clearance))
+	if anchor.y > max_safe_anchor_y:
+		anchor.y = max_safe_anchor_y
+	return anchor
 
 
 static func _canonical_icon_key(icon_key: StringName) -> StringName:

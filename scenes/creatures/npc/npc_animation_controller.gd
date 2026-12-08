@@ -495,6 +495,7 @@ func _play_resolved_animation(resolved_name: StringName) -> bool:
 		return false
 	if sprite != null and _animation_forces_unflipped(resolved_name):
 		sprite.flip_h = false
+	_sync_top_overlay_visibility_for_animation(resolved_name)
 	if (
 		animation_player.current_animation == resolved_name
 		and animation_player.is_playing()
@@ -503,6 +504,31 @@ func _play_resolved_animation(resolved_name: StringName) -> bool:
 
 	animation_player.play(resolved_name)
 	return true
+
+
+func _sync_top_overlay_visibility_for_animation(resolved_name: StringName) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	var top_overlay := sprite.get_node_or_null("TopOverlaySprite2D") as CanvasItem
+	if top_overlay == null:
+		return
+	if _animation_drives_top_overlay_visible(resolved_name):
+		return
+	top_overlay.visible = false
+
+
+func _animation_drives_top_overlay_visible(animation_name: StringName) -> bool:
+	if animation_player == null or animation_name == &"" or not animation_player.has_animation(animation_name):
+		return false
+	var animation := animation_player.get_animation(animation_name)
+	if animation == null:
+		return false
+	for track_index in animation.get_track_count():
+		if not animation.track_is_enabled(track_index):
+			continue
+		if String(animation.track_get_path(track_index)).ends_with("TopOverlaySprite2D:visible"):
+			return true
+	return false
 
 
 func _current_animation_forces_unflipped() -> bool:

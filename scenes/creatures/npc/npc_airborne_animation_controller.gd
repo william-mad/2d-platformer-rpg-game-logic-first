@@ -51,6 +51,7 @@ func preview_grounded_takeoff(progress: float) -> bool:
 	_takeoff_anticipation_refresh_frame = Engine.get_physics_frames()
 	_cancel_ground_locomotion_visual()
 	_reset_playback_speed()
+	_sync_top_overlay_visibility_for_animation(airborne_animation_name)
 	if animation_player.assigned_animation != airborne_animation_name:
 		animation_player.play(airborne_animation_name)
 	animation_player.pause()
@@ -145,6 +146,7 @@ func _begin_airborne_override(vertical_velocity: float) -> void:
 
 	animation_player.play(airborne_animation_name)
 	animation_player.pause()
+	_sync_top_overlay_visibility_for_animation(airborne_animation_name)
 	_seek_airborne_pose(vertical_velocity)
 
 

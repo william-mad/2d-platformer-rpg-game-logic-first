@@ -3,7 +3,7 @@ extends Area2D
 
 ## Joint clickable and walk-up monster summon station.
 ## Replaces individual per-monster debug summon zones with a unified picker UI
-## covering all core and monster-pack enemies.
+## covering all core enemies.
 
 const UI_THEME := preload("res://ui/themes/sunlit_village_theme.tres")
 const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
@@ -13,26 +13,6 @@ const MONSTER_CATALOG: Array[Dictionary] = [
 	{"id": &"sporeling", "name": "Sporeling", "category": &"core", "scene_path": "res://scenes/monsters/sporeling.tscn"},
 	{"id": &"puffshroom", "name": "Puffshroom", "category": &"core", "scene_path": "res://scenes/monsters/puffshroom.tscn"},
 	{"id": &"spore_rocket", "name": "Spore Rocket", "category": &"core", "scene_path": "res://scenes/monsters/spore_rocket.tscn"},
-	{"id": &"boglurker", "name": "Boglurker", "category": &"pack", "scene_path": "res://scenes/monsters/pack/boglurker.tscn"},
-	{"id": &"bombshroom", "name": "Bombshroom", "category": &"pack", "scene_path": "res://scenes/monsters/pack/bombshroom.tscn"},
-	{"id": &"briar_beetle", "name": "Briar Beetle", "category": &"pack", "scene_path": "res://scenes/monsters/pack/briar_beetle.tscn"},
-	{"id": &"cinderhopper", "name": "Cinderhopper", "category": &"pack", "scene_path": "res://scenes/monsters/pack/cinderhopper.tscn"},
-	{"id": &"duneskimmer", "name": "Duneskimmer", "category": &"pack", "scene_path": "res://scenes/monsters/pack/duneskimmer.tscn"},
-	{"id": &"duskbat", "name": "Duskbat", "category": &"pack", "scene_path": "res://scenes/monsters/pack/duskbat.tscn"},
-	{"id": &"emberimp", "name": "Emberimp", "category": &"pack", "scene_path": "res://scenes/monsters/pack/emberimp.tscn"},
-	{"id": &"frostsprite", "name": "Frostsprite", "category": &"pack", "scene_path": "res://scenes/monsters/pack/frostsprite.tscn"},
-	{"id": &"gloomshade", "name": "Gloomshade", "category": &"pack", "scene_path": "res://scenes/monsters/pack/gloomshade.tscn"},
-	{"id": &"hollowsquire", "name": "Hollowsquire", "category": &"pack", "scene_path": "res://scenes/monsters/pack/hollowsquire.tscn"},
-	{"id": &"mosstitan", "name": "Mosstitan", "category": &"pack", "scene_path": "res://scenes/monsters/pack/mosstitan.tscn"},
-	{"id": &"mudspawn", "name": "Mudspawn", "category": &"pack", "scene_path": "res://scenes/monsters/pack/mudspawn.tscn"},
-	{"id": &"pufftoad", "name": "Pufftoad", "category": &"pack", "scene_path": "res://scenes/monsters/pack/pufftoad.tscn"},
-	{"id": &"rattlingbones", "name": "Rattlingbones", "category": &"pack", "scene_path": "res://scenes/monsters/pack/rattlingbones.tscn"},
-	{"id": &"snapvine", "name": "Snapvine", "category": &"pack", "scene_path": "res://scenes/monsters/pack/snapvine.tscn"},
-	{"id": &"staticwisp", "name": "Staticwisp", "category": &"pack", "scene_path": "res://scenes/monsters/pack/staticwisp.tscn"},
-	{"id": &"stonesentinel", "name": "Stonesentinel", "category": &"pack", "scene_path": "res://scenes/monsters/pack/stonesentinel.tscn"},
-	{"id": &"stormrooster", "name": "Stormrooster", "category": &"pack", "scene_path": "res://scenes/monsters/pack/stormrooster.tscn"},
-	{"id": &"thornhound", "name": "Thornhound", "category": &"pack", "scene_path": "res://scenes/monsters/pack/thornhound.tscn"},
-	{"id": &"venomsprig", "name": "Venomsprig", "category": &"pack", "scene_path": "res://scenes/monsters/pack/venomsprig.tscn"},
 ]
 
 const ORB_IDLE_COLOR := Color(0.28, 0.82, 0.72, 0.92)
@@ -74,6 +54,7 @@ var _filter_buttons: Dictionary = {}
 var _monster_grid: GridContainer
 var _status_label: Label
 var _keep_open_toggle: CheckButton
+var _clear_button: Button
 var _close_button: Button
 
 
@@ -286,7 +267,7 @@ func _ensure_menu() -> void:
 
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.name = "MonsterSummonMenu"
-	_menu_layer.layer = 96
+	_menu_layer.layer = 105
 	_menu_layer.visible = false
 	add_child(_menu_layer)
 
@@ -335,6 +316,7 @@ func _ensure_menu() -> void:
 	scroll.name = "MonsterScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	layout.add_child(scroll)
 
 	_monster_grid = GridContainer.new()
@@ -375,7 +357,6 @@ func _build_filter_row() -> HBoxContainer:
 	var defs := [
 		{"id": &"all", "label": "All (%d)" % counts["all"]},
 		{"id": &"core", "label": "Core (%d)" % counts["core"]},
-		{"id": &"pack", "label": "Pack (%d)" % counts["pack"]},
 	]
 	for entry in defs:
 		var cat_id: StringName = entry["id"]
@@ -408,12 +389,12 @@ func _build_footer_row() -> HBoxContainer:
 	_keep_open_toggle.toggled.connect(set_keep_menu_open)
 	footer.add_child(_keep_open_toggle)
 
-	var clear_btn := Button.new()
-	clear_btn.name = "ClearButton"
-	clear_btn.text = "Clear"
-	clear_btn.custom_minimum_size = Vector2(68.0, 28.0)
-	clear_btn.pressed.connect(clear_summoned_monsters)
-	footer.add_child(clear_btn)
+	_clear_button = Button.new()
+	_clear_button.name = "ClearButton"
+	_clear_button.text = "Clear"
+	_clear_button.custom_minimum_size = Vector2(68.0, 28.0)
+	_clear_button.pressed.connect(clear_summoned_monsters)
+	footer.add_child(_clear_button)
 	return footer
 
 
@@ -427,7 +408,10 @@ func _refresh_filter_buttons() -> void:
 func _rebuild_monster_grid() -> void:
 	if _monster_grid == null:
 		return
+	var previous_focus: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() and get_viewport() != null else null
+	var was_in_grid := previous_focus != null and previous_focus.get_parent() == _monster_grid
 	for child in _monster_grid.get_children():
+		_monster_grid.remove_child(child)
 		child.queue_free()
 
 	for entry in MONSTER_CATALOG:
@@ -446,12 +430,80 @@ func _rebuild_monster_grid() -> void:
 		btn.pressed.connect(summon_monster.bind(monster_id))
 		_monster_grid.add_child(btn)
 
+	_configure_focus_navigation()
+	if menu_open and (was_in_grid or previous_focus == null):
+		_focus_first_monster_button()
+
+
+func _configure_focus_navigation() -> void:
+	if _menu_layer == null or _close_button == null:
+		return
+	var filter_list: Array[Button] = []
+	for cat_id in [&"all", &"core"]:
+		var fbtn := _filter_buttons.get(cat_id, null) as Button
+		if fbtn != null and fbtn.visible and not fbtn.disabled:
+			filter_list.append(fbtn)
+	var grid_buttons := get_visible_monster_buttons()
+	var columns := maxi(1, _monster_grid.columns if _monster_grid != null else 3)
+	var footer_buttons: Array[Control] = [_keep_open_toggle, _clear_button]
+	var first_filter: Control = filter_list[0] if not filter_list.is_empty() else _close_button
+	var last_filter: Control = filter_list[-1] if not filter_list.is_empty() else _close_button
+	var first_grid: Control = grid_buttons[0] if not grid_buttons.is_empty() else _keep_open_toggle
+
+	_close_button.focus_neighbor_left = _close_button.get_path_to(last_filter)
+	_close_button.focus_neighbor_right = _close_button.get_path_to(_close_button)
+	_close_button.focus_neighbor_top = _close_button.get_path_to(_clear_button)
+	_close_button.focus_neighbor_bottom = _close_button.get_path_to(last_filter)
+
+	for index in filter_list.size():
+		var btn := filter_list[index]
+		var left_target: Control = btn if index == 0 else filter_list[index - 1]
+		var right_target: Control = _close_button if index == filter_list.size() - 1 else filter_list[index + 1]
+		var down_target: Control = grid_buttons[mini(index, grid_buttons.size() - 1)] if not grid_buttons.is_empty() else _keep_open_toggle
+		btn.focus_neighbor_left = btn.get_path_to(left_target)
+		btn.focus_neighbor_right = btn.get_path_to(right_target)
+		btn.focus_neighbor_top = btn.get_path_to(_close_button)
+		btn.focus_neighbor_bottom = btn.get_path_to(down_target)
+
+	for index in grid_buttons.size():
+		var btn := grid_buttons[index]
+		var col := index % columns
+		var left_target: Control = grid_buttons[index - 1] if col > 0 else btn
+		var right_target: Control = grid_buttons[index + 1] if (col < columns - 1 and index + 1 < grid_buttons.size()) else btn
+		var up_target: Control = grid_buttons[index - columns] if index >= columns else filter_list[mini(col, filter_list.size() - 1)]
+		var down_target: Control
+		if index + columns < grid_buttons.size():
+			down_target = grid_buttons[index + columns]
+		else:
+			down_target = _clear_button if col == columns - 1 else _keep_open_toggle
+		btn.focus_neighbor_left = btn.get_path_to(left_target)
+		btn.focus_neighbor_right = btn.get_path_to(right_target)
+		btn.focus_neighbor_top = btn.get_path_to(up_target)
+		btn.focus_neighbor_bottom = btn.get_path_to(down_target)
+
+	var last_grid_left: Control = grid_buttons[maxi(0, grid_buttons.size() - columns)] if not grid_buttons.is_empty() else first_filter
+	var last_grid_right: Control = grid_buttons[-1] if not grid_buttons.is_empty() else last_filter
+	for index in footer_buttons.size():
+		var ctrl := footer_buttons[index]
+		var left_target: Control = ctrl if index == 0 else footer_buttons[index - 1]
+		var right_target: Control = ctrl if index == footer_buttons.size() - 1 else footer_buttons[index + 1]
+		ctrl.focus_neighbor_left = ctrl.get_path_to(left_target)
+		ctrl.focus_neighbor_right = ctrl.get_path_to(right_target)
+		ctrl.focus_neighbor_top = ctrl.get_path_to(last_grid_left if index == 0 else last_grid_right)
+		ctrl.focus_neighbor_bottom = ctrl.get_path_to(_close_button if index == footer_buttons.size() - 1 else first_filter)
+
 
 func _focus_first_monster_button() -> void:
+	call_deferred("_apply_initial_focus")
+
+
+func _apply_initial_focus() -> void:
+	if not menu_open or not is_inside_tree():
+		return
 	var buttons := get_visible_monster_buttons()
 	if not buttons.is_empty():
 		buttons[0].grab_focus()
-	elif _close_button != null:
+	elif _close_button != null and _close_button.is_inside_tree():
 		_close_button.grab_focus()
 
 
@@ -515,7 +567,7 @@ func _get_monster_scene(entry: Dictionary) -> PackedScene:
 
 
 func _count_catalog_categories() -> Dictionary:
-	var counts := {"all": MONSTER_CATALOG.size(), "core": 0, "pack": 0}
+	var counts := {"all": MONSTER_CATALOG.size(), "core": 0}
 	for entry in MONSTER_CATALOG:
 		var cat: String = String(entry["category"])
 		counts[cat] = int(counts.get(cat, 0)) + 1

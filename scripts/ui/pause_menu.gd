@@ -19,7 +19,7 @@ const PAGE_OPTIONS := &"options"
 
 const FOCUS_COLOR := Color(0.721569, 0.368627, 0.262745, 1.0)
 const OPTION_LABEL_COLOR := Color(0.14902, 0.192157, 0.180392, 1.0)
-const FILLED_FOCUS_COLOR := Color(1.0, 0.945098, 0.823529, 1.0)
+const FOCUS_ACCENT_COLOR := Color(1.0, 0.905882, 0.639216, 1.0)
 const POSITIVE_METRIC_COLOR := Color(0.54, 0.87, 0.68, 1.0)
 const NEGATIVE_METRIC_COLOR := Color(0.9, 0.36, 0.3, 1.0)
 const CONDITION_METRIC_COLOR := Color(0.78, 0.68, 0.42, 1.0)
@@ -80,6 +80,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var master_volume_slider: HSlider = %MasterVolumeSlider
 @onready var master_volume_value: Label = %MasterVolumeValue
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
+@onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
 @onready var title_confirmation: Control = %TitleConfirmation
 @onready var cancel_title_button: Button = %CancelTitleButton
 @onready var confirm_title_button: Button = %ConfirmTitleButton
@@ -222,7 +223,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	var focused := get_viewport().gui_get_focus_owner()
-	if focused in owner_buttons:
+	if focused is Button and owner_buttons.has(focused):
 		if _move_owner_focus(focused as Button, event):
 			get_viewport().set_input_as_handled()
 		return
@@ -260,6 +261,19 @@ func _move_map_focus(focused: Control, event: InputEvent) -> bool:
 			return true
 		return false
 
+	if (
+		dir == Vector2.DOWN
+		and focused.has_meta("actor_id")
+		and String(focused.get_meta("actor_id", "")) == selected_map_actor_id
+		and map_open_profile_button != null
+		and map_open_profile_button.visible
+		and not map_open_profile_button.disabled
+	):
+		var next_down := map_canvas.find_next_focus_control(focused, dir)
+		if next_down == null or not next_down.has_meta("actor_id"):
+			map_open_profile_button.grab_focus()
+			return true
+
 	var next_control := map_canvas.find_next_focus_control(focused, dir)
 	if next_control != null:
 		next_control.grab_focus()
@@ -267,6 +281,19 @@ func _move_map_focus(focused: Control, event: InputEvent) -> bool:
 	if dir == Vector2.LEFT and map_button != null:
 		map_button.grab_focus()
 		return true
+	if dir == Vector2.UP:
+		var zoom_target := _get_preferred_map_zoom_button()
+		if zoom_target != null:
+			zoom_target.grab_focus()
+			return true
+	if dir == Vector2.DOWN:
+		if (
+			map_open_profile_button != null
+			and map_open_profile_button.visible
+			and not map_open_profile_button.disabled
+		):
+			map_open_profile_button.grab_focus()
+			return true
 	return true
 
 
@@ -283,9 +310,11 @@ func _move_owner_focus(button: Button, event: InputEvent) -> bool:
 	if event.is_action_pressed(&"ui_left"):
 		_defer_focus(characters_button)
 		return true
-	if event.is_action_pressed(&"ui_right") and not previous_subject_button.disabled:
-		_defer_focus(previous_subject_button)
-		return true
+	if event.is_action_pressed(&"ui_right"):
+		var right_target := _get_character_detail_right_target()
+		if right_target != null:
+			_defer_focus(right_target)
+			return true
 	return false
 
 
@@ -466,6 +495,15 @@ func _ensure_map_focus_valid() -> void:
 	var focused := vp.gui_get_focus_owner()
 	if focused != null and map_canvas.has_control(focused):
 		return
+	if focused in [map_zoom_out_button, map_zoom_reset_button, map_zoom_in_button]:
+		if not (focused as Button).disabled:
+			return
+		var next_zoom := _get_preferred_map_zoom_button()
+		if next_zoom != null:
+			next_zoom.grab_focus()
+			return
+	if focused == map_open_profile_button and map_open_profile_button.visible and not map_open_profile_button.disabled:
+		return
 	var target := map_canvas.get_first_focusable_button()
 	if target != null:
 		if target.is_inside_tree() and target.is_visible_in_tree():
@@ -554,6 +592,9 @@ func _connect_controls() -> void:
 	recent_changes_toggle.toggled.connect(_on_recent_changes_toggled)
 	master_volume_slider.value_changed.connect(_on_master_volume_changed)
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
+	if sfw_mode_toggle != null:
+		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
+	_bind_content_mode_signals()
 	if map_canvas != null:
 		map_canvas.set_external_left_navigation_target(map_button)
 		map_canvas.scene_node_selected.connect(select_map_node)
@@ -591,6 +632,7 @@ func _show_page(page: StringName, focus_navigation: bool = true) -> void:
 			page_title.text = "Options"
 		_:
 			page_title.text = "Pause Menu"
+	_configure_nav_focus_navigation()
 	if focus_navigation:
 		_focus_page_navigation(page)
 
@@ -663,6 +705,7 @@ func _sync_map_zoom_controls() -> void:
 		map_zoom_out_button.disabled = z <= VillageMapCanvas.MIN_ZOOM + 0.01
 	if map_zoom_in_button != null:
 		map_zoom_in_button.disabled = z >= VillageMapCanvas.MAX_ZOOM - 0.01
+	_configure_map_toolbar_and_detail_focus()
 
 
 func _refresh_map_detail() -> void:
@@ -690,6 +733,7 @@ func _refresh_map_detail() -> void:
 			if map_open_profile_button != null:
 				map_open_profile_button.visible = can_open_profile
 				map_open_profile_button.disabled = not can_open_profile
+			_configure_map_toolbar_and_detail_focus()
 			return
 
 	var target_node_id := selected_map_node_id if not selected_map_node_id.is_empty() else map_view_model.get_player_node_id()
@@ -700,6 +744,7 @@ func _refresh_map_detail() -> void:
 		map_detail_subtext.text = ""
 		if map_open_profile_button != null:
 			map_open_profile_button.visible = false
+		_configure_map_toolbar_and_detail_focus()
 		return
 
 	var player_tag := "  •  CURRENT SCENE" if bool(node_info.get("is_player_here", false)) else ""
@@ -728,6 +773,7 @@ func _refresh_map_detail() -> void:
 	]
 	if map_open_profile_button != null:
 		map_open_profile_button.visible = false
+	_configure_map_toolbar_and_detail_focus()
 
 
 func _on_map_character_activated(actor_id: String) -> void:
@@ -824,6 +870,7 @@ func _refresh_character_detail() -> void:
 	_refresh_characteristic_metrics(
 		social_view_model.get_owner_characteristics(selected_owner_id)
 	)
+	_configure_character_detail_focus()
 
 
 func _on_recent_changes_toggled(_expanded: bool) -> void:
@@ -834,7 +881,7 @@ func _refresh_recent_changes() -> void:
 	# PC integration: history expands inside the existing desktop scroll column.
 	# Keep its layout, keyboard navigation and theme; no phone menu reflow.
 	var expanded := recent_changes_toggle.button_pressed
-	recent_changes_toggle.text = "Recent changes ▾" if expanded else "Recent changes ▸"
+	recent_changes_toggle.text = "Recent changes (-)" if expanded else "Recent changes (+)"
 	recent_changes_panel.visible = expanded and not selected_owner_id.is_empty()
 	_clear_container(recent_changes_list)
 	if not recent_changes_panel.visible:
@@ -962,6 +1009,7 @@ func _refresh_save_slots() -> void:
 		button.text = _format_save_summary(summary, "Empty - select to save")
 		button.pressed.connect(_on_save_slot_pressed.bind(slot))
 		save_slots.add_child(button)
+		_register_focus_button(button)
 		save_slot_buttons.append(button)
 	_configure_vertical_button_navigation(save_slot_buttons, save_button)
 
@@ -988,6 +1036,7 @@ func _refresh_load_slots() -> void:
 		)
 		button.pressed.connect(_on_load_slot_pressed.bind(slot))
 		load_slots.add_child(button)
+		_register_focus_button(button)
 		load_slot_buttons.append(button)
 	_configure_vertical_button_navigation(load_slot_buttons, load_button)
 
@@ -996,11 +1045,14 @@ func _on_save_slot_pressed(slot: String) -> void:
 	if _save_system == null or not _save_system.has_method("save_game"):
 		save_status.text = "Save system unavailable."
 		return
+	var slot_index := _get_save_slots().find(slot)
 	var success := bool(_save_system.call("save_game", slot))
 	var status_text := "Game saved." if success else "Save failed."
 	_refresh_save_slots()
 	_refresh_load_slots()
 	save_status.text = status_text
+	if current_page == PAGE_SAVE and slot_index >= 0 and slot_index < save_slot_buttons.size():
+		_defer_focus(save_slot_buttons[slot_index])
 
 
 func _on_load_slot_pressed(slot: String) -> void:
@@ -1047,7 +1099,53 @@ func _sync_options_controls() -> void:
 				_game_settings.call("is_fullscreen")
 			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
+	_sync_content_mode_controls()
 	_syncing_options = false
+
+
+func _bind_content_mode_signals() -> void:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode == null or not content_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_content_mode_changed")
+	if not content_mode.is_connected(&"mode_changed", callback):
+		content_mode.connect(&"mode_changed", callback)
+
+
+func _on_content_mode_changed(_sfw_enabled: bool) -> void:
+	var was_syncing := _syncing_options
+	_syncing_options = true
+	_sync_content_mode_controls()
+	_syncing_options = was_syncing
+
+
+func _sync_content_mode_controls() -> void:
+	if sfw_mode_toggle == null:
+		return
+	var content_mode := get_node_or_null("/root/ContentMode")
+	var toggle_visible := true
+	var sfw_enabled := false
+	if content_mode != null:
+		if content_mode.has_method("is_toggle_visible"):
+			toggle_visible = bool(content_mode.call("is_toggle_visible"))
+		if content_mode.has_method("is_sfw"):
+			sfw_enabled = bool(content_mode.call("is_sfw"))
+	elif _game_settings != null and _game_settings.has_method("is_sfw_mode"):
+		sfw_enabled = bool(_game_settings.call("is_sfw_mode"))
+	sfw_mode_toggle.visible = toggle_visible
+	sfw_mode_toggle.button_pressed = sfw_enabled
+	_configure_options_focus_navigation()
+
+
+func _on_sfw_mode_toggled(enabled: bool) -> void:
+	if _syncing_options:
+		return
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("set_sfw_mode"):
+		content_mode.call("set_sfw_mode", enabled)
+		return
+	if _game_settings != null and _game_settings.has_method("set_sfw_mode"):
+		_game_settings.call("set_sfw_mode", enabled)
 
 
 func _on_master_volume_changed(value: float) -> void:
@@ -1092,14 +1190,35 @@ func _configure_static_focus_navigation() -> void:
 	next_subject_button.focus_neighbor_left = next_subject_button.get_path_to(
 		previous_subject_button
 	)
+	next_subject_button.focus_neighbor_right = next_subject_button.get_path_to(next_subject_button)
+	previous_subject_button.focus_neighbor_top = previous_subject_button.get_path_to(previous_subject_button)
+	next_subject_button.focus_neighbor_top = next_subject_button.get_path_to(next_subject_button)
 	previous_subject_button.focus_neighbor_bottom = previous_subject_button.get_path_to(recent_changes_toggle)
 	next_subject_button.focus_neighbor_bottom = next_subject_button.get_path_to(recent_changes_toggle)
 	recent_changes_toggle.focus_neighbor_top = recent_changes_toggle.get_path_to(previous_subject_button)
+	recent_changes_toggle.focus_neighbor_bottom = recent_changes_toggle.get_path_to(recent_changes_toggle)
+	_configure_options_focus_navigation()
+	_configure_nav_focus_navigation()
+
+
+func _configure_options_focus_navigation() -> void:
+	if master_volume_slider == null or fullscreen_toggle == null or options_button == null:
+		return
 	master_volume_slider.focus_neighbor_top = master_volume_slider.get_path_to(options_button)
 	master_volume_slider.focus_neighbor_bottom = master_volume_slider.get_path_to(fullscreen_toggle)
+	master_volume_slider.focus_neighbor_left = master_volume_slider.get_path_to(master_volume_slider)
+	master_volume_slider.focus_neighbor_right = master_volume_slider.get_path_to(master_volume_slider)
 	fullscreen_toggle.focus_neighbor_top = fullscreen_toggle.get_path_to(master_volume_slider)
 	fullscreen_toggle.focus_neighbor_left = fullscreen_toggle.get_path_to(options_button)
-	fullscreen_toggle.focus_neighbor_bottom = fullscreen_toggle.get_path_to(options_button)
+	fullscreen_toggle.focus_neighbor_right = fullscreen_toggle.get_path_to(fullscreen_toggle)
+	if sfw_mode_toggle != null and sfw_mode_toggle.visible:
+		fullscreen_toggle.focus_neighbor_bottom = fullscreen_toggle.get_path_to(sfw_mode_toggle)
+		sfw_mode_toggle.focus_neighbor_top = sfw_mode_toggle.get_path_to(fullscreen_toggle)
+		sfw_mode_toggle.focus_neighbor_left = sfw_mode_toggle.get_path_to(options_button)
+		sfw_mode_toggle.focus_neighbor_right = sfw_mode_toggle.get_path_to(sfw_mode_toggle)
+		sfw_mode_toggle.focus_neighbor_bottom = sfw_mode_toggle.get_path_to(options_button)
+	else:
+		fullscreen_toggle.focus_neighbor_bottom = fullscreen_toggle.get_path_to(options_button)
 
 
 func _configure_focus_cues() -> void:
@@ -1112,12 +1231,14 @@ func _configure_focus_cues() -> void:
 		options_button,
 		title_button,
 		fullscreen_toggle,
+		sfw_mode_toggle,
 		recent_changes_toggle,
 		map_open_profile_button,
 		cancel_title_button,
 		confirm_title_button,
 	]:
 		_register_focus_button(button)
+	_setup_volume_focus_accent()
 	master_volume_slider.focus_entered.connect(_on_volume_focus_entered)
 	master_volume_slider.focus_exited.connect(_on_volume_focus_exited)
 
@@ -1126,52 +1247,70 @@ func _register_focus_button(button: Button) -> void:
 	if button == null or button.has_meta("focus_cue_registered"):
 		return
 	button.set_meta("focus_cue_registered", true)
-	var cue := Label.new()
-	cue.name = "FocusCue"
-	cue.text = "›"
-	cue.visible = false
-	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cue.z_index = 1
-	cue.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	cue.offset_left = 7.0
-	cue.offset_right = 21.0
-	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cue.add_theme_color_override(
-		"font_color",
-		FOCUS_COLOR if button is CheckButton else FILLED_FOCUS_COLOR
-	)
-	button.add_child(cue)
-	button.set_meta("focus_cue_label", cue)
+	var accent := ColorRect.new()
+	accent.name = "FocusAccent"
+	accent.visible = false
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	accent.color = FOCUS_COLOR if button is CheckButton else FOCUS_ACCENT_COLOR
+	accent.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	accent.offset_left = 5.0
+	accent.offset_right = 9.0
+	accent.offset_top = 6.0
+	accent.offset_bottom = -6.0
+	button.add_child(accent)
+	button.set_meta("focus_accent_bar", accent)
 	button.focus_entered.connect(_on_focus_button_entered.bind(button))
 	button.focus_exited.connect(_on_focus_button_exited.bind(button))
 
 
 func _on_focus_button_entered(button: Button) -> void:
-	var cue := button.get_meta("focus_cue_label") as Label
-	if cue != null:
-		cue.visible = true
+	var accent := button.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = true
 
 
 func _on_focus_button_exited(button: Button) -> void:
-	var cue := button.get_meta("focus_cue_label") as Label
-	if cue != null:
-		cue.visible = false
+	var accent := button.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = false
+
+
+func _setup_volume_focus_accent() -> void:
+	if volume_label == null or volume_label.has_meta("focus_accent_bar"):
+		return
+	var accent := ColorRect.new()
+	accent.name = "VolumeFocusAccent"
+	accent.visible = false
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	accent.color = FOCUS_COLOR
+	accent.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	accent.offset_top = -2.0
+	accent.offset_bottom = 0.0
+	volume_label.add_child(accent)
+	volume_label.set_meta("focus_accent_bar", accent)
 
 
 func _on_volume_focus_entered() -> void:
-	volume_label.text = "▶  MASTER VOLUME"
+	volume_label.text = "MASTER VOLUME"
 	volume_label.add_theme_color_override("font_color", FOCUS_COLOR)
+	var accent := volume_label.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = true
 
 
 func _on_volume_focus_exited() -> void:
 	volume_label.text = "MASTER VOLUME"
 	volume_label.add_theme_color_override("font_color", OPTION_LABEL_COLOR)
+	var accent := volume_label.get_meta("focus_accent_bar", null) as ColorRect
+	if accent != null:
+		accent.visible = false
 
 
 func _configure_owner_focus_navigation() -> void:
 	if owner_buttons.is_empty():
+		_configure_nav_focus_navigation()
 		return
+	var right_target := _get_character_detail_right_target()
 	for index in owner_buttons.size():
 		var button := owner_buttons[index]
 		var previous := owner_buttons[wrapi(index - 1, 0, owner_buttons.size())]
@@ -1179,20 +1318,162 @@ func _configure_owner_focus_navigation() -> void:
 		button.focus_neighbor_top = button.get_path_to(previous)
 		button.focus_neighbor_bottom = button.get_path_to(next)
 		button.focus_neighbor_left = button.get_path_to(characters_button)
-		button.focus_neighbor_right = button.get_path_to(previous_subject_button)
-	previous_subject_button.focus_neighbor_left = previous_subject_button.get_path_to(
-		owner_buttons[0]
+		button.focus_neighbor_right = button.get_path_to(right_target if right_target != null else button)
+	_configure_character_detail_focus()
+	_configure_nav_focus_navigation()
+
+
+func _configure_character_detail_focus() -> void:
+	var owner_target: Control = _get_selected_owner_button()
+	if owner_target == null:
+		owner_target = characters_button
+	var right_target := _get_character_detail_right_target()
+	for button in owner_buttons:
+		button.focus_neighbor_right = button.get_path_to(right_target if right_target != null else button)
+	var subject_nav_enabled := not previous_subject_button.disabled and not next_subject_button.disabled
+	if subject_nav_enabled:
+		previous_subject_button.focus_neighbor_left = previous_subject_button.get_path_to(owner_target)
+		previous_subject_button.focus_neighbor_right = previous_subject_button.get_path_to(next_subject_button)
+		previous_subject_button.focus_neighbor_top = previous_subject_button.get_path_to(previous_subject_button)
+		previous_subject_button.focus_neighbor_bottom = previous_subject_button.get_path_to(
+			recent_changes_toggle if not recent_changes_toggle.disabled else previous_subject_button
+		)
+		next_subject_button.focus_neighbor_left = next_subject_button.get_path_to(previous_subject_button)
+		next_subject_button.focus_neighbor_right = next_subject_button.get_path_to(next_subject_button)
+		next_subject_button.focus_neighbor_top = next_subject_button.get_path_to(next_subject_button)
+		next_subject_button.focus_neighbor_bottom = next_subject_button.get_path_to(
+			recent_changes_toggle if not recent_changes_toggle.disabled else next_subject_button
+		)
+	if not recent_changes_toggle.disabled:
+		recent_changes_toggle.focus_neighbor_left = recent_changes_toggle.get_path_to(owner_target)
+		recent_changes_toggle.focus_neighbor_right = recent_changes_toggle.get_path_to(
+			next_subject_button if subject_nav_enabled else recent_changes_toggle
+		)
+		recent_changes_toggle.focus_neighbor_top = recent_changes_toggle.get_path_to(
+			previous_subject_button if subject_nav_enabled else owner_target
+		)
+		recent_changes_toggle.focus_neighbor_bottom = recent_changes_toggle.get_path_to(recent_changes_toggle)
+
+
+func _get_selected_owner_button() -> Button:
+	for button in owner_buttons:
+		if String(button.get_meta("actor_id", "")) == selected_owner_id:
+			return button
+	return owner_buttons[0] if not owner_buttons.is_empty() else null
+
+
+func _get_character_detail_right_target() -> Control:
+	if previous_subject_button != null and not previous_subject_button.disabled:
+		return previous_subject_button
+	if recent_changes_toggle != null and not recent_changes_toggle.disabled:
+		return recent_changes_toggle
+	return null
+
+
+func _get_enabled_map_zoom_buttons() -> Array[Button]:
+	var result: Array[Button] = []
+	for button: Button in [map_zoom_out_button, map_zoom_reset_button, map_zoom_in_button]:
+		if button != null and button.visible and not button.disabled:
+			result.append(button)
+	return result
+
+
+func _get_preferred_map_zoom_button() -> Button:
+	if map_zoom_reset_button != null and map_zoom_reset_button.visible and not map_zoom_reset_button.disabled:
+		return map_zoom_reset_button
+	var enabled := _get_enabled_map_zoom_buttons()
+	return enabled[0] if not enabled.is_empty() else null
+
+
+func _configure_map_toolbar_and_detail_focus() -> void:
+	var enabled_zoom := _get_enabled_map_zoom_buttons()
+	var map_first: Control = map_canvas.get_first_focusable_button() if map_canvas != null else null
+	var profile_ready := (
+		map_open_profile_button != null
+		and map_open_profile_button.visible
+		and not map_open_profile_button.disabled
 	)
+	var zoom_down: Control = map_first if map_first != null else (
+		map_open_profile_button if profile_ready else map_button
+	)
+	for index in enabled_zoom.size():
+		var btn := enabled_zoom[index]
+		var left_target: Control = map_button if index == 0 else enabled_zoom[index - 1]
+		var right_target: Control = btn if index == enabled_zoom.size() - 1 else enabled_zoom[index + 1]
+		btn.focus_neighbor_left = btn.get_path_to(left_target)
+		btn.focus_neighbor_right = btn.get_path_to(right_target)
+		btn.focus_neighbor_top = btn.get_path_to(btn)
+		btn.focus_neighbor_bottom = btn.get_path_to(zoom_down if zoom_down != null else btn)
+	if map_open_profile_button != null:
+		var profile_up: Control = map_first if map_first != null else _get_preferred_map_zoom_button()
+		map_open_profile_button.focus_neighbor_top = map_open_profile_button.get_path_to(
+			profile_up if profile_up != null else map_button
+		)
+		map_open_profile_button.focus_neighbor_left = map_open_profile_button.get_path_to(map_button)
+		map_open_profile_button.focus_neighbor_right = map_open_profile_button.get_path_to(map_open_profile_button)
+		map_open_profile_button.focus_neighbor_bottom = map_open_profile_button.get_path_to(map_open_profile_button)
+	if map_canvas != null:
+		map_canvas.set_external_vertical_navigation_targets(
+			_get_preferred_map_zoom_button(),
+			map_open_profile_button if profile_ready else null
+		)
+	_configure_nav_focus_navigation()
+
+
+func _configure_nav_focus_navigation() -> void:
+	var content_target := _get_page_content_focus_target()
+	for nav_btn: Button in [
+		resume_button,
+		characters_button,
+		map_button,
+		save_button,
+		load_button,
+		options_button,
+		title_button,
+	]:
+		if nav_btn == null:
+			continue
+		nav_btn.focus_neighbor_left = nav_btn.get_path_to(nav_btn)
+		nav_btn.focus_neighbor_right = nav_btn.get_path_to(content_target if content_target != null else nav_btn)
+
+
+func _get_page_content_focus_target() -> Control:
+	match current_page:
+		PAGE_CHARACTERS:
+			return _get_selected_owner_button()
+		PAGE_MAP:
+			if map_canvas != null:
+				var map_target := map_canvas.get_first_focusable_button()
+				if map_target != null:
+					return map_target
+			return _get_preferred_map_zoom_button()
+		PAGE_SAVE:
+			for button in save_slot_buttons:
+				if button.visible and not button.disabled:
+					return button
+		PAGE_LOAD:
+			for button in load_slot_buttons:
+				if button.visible and not button.disabled:
+					return button
+		PAGE_OPTIONS:
+			return master_volume_slider
+	return null
 
 
 func _configure_vertical_button_navigation(buttons: Array[Button], nav_button: Button) -> void:
-	for index in buttons.size():
-		var button := buttons[index]
-		var previous: Control = nav_button if index == 0 else buttons[index - 1]
-		var next: Control = nav_button if index == buttons.size() - 1 else buttons[index + 1]
+	var enabled_buttons: Array[Button] = []
+	for button in buttons:
+		if button != null and button.visible and not button.disabled:
+			enabled_buttons.append(button)
+	for index in enabled_buttons.size():
+		var button := enabled_buttons[index]
+		var previous: Control = nav_button if index == 0 else enabled_buttons[index - 1]
+		var next: Control = nav_button if index == enabled_buttons.size() - 1 else enabled_buttons[index + 1]
 		button.focus_neighbor_top = button.get_path_to(previous)
 		button.focus_neighbor_bottom = button.get_path_to(next)
 		button.focus_neighbor_left = button.get_path_to(nav_button)
+		button.focus_neighbor_right = button.get_path_to(button)
+	_configure_nav_focus_navigation()
 
 
 func _focus_page_content() -> bool:
@@ -1251,11 +1532,14 @@ func _is_navigation_control(control: Control) -> bool:
 
 
 func _should_return_to_navigation(control: Control) -> bool:
+	if control == fullscreen_toggle or control == sfw_mode_toggle:
+		return true
+	if not (control is Button):
+		return false
 	return (
-		control in owner_buttons
-		or control in save_slot_buttons
-		or control in load_slot_buttons
-		or control == fullscreen_toggle
+		owner_buttons.has(control)
+		or save_slot_buttons.has(control)
+		or load_slot_buttons.has(control)
 	)
 
 

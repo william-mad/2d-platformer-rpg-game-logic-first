@@ -50,6 +50,16 @@ func _ready() -> void:
 	_seed_sky()
 
 
+func set_weather_clock(elapsed_seconds: float) -> void:
+	_time_elapsed = maxf(elapsed_seconds, 0.0)
+
+
+static func release_shared_resources() -> void:
+	_glow_tex = null
+	_unshaded_mat = null
+	_additive_mat = null
+
+
 func configure(new_intensity: float) -> void:
 	weather_intensity = clampf(new_intensity, 0.1, 2.5)
 	if _milky_mat != null:

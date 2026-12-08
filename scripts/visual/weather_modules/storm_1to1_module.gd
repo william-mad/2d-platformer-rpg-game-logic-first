@@ -121,6 +121,13 @@ func _ready() -> void:
 	_prepare_cycle(0, _read_cam_offset())
 
 
+func cleanup() -> void:
+	visible = false
+	for layer_node in [_deep_sky_layer, _mid_sky_layer]:
+		if is_instance_valid(layer_node):
+			layer_node.visible = false
+
+
 func configure(new_intensity: float) -> void:
 	weather_intensity = clampf(new_intensity, 0.1, 2.5)
 	var a_scale := clampf(weather_intensity, 0.25, 1.0)
@@ -129,6 +136,24 @@ func configure(new_intensity: float) -> void:
 	if _mid_veil_mat != null:
 		_mid_veil_mat.set_shader_parameter("intensity", a_scale)
 	_seed_rain()
+
+
+func set_weather_clock(elapsed_seconds: float) -> void:
+	_time_elapsed = maxf(elapsed_seconds, 0.0)
+	var cyc_idx := int(floor(_time_elapsed / LOOP_DURATION))
+	var t := fposmod(_time_elapsed, LOOP_DURATION)
+	_prepare_cycle(cyc_idx, _read_cam_offset())
+	# Avoid firing a stale mid-cycle lightning strike burst immediately on scene entry.
+	_bolt_built_for_cycle = t >= T_LEAD
+	_stroke1_triggered = t >= T1
+	_stroke2_triggered = t >= T2
+
+
+static func release_shared_resources() -> void:
+	_cached_field_tex = null
+	_glow_tex = null
+	_unshaded_mat = null
+	_additive_mat = null
 
 
 func _process(delta: float) -> void:

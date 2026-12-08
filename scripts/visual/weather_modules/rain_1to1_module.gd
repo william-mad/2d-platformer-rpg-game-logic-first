@@ -76,7 +76,16 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	cleanup()
+
+
+func cleanup() -> void:
+	visible = false
+	for layer_node in [_deep_sky_layer, _sky_layer]:
+		if is_instance_valid(layer_node):
+			layer_node.visible = false
 	if is_instance_valid(_world_back_node):
+		_world_back_node.visible = false
 		_world_back_node.queue_free()
 	_world_back_node = null
 
@@ -88,6 +97,16 @@ func configure(new_intensity: float) -> void:
 		if m != null:
 			m.set_shader_parameter("intensity", a_scale)
 	_seed_drops()
+
+
+func set_weather_clock(elapsed_seconds: float) -> void:
+	_time_elapsed = maxf(elapsed_seconds, 0.0)
+
+
+static func release_shared_resources() -> void:
+	_glow_tex = null
+	_unshaded_mat = null
+	_additive_mat = null
 
 
 func _process(delta: float) -> void:

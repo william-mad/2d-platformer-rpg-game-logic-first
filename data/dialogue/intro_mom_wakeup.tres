@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://bsmeen4ahl14e" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://csithy7k1fddw" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" uid="uid://cytm50bmpbyao" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="Node_wakeup_01"]
+script = ExtResource("2_node")
+node_id = &"wakeup_01"
+speaker_id = &"mom"
+speaker_text = "There you are. I was starting to think you meant to sleep through the whole morning."
+next_node_id = &"wakeup_02"
+
+[sub_resource type="Resource" id="Node_wakeup_02"]
+script = ExtResource("2_node")
+node_id = &"wakeup_02"
+speaker_id = &"player"
+speaker_text = "Huh...?"
+next_node_id = &"wakeup_03"
+
+[sub_resource type="Resource" id="Node_wakeup_03"]
+script = ExtResource("2_node")
+node_id = &"wakeup_03"
+speaker_id = &"mom"
+speaker_text = "Breakfast is ready in the kitchen. Come sit with us before it gets cold, love."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"intro_mom_wakeup"
+entry_node_id = &"wakeup_01"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_wakeup_01"), SubResource("Node_wakeup_02"), SubResource("Node_wakeup_03")])

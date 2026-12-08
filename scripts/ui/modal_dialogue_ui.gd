@@ -71,10 +71,12 @@ func display_node(
 	_clear_choices()
 	_advance_tap_eligible = false
 	_advance_press_started = -1
+	var sfw_enabled := _is_sfw_mode()
+	var effective_speaker_text := dialogue_node.get_effective_speaker_text(sfw_enabled)
 	active_session_id = session_id
 	speaker_label.text = speaker_name
-	dialogue_label.text = dialogue_node.speaker_text
-	_text_character_count = dialogue_node.speaker_text.length()
+	dialogue_label.text = effective_speaker_text
+	_text_character_count = effective_speaker_text.length()
 	_revealed_characters = 0.0
 	dialogue_label.visible_characters = 0
 	input_enabled = true
@@ -83,13 +85,14 @@ func display_node(
 	choice_container.visible = false
 	_update_box_portrait(dialogue_node, portrait_character_id)
 
-	for choice in dialogue_node.choices:
+	var visible_choices := _filter_choices_for_content_mode(dialogue_node.choices, sfw_enabled)
+	for choice in visible_choices:
 		if choice == null:
 			continue
 		var button := Button.new()
 		button.name = "Choice_%s" % String(choice.choice_id)
 		button.set_meta(&"choice_id", choice.choice_id)
-		button.text = choice.text
+		button.text = choice.get_effective_text(sfw_enabled)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.focus_mode = Control.FOCUS_ALL
@@ -321,16 +324,44 @@ func _get_first_choice_button() -> Button:
 func _reveal_choices_if_text_finished() -> void:
 	if choice_container == null or not _is_text_fully_revealed():
 		return
-	var first_button: Button = null
+	var enabled_buttons: Array[Button] = []
 	for child in choice_container.get_children():
 		var button := child as Button
 		if button == null:
 			continue
 		button.disabled = not input_enabled
-		if first_button == null:
-			first_button = button
+		if not button.disabled:
+			enabled_buttons.append(button)
+	for index in enabled_buttons.size():
+		var button := enabled_buttons[index]
+		var previous := enabled_buttons[wrapi(index - 1, 0, enabled_buttons.size())]
+		var next := enabled_buttons[wrapi(index + 1, 0, enabled_buttons.size())]
+		button.focus_neighbor_top = button.get_path_to(previous)
+		button.focus_neighbor_bottom = button.get_path_to(next)
+		button.focus_neighbor_left = button.get_path_to(button)
+		button.focus_neighbor_right = button.get_path_to(button)
+	var first_button: Button = enabled_buttons[0] if not enabled_buttons.is_empty() else _get_first_choice_button()
 	choice_container.visible = first_button != null
 	if first_button != null and input_enabled:
 		call_deferred(
 			"_focus_first_choice", active_session_id, weakref(first_button)
 		)
+
+
+func _is_sfw_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("is_sfw"):
+		return bool(content_mode.call("is_sfw"))
+	return false
+
+
+func _filter_choices_for_content_mode(
+	choices: Array[DialogueChoice], sfw_enabled: bool
+) -> Array[DialogueChoice]:
+	if not sfw_enabled:
+		return choices
+	var filtered: Array[DialogueChoice] = []
+	for choice in choices:
+		if choice != null and not choice.nsfw_only:
+			filtered.append(choice)
+	return filtered if not filtered.is_empty() else choices

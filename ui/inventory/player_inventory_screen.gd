@@ -41,6 +41,7 @@ func _ready() -> void:
 	weapon_slot.equipment_dropped.connect(_on_equipment_dropped)
 	weapon_slot.drop_validator = can_drop_equipment
 	dump_quantity.value_changed.connect(func(_value: float) -> void: _refresh_dump_controls())
+	dump_quantity.get_line_edit().gui_input.connect(_on_quantity_line_edit_gui_input)
 	if not _catalog.load_definitions():
 		push_warning("Player inventory catalog errors: %s" % str(_catalog.get_validation_errors()))
 
@@ -115,18 +116,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if focused != _get_quantity_focus_control():
 		return
+	if _handle_quantity_navigation_event(event):
+		get_viewport().set_input_as_handled()
+
+
+func _on_quantity_line_edit_gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var key_event := event as InputEventKey
+	if key_event != null and key_event.echo:
+		return
+	if _handle_quantity_navigation_event(event):
+		_get_quantity_focus_control().accept_event()
+
+
+func _handle_quantity_navigation_event(event: InputEvent) -> bool:
 	if event.is_action_pressed(&"ui_left"):
 		dump_quantity.value = maxf(dump_quantity.value - 1.0, dump_quantity.min_value)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_right"):
+		return true
+	if event.is_action_pressed(&"ui_right"):
 		dump_quantity.value = minf(dump_quantity.value + 1.0, dump_quantity.max_value)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_up"):
+		return true
+	if event.is_action_pressed(&"ui_up"):
 		_focus_detail_control_before_quantity()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_down"):
+		return true
+	if event.is_action_pressed(&"ui_down"):
 		_defer_focus(dump_button if not dump_button.disabled else close_button)
-		get_viewport().set_input_as_handled()
+		return true
+	return false
 
 
 func _move_slot_focus(slot: InventoryItemSlot, event: InputEvent) -> bool:
@@ -324,6 +341,13 @@ func _refresh_equipment_slots() -> void:
 func _refresh_dump_controls() -> void:
 	var slot := _get_selected_slot()
 	dump_button.disabled = slot == null or slot.available_quantity <= 0 or int(dump_quantity.value) > slot.available_quantity or _player_owner == null
+	_configure_focus_navigation()
+	if visible and is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			var focused := vp.gui_get_focus_owner()
+			if focused is BaseButton and (focused as BaseButton).disabled:
+				_focus_selected_or_first()
 
 
 func _on_dump_pressed() -> void:
@@ -481,35 +505,53 @@ func _configure_focus_navigation() -> void:
 	var selected := _get_selected_slot()
 	var detail_controls := _get_detail_focus_controls()
 	var first_detail: Control = detail_controls[0] if not detail_controls.is_empty() else close_button
+	var last_detail: Control = detail_controls[-1] if not detail_controls.is_empty() else close_button
+	var fallback_left: Control = selected if selected != null else (
+		weapon_slot if not weapon_slot.disabled else close_button
+	)
 	if not weapon_slot.disabled:
 		weapon_slot.focus_neighbor_top = weapon_slot.get_path_to(close_button)
 		weapon_slot.focus_neighbor_bottom = weapon_slot.get_path_to(selected if selected != null else close_button)
+		weapon_slot.focus_neighbor_left = weapon_slot.get_path_to(weapon_slot)
 		weapon_slot.focus_neighbor_right = weapon_slot.get_path_to(first_detail)
 	for index in _slots.size():
 		var slot := _slots[index]
 		var column := index % items_grid.columns
 		var next_index := index + 1
+		slot.focus_neighbor_left = slot.get_path_to(_slots[index - 1] if column > 0 else slot)
 		if next_index < _slots.size() and column < items_grid.columns - 1:
 			slot.focus_neighbor_right = slot.get_path_to(_slots[next_index])
 		else:
 			slot.focus_neighbor_right = slot.get_path_to(first_detail)
-		if index + items_grid.columns >= _slots.size():
-			slot.focus_neighbor_bottom = slot.get_path_to(close_button)
-		if index < items_grid.columns and not weapon_slot.disabled:
+		if index >= items_grid.columns:
+			slot.focus_neighbor_top = slot.get_path_to(_slots[index - items_grid.columns])
+		elif not weapon_slot.disabled:
 			slot.focus_neighbor_top = slot.get_path_to(weapon_slot)
+		else:
+			slot.focus_neighbor_top = slot.get_path_to(close_button)
+		if index + items_grid.columns < _slots.size():
+			slot.focus_neighbor_bottom = slot.get_path_to(_slots[index + items_grid.columns])
+		else:
+			slot.focus_neighbor_bottom = slot.get_path_to(close_button)
 	for index in detail_controls.size():
 		var control := detail_controls[index]
-		var previous: Control = selected if index == 0 and selected != null else (
-			detail_controls[index - 1] if index > 0 else close_button
-		)
+		var previous: Control = fallback_left if index == 0 else detail_controls[index - 1]
 		var next: Control = close_button if index == detail_controls.size() - 1 else detail_controls[index + 1]
 		control.focus_neighbor_top = control.get_path_to(previous)
 		control.focus_neighbor_bottom = control.get_path_to(next)
-		if selected != null:
-			control.focus_neighbor_left = control.get_path_to(selected)
+		control.focus_neighbor_left = control.get_path_to(fallback_left)
+		control.focus_neighbor_right = control.get_path_to(control)
 	if not _slots.is_empty():
 		close_button.focus_neighbor_top = close_button.get_path_to(_slots[-1])
 		close_button.focus_neighbor_bottom = close_button.get_path_to(_slots[0])
+		close_button.focus_neighbor_left = close_button.get_path_to(_slots[0])
+		close_button.focus_neighbor_right = close_button.get_path_to(last_detail)
+	else:
+		var top_target: Control = weapon_slot if not weapon_slot.disabled else last_detail
+		close_button.focus_neighbor_top = close_button.get_path_to(top_target)
+		close_button.focus_neighbor_bottom = close_button.get_path_to(top_target)
+		close_button.focus_neighbor_left = close_button.get_path_to(top_target)
+		close_button.focus_neighbor_right = close_button.get_path_to(first_detail)
 
 
 func _get_detail_focus_controls() -> Array[Control]:

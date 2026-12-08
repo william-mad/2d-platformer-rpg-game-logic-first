@@ -12,9 +12,6 @@
 [ext_resource type="Texture2D" uid="uid://mf6kadhmfkmt" path="res://images/dialog/portraits/real_mom_dialog.png" id="image_real_mom"]
 [ext_resource type="Texture2D" uid="uid://cdgar0j3clqh8" path="res://images/dialog/portraits/pinkgirl_dialog.png" id="image_pinkgirl"]
 [ext_resource type="Texture2D" uid="uid://3po0ir8xk63w" path="res://images/dialog/portraits/greengirl_dialog.png" id="image_greengirl"]
-[ext_resource type="Texture2D" uid="uid://dp288opkf47wj" path="res://images/dialog/portraits/pixie_dialog.png" id="image_pixie"]
-[ext_resource type="Texture2D" uid="uid://d18sm63fq82cd" path="res://images/dialog/portraits/bluegirl_dialog.png" id="image_bluegirl"]
-[ext_resource type="Texture2D" uid="uid://crw3dws4htgw" path="res://images/dialog/portraits/witch_dialog.png" id="image_witch"]
 [ext_resource type="Texture2D" uid="uid://cut41ixrpad22" path="res://images/dialog/portraits/real_player_dialog.png" id="image_real_player"]
 
 [sub_resource type="Resource" id="Portrait_player"]
@@ -83,25 +80,6 @@ character_id = &"greengirl"
 aliases = Array[StringName]([&"green_girl"])
 texture = ExtResource("image_greengirl")
 
-[sub_resource type="Resource" id="Portrait_pixie"]
-resource_name = "Pixie"
-script = ExtResource("2_entry")
-character_id = &"pixie"
-texture = ExtResource("image_pixie")
-
-[sub_resource type="Resource" id="Portrait_bluegirl"]
-resource_name = "Blue Girl"
-script = ExtResource("2_entry")
-character_id = &"bluegirl"
-aliases = Array[StringName]([&"blue_girl"])
-texture = ExtResource("image_bluegirl")
-
-[sub_resource type="Resource" id="Portrait_witch"]
-resource_name = "Witch"
-script = ExtResource("2_entry")
-character_id = &"witch"
-texture = ExtResource("image_witch")
-
 [sub_resource type="Resource" id="Portrait_real_player"]
 resource_name = "Prologue Player"
 script = ExtResource("2_entry")
@@ -112,4 +90,4 @@ side = 0
 [resource]
 resource_name = "Dialogue Box Portraits"
 script = ExtResource("1_catalog")
-portraits = Array[ExtResource("2_entry")]([SubResource("Portrait_player"), SubResource("Portrait_mom"), SubResource("Portrait_maid"), SubResource("Portrait_dad"), SubResource("Portrait_bob"), SubResource("Portrait_real_mom"), SubResource("Portrait_goddess"), SubResource("Portrait_npc"), SubResource("Portrait_pinkgirl"), SubResource("Portrait_greengirl"), SubResource("Portrait_pixie"), SubResource("Portrait_bluegirl"), SubResource("Portrait_witch"), SubResource("Portrait_real_player")])
+portraits = Array[ExtResource("2_entry")]([SubResource("Portrait_player"), SubResource("Portrait_mom"), SubResource("Portrait_maid"), SubResource("Portrait_dad"), SubResource("Portrait_bob"), SubResource("Portrait_real_mom"), SubResource("Portrait_goddess"), SubResource("Portrait_npc"), SubResource("Portrait_pinkgirl"), SubResource("Portrait_greengirl"), SubResource("Portrait_real_player")])

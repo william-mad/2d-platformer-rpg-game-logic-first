@@ -21,6 +21,8 @@ func _run() -> void:
 	await process_frame
 
 	var couch_spot := home.get_node_or_null("HomeRestSpot") as NpcCasualSpot
+	var player := home.get_node_or_null("Player") as Node2D
+	var sofa_layer := home.get_node_or_null("HouseInteractable2") as Sprite2D
 	var mom := home.get_node_or_null("MomNpc") as CharacterBody2D
 	if mom == null:
 		var mom_scene := load("res://scenes/creatures/mom_npc.tscn") as PackedScene
@@ -30,8 +32,8 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 
-	_expect(couch_spot != null and mom != null, "HomeRestSpot and MomNpc exist in realhometest")
-	if couch_spot == null or mom == null:
+	_expect(couch_spot != null and mom != null and player != null and sofa_layer != null, "HomeRestSpot, Player, HouseInteractable2, and MomNpc exist in realhometest")
+	if couch_spot == null or mom == null or player == null or sofa_layer == null:
 		_finish(home)
 		return
 
@@ -116,7 +118,9 @@ func _run() -> void:
 		var resolved: Node2D = rest_state._resolve_rest_target()
 		_expect(resolved == couch_spot, "trial %d selects HomeRestSpot instead of standing rest" % trial)
 
-	# 5. Verify Mom enters couch Rest, aligns cleanly to the sofa for all 3 poses, and triggers 8-11 sometimes on pose 2.
+	# 5. Verify Mom enters couch Rest, renders behind the walking player (above sofa), aligns to the sofa for all 3 poses, and triggers 8-11 sometimes on pose 2.
+	var initial_mom_z := mom.z_index
+	_expect(initial_mom_z == 0 and player.z_index == 0, "Mom and Player start at z_index 0 (got mom=%d, player=%d)" % [initial_mom_z, player.z_index])
 	machine.set_value(&"tired", 85.0)
 	mom.global_position = Vector2(couch_spot.global_position.x + 5.0, 373.0)
 	mom.velocity = Vector2.ZERO
@@ -132,6 +136,12 @@ func _run() -> void:
 	_expect(machine.current_state == rest_state, "Mom enters Rest state on the sofa")
 	_expect(rest_state.is_couch_resting(), "Mom activates couch resting mode")
 	_expect(not rest_state.is_bench_sitting(), "Couch resting does not report bench sitting")
+	_expect(
+		mom.z_index == rest_state.couch_rest_z_index
+		and mom.z_index > sofa_layer.z_index
+		and mom.z_index < player.z_index,
+		"Mom renders behind Player and in front of sofa while couch resting (sofa=%d, mom=%d, player=%d)" % [sofa_layer.z_index, mom.z_index, player.z_index]
+	)
 	_expect(
 		rest_state.get_active_rest_pose_animation() in [&"rest_couch_1", &"rest_couch_2", &"rest_couch_3"],
 		"Mom picks one of the 3 couch resting pose loops (got %s)" % rest_state.get_active_rest_pose_animation()
@@ -153,6 +163,10 @@ func _run() -> void:
 			visual_center.distance_to(expected) <= 0.5,
 			"%s visual center aligns to %s (got %s)" % [pose_name, expected, visual_center]
 		)
+		_expect(
+			mom.z_index == rest_state.couch_rest_z_index and mom.z_index < player.z_index,
+			"%s keeps Mom behind Player (mom=%d, player=%d)" % [pose_name, mom.z_index, player.z_index]
+		)
 		anim_ctrl.face_x_direction(-1.0)
 		_expect(not sprite.flip_h, "%s stays unflipped even when facing left" % pose_name)
 
@@ -173,11 +187,13 @@ func _run() -> void:
 					break
 			_expect(returned, "rest_couch_2 returns to loop (frames 28..30) after occasional finishes")
 
-			# Talk overlay preserves couch resting presentation.
+			# Talk overlay preserves couch resting presentation and behind-player layering.
 			_expect(rest_state.can_continue_during_talk(), "Couch Rest can continue during Talk overlay")
 			_expect(rest_state.process_talk_overlay(0.05) == &"Rest" and rest_state.is_couch_resting(), "process_talk_overlay keeps Mom couch resting")
+			_expect(mom.z_index == rest_state.couch_rest_z_index and mom.z_index < player.z_index, "Talk overlay keeps Mom behind Player on the sofa (mom=%d, player=%d)" % [mom.z_index, player.z_index])
 			rest_state.resume_presentation_after_talk_overlay()
 			_expect(anim_player.current_animation == &"rest_couch_2", "resume_presentation_after_talk_overlay preserves rest_couch_2")
+			_expect(mom.z_index == rest_state.couch_rest_z_index, "resume_presentation_after_talk_overlay keeps couch z_index (%d)" % mom.z_index)
 		else:
 			# Poses 1 and 3 stay on their own loop without switching to an occasional clip.
 			for _step in range(12):
@@ -187,13 +203,14 @@ func _run() -> void:
 				"%s stays cleanly in its own loop" % pose_name
 			)
 
-	# 6. Leaving Rest cleans up couch state and restores Sprite2D.offset.
+	# 6. Leaving Rest cleans up couch state and restores Sprite2D.offset and z_index.
 	machine.set_value(&"tired", 10.0)
 	await physics_frame
 	await process_frame
 	_expect(machine.current_state != rest_state, "Mom leaves couch Rest when rested")
 	_expect(not rest_state.is_couch_resting(), "Couch resting flag clears on exit")
 	_expect(sprite.offset == Vector2.ZERO, "Sprite2D.offset resets to (0,0) after leaving sofa (got %s)" % sprite.offset)
+	_expect(mom.z_index == initial_mom_z, "Mom z_index restores to %d after leaving sofa (got %d)" % [initial_mom_z, mom.z_index])
 
 	_finish(home)
 

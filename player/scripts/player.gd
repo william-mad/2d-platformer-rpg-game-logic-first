@@ -141,6 +141,8 @@ var knockout_active: bool = false
 var is_downed: bool = false
 var active_spot_action: StringName = &""
 var active_spot: Node
+var _table_eat_seat: Node2D = null
+var _table_eat_active: bool = false
 var movement_lock_source: Node
 var movement_lock_action: StringName = &""
 #endregion
@@ -653,6 +655,8 @@ func _move_and_slide_with_rope(delta: float) -> void:
 		_check_sporeling_trampoline_contact()
 	elif incoming_velocity.y < 0.0:
 		_notify_sporeling_head_contact()
+	if _table_eat_active:
+		_sync_table_eat_seat()
 	_update_run_animation_playback(delta)
 
 
@@ -1042,6 +1046,8 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 
 
 func _sync_player_animation_visual(animation_name: StringName) -> void:
+	if _table_eat_active:
+		animation_name = &"sit"
 	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
 	var uses_idle_sprite := animation_name == &"idle"
 	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
@@ -1470,6 +1476,69 @@ func is_sitting_on_bench() -> bool:
 	return not states.is_empty() and sit_state != null and current_state == sit_state
 
 
+func is_seated_at_table() -> bool:
+	return _table_eat_active and _table_eat_seat != null and is_instance_valid(_table_eat_seat)
+
+
+func begin_table_eat_seat(seat: Node2D) -> bool:
+	if seat == null or not is_instance_valid(seat) or dead or is_downed:
+		return false
+	_table_eat_seat = seat
+	_table_eat_active = true
+	velocity.x = 0.0
+	direction = Vector2.ZERO
+	_sync_table_eat_seat()
+	if animation_player != null and animation_player.has_animation(&"sit"):
+		animation_player.play(&"sit")
+		animation_player.advance(0.0)
+	_sync_player_animation_visual(&"sit")
+	_refresh_mood_state_indicator()
+	return true
+
+
+func end_table_eat_seat() -> void:
+	if not _table_eat_active and _table_eat_seat == null:
+		return
+	_table_eat_active = false
+	_table_eat_seat = null
+	if sit_sprite != null:
+		sit_sprite.position = Vector2(-10.0, -71.0)
+	if animation_player != null:
+		if not is_sitting_on_bench() and animation_player.current_animation == &"sit" and animation_player.has_animation(&"idle"):
+			animation_player.play(&"idle")
+			animation_player.advance(0.0)
+		_sync_player_animation_visual(animation_player.current_animation)
+	_refresh_mood_state_indicator()
+
+
+func _refresh_mood_state_indicator() -> void:
+	var indicator := get_node_or_null("PlayerMoodStateIndicator")
+	if indicator != null and indicator.has_method("refresh_now"):
+		indicator.call("refresh_now")
+
+
+func _sync_table_eat_seat() -> void:
+	if not _table_eat_active:
+		return
+	if _table_eat_seat == null or not is_instance_valid(_table_eat_seat):
+		end_table_eat_seat()
+		return
+	velocity.x = 0.0
+	direction = Vector2.ZERO
+	global_position.x = roundf(_table_eat_seat.global_position.x)
+	if sit_sprite != null:
+		sit_sprite.centered = false
+		sit_sprite.flip_h = false
+		if _table_eat_seat.has_method("get_player_table_sit_top_left_global_position"):
+			sit_sprite.global_position = _table_eat_seat.call("get_player_table_sit_top_left_global_position") as Vector2
+		else:
+			sit_sprite.global_position = Vector2(
+				roundf(_table_eat_seat.global_position.x - 10.0),
+				roundf(_table_eat_seat.global_position.y - 58.0)
+			)
+	_sync_player_animation_visual(&"sit")
+
+
 func sit_on_bench_seat(
 	seat: NpcBenchRestSeat,
 	bench_sprite_center_y: float = NAN,
@@ -1789,14 +1858,19 @@ func _is_game_over_handling_active() -> bool:
 	)
 
 
-func _on_spot_action_started(_spot: Node, _action_name: StringName) -> void:
-	# Animation hook: start player work/eat/sleep animations here.
-	pass
+func _on_spot_action_started(spot: Node, action_name: StringName) -> void:
+	if (
+		action_name == &"eat"
+		and spot is Node2D
+		and spot.has_method("is_table_eat_seat")
+		and bool(spot.call("is_table_eat_seat"))
+	):
+		begin_table_eat_seat(spot as Node2D)
 
 
-func _on_spot_action_finished(_spot: Node, _action_name: StringName, _completed: bool) -> void:
-	# Animation hook: stop or swap back from player work/eat/sleep animations here.
-	pass
+func _on_spot_action_finished(spot: Node, action_name: StringName, _completed: bool) -> void:
+	if action_name == &"eat" or (_table_eat_active and _table_eat_seat == spot):
+		end_table_eat_seat()
 
 
 func _get_game_hours_for_real_seconds(real_seconds: float) -> float:

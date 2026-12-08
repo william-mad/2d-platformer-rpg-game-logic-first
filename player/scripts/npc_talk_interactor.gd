@@ -158,6 +158,11 @@ func _ready() -> void:
 		var choice_callback := Callable(self, "_on_player_talk_choice_committed")
 		if not dialogue_controller.dialogue_choice_committed.is_connected(choice_callback):
 			dialogue_controller.dialogue_choice_committed.connect(choice_callback)
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_signal(&"mode_changed"):
+		var mode_callback := Callable(self, "_on_content_mode_changed")
+		if not content_mode.is_connected(&"mode_changed", mode_callback):
+			content_mode.connect(&"mode_changed", mode_callback)
 
 
 func _exit_tree() -> void:
@@ -404,12 +409,14 @@ func _show_talk_menu(feedback: String = "") -> void:
 			and category != NpcPlayerTalkDialogueProfile.CATEGORY_INSULT
 		):
 			continue
-		if (
-			category == NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT
-			and profile != null
-			and not profile.is_player_flirt_available(player_flirt_gender_tags)
-		):
-			continue
+		if category == NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT:
+			if not _is_flirt_allowed_by_content_mode():
+				continue
+			if (
+				profile != null
+				and not profile.is_player_flirt_available(player_flirt_gender_tags)
+			):
+				continue
 		options.append(talk_option_texts[source_index])
 		talk_menu_source_indices.append(source_index)
 	_show_menu("Talk: %s" % npc_label, options, feedback)
@@ -589,6 +596,12 @@ func _handle_talk_option(selected_index: int) -> void:
 		return
 
 	var category := _get_talk_option_id(source_index)
+	if (
+		category == NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT
+		and not _is_flirt_allowed_by_content_mode()
+	):
+		_show_talk_menu()
+		return
 	var selected_interaction_id := StringName("talk_%s" % String(category))
 	if (
 		category == NpcPlayerTalkDialogueProfile.CATEGORY_INSULT
@@ -654,6 +667,18 @@ func _get_talk_menu_source_index(visible_index: int) -> int:
 	if visible_index < 0 or visible_index >= talk_menu_source_indices.size():
 		return -1
 	return talk_menu_source_indices[visible_index]
+
+
+func _is_flirt_allowed_by_content_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("allows_feature"):
+		return bool(content_mode.call("allows_feature", &"flirt"))
+	return true
+
+
+func _on_content_mode_changed(_sfw_enabled: bool) -> void:
+	if active_menu == MENU_TALK and _menu_target_is_still_valid():
+		_show_talk_menu()
 
 
 func _begin_player_talk_response(

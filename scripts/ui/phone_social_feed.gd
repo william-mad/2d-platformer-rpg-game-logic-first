@@ -2,6 +2,7 @@
 class_name PhoneSocialFeed extends Control
 
 signal post_liked(index: int)
+signal current_post_changed(index: int)
 
 const SIDE := 248.0
 const PLACEHOLDER_COLORS: Array[Color] = [Color("4a6570"), Color("79606c"), Color("626e58")]
@@ -49,6 +50,7 @@ var scroll_offset := 0.0
 var _active := false
 var _like_armed := true
 var _liked_posts: Dictionary = {}
+var _last_reported_post: int = -1
 var _fade_tween: Tween
 var _heart_tween: Tween
 
@@ -86,10 +88,13 @@ func activate() -> void:
 	_fade_tween = create_tween()
 	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	_fade_tween.tween_property(self, "modulate:a", 1.0, fade_seconds)
+	_last_reported_post = get_current_post()
+	current_post_changed.emit(_last_reported_post)
 
 
 func deactivate() -> void:
 	_active = false
+	_last_reported_post = -1
 	set_process(false)
 	_stop_heart()
 	_kill_fade()
@@ -151,6 +156,10 @@ func scroll_by(pixels: float) -> void:
 	scroll_offset = next
 	_stop_heart()
 	_refresh_posts()
+	var current_post := get_current_post()
+	if current_post != _last_reported_post:
+		_last_reported_post = current_post
+		current_post_changed.emit(current_post)
 
 
 func like_current_post() -> void:

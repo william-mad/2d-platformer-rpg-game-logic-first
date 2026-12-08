@@ -15,6 +15,7 @@ signal interaction_attempted(actor: Node)
 @export var interaction_prompt: String = "Travel"
 @export var auto_trigger_for_player: bool = false
 @export var hide_door_visual: bool = true
+@export var player_travel_enabled: bool = true
 
 @export_group("Owners")
 @export var owner_ids: Array[StringName] = []
@@ -72,6 +73,8 @@ func _process(delta: float) -> void:
 
 
 func load_target_scene() -> bool:
+	if not player_travel_enabled:
+		return false
 	if _has_player_story_lock():
 		LockedDoorCue.show(_get_active_player(), _player_story_message)
 		return false
@@ -114,7 +117,7 @@ func load_target_scene() -> bool:
 
 
 func can_interact(actor: Node) -> bool:
-	if auto_trigger_for_player:
+	if auto_trigger_for_player or not player_travel_enabled:
 		return false
 	return (
 		actor != null
@@ -164,6 +167,8 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 
 	if body.is_in_group(String(player_group)):
+		if not player_travel_enabled:
+			return
 		if not _owner_id_is_allowed(player_owner_id):
 			return
 		player_inside = true

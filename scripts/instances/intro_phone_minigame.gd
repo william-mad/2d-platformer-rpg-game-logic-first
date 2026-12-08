@@ -24,6 +24,8 @@ signal answered
 
 @export_category("Artwork")
 @export var answer_handle_frames: Array[Texture2D] = []
+@export var sfw_phone_background_frame_a: Texture2D
+@export var sfw_phone_background_frame_b: Texture2D
 
 @export_category("Blur")
 @export_range(0.5, 4.0, 0.1) var blur_strength: float = 2.6
@@ -47,6 +49,7 @@ signal answered
 var _active: bool = false
 var _hand_input_enabled: bool = false
 var _grabbed: bool = false
+var _grabbed_by_mouse: bool = false
 var _completed: bool = false
 var _hand_position: Vector2
 var _handle_start_position: Vector2
@@ -57,10 +60,16 @@ var _snap_back_tween: Tween
 var _blur_tween: Tween
 var _hand_reveal_tween: Tween
 var _random := RandomNumberGenerator.new()
+var _nsfw_phone_background_frame_a: Texture2D
+var _nsfw_phone_background_frame_b: Texture2D
 
 
 func _ready() -> void:
 	_handle_start_position = answer_handle.position
+	_nsfw_phone_background_frame_a = phone_background_frame_a.texture
+	_nsfw_phone_background_frame_b = phone_background_frame_b.texture
+	_bind_content_mode_signals()
+	_apply_content_mode_artwork()
 	phone_flash_timer.timeout.connect(_on_phone_flash_timer_timeout)
 	blur_cycle_timer.timeout.connect(_on_blur_cycle_timer_timeout)
 	hand_reveal_timer.timeout.connect(_reveal_hand)
@@ -69,8 +78,10 @@ func _ready() -> void:
 
 
 func activate() -> void:
+	_apply_content_mode_artwork()
 	_completed = false
 	_grabbed = false
+	_grabbed_by_mouse = false
 	_active = true
 	_hand_input_enabled = false
 	_shake_time = 0.0
@@ -94,6 +105,7 @@ func deactivate() -> void:
 	_active = false
 	_hand_input_enabled = false
 	_grabbed = false
+	_grabbed_by_mouse = false
 	set_process(false)
 	phone_flash_timer.stop()
 	blur_cycle_timer.stop()
@@ -104,8 +116,55 @@ func deactivate() -> void:
 	_set_blur_strength(0.0)
 
 
+func _notification(what: int) -> void:
+	if (
+		(what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT)
+		and _grabbed
+		and _grabbed_by_mouse
+	):
+		_release_handle()
+
+
+func _input(event: InputEvent) -> void:
+	if not _active or _completed or not is_visible_in_tree():
+		return
+	if get_tree() != null and get_tree().paused:
+		return
+
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT and not mb.is_echo():
+		if mb.pressed:
+			if not _grabbed:
+				var local_pos := _viewport_to_panel_local(mb.position)
+				if _point_overlaps_handle(local_pos):
+					_begin_mouse_grab(local_pos)
+					if get_viewport() != null:
+						get_viewport().set_input_as_handled()
+		elif _grabbed and _grabbed_by_mouse:
+			_release_handle()
+			if get_viewport() != null:
+				get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventMouseMotion and _grabbed and _grabbed_by_mouse:
+		var local_pos := _viewport_to_panel_local((event as InputEventMouseMotion).position)
+		_update_mouse_drag(local_pos)
+		if get_viewport() != null:
+			get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
-	if not _active or _completed or not _hand_input_enabled:
+	if not _active or _completed:
+		return
+
+	if _grabbed and _grabbed_by_mouse:
+		_shake_time += delta
+		_apply_handle_visual(true)
+		if get_slider_progress() >= slider_success_threshold:
+			_complete_answer()
+		return
+
+	if not _hand_input_enabled:
 		return
 
 	var direction := Input.get_vector(
@@ -155,16 +214,75 @@ func is_handle_grabbed() -> bool:
 	return _grabbed
 
 
+func _bind_content_mode_signals() -> void:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode == null or not content_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_content_mode_changed")
+	if not content_mode.is_connected(&"mode_changed", callback):
+		content_mode.connect(&"mode_changed", callback)
+
+
+func _on_content_mode_changed(_sfw_enabled: bool) -> void:
+	_apply_content_mode_artwork()
+
+
+func _apply_content_mode_artwork() -> void:
+	if phone_background_frame_a == null or phone_background_frame_b == null:
+		return
+	var content_mode := get_node_or_null("/root/ContentMode")
+	var use_sfw := content_mode != null and content_mode.has_method("is_sfw") and bool(content_mode.call("is_sfw"))
+	phone_background_frame_a.texture = (
+		sfw_phone_background_frame_a
+		if use_sfw and sfw_phone_background_frame_a != null
+		else _nsfw_phone_background_frame_a
+	)
+	phone_background_frame_b.texture = (
+		sfw_phone_background_frame_b
+		if use_sfw and sfw_phone_background_frame_b != null
+		else _nsfw_phone_background_frame_b
+	)
+
+
 func _begin_grab() -> void:
 	_kill_snap_back_tween()
 	_grabbed = true
+	_grabbed_by_mouse = false
 	_grab_offset_x = _handle_base_x - hand_sprite.position.x
 	hand_sprite.modulate.a = 0.55
 
 
+func _begin_mouse_grab(local_pos: Vector2) -> void:
+	_kill_snap_back_tween()
+	_grabbed = true
+	_grabbed_by_mouse = true
+	_grab_offset_x = _handle_base_x - local_pos.x
+	if hand_sprite != null and hand_sprite.visible:
+		_hand_position = Vector2(_handle_base_x, _handle_start_position.y)
+		hand_sprite.position = _hand_position.round()
+		hand_sprite.modulate.a = 0.55
+	_apply_handle_visual(true)
+
+
+func _update_mouse_drag(local_pos: Vector2) -> void:
+	_handle_base_x = clampf(
+		local_pos.x + _grab_offset_x,
+		_handle_start_position.x,
+		_get_handle_end_x()
+	)
+	if hand_sprite != null and hand_sprite.visible:
+		_hand_position = Vector2(_handle_base_x, _handle_start_position.y)
+		hand_sprite.position = _hand_position.round()
+	_apply_handle_visual(true)
+	if get_slider_progress() >= slider_success_threshold:
+		_complete_answer()
+
+
 func _release_handle() -> void:
 	_grabbed = false
-	hand_sprite.modulate.a = 1.0
+	_grabbed_by_mouse = false
+	if hand_sprite != null and hand_sprite.visible and _hand_input_enabled:
+		hand_sprite.modulate.a = 1.0
 	_kill_snap_back_tween()
 	_snap_back_tween = create_tween()
 	_snap_back_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -183,6 +301,7 @@ func _complete_answer() -> void:
 	_active = false
 	_hand_input_enabled = false
 	_grabbed = false
+	_grabbed_by_mouse = false
 	_handle_base_x = _get_handle_end_x()
 	_apply_handle_visual(false)
 	hand_sprite.modulate.a = 0.55
@@ -200,9 +319,19 @@ func _complete_answer() -> void:
 
 
 func _hand_overlaps_handle() -> bool:
-	return hand_sprite.position.distance_to(
+	return _point_overlaps_handle(hand_sprite.position)
+
+
+func _point_overlaps_handle(local_pos: Vector2) -> bool:
+	return local_pos.distance_to(
 		Vector2(_handle_base_x, _handle_start_position.y)
 	) <= grab_radius
+
+
+func _viewport_to_panel_local(viewport_pos: Vector2) -> Vector2:
+	if phone_panel == null:
+		return viewport_pos
+	return phone_panel.get_global_transform_with_canvas().affine_inverse() * viewport_pos
 
 
 func _get_handle_end_x() -> float:
@@ -246,10 +375,14 @@ func _reveal_hand() -> void:
 	if not _active or _completed:
 		return
 	hand_sprite.visible = true
+	if _grabbed and _grabbed_by_mouse:
+		_hand_position = Vector2(_handle_base_x, _handle_start_position.y)
+		hand_sprite.position = _hand_position.round()
+	var target_alpha := 0.55 if (_grabbed and _grabbed_by_mouse) else 1.0
 	hand_sprite.modulate.a = 0.0
 	_kill_hand_reveal_tween()
 	if hand_reveal_fade_duration <= 0.0:
-		hand_sprite.modulate.a = 1.0
+		hand_sprite.modulate.a = target_alpha
 		_hand_input_enabled = true
 		return
 	_hand_reveal_tween = create_tween()
@@ -257,7 +390,7 @@ func _reveal_hand() -> void:
 	_hand_reveal_tween.tween_property(
 		hand_sprite,
 		"modulate:a",
-		1.0,
+		target_alpha,
 		hand_reveal_fade_duration
 	)
 	_hand_reveal_tween.finished.connect(_enable_hand_input, CONNECT_ONE_SHOT)

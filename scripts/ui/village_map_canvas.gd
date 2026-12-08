@@ -75,10 +75,18 @@ var scene_buttons: Dictionary = {}
 var character_buttons: Dictionary = {}
 var _ordered_interactive_buttons: Array[Button] = []
 var _external_left_nav_control: Control = null
+var _external_top_nav_control: Control = null
+var _external_bottom_nav_control: Control = null
 
 
 func set_external_left_navigation_target(control: Control) -> void:
 	_external_left_nav_control = control
+	_configure_focus_neighbors()
+
+
+func set_external_vertical_navigation_targets(top_control: Control, bottom_control: Control) -> void:
+	_external_top_nav_control = top_control
+	_external_bottom_nav_control = bottom_control
 	_configure_focus_neighbors()
 
 
@@ -468,7 +476,7 @@ func get_first_focusable_button() -> Button:
 
 
 func has_control(control: Control) -> bool:
-	return control != null and (control in _ordered_interactive_buttons)
+	return control is Button and _ordered_interactive_buttons.has(control)
 
 
 func _rebuild_controls() -> void:
@@ -521,6 +529,9 @@ func _rebuild_controls() -> void:
 
 
 func _configure_focus_neighbors() -> void:
+	var valid_top := _is_valid_external_target(_external_top_nav_control)
+	var valid_bottom := _is_valid_external_target(_external_bottom_nav_control)
+	var valid_left := _is_valid_external_target(_external_left_nav_control)
 	for btn in _ordered_interactive_buttons:
 		if btn == null or not is_instance_valid(btn):
 			continue
@@ -529,15 +540,44 @@ func _configure_focus_neighbors() -> void:
 		var right_btn := find_next_focus_control(btn, Vector2.RIGHT)
 		var left_btn := find_next_focus_control(btn, Vector2.LEFT)
 
-		btn.focus_neighbor_top = btn.get_path_to(up_btn if up_btn != null else btn)
-		btn.focus_neighbor_bottom = btn.get_path_to(down_btn if down_btn != null else btn)
+		if up_btn != null:
+			btn.focus_neighbor_top = btn.get_path_to(up_btn)
+		elif valid_top:
+			btn.focus_neighbor_top = btn.get_path_to(_external_top_nav_control)
+		else:
+			btn.focus_neighbor_top = btn.get_path_to(btn)
+
+		var force_bottom_external := false
+		if valid_bottom and btn.has_meta("actor_id") and String(btn.get_meta("actor_id", "")) == _selected_actor_id:
+			var origin_node_id := String(btn.get_meta("map_node_id", ""))
+			var scene_chars := _get_character_buttons_for_node(origin_node_id)
+			var char_idx := scene_chars.find(btn)
+			force_bottom_external = char_idx < 0 or char_idx + 2 >= scene_chars.size()
+
+		if force_bottom_external:
+			btn.focus_neighbor_bottom = btn.get_path_to(_external_bottom_nav_control)
+		elif down_btn != null:
+			btn.focus_neighbor_bottom = btn.get_path_to(down_btn)
+		elif valid_bottom:
+			btn.focus_neighbor_bottom = btn.get_path_to(_external_bottom_nav_control)
+		else:
+			btn.focus_neighbor_bottom = btn.get_path_to(btn)
+
 		btn.focus_neighbor_right = btn.get_path_to(right_btn if right_btn != null else btn)
 		if left_btn != null:
 			btn.focus_neighbor_left = btn.get_path_to(left_btn)
-		elif _external_left_nav_control != null and is_instance_valid(_external_left_nav_control):
+		elif valid_left:
 			btn.focus_neighbor_left = btn.get_path_to(_external_left_nav_control)
 		else:
 			btn.focus_neighbor_left = btn.get_path_to(btn)
+
+
+func _is_valid_external_target(control: Control) -> bool:
+	if control == null or not is_instance_valid(control):
+		return false
+	if control is BaseButton and (control as BaseButton).disabled:
+		return false
+	return control.visible and control.focus_mode != Control.FOCUS_NONE
 
 
 func _update_control_transforms() -> void:

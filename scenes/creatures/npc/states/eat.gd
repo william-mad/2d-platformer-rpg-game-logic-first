@@ -15,6 +15,13 @@ var using_inventory_food: bool = false
 var inventory_food_retry_until_msec: int = 0
 var food_service := FoodConsumptionService.new()
 
+var _table_eat_aligned: bool = false
+var _has_saved_sprite_offset: bool = false
+var _saved_sprite_offset: Vector2 = Vector2.ZERO
+var _saved_overlay_offset: Vector2 = Vector2.ZERO
+var _aligned_sprite: Sprite2D = null
+var _aligned_overlay: Sprite2D = null
+
 
 func on_action_session_refreshed() -> void:
 	active_eat_target = machine.get_eat_target()
@@ -22,7 +29,8 @@ func on_action_session_refreshed() -> void:
 
 func enter() -> void:
 	# Walks to a configured/nearby eat spot first, then starts the eating timer.
-	super.enter()
+	begin_enter_without_animation()
+	_clear_table_eat_alignment()
 	_breadcrumb(
 		"npc_eat:enter",
 		"%s hunger=%.2f" % [_npc_label(), machine.get_value(eat_value_name)]
@@ -78,9 +86,14 @@ func enter() -> void:
 		"%s target=%s seconds=%.2f" % [_npc_label(), active_eat_target.name, total_eat_seconds]
 	)
 	stop_horizontal()
+	if animation_name != &"":
+		play_animation(animation_name)
+		_advance_animation_player_zero()
+	_sync_table_eat_alignment()
 
 
 func exit() -> void:
+	_clear_table_eat_alignment()
 	_breadcrumb(
 		"npc_eat:exit",
 		"%s hunger=%.2f timer=%.2f" % [_npc_label(), machine.get_value(eat_value_name), eat_timer]
@@ -112,12 +125,14 @@ func physics_process(delta: float) -> NpcState:
 			return get_state(&"Idle")
 
 	if active_eat_target != null and not is_close_to(active_eat_target.global_position, machine.stop_distance):
+		_clear_table_eat_alignment()
 		machine.begin_active_action_approach(action_session_id)
 		return get_state(&"MoveToTarget")
 
 	if eat_timer <= 0.0:
 		return get_state(&"Idle")
 
+	_sync_table_eat_alignment()
 	eat_timer -= delta
 	if using_inventory_food:
 		if eat_timer <= 0.0:
@@ -169,6 +184,7 @@ func process_talk_overlay(delta: float) -> StringName:
 		return &"Idle"
 
 	if active_eat_target != null and not is_close_to(active_eat_target.global_position, machine.stop_distance):
+		_clear_table_eat_alignment()
 		machine.begin_active_action_approach(action_session_id)
 		return &"MoveToTarget"
 
@@ -178,6 +194,7 @@ func process_talk_overlay(delta: float) -> StringName:
 	if eat_timer <= 0.0:
 		return &"Idle"
 
+	_sync_table_eat_alignment()
 	eat_timer -= delta
 	if using_inventory_food:
 		if eat_timer <= 0.0:
@@ -195,6 +212,16 @@ func process_talk_overlay(delta: float) -> StringName:
 		return &"Idle"
 
 	return &"Eat"
+
+
+func resume_presentation_after_talk_overlay() -> void:
+	super.resume_presentation_after_talk_overlay()
+	_advance_animation_player_zero()
+	_sync_table_eat_alignment()
+
+
+func is_table_eat_aligned() -> bool:
+	return _table_eat_aligned
 
 func _resolve_eat_target() -> Node2D:
 	# Target priority: exported path, assigned spot, then closest matching Eat spot.
@@ -490,3 +517,85 @@ func _npc_label() -> String:
 
 func _breadcrumb(source: String, detail: String = "") -> void:
 	CrashBreadcrumbs.mark(source, detail)
+
+
+func _is_table_eat_seat(eat_target: Node2D) -> bool:
+	return (
+		eat_target != null
+		and is_instance_valid(eat_target)
+		and eat_target.has_method("is_table_eat_seat")
+		and bool(eat_target.call("is_table_eat_seat"))
+	)
+
+
+func _sync_table_eat_alignment() -> void:
+	if npc == null or not is_instance_valid(npc) or not _is_table_eat_seat(active_eat_target):
+		_clear_table_eat_alignment()
+		return
+
+	var seat_x := roundf(active_eat_target.global_position.x)
+	npc.global_position.x = seat_x
+	_table_eat_aligned = true
+
+	var sprite := _get_npc_sprite()
+	if sprite == null:
+		return
+	var top_overlay := sprite.get_node_or_null("TopOverlaySprite2D") as Sprite2D
+	if top_overlay == null:
+		return
+
+	if not _has_saved_sprite_offset or _aligned_sprite != sprite:
+		_saved_sprite_offset = sprite.offset
+		_saved_overlay_offset = top_overlay.offset
+		_has_saved_sprite_offset = true
+		_aligned_sprite = sprite
+		_aligned_overlay = top_overlay
+
+	var target_center := active_eat_target.global_position
+	if active_eat_target.has_method("get_eat_sprite_center_global_position"):
+		target_center = active_eat_target.call("get_eat_sprite_center_global_position") as Vector2
+	target_center = Vector2(roundf(target_center.x), roundf(target_center.y))
+
+	var delta_world := target_center - sprite.global_position
+	var scale_x := sprite.global_scale.x
+	var scale_y := sprite.global_scale.y
+	var next_offset := Vector2(
+		roundf(delta_world.x / scale_x) if not is_zero_approx(scale_x) else 0.0,
+		roundf(delta_world.y / scale_y) if not is_zero_approx(scale_y) else 0.0
+	)
+	sprite.offset = next_offset
+	top_overlay.offset = next_offset
+
+
+func _clear_table_eat_alignment() -> void:
+	if _has_saved_sprite_offset:
+		if _aligned_sprite != null and is_instance_valid(_aligned_sprite):
+			_aligned_sprite.offset = _saved_sprite_offset
+		if _aligned_overlay != null and is_instance_valid(_aligned_overlay):
+			_aligned_overlay.offset = _saved_overlay_offset
+	_table_eat_aligned = false
+	_has_saved_sprite_offset = false
+	_saved_sprite_offset = Vector2.ZERO
+	_saved_overlay_offset = Vector2.ZERO
+	_aligned_sprite = null
+	_aligned_overlay = null
+
+
+func _advance_animation_player_zero() -> void:
+	if npc == null or not is_instance_valid(npc):
+		return
+	var anim_player := npc.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if anim_player != null:
+		anim_player.advance(0.0)
+
+
+func _get_npc_sprite() -> Sprite2D:
+	if npc == null or not is_instance_valid(npc):
+		return null
+	var controller := npc.get_node_or_null("NpcAnimationController") as NpcAnimationController
+	if controller != null:
+		if controller.sprite == null:
+			controller._resolve_nodes()
+		if controller.sprite != null:
+			return controller.sprite
+	return npc.get_node_or_null("Sprite2D") as Sprite2D

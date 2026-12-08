@@ -28,6 +28,8 @@ class_name NpcStateRest extends NpcState
 }
 @export_range(0.5, 60.0, 0.1, "suffix:s") var couch_occasional_min_interval: float = 4.0
 @export_range(0.5, 60.0, 0.1, "suffix:s") var couch_occasional_max_interval: float = 9.0
+# Sits between HouseInteractable2 (sofa, z=-8) and HouseInteractableOC1 (-6) / walking Player (0).
+@export var couch_rest_z_index: int = -7
 
 var active_rest_target: Node2D
 var resting_in_place: bool = false
@@ -44,6 +46,9 @@ var _occasional_remaining_seconds: float = 0.0
 var _has_saved_sprite_offset: bool = false
 var _saved_sprite_offset: Vector2 = Vector2.ZERO
 var _aligned_sprite: Sprite2D = null
+var _has_saved_npc_z_index: bool = false
+var _saved_npc_z_index: int = 0
+var _z_adjusted_npc: Node2D = null
 
 
 func on_action_session_refreshed() -> void:
@@ -446,6 +451,16 @@ func _sync_custom_rest_alignment(rest_target: Node2D) -> void:
 	var seat_x := roundf(rest_target.global_position.x)
 	npc.global_position.x = seat_x
 
+	if _active_rest_pose_mode == &"couch":
+		if not _has_saved_npc_z_index or _z_adjusted_npc != npc:
+			_saved_npc_z_index = npc.z_index
+			_has_saved_npc_z_index = true
+			_z_adjusted_npc = npc
+		if npc.z_index != couch_rest_z_index:
+			npc.z_index = couch_rest_z_index
+	else:
+		_restore_custom_rest_z_index()
+
 	var sprite := _get_npc_sprite()
 	if sprite == null:
 		return
@@ -476,6 +491,7 @@ func _sync_custom_rest_alignment(rest_target: Node2D) -> void:
 func _clear_custom_rest_presentation() -> void:
 	if _has_saved_sprite_offset and _aligned_sprite != null and is_instance_valid(_aligned_sprite):
 		_aligned_sprite.offset = _saved_sprite_offset
+	_restore_custom_rest_z_index()
 	_active_rest_pose_mode = &""
 	_aligned_rest_target = null
 	_active_loop_animation_name = &""
@@ -487,6 +503,14 @@ func _clear_custom_rest_presentation() -> void:
 	_has_saved_sprite_offset = false
 	_saved_sprite_offset = Vector2.ZERO
 	_aligned_sprite = null
+
+
+func _restore_custom_rest_z_index() -> void:
+	if _has_saved_npc_z_index and _z_adjusted_npc != null and is_instance_valid(_z_adjusted_npc):
+		_z_adjusted_npc.z_index = _saved_npc_z_index
+	_has_saved_npc_z_index = false
+	_saved_npc_z_index = 0
+	_z_adjusted_npc = null
 
 
 func _lookup_pose_animation_entry(table: Dictionary, pose_name: StringName) -> StringName:

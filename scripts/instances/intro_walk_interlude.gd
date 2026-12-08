@@ -43,7 +43,41 @@ enum Phase {
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var camera_y: float = 248.0
 
 @export_category("Post-call Phone Feed")
-@export_range(0.0, 12.0, 0.1, "suffix:s") var phone_feed_delay_seconds := 2.0
+@export_range(0.0, 12.0, 0.1, "suffix:s") var phone_feed_delay_seconds := 6.2
+@export var post_call_thought_lines: PackedStringArray = PackedStringArray([
+	"Why did it need to be today?",
+	"Fuck it, I'm going.",
+])
+@export var sfw_post_call_thought_lines: PackedStringArray = PackedStringArray([
+	"Why did it need to be today?",
+	"Fuck it, I'm going.",
+])
+@export_range(0.0, 2.0, 0.05, "suffix:s") var post_call_lead_in_seconds: float = 0.35
+@export_range(1.0, 120.0, 1.0, "suffix:chars/s") var post_call_chars_per_second: float = 26.0
+@export_range(0.0, 5.0, 0.05, "suffix:s") var post_call_line_hold_seconds: float = 1.35
+@export_range(0.0, 2.0, 0.05, "suffix:s") var post_call_line_fade_seconds: float = 0.35
+@export_range(0.0, 2.0, 0.05, "suffix:s") var post_call_line_gap_seconds: float = 0.25
+@export var post_reaction_texts: Dictionary = {
+	1: "I wonder why donald broke up with her...",
+	5: "It's not like she posts thirst traps all day",
+	20: "Damn sis",
+	21: "The internets failing...",
+}
+@export var sfw_post_reaction_texts: Dictionary = {
+	1: "I wonder why donald broke up with her...",
+	4: "It's not like she ruined his life or anything.",
+	18: "Life is going to get hard again",
+	19: "The internets failing...",
+}
+## Zero-based NSFW feed indices omitted when SFW mode is active and sfw_feed_images is left blank.
+@export var sfw_omitted_post_indices: PackedInt32Array = PackedInt32Array([
+	3, 9,
+])
+## SFW feed artwork in display order. Leave empty to fall back to omitting sfw_omitted_post_indices.
+@export var sfw_feed_images: Array[Texture2D] = []
+@export_range(1.0, 120.0, 1.0, "suffix:chars/s") var feed_reaction_chars_per_second: float = 32.0
+@export_range(0.0, 6.0, 0.05, "suffix:s") var feed_reaction_hold_seconds: float = 2.4
+@export_range(0.0, 2.0, 0.05, "suffix:s") var feed_reaction_fade_seconds: float = 0.45
 
 @export_category("Door Sequence")
 @export_range(0.1, 10.0, 0.1, "suffix:s") var city_crossfade_seconds: float = 4.5
@@ -100,6 +134,8 @@ enum Phase {
 @onready var right_headlight: Sprite2D = %RightHeadlight
 @onready var fade_overlay: ColorRect = %InterludeFadeOverlay
 @onready var phone_feed: PhoneSocialFeed = $PhoneFeedLayer/Screen/PhoneSocialFeed
+@onready var post_call_caption: IntroTypewriterCaption = %PostCallCaption
+@onready var feed_reaction_caption: IntroTypewriterCaption = %FeedReactionCaption
 
 var current_phase: Phase = Phase.WALKING
 var last_dialogue_result: Dictionary = {}
@@ -125,11 +161,19 @@ var _hud_visibility_captured: bool = false
 var _original_walk_ratio := 0.9
 var _walking_elapsed := 0.0
 var _phone_feed_started := false
+var _post_call_thoughts_started := false
+var _post_call_time_scale := 1.0
+var _shown_post_reactions: Dictionary = {}
 var _street_lights: Array[PointLight2D] = []
 var _street_light_base_energies: Array[float] = []
+var _nsfw_feed_images: Array[Texture2D] = []
 
 
 func _ready() -> void:
+	if phone_feed != null:
+		_nsfw_feed_images = phone_feed.images.duplicate()
+	_bind_content_mode_signals()
+	_apply_content_mode_feed()
 	_configure_player_for_interlude()
 	_loud_target_volume_db = city_loud.volume_db
 	_birds_target_volume_db = birds.volume_db
@@ -154,6 +198,11 @@ func _ready() -> void:
 	city_loud.finished.connect(_on_city_loud_finished)
 	hum.finished.connect(_on_hum_finished)
 	birds.finished.connect(_on_birds_finished)
+	phone_feed.current_post_changed.connect(_on_phone_feed_post_changed)
+	if post_call_caption != null:
+		post_call_caption.clear()
+	if feed_reaction_caption != null:
+		feed_reaction_caption.clear()
 	_bind_dialogue_signals()
 
 	_acquire_interlude_lock()
@@ -166,8 +215,14 @@ func _process(delta: float) -> void:
 		return
 	if current_phase == Phase.WALKING:
 		_apply_intro_walk_speed()
+		if not _phone_feed_started:
+			_ensure_post_call_thoughts_started()
+			if post_call_caption != null and post_call_caption.is_playing():
+				post_call_caption.step(delta * _post_call_time_scale)
 		_walking_elapsed += delta
 		if not _phone_feed_started and _walking_elapsed >= phone_feed_delay_seconds:
+			if post_call_caption != null:
+				post_call_caption.clear()
 			_phone_feed_started = true
 			phone_feed.activate()
 	if _scripted_walk_active:
@@ -361,6 +416,111 @@ func _sync_street_lights() -> void:
 			light.energy = _street_light_base_energies[index] * visibility_factor
 
 
+func _ensure_post_call_thoughts_started() -> void:
+	var active_lines := _get_active_post_call_thought_lines()
+	if _post_call_thoughts_started or post_call_caption == null or active_lines.is_empty():
+		return
+	_post_call_thoughts_started = true
+	var natural_duration := IntroTypewriterCaption.compute_sequence_duration(
+		active_lines,
+		post_call_chars_per_second,
+		post_call_line_hold_seconds,
+		post_call_line_fade_seconds,
+		post_call_line_gap_seconds,
+		post_call_lead_in_seconds
+	)
+	var available := maxf(phone_feed_delay_seconds - 0.15, 0.1)
+	_post_call_time_scale = maxf(natural_duration / available, 1.0)
+	post_call_caption.play_sequence(
+		active_lines,
+		post_call_chars_per_second,
+		post_call_line_hold_seconds,
+		post_call_line_fade_seconds,
+		post_call_line_gap_seconds,
+		post_call_lead_in_seconds
+	)
+
+
+func _on_phone_feed_post_changed(post_index: int) -> void:
+	if (
+		current_phase != Phase.WALKING
+		or not _phone_feed_started
+		or feed_reaction_caption == null
+		or _shown_post_reactions.has(post_index)
+	):
+		return
+	var active_reactions := _get_active_post_reaction_texts()
+	var text := ""
+	if active_reactions.has(post_index):
+		text = String(active_reactions[post_index])
+	elif active_reactions.has(str(post_index)):
+		text = String(active_reactions[str(post_index)])
+	if text.is_empty():
+		return
+	_shown_post_reactions[post_index] = true
+	feed_reaction_caption.play_line(
+		text,
+		feed_reaction_chars_per_second,
+		feed_reaction_hold_seconds,
+		feed_reaction_fade_seconds
+	)
+
+
+func _bind_content_mode_signals() -> void:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode == null or not content_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_content_mode_changed")
+	if not content_mode.is_connected(&"mode_changed", callback):
+		content_mode.connect(&"mode_changed", callback)
+
+
+func _on_content_mode_changed(_sfw_enabled: bool) -> void:
+	_apply_content_mode_feed()
+
+
+func _is_sfw_mode() -> bool:
+	var content_mode := get_node_or_null("/root/ContentMode")
+	if content_mode != null and content_mode.has_method("is_sfw"):
+		return bool(content_mode.call("is_sfw"))
+	return false
+
+
+func _get_active_post_call_thought_lines() -> PackedStringArray:
+	if _is_sfw_mode() and not sfw_post_call_thought_lines.is_empty():
+		return sfw_post_call_thought_lines
+	return post_call_thought_lines
+
+
+func _get_active_post_reaction_texts() -> Dictionary:
+	if _is_sfw_mode():
+		return sfw_post_reaction_texts
+	return post_reaction_texts
+
+
+func _build_sfw_feed_images() -> Array[Texture2D]:
+	if not sfw_feed_images.is_empty():
+		return sfw_feed_images.duplicate()
+	var omitted := {}
+	for omitted_index in sfw_omitted_post_indices:
+		omitted[omitted_index] = true
+	var filtered: Array[Texture2D] = []
+	for index in range(_nsfw_feed_images.size()):
+		if not omitted.has(index):
+			filtered.append(_nsfw_feed_images[index])
+	return filtered
+
+
+func _apply_content_mode_feed() -> void:
+	if phone_feed == null:
+		return
+	_shown_post_reactions.clear()
+	if _is_sfw_mode():
+		phone_feed.images = _build_sfw_feed_images()
+	else:
+		phone_feed.images = _nsfw_feed_images.duplicate()
+
+
 func _on_door_trigger_body_entered(body: Node2D) -> void:
 	if body != player or _door_sequence_started or player.direction.x <= 0.0:
 		return
@@ -418,6 +578,10 @@ func _on_exit_trigger_body_entered(body: Node2D) -> void:
 
 func _begin_scripted_approach() -> void:
 	current_phase = Phase.SCRIPTED_APPROACH
+	if post_call_caption != null:
+		post_call_caption.clear()
+	if feed_reaction_caption != null:
+		feed_reaction_caption.clear()
 	phone_feed.deactivate()
 	_hide_intro_hud()
 	exit_trigger.set_deferred("monitoring", false)

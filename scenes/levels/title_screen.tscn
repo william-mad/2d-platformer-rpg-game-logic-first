@@ -27,7 +27,7 @@ corner_radius_bottom_left = 3
 shadow_color = Color(0.04, 0.03, 0.02, 0.55)
 shadow_size = 6
 shadow_offset = Vector2(0, 2)
-content_margin_left = 26.0
+content_margin_left = 20.0
 content_margin_right = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_title_button_hover"]
@@ -44,7 +44,7 @@ corner_radius_bottom_left = 3
 shadow_color = Color(0.05, 0.03, 0.02, 0.62)
 shadow_size = 8
 shadow_offset = Vector2(0, 2)
-content_margin_left = 26.0
+content_margin_left = 20.0
 content_margin_right = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_title_button_pressed"]
@@ -58,7 +58,7 @@ corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
-content_margin_left = 26.0
+content_margin_left = 20.0
 content_margin_right = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_title_button_disabled"]
@@ -72,7 +72,7 @@ corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
-content_margin_left = 26.0
+content_margin_left = 20.0
 content_margin_right = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_normal"]
@@ -233,18 +233,6 @@ theme_override_fonts/font = ExtResource("4_title_font")
 theme_override_font_sizes/font_size = 62
 text = "E.B.F.L."
 
-[node name="FullTitle" type="Label" parent="MenuMargin/TitleStack"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.996078, 0.796078, 0.517647, 1)
-theme_override_colors/font_outline_color = Color(0.1, 0.06, 0.04, 0.96)
-theme_override_colors/font_shadow_color = Color(0.08, 0.05, 0.03, 0.75)
-theme_override_constants/outline_size = 3
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 2
-theme_override_fonts/font = ExtResource("4_title_font")
-theme_override_font_sizes/font_size = 18
-text = "EVERY BOY'S FIRST LOVE"
-
 [node name="OrnamentRow" type="HBoxContainer" parent="MenuMargin/TitleStack"]
 layout_mode = 2
 theme_override_constants/separation = 8
@@ -327,7 +315,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(246, 44)
 layout_mode = 2
 focus_neighbor_top = NodePath("../LoadButton")
-focus_neighbor_bottom = NodePath("../StartButton")
+focus_neighbor_bottom = NodePath("../ContentModeButton")
 theme_override_colors/font_color = Color(0.972549, 0.92549, 0.819608, 1)
 theme_override_colors/font_hover_color = Color(1, 0.964706, 0.866667, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.964706, 0.866667, 1)
@@ -338,6 +326,24 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_title_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_title_button_pressed")
 theme_override_styles/focus = SubResource("StyleBoxFlat_title_button_hover")
 text = "OPTIONS"
+alignment = 0
+
+[node name="ContentModeButton" type="Button" parent="MenuMargin/TitleStack/ButtonStack"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(246, 40)
+layout_mode = 2
+focus_neighbor_top = NodePath("../OptionsButton")
+focus_neighbor_bottom = NodePath("../StartButton")
+theme_override_colors/font_color = Color(0.972549, 0.92549, 0.819608, 1)
+theme_override_colors/font_hover_color = Color(1, 0.964706, 0.866667, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.964706, 0.866667, 1)
+theme_override_colors/font_focus_color = Color(1, 0.964706, 0.866667, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_title_button_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_title_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_title_button_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_title_button_hover")
+text = "MODE: NSFW"
 alignment = 0
 
 [node name="BottomSpacer" type="Control" parent="MenuMargin/TitleStack"]
@@ -583,10 +589,10 @@ vertical_alignment = 1
 
 [node name="FullscreenToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 32)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 focus_neighbor_top = NodePath("../VolumeRow/MasterVolumeSlider")
-focus_neighbor_bottom = NodePath("../BackOptionsButton")
+focus_neighbor_bottom = NodePath("../SfwModeToggle")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
@@ -594,6 +600,20 @@ theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1
 theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_font_sizes/font_size = 15
 text = "FULLSCREEN"
+
+[node name="SfwModeToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+focus_neighbor_top = NodePath("../FullscreenToggle")
+focus_neighbor_bottom = NodePath("../BackOptionsButton")
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_font_sizes/font_size = 15
+text = "SFW MODE"
 
 [node name="ControlsTitle" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
 layout_mode = 2
@@ -753,7 +773,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(568, 42)
 layout_mode = 2
-focus_neighbor_top = NodePath("../FullscreenToggle")
+focus_neighbor_top = NodePath("../SfwModeToggle")
 focus_neighbor_bottom = NodePath("../VolumeRow/MasterVolumeSlider")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(1, 0.945098, 0.823529, 1)

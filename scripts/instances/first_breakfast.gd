@@ -26,6 +26,8 @@ var _banner: Panel
 var _label: Label
 var _exiting := false
 var _departure_requested := false
+var _defer_mom_seating := false
+var _mom_wakeup_spawn_position := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -52,13 +54,27 @@ func _phase() -> StringName:
 	return StringName(get_node("/root/SaveSystem").get_value(SAVE_KEY, &""))
 
 
-func begin_from_intro() -> void:
+func begin_from_intro(defer_mom_seating: bool = false, mom_spawn_position: Vector2 = Vector2.ZERO) -> void:
+	_defer_mom_seating = defer_mom_seating
+	_mom_wakeup_spawn_position = mom_spawn_position
 	get_node("/root/SaveSystem").set_value(SAVE_KEY, ACTIVE)
 	_objective_revealed = false
 	_acquire_clock()
 	# Only a new intro starts at 07:00. Restoring a saved stage never rewinds time.
 	get_node("/root/WorldTime").set_time(0, WAKE_HOUR + 0.00000001)
 	call_deferred("_initialize_breakfast")
+
+
+func complete_mom_wakeup_visit() -> void:
+	_defer_mom_seating = false
+	if not is_active() or _phase() != ACTIVE:
+		return
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null:
+		return
+	var mom: Node = locations.get_live_npc("mom")
+	if mom != null and is_instance_valid(mom):
+		_seat_family_member("mom", mom)
 
 
 func _initialize_breakfast() -> void:
@@ -96,6 +112,11 @@ func _restore_opening() -> void:
 	for npc_id in FAMILY:
 		if npc_id == "dad" and _phase() != ACTIVE:
 			continue
+		var spawn_pos := (
+			_mom_wakeup_spawn_position
+			if npc_id == "mom" and _defer_mom_seating and _mom_wakeup_spawn_position != Vector2.ZERO
+			else _seat_position(npc_id)
+		)
 		var record: Dictionary = locations.get_record_snapshot(npc_id)
 		if record.is_empty():
 			# Use the location tracker as the sole spawner, preserving stable IDs.
@@ -103,15 +124,15 @@ func _restore_opening() -> void:
 				"npc_id": npc_id, "node_name": npc_id.capitalize() + "Npc",
 				"npc_scene_path": "res://scenes/creatures/%s_npc.tscn" % npc_id,
 				"scene_path": HOME, "home_scene_path": HOME,
-				"last_position": _seat_position(npc_id),
+				"last_position": spawn_pos,
 				"home_position": _seat_position(npc_id), "spawn_random": false,
 				"last_simulated_total_hours": get_node("/root/WorldTime").get_total_hours(),
 			})
 		elif String(record.get("scene_path", "")) != HOME:
 			# Finish through the existing transaction path so old reservations are released.
-			locations.finish_scheduled_activity(npc_id, HOME, _seat_position(npc_id), "", _seat_position(npc_id))
+			locations.finish_scheduled_activity(npc_id, HOME, spawn_pos, "", _seat_position(npc_id))
 		var npc: Node = locations.get_live_npc(npc_id)
-		if npc != null:
+		if npc != null and not (npc_id == "mom" and _defer_mom_seating):
 			_seat_family_member(npc_id, npc)
 	if _phase() == DEPARTING:
 		call_deferred("_begin_departure")
@@ -124,6 +145,8 @@ func _seat_position(npc_id: String) -> Vector2:
 
 
 func _on_npc_spawned(npc_id: String, npc: Node, scene_path: String) -> void:
+	if npc_id == "mom" and _defer_mom_seating:
+		return
 	if scene_path == HOME and FAMILY.has(npc_id) and is_active() and (npc_id != "dad" or _phase() == ACTIVE):
 		_seat_family_member(npc_id, npc)
 
@@ -180,8 +203,22 @@ func _start_conversation() -> bool:
 	if not bool(result.get("accepted", false)):
 		return false
 	_session_id = StringName(result.get("session_id", &""))
+	_seat_player_at_table()
 	_refresh_banner()
 	return true
+
+
+func _seat_player_at_table() -> void:
+	if _player == null or not is_instance_valid(_player) or get_parent() == null:
+		return
+	var player_seat := get_parent().get_node_or_null("PlayerMealSeat") as Node2D
+	if player_seat != null and _player.has_method("begin_table_eat_seat"):
+		_player.call("begin_table_eat_seat", player_seat)
+
+
+func _unseat_player_from_table() -> void:
+	if _player != null and is_instance_valid(_player) and _player.has_method("end_table_eat_seat"):
+		_player.call("end_table_eat_seat")
 
 
 func _on_dialogue_finished(result: Dictionary) -> void:
@@ -190,6 +227,7 @@ func _on_dialogue_finished(result: Dictionary) -> void:
 	if _session_id == &"" or StringName(result.get("session_id", &"")) != _session_id:
 		return
 	_session_id = &""
+	_unseat_player_from_table()
 	if bool(result.get("completed", false)):
 		# A completed stage consumes real shared food exactly once. Passive needs
 		# remain frozen; jumping the clock must not simulate eating a second time.
@@ -284,6 +322,7 @@ func _finish_departure() -> void:
 func _on_load_finished(success: bool, _path: String) -> void:
 	if not success or _exiting or not is_inside_tree():
 		return
+	_defer_mom_seating = false
 	_release_opening()
 	_session_id = &""
 	if is_active():
@@ -300,11 +339,13 @@ func _release_opening() -> void:
 			flow.release_npc_control_claim(token, self)
 	_npc_tokens.clear()
 	_departure_requested = false
+	_defer_mom_seating = false
 	var clock := get_node_or_null("/root/WorldTime")
 	if clock != null:
 		clock.release_clock_hold(_clock_token, self)
 	_clock_token = 0
 	if is_instance_valid(_player):
+		_unseat_player_from_table()
 		_player.unregister_interaction_candidate(self)
 	for door in get_parent().find_children("*", "NpcTravelDoor", true, false):
 		door.clear_player_story_lock(self)

@@ -148,117 +148,38 @@ func test_mom_random_selection_avoids_immediate_conversation_repeats() -> void:
 
 
 func test_mom_expression_portraits_follow_love_and_anger_once_per_dialogue() -> void:
+	assert_null(MOM_PROFILE.portrait, "Mom has no legacy full-height base portrait")
+	assert_null(MOM_PROFILE.portrait_animation, "Mom has no legacy full-height portrait animation")
+	assert_true(MOM_PROFILE.flirt_portraits.is_empty(), "Mom has no legacy full-height flirt portraits")
+	assert_true(MOM_PROFILE.insult_portraits.is_empty(), "Mom has no legacy full-height insult portraits")
 	var neutral := MOM_PROFILE.get_portrait_presentation()
-	assert_eq(neutral.get("portrait"), MOM_PROFILE.portrait, "normal Talk keeps Mom's base portrait")
-	assert_eq(
-		neutral.get("portrait_animation"),
-		MOM_PROFILE.portrait_animation,
-		"normal Talk keeps Mom's blink and mouth animation"
-	)
-
-	var love_cases := [
-		[0.0, "mom_love_00_20.png"],
-		[20.99, "mom_love_00_20.png"],
-		[21.0, "mom_love_21_40.png"],
-		[41.0, "mom_love_41_60.png"],
-		[61.0, "mom_love_61_80.png"],
-		[81.0, "mom_love_81_100.png"],
-		[100.0, "mom_love_81_100.png"],
-	]
-	for portrait_case in love_cases:
-		var presentation := MOM_PROFILE.get_portrait_presentation(
-			NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT,
-			float(portrait_case[0]),
-			-1.0
+	assert_null(neutral.get("portrait"), "normal Talk returns no legacy full-height Mom portrait")
+	assert_null(neutral.get("portrait_animation"), "normal Talk returns no legacy Mom portrait animation")
+	for level in [0.0, 25.0, 65.0, 100.0]:
+		var flirt_pres := MOM_PROFILE.get_portrait_presentation(
+			NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT, level, -1.0
 		)
-		var texture := presentation.get("portrait") as Texture2D
-		assert_not_null(texture, "love %.2f should have a Mom portrait" % float(portrait_case[0]))
-		if texture != null:
-			assert_true(
-				texture.resource_path.ends_with(String(portrait_case[1])),
-				"love %.2f should select %s" % portrait_case
-			)
-		assert_null(
-			presentation.get("portrait_animation"),
-			"expression portraits should not reuse misaligned base overlays"
+		assert_null(flirt_pres.get("portrait"), "Flirt at love %.1f returns no legacy full-height Mom portrait" % level)
+		var insult_pres := MOM_PROFILE.get_portrait_presentation(
+			NpcPlayerTalkDialogueProfile.CATEGORY_INSULT, -1.0, level
 		)
-
-	var anger_cases := [
-		[0.0, "mom_anger_00_19.png"],
-		[19.99, "mom_anger_00_19.png"],
-		[20.0, "mom_anger_20_39.png"],
-		[40.0, "mom_anger_40_59.png"],
-		[60.0, "mom_anger_60_79.png"],
-		[80.0, "mom_anger_80_89.png"],
-		[90.0, "mom_anger_90_100.png"],
-		[94.99, "mom_anger_90_100.png"],
-	]
-	for portrait_case in anger_cases:
-		var presentation := MOM_PROFILE.get_portrait_presentation(
-			NpcPlayerTalkDialogueProfile.CATEGORY_INSULT,
-			-1.0,
-			float(portrait_case[0])
-		)
-		var texture := presentation.get("portrait") as Texture2D
-		assert_not_null(texture, "anger %.2f should have a Mom portrait" % float(portrait_case[0]))
-		if texture != null:
-			assert_true(
-				texture.resource_path.ends_with(String(portrait_case[1])),
-				"anger %.2f should select %s" % portrait_case
-			)
-		assert_null(
-			presentation.get("portrait_animation"),
-			"anger portraits should not reuse misaligned base overlays"
-		)
+		assert_null(insult_pres.get("portrait"), "Insult at anger %.1f returns no legacy full-height Mom portrait" % level)
 
 
 func test_maid_expression_portraits_prioritize_the_love_ladder() -> void:
-	var love_cases := [
-		[0.0, "maid_love_00_10.png"],
-		[10.99, "maid_love_00_10.png"],
-		[11.0, "maid_love_11_20.png"],
-		[21.0, "maid_love_21_40.png"],
-		[41.0, "maid_love_41_60.png"],
-		[61.0, "maid_love_61_80.png"],
-		[81.0, "maid_love_81_90.png"],
-		[91.0, "maid_love_91_100.png"],
-		[100.0, "maid_love_91_100.png"],
-	]
-	for portrait_case in love_cases:
-		var presentation := MAID_PROFILE.get_portrait_presentation(
-			NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT,
-			float(portrait_case[0]),
-			-1.0
+	assert_null(MAID_PROFILE.portrait, "Maid has no legacy full-height base portrait")
+	assert_null(MAID_PROFILE.portrait_animation, "Maid has no legacy full-height portrait animation")
+	assert_true(MAID_PROFILE.flirt_portraits.is_empty(), "Maid has no legacy full-height flirt portraits")
+	assert_true(MAID_PROFILE.insult_portraits.is_empty(), "Maid has no legacy full-height insult portraits")
+	for level in [0.0, 25.0, 65.0, 100.0]:
+		var flirt_pres := MAID_PROFILE.get_portrait_presentation(
+			NpcPlayerTalkDialogueProfile.CATEGORY_FLIRT, level, -1.0
 		)
-		var texture := presentation.get("portrait") as Texture2D
-		assert_not_null(texture, "love %.2f should have a Maid portrait" % float(portrait_case[0]))
-		if texture != null:
-			assert_true(
-				texture.resource_path.ends_with(String(portrait_case[1])),
-				"love %.2f should select %s" % portrait_case
-			)
-
-	var anger_cases := [
-		[0.0, "maid_anger_00_29.png"],
-		[29.99, "maid_anger_00_29.png"],
-		[30.0, "maid_anger_30_59.png"],
-		[60.0, "maid_anger_60_79.png"],
-		[80.0, "maid_anger_80_100.png"],
-		[94.99, "maid_anger_80_100.png"],
-	]
-	for portrait_case in anger_cases:
-		var presentation := MAID_PROFILE.get_portrait_presentation(
-			NpcPlayerTalkDialogueProfile.CATEGORY_INSULT,
-			-1.0,
-			float(portrait_case[0])
+		assert_null(flirt_pres.get("portrait"), "Flirt at love %.1f returns no legacy full-height Maid portrait" % level)
+		var insult_pres := MAID_PROFILE.get_portrait_presentation(
+			NpcPlayerTalkDialogueProfile.CATEGORY_INSULT, -1.0, level
 		)
-		var texture := presentation.get("portrait") as Texture2D
-		assert_not_null(texture, "anger %.2f should have a Maid portrait" % float(portrait_case[0]))
-		if texture != null:
-			assert_true(
-				texture.resource_path.ends_with(String(portrait_case[1])),
-				"anger %.2f should select %s" % portrait_case
-			)
+		assert_null(insult_pres.get("portrait"), "Insult at anger %.1f returns no legacy full-height Maid portrait" % level)
 
 
 func test_each_gate_builds_four_shuffled_answers_with_all_outcomes() -> void:

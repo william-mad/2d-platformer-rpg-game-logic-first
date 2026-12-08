@@ -419,10 +419,10 @@ func _validate_realhometest_player_slice() -> void:
 	)
 	var expected_seat_ids := [&"mom_eat", &"dad_meal_eat", &"maid_meal_eat", &"player_meal_eat"]
 	var expected_seat_positions := [
-		Vector2(60.0, 347.0),
-		Vector2(95.0, 347.0),
-		Vector2(130.0, 347.0),
-		Vector2(165.0, 347.0),
+		Vector2(49.0, 347.0),
+		Vector2(169.0, 347.0),
+		Vector2(214.0, 347.0),
+		Vector2(110.0, 347.0),
 	]
 	for seat_index in meal_seats.size():
 		var seat := meal_seats[seat_index] as Area2D

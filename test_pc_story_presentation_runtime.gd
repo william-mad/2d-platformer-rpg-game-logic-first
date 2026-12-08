@@ -52,14 +52,15 @@ func _run() -> void:
 	intro.fade_overlay.modulate.a = 0.0
 	intro.opening_blur_overlay.visible = false
 	await create_timer(0.65).timeout
-	var caller := intro.portrait_presentation as IntroCallerPortraitPresenter
-	_expect(caller.portrait_sprite.size.is_equal_approx(Vector2(248, 496)), "real Mom keeps the original PC portrait size: %s" % caller.portrait_sprite.size)
+	_expect(intro.portrait_presentation == null and intro_scene.get_node_or_null("DialoguePortraitLayer") == null, "real Mom's legacy full-height portrait layer is removed")
+	var intro_ui: ModalDialogueUI = root.get_node("DialogueController/ModalDialogueUI")
+	_expect(intro_ui.box_portrait.visible and intro_ui.box_portrait.image.texture != null, "real Mom keeps her small square dialogue box portrait")
 	await _capture("pc-intro-call")
 	for line in range(intro.dialogue_definition.nodes.size()):
 		if not dialogue.is_dialogue_active():
 			break
 		dialogue.advance()
-	_expect(not dialogue.is_dialogue_active() and not caller.visible, "call finishes and cleans up its portrait")
+	_expect(not dialogue.is_dialogue_active() and not intro_ui.box_portrait.visible, "call finishes and clears its box portrait")
 	intro_scene.queue_free()
 	await process_frame
 	await process_frame
@@ -104,6 +105,12 @@ func _run() -> void:
 	arrival.room_fade_seconds = 0.01
 	arrival.player_fade_delay_seconds = 0.0
 	arrival.player_fade_seconds = 0.01
+	arrival.wakeup_lead_in_seconds = 0.0
+	arrival.wakeup_chars_per_second = 2000.0
+	arrival.wakeup_line_hold_seconds = 0.01
+	arrival.wakeup_line_fade_seconds = 0.01
+	arrival.wakeup_line_gap_seconds = 0.0
+	arrival.mom_wakeup_visit_enabled = false
 	root.add_child(home)
 	current_scene = home
 	await create_timer(0.4).timeout

@@ -118,6 +118,13 @@ func _process(delta: float) -> void:
 		):
 			_visual.set_badge_opacity(_compute_burst_fade_alpha())
 
+	if _visual != null and is_instance_valid(_visual) and _visual_visible:
+		_visual.position = MoodIcons.resolve_collision_free_badge_anchor(
+			_player,
+			_visual.get_active_frame_style(),
+			true
+		)
+
 	_poll_elapsed += delta
 	if _poll_elapsed >= poll_interval_seconds or needs_apply:
 		_poll_elapsed = 0.0
@@ -315,7 +322,11 @@ func _apply_desired_badge() -> void:
 	)
 	var next_alpha := float(desired.get("alpha", 1.0))
 
-	_visual.position = MoodIcons.resolve_character_head_anchor(_player, true)
+	_visual.position = MoodIcons.resolve_collision_free_badge_anchor(
+		_player,
+		next_frame_style,
+		true
+	)
 	if (
 		not _visual_visible
 		or _visual.get_active_icon_key() != next_key

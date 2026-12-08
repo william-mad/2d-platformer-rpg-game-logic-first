@@ -1,4 +1,4 @@
-[gd_scene load_steps=50 format=3]
+[gd_scene load_steps=61 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/intro_walk_interlude.gd" id="1_controller"]
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="2_player"]
@@ -39,6 +39,17 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_20.png" id="38_post20"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_21.png" id="39_post21"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_22.png" id="40_post22"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_02_sfw.png" id="42_post02_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_06_sfw.png" id="43_post06_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_07_sfw.png" id="44_post07_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_09_sfw.png" id="45_post09_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_12_sfw.png" id="46_post12_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_14_sfw.png" id="47_post14_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_15_sfw.png" id="48_post15_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_17_sfw.png" id="49_post17_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_18_sfw.png" id="50_post18_sfw"]
+[ext_resource type="Texture2D" path="res://images/backgrounds/intro/phone_feed/insta_post_21_sfw.png" id="51_post21_sfw"]
+[ext_resource type="Script" path="res://scripts/ui/intro_typewriter_caption.gd" id="41_typewriter_caption"]
 
 [sub_resource type="RectangleShape2D" id="PlatformShape"]
 size = Vector2(3600, 40)
@@ -99,6 +110,7 @@ fill_to = Vector2(1, 0.5)
 
 [node name="IntroWalkInterlude" type="Node2D"]
 script = ExtResource("1_controller")
+sfw_feed_images = Array[Texture2D]([ExtResource("19_post01"), ExtResource("42_post02_sfw"), ExtResource("21_post03"), ExtResource("23_post05"), ExtResource("43_post06_sfw"), ExtResource("44_post07_sfw"), ExtResource("26_post08"), ExtResource("45_post09_sfw"), ExtResource("29_post11"), ExtResource("46_post12_sfw"), ExtResource("31_post13"), ExtResource("47_post14_sfw"), ExtResource("48_post15_sfw"), ExtResource("34_post16"), ExtResource("49_post17_sfw"), ExtResource("50_post18_sfw"), ExtResource("37_post19"), ExtResource("38_post20"), ExtResource("51_post21_sfw"), ExtResource("40_post22")])
 montage_dialogue_definition = ExtResource("11_montage_dialogue")
 
 [node name="BlackBackground" type="CanvasLayer" parent="."]
@@ -124,6 +136,34 @@ offset_right = 172.0
 offset_bottom = 294.0
 images = Array[Texture2D]([ExtResource("19_post01"), ExtResource("20_post02"), ExtResource("21_post03"), ExtResource("22_post04"), ExtResource("23_post05"), ExtResource("24_post06"), ExtResource("25_post07"), ExtResource("26_post08"), ExtResource("27_post09"), ExtResource("28_post10"), ExtResource("29_post11"), ExtResource("30_post12"), ExtResource("31_post13"), ExtResource("32_post14"), ExtResource("33_post15"), ExtResource("34_post16"), ExtResource("35_post17"), ExtResource("36_post18"), ExtResource("37_post19"), ExtResource("38_post20"), ExtResource("39_post21"), ExtResource("40_post22")])
 active_on_start = false
+
+[node name="PostCallCaption" type="Control" parent="PhoneFeedLayer/Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 136.0
+offset_bottom = 212.0
+grow_horizontal = 2
+mouse_filter = 2
+script = ExtResource("41_typewriter_caption")
+font_size = 18
+auto_process = false
+
+[node name="FeedReactionCaption" type="Control" parent="PhoneFeedLayer/Screen"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -82.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("41_typewriter_caption")
+font_size = 16
 
 [node name="Black" type="ColorRect" parent="BlackBackground"]
 anchors_preset = 15

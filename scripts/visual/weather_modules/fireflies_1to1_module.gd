@@ -45,6 +45,16 @@ func configure(new_intensity: float) -> void:
 	_seed_flies()
 
 
+func set_weather_clock(elapsed_seconds: float) -> void:
+	_time_elapsed = maxf(elapsed_seconds, 0.0)
+
+
+static func release_shared_resources() -> void:
+	_glow_tex = null
+	_unshaded_mat = null
+	_additive_mat = null
+
+
 func _process(delta: float) -> void:
 	var dt := clampf(delta, 0.0, 0.05)
 	_time_elapsed += dt

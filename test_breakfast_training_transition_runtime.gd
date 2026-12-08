@@ -36,6 +36,12 @@ func _run() -> void:
 	arrival.room_fade_seconds = 0.01
 	arrival.player_fade_delay_seconds = 0.0
 	arrival.player_fade_seconds = 0.01
+	arrival.wakeup_lead_in_seconds = 0.0
+	arrival.wakeup_chars_per_second = 2000.0
+	arrival.wakeup_line_hold_seconds = 0.01
+	arrival.wakeup_line_fade_seconds = 0.01
+	arrival.wakeup_line_gap_seconds = 0.0
+	arrival.mom_wakeup_visit_enabled = false
 	root.add_child(home)
 	current_scene = home
 	await create_timer(0.3).timeout

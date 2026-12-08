@@ -15,11 +15,11 @@ const FOREGROUND_WEATHER_LAYER := 1
 const FALLBACK_SKY_WEATHER_LAYER := -1
 const SNOW_COL_W := 4.0
 
-const AURORA_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/aurora_1to1_module.gd")
-const FIREFLIES_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/fireflies_1to1_module.gd")
-const RAIN_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/rain_1to1_module.gd")
-const SHOOTING_STARS_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/shooting_stars_1to1_module.gd")
-const STORM_1TO1_MODULE_SCRIPT := preload("res://scripts/visual/weather_modules/storm_1to1_module.gd")
+const AURORA_1TO1_MODULE_PATH := "res://scripts/visual/weather_modules/aurora_1to1_module.gd"
+const FIREFLIES_1TO1_MODULE_PATH := "res://scripts/visual/weather_modules/fireflies_1to1_module.gd"
+const RAIN_1TO1_MODULE_PATH := "res://scripts/visual/weather_modules/rain_1to1_module.gd"
+const SHOOTING_STARS_1TO1_MODULE_PATH := "res://scripts/visual/weather_modules/shooting_stars_1to1_module.gd"
+const STORM_1TO1_MODULE_PATH := "res://scripts/visual/weather_modules/storm_1to1_module.gd"
 
 const WEATHER_IDS: Array[StringName] = [
 	&"weather/aurora",
@@ -58,7 +58,7 @@ const MODULAR_WEATHER_DEFS: Dictionary = {
 		"fps": 60,
 		"frameSize": [754, 496],
 		"frames": 720,
-		"script": AURORA_1TO1_MODULE_SCRIPT,
+		"script_path": AURORA_1TO1_MODULE_PATH,
 	},
 	&"weather/fireflies-1to1": {
 		"id": "weather/fireflies-1to1",
@@ -71,7 +71,7 @@ const MODULAR_WEATHER_DEFS: Dictionary = {
 		"fps": 60,
 		"frameSize": [754, 496],
 		"frames": 720,
-		"script": FIREFLIES_1TO1_MODULE_SCRIPT,
+		"script_path": FIREFLIES_1TO1_MODULE_PATH,
 	},
 	&"weather/rain-1to1": {
 		"id": "weather/rain-1to1",
@@ -84,7 +84,7 @@ const MODULAR_WEATHER_DEFS: Dictionary = {
 		"fps": 60,
 		"frameSize": [754, 496],
 		"frames": 480,
-		"script": RAIN_1TO1_MODULE_SCRIPT,
+		"script_path": RAIN_1TO1_MODULE_PATH,
 	},
 	&"weather/shooting-stars-1to1": {
 		"id": "weather/shooting-stars-1to1",
@@ -97,7 +97,7 @@ const MODULAR_WEATHER_DEFS: Dictionary = {
 		"fps": 60,
 		"frameSize": [754, 496],
 		"frames": 600,
-		"script": SHOOTING_STARS_1TO1_MODULE_SCRIPT,
+		"script_path": SHOOTING_STARS_1TO1_MODULE_PATH,
 	},
 	&"weather/storm-1to1": {
 		"id": "weather/storm-1to1",
@@ -110,7 +110,7 @@ const MODULAR_WEATHER_DEFS: Dictionary = {
 		"fps": 60,
 		"frameSize": [754, 496],
 		"frames": 600,
-		"script": STORM_1TO1_MODULE_SCRIPT,
+		"script_path": STORM_1TO1_MODULE_PATH,
 	},
 }
 
@@ -162,18 +162,33 @@ static func get_modular_weather_entries() -> Array[Dictionary]:
 static func set_weather(context: Node, weather_id: StringName, weather_intensity: float = 1.0) -> SceneWeatherOverlay:
 	if context == null or not context.is_inside_tree():
 		return null
-	if weather_id == &"" or not is_weather_id(weather_id):
-		clear_weather(context)
-		return null
 	var host := _resolve_host(context)
-	if host == null:
+	return set_weather_on_host(host, weather_id, weather_intensity)
+
+
+static func set_weather_on_host(
+	host: Node,
+	weather_id: StringName,
+	weather_intensity: float = 1.0,
+	weather_clock: float = -1.0
+) -> SceneWeatherOverlay:
+	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
 		return null
+	if weather_id == &"" or not is_weather_id(weather_id):
+		clear_weather_on_host(host)
+		return null
+	var clamped_intensity := clampf(weather_intensity, 0.1, 2.5)
 	var overlay := host.get_node_or_null(NodePath(OVERLAY_NODE_NAME)) as SceneWeatherOverlay
-	if overlay == null or not is_instance_valid(overlay) or overlay.is_queued_for_deletion():
+	if overlay != null and is_instance_valid(overlay) and not overlay.is_queued_for_deletion():
+		if overlay.active_weather == weather_id and is_equal_approx(overlay.intensity, clamped_intensity):
+			return overlay
+	else:
 		overlay = SceneWeatherOverlay.new()
 		overlay.name = OVERLAY_NODE_NAME
 		host.add_child(overlay)
-	overlay.configure(weather_id, weather_intensity)
+	overlay.configure(weather_id, clamped_intensity)
+	if weather_clock >= 0.0:
+		overlay.sync_weather_clock(weather_clock)
 	return overlay
 
 
@@ -181,12 +196,18 @@ static func clear_weather(context: Node) -> void:
 	if context == null or not context.is_inside_tree():
 		return
 	var host := _resolve_host(context)
-	if host == null:
+	clear_weather_on_host(host)
+
+
+static func clear_weather_on_host(host: Node) -> void:
+	if host == null or not is_instance_valid(host):
 		return
 	var overlay := host.get_node_or_null(NodePath(OVERLAY_NODE_NAME)) as SceneWeatherOverlay
 	if overlay != null and is_instance_valid(overlay):
 		overlay.active_weather = &""
 		overlay.visible = false
+		overlay._clear_active_module()
+		overlay._clear_aux_layers()
 		overlay.name = &"SceneWeatherOverlay_Clearing"
 		overlay.queue_free()
 
@@ -195,7 +216,11 @@ static func get_active_weather(context: Node) -> StringName:
 	if context == null or not context.is_inside_tree():
 		return &""
 	var host := _resolve_host(context)
-	if host == null:
+	return get_active_weather_on_host(host)
+
+
+static func get_active_weather_on_host(host: Node) -> StringName:
+	if host == null or not is_instance_valid(host):
 		return &""
 	var overlay := host.get_node_or_null(NodePath(OVERLAY_NODE_NAME)) as SceneWeatherOverlay
 	if overlay == null or not is_instance_valid(overlay) or overlay.is_queued_for_deletion():
@@ -237,7 +262,8 @@ func configure(weather_id: StringName, weather_intensity: float = 1.0) -> void:
 		_canvas.set_weather(&"", intensity)
 		_canvas.visible = false
 		var def: Dictionary = MODULAR_WEATHER_DEFS[active_weather]
-		var mod_script := def.get("script") as Script
+		var script_path := String(def.get("script_path", ""))
+		var mod_script := load(script_path) as Script if not script_path.is_empty() else null
 		if mod_script != null:
 			_active_module = mod_script.new()
 			_active_module.name = "ModularWeather"
@@ -257,6 +283,32 @@ func configure(weather_id: StringName, weather_intensity: float = 1.0) -> void:
 
 func get_active_module() -> Node:
 	return _active_module
+
+
+func sync_weather_clock(elapsed_seconds: float) -> void:
+	var safe_clock := maxf(elapsed_seconds, 0.0)
+	if _canvas != null and is_instance_valid(_canvas):
+		_canvas.time_elapsed = safe_clock
+	if _active_module != null and is_instance_valid(_active_module) and _active_module.has_method("set_weather_clock"):
+		_active_module.call("set_weather_clock", safe_clock)
+
+
+static func release_shared_resources() -> void:
+	_soft_fog_tex = null
+	_soft_vgrad_tex = null
+	_sky_dark_grad_tex = null
+	_unshaded_mix_mat = null
+	for script_path in [
+		AURORA_1TO1_MODULE_PATH,
+		FIREFLIES_1TO1_MODULE_PATH,
+		RAIN_1TO1_MODULE_PATH,
+		SHOOTING_STARS_1TO1_MODULE_PATH,
+		STORM_1TO1_MODULE_PATH,
+	]:
+		if ResourceLoader.has_cached(script_path):
+			var mod_script := ResourceLoader.load(script_path) as Script
+			if mod_script != null and mod_script.has_method("release_shared_resources"):
+				mod_script.call("release_shared_resources")
 
 
 func get_ground_world_y() -> float:
@@ -383,6 +435,11 @@ func _ensure_canvas() -> void:
 
 func _clear_active_module() -> void:
 	if _active_module != null and is_instance_valid(_active_module):
+		if _active_module.has_method("cleanup"):
+			_active_module.call("cleanup")
+		if _active_module is CanvasItem:
+			(_active_module as CanvasItem).visible = false
+		_active_module.name = &"ModularWeather_Clearing"
 		_active_module.queue_free()
 	_active_module = null
 
@@ -390,6 +447,10 @@ func _clear_active_module() -> void:
 func _clear_aux_layers() -> void:
 	for n in [_fog_deep_sky_layer, _fog_mid_sky_layer, _fog_world_back, _snow_world_back]:
 		if is_instance_valid(n):
+			if n is CanvasItem:
+				(n as CanvasItem).visible = false
+			elif n is CanvasLayer:
+				(n as CanvasLayer).visible = false
 			n.queue_free()
 	_fog_deep_sky_layer = null
 	_fog_mid_sky_layer = null

@@ -44,6 +44,18 @@ func configure(new_intensity: float) -> void:
 		_star_canvas.weather_intensity = weather_intensity
 
 
+func set_weather_clock(elapsed_seconds: float) -> void:
+	_time_elapsed = maxf(elapsed_seconds, 0.0)
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("time_sec", _time_elapsed)
+	if _star_canvas != null:
+		_star_canvas.time_elapsed = _time_elapsed
+
+
+static func release_shared_resources() -> void:
+	_cached_field_tex = null
+
+
 func _process(delta: float) -> void:
 	var dt := clampf(delta, 0.0, 0.05)
 	_time_elapsed += dt
