@@ -93,7 +93,7 @@ func _run_tests() -> void:
 			"C prompt sits cleanly above the window frame"
 		)
 
-	_press_and_release_charm(player)
+	_press_and_release_action(player, &"up")
 	await _step_frames(2)
 
 	_expect(left_outer.is_window_open(), "Pressing C opens WindowLeftOuter")
@@ -150,7 +150,7 @@ func _run_tests() -> void:
 		router != null and router.get_focused_interactable() == right_inner,
 		"Standing in front of WindowRightInner focuses it"
 	)
-	_press_and_release_charm(player)
+	_press_and_release_action(player, &"up")
 	await _step_frames(2)
 
 	_expect(right_inner.is_window_open(), "Pressing C opens WindowRightInner at night")
@@ -168,7 +168,7 @@ func _run_tests() -> void:
 	)
 
 	# 4) Press C again on WindowRightInner at night: closes it back to closed sprite + light off.
-	_press_and_release_charm(player)
+	_press_and_release_action(player, &"up")
 	await _step_frames(2)
 	_expect(not right_inner.is_window_open(), "Pressing C again closes WindowRightInner")
 	_expect(
@@ -210,6 +210,61 @@ func _run_tests() -> void:
 		yard_reloaded.queue_free()
 		await _step_frames(2)
 
+
+	# 6) Verify 4-window room mappings and closed vs open peek gating
+	var yard_peek := scene.instantiate()
+	root.add_child(yard_peek)
+	await _step_frames(4)
+	var peek_player := yard_peek.get_node_or_null("Player") as CharacterBody2D
+	var expected_rooms := {
+		"WindowLeftOuter": &"bedroom",
+		"WindowLeftInner": &"classroom",
+		"WindowRightInner": &"kitchen",
+		"WindowRightOuter": &"hall",
+	}
+	for win_name in expected_rooms.keys():
+		var w := yard_peek.get_node_or_null("HouseExterior/HouseWindows/" + win_name) as HouseWindow
+		_expect(w != null and w.peek_room_id == expected_rooms[win_name], "%s maps to %s" % [win_name, String(expected_rooms[win_name])])
+	var w_kitchen := yard_peek.get_node_or_null("HouseExterior/HouseWindows/WindowRightInner") as HouseWindow
+	if peek_player != null and w_kitchen != null:
+		w_kitchen.set_window_open(false, false)
+		await _move_player_to_window(peek_player, w_kitchen)
+		_expect(not w_kitchen.can_peek(peek_player), "Closed window rejects [C] peek")
+		w_kitchen.set_window_open(true, false)
+		await _step_frames(2)
+		_expect(w_kitchen.can_peek(peek_player), "Open window allows [C] peek")
+	yard_peek.queue_free()
+	await _step_frames(2)
+
+	# 7) Verify RealHomeTest in window-peek mode neutralizes Player, reveals only target room, and mounts glass overlay
+	var runtime := root.get_node_or_null("/root/PlayerRuntime")
+	if runtime != null:
+		runtime.set("window_peek_session", {
+			"active": true,
+			"window_id": &"right_inner",
+			"target_room": &"kitchen",
+			"return_scene_path": "res://scenes/testscenes/realtest1.tscn",
+			"return_position": Vector2(148.0, 381.0),
+			"target_scene_path": "res://scenes/testscenes/realhometest.tscn",
+			"saved_player_data": {},
+		})
+		var home_scene: PackedScene = load("res://scenes/testscenes/realhometest.tscn")
+		var home := home_scene.instantiate()
+		root.add_child(home)
+		await _step_frames(4)
+		var peek_ctrl := home.get_node_or_null("WindowPeekController") as RealHomeWindowPeekController
+		var home_player := home.get_node_or_null("Player") as CanvasItem
+		var kitchen_blackout := home.get_node_or_null("RoomBlackouts/KitchenBlackout") as Polygon2D
+		var bedroom_blackout := home.get_node_or_null("RoomBlackouts/BedroomBlackout") as Polygon2D
+		_expect(peek_ctrl != null and peek_ctrl.is_peek_active(), "WindowPeekController activates in realhometest during peek")
+		_expect(home_player != null and not home_player.visible and not home_player.is_in_group(&"player"), "Player is hidden and removed from player group during peek")
+		_expect(kitchen_blackout != null and not kitchen_blackout.visible, "Peeked room (Kitchen) is revealed")
+		_expect(bedroom_blackout != null and bedroom_blackout.visible, "Non-peeked room (Bedroom) remains blacked out")
+		_expect(peek_ctrl != null and peek_ctrl.get_peek_camera() != null and peek_ctrl.get_glass_overlay() != null, "Peek camera and glass tint overlay are active")
+		home.queue_free()
+		await _step_frames(2)
+		runtime.call("clear_window_peek_session")
+
 	_clear_window_save_keys(save_system)
 
 
@@ -222,13 +277,13 @@ func _move_player_to_window(player: CharacterBody2D, win: HouseWindow) -> void:
 	await process_frame
 
 
-func _press_and_release_charm(player: Node) -> void:
+func _press_and_release_action(player: Node, action_name: StringName) -> void:
 	var press := InputEventAction.new()
-	press.action = &"charm"
+	press.action = action_name
 	press.pressed = true
 	player.call("_unhandled_input", press)
 	var release := InputEventAction.new()
-	release.action = &"charm"
+	release.action = action_name
 	release.pressed = false
 	player.call("_unhandled_input", release)
 

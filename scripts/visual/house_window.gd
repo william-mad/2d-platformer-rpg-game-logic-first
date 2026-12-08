@@ -16,10 +16,15 @@ const SAVE_KEY_PREFIX: String = "house_window_open_"
 
 @export_group("Interaction")
 @export var player_group: StringName = &"player"
-@export var interaction_action: StringName = &"charm"
+@export var interaction_action: StringName = &"up"
 @export var interaction_priority: int = 25
 @export var open_prompt: String = "Open window"
 @export var close_prompt: String = "Close window"
+@export var peek_action: StringName = &"charm"
+@export var peek_priority_bonus: int = 5
+@export var peek_prompt: String = "Look through window"
+@export var peek_room_id: StringName = &""
+@export_file("*.tscn") var peek_scene_path: String = "res://scenes/testscenes/realhometest.tscn"
 @export var prompt_offset: Vector2 = Vector2(0.0, -50.0)
 @export var ground_interaction_y_offset: float = 85.0
 
@@ -46,6 +51,7 @@ var _is_night_lit: bool = false
 var _last_brightness: float = 1.0
 var _player_inside: bool = false
 var _active_player: Node2D
+var _peek_interactable: Node
 
 
 func _ready() -> void:
@@ -60,6 +66,7 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
+	_ensure_peek_interactable()
 	call_deferred("_refresh_overlapping_player")
 	apply_from_current_time()
 
@@ -68,6 +75,8 @@ func _exit_tree() -> void:
 	if _active_player != null and is_instance_valid(_active_player):
 		if _active_player.has_method("unregister_interaction_candidate"):
 			_active_player.call("unregister_interaction_candidate", self)
+			if _peek_interactable != null and is_instance_valid(_peek_interactable):
+				_active_player.call("unregister_interaction_candidate", _peek_interactable)
 	_active_player = null
 	_player_inside = false
 
@@ -141,6 +150,8 @@ func interact(actor: Node) -> bool:
 	var router := actor.get_node_or_null("InteractionRouter")
 	if router != null and router.has_method("notify_candidate_changed"):
 		router.call("notify_candidate_changed", self)
+		if _peek_interactable != null and is_instance_valid(_peek_interactable):
+			router.call("notify_candidate_changed", _peek_interactable)
 	return true
 
 
@@ -290,6 +301,8 @@ func _on_body_entered(body: Node2D) -> void:
 	_active_player = body
 	if body.has_method("register_interaction_candidate"):
 		body.call("register_interaction_candidate", self)
+		if _peek_interactable != null:
+			body.call("register_interaction_candidate", _peek_interactable)
 
 
 func _on_body_exited(body: Node2D) -> void:
@@ -297,6 +310,8 @@ func _on_body_exited(body: Node2D) -> void:
 		return
 	if body.has_method("unregister_interaction_candidate"):
 		body.call("unregister_interaction_candidate", self)
+		if _peek_interactable != null:
+			body.call("unregister_interaction_candidate", _peek_interactable)
 	if body == _active_player:
 		_active_player = null
 	_player_inside = false
@@ -317,3 +332,69 @@ func _get_active_player() -> Node2D:
 		if body_2d != null and body_2d.is_in_group(String(player_group)):
 			return body_2d
 	return null
+
+
+func get_peek_interactable() -> Node:
+	_ensure_peek_interactable()
+	return _peek_interactable
+
+
+func can_peek(actor: Node) -> bool:
+	return _is_open and peek_room_id != &"" and can_interact(actor)
+
+
+func peek_inside(actor: Node) -> bool:
+	if not can_peek(actor):
+		return false
+	var runtime := get_node_or_null("/root/PlayerRuntime")
+	if runtime == null or not runtime.has_method("start_window_peek"):
+		return false
+	var current_scene := get_tree().current_scene
+	var return_scene := current_scene.scene_file_path if current_scene != null else "res://scenes/testscenes/realtest1.tscn"
+	if return_scene.is_empty():
+		return_scene = "res://scenes/testscenes/realtest1.tscn"
+	var return_pos := (actor as Node2D).global_position if actor is Node2D else global_position
+	return bool(runtime.call(
+		"start_window_peek",
+		actor,
+		window_id,
+		peek_room_id,
+		return_scene,
+		return_pos,
+		peek_scene_path
+	))
+
+
+func _ensure_peek_interactable() -> void:
+	if _peek_interactable != null and is_instance_valid(_peek_interactable):
+		return
+	var helper := WindowPeekInteractable.new()
+	helper.name = "WindowPeekInteractable"
+	helper.owner_window = self
+	add_child(helper)
+	_peek_interactable = helper
+
+
+class WindowPeekInteractable extends Node:
+	var owner_window: HouseWindow
+
+	func can_interact(actor: Node) -> bool:
+		return owner_window != null and is_instance_valid(owner_window) and owner_window.can_peek(actor)
+
+	func interact(actor: Node) -> bool:
+		return owner_window != null and is_instance_valid(owner_window) and owner_window.peek_inside(actor)
+
+	func get_interaction_action(_actor: Node) -> StringName:
+		return owner_window.peek_action if owner_window != null else &"charm"
+
+	func get_interaction_priority(_actor: Node) -> int:
+		return (owner_window.interaction_priority + owner_window.peek_priority_bonus) if owner_window != null else 30
+
+	func get_interaction_prompt(_actor: Node) -> String:
+		return owner_window.peek_prompt if owner_window != null else "Look through window"
+
+	func get_interaction_prompt_position(actor: Node) -> Vector2:
+		return owner_window.get_interaction_prompt_position(actor) if owner_window != null else Vector2.ZERO
+
+	func get_interaction_position(actor: Node) -> Vector2:
+		return owner_window.get_interaction_position(actor) if owner_window != null else Vector2.ZERO

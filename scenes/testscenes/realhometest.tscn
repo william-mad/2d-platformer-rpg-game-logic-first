@@ -43,6 +43,7 @@
 [ext_resource type="Script" path="res://scripts/instances/first_breakfast.gd" id="45_first_breakfast"]
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
 [ext_resource type="Script" path="res://scripts/instances/indoor_viewport_camera.gd" id="47_indoor_viewport_camera"]
+[ext_resource type="Script" path="res://scripts/testscenes/realhome_window_peek.gd" id="53_window_peek"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_n.png" id="48_house_layout_n"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_overplayercolliders.png" id="49_house_overplayer"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house_overplayercolliders_n.png" id="50_house_overplayer_n"]
@@ -1480,6 +1481,9 @@ script = ExtResource("45_first_breakfast")
 
 [node name="IndoorViewportCamera" type="Node" parent="."]
 script = ExtResource("47_indoor_viewport_camera")
+
+[node name="WindowPeekController" type="Node" parent="."]
+script = ExtResource("53_window_peek")
 camera_limit_left = -991
 camera_limit_top = -97
 camera_limit_right = 922
