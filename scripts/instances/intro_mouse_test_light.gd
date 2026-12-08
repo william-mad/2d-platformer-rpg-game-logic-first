@@ -52,6 +52,7 @@ func _ready() -> void:
 		range_layer_max = 1
 	else:
 		base_energy = energy
+	_bind_touch_light_setting()
 	_ensure_pointer_overlay()
 	_update_cursor_visibility()
 	_apply_current_mode()
@@ -60,6 +61,13 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if OS.has_feature("mobile"):
+		if not _is_touch_light_enabled():
+			if _is_light_held or not _active_touches.is_empty():
+				_active_touches.clear()
+				_active_touch_id = -1
+				_is_light_held = false
+				_broadcast_state()
+			return
 		var touch := event as InputEventScreenTouch
 		if touch != null:
 			if touch.pressed and not touch.canceled:
@@ -201,7 +209,7 @@ func _apply_current_mode() -> void:
 	if _pointer_sprite != null and is_instance_valid(_pointer_sprite):
 		_pointer_sprite.visible = pointer_owner
 
-	var light_on := _is_light_held and _shared_color_index >= 0
+	var light_on := _is_light_held and _shared_color_index >= 0 and (not OS.has_feature("mobile") or _is_touch_light_enabled())
 	var active_index := clampi(_shared_color_index, 0, LIGHT_COLORS.size() - 1)
 	var active_color := LIGHT_COLORS[active_index]
 
@@ -308,3 +316,29 @@ func _build_default_falloff_texture() -> GradientTexture2D:
 	gradient_texture.fill_from = Vector2(0.5, 0.5)
 	gradient_texture.fill_to = Vector2(1.0, 0.5)
 	return gradient_texture
+
+
+func _is_touch_light_enabled() -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null and settings.has_method("is_touch_light_enabled"):
+		return bool(settings.call("is_touch_light_enabled"))
+	return true
+
+
+func _bind_touch_light_setting() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings == null or not settings.has_signal(&"touch_light_changed"):
+		return
+	var callback := Callable(self, "_on_touch_light_setting_changed")
+	if not settings.is_connected(&"touch_light_changed", callback):
+		settings.connect(&"touch_light_changed", callback)
+
+
+func _on_touch_light_setting_changed(setting_enabled: bool) -> void:
+	if not setting_enabled:
+		_active_touches.clear()
+		_active_touch_id = -1
+		_is_light_held = false
+	_broadcast_state()

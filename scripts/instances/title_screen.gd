@@ -30,6 +30,7 @@ var _fx_time := 0.0
 var _fx_redraw_accum := 0.0
 var _motes: Array[Dictionary] = []
 var _mobile_ui_enabled := false
+var _touch_light_toggle: CheckButton
 var _mobile_layout_queued := false
 
 
@@ -165,6 +166,7 @@ func _apply_mobile_navigation() -> void:
 		close_load_menu_button.text = "‹ BACK"
 	back_options_button.text = "‹ BACK"
 	fullscreen_toggle.visible = false
+	_ensure_touch_light_toggle()
 	master_volume_slider.custom_minimum_size.x = 140.0
 	var options_stack := back_options_button.get_parent() as VBoxContainer
 	options_stack.custom_minimum_size = Vector2.ZERO
@@ -458,6 +460,10 @@ func _sync_options_controls() -> void:
 			fullscreen_toggle.button_pressed = bool(
 				game_settings.call("is_fullscreen")
 			)
+		if _touch_light_toggle != null and game_settings.has_method("is_touch_light_enabled"):
+			_touch_light_toggle.button_pressed = bool(
+				game_settings.call("is_touch_light_enabled")
+			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
 	_sync_content_mode_controls()
 	_syncing_options = false
@@ -547,6 +553,35 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 	var game_settings := get_node_or_null("/root/GameSettings")
 	if game_settings != null and game_settings.has_method("set_fullscreen"):
 		game_settings.call("set_fullscreen", enabled)
+
+
+func _ensure_touch_light_toggle() -> void:
+	if _touch_light_toggle != null or fullscreen_toggle == null:
+		return
+	var parent := fullscreen_toggle.get_parent()
+	if parent == null:
+		return
+	_touch_light_toggle = CheckButton.new()
+	_touch_light_toggle.name = "TouchLightToggle"
+	_touch_light_toggle.text = "Glowing Touch"
+	_touch_light_toggle.custom_minimum_size.y = MobileUi.TOUCH_TARGET
+	_touch_light_toggle.mouse_filter = Control.MOUSE_FILTER_PASS
+	_touch_light_toggle.toggled.connect(_on_touch_light_toggled)
+	parent.add_child(_touch_light_toggle)
+	parent.move_child(_touch_light_toggle, fullscreen_toggle.get_index() + 1)
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("is_touch_light_enabled"):
+		_touch_light_toggle.set_pressed_no_signal(bool(game_settings.call("is_touch_light_enabled")))
+	else:
+		_touch_light_toggle.set_pressed_no_signal(true)
+
+
+func _on_touch_light_toggled(enabled: bool) -> void:
+	if _syncing_options:
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_touch_light"):
+		game_settings.call("set_touch_light", enabled)
 
 
 func _refresh_save_file_menu() -> void:

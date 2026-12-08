@@ -3,6 +3,7 @@ class_name GameSettingsSystem extends Node
 signal master_volume_changed(linear_value: float)
 signal fullscreen_changed(enabled: bool)
 signal sfw_mode_changed(enabled: bool)
+signal touch_light_changed(enabled: bool)
 
 const AUDIO_SECTION := "audio"
 const DISPLAY_SECTION := "display"
@@ -10,6 +11,7 @@ const CONTENT_SECTION := "content"
 const MASTER_VOLUME_KEY := "master_volume"
 const FULLSCREEN_KEY := "fullscreen"
 const SFW_MODE_KEY := "sfw_mode"
+const TOUCH_LIGHT_KEY := "touch_light"
 const SILENT_DB := -80.0
 const WINDOWED_CLIENT_SIZE := Vector2i(754, 496)
 
@@ -18,6 +20,7 @@ const WINDOWED_CLIENT_SIZE := Vector2i(754, 496)
 var master_volume: float = 1.0
 var fullscreen: bool = false
 var sfw_mode: bool = false
+var touch_light: bool = true
 
 
 func _ready() -> void:
@@ -47,6 +50,11 @@ func load_settings() -> void:
 		SFW_MODE_KEY,
 		sfw_mode
 	))
+	touch_light = bool(config.get_value(
+		DISPLAY_SECTION,
+		TOUCH_LIGHT_KEY,
+		touch_light
+	))
 	_apply_master_volume()
 	_apply_fullscreen()
 
@@ -56,6 +64,7 @@ func save_settings() -> bool:
 	config.set_value(AUDIO_SECTION, MASTER_VOLUME_KEY, master_volume)
 	config.set_value(DISPLAY_SECTION, FULLSCREEN_KEY, fullscreen)
 	config.set_value(CONTENT_SECTION, SFW_MODE_KEY, sfw_mode)
+	config.set_value(DISPLAY_SECTION, TOUCH_LIGHT_KEY, touch_light)
 	var save_error := config.save(settings_path)
 	if save_error != OK:
 		push_warning("Could not save game settings: %s" % error_string(save_error))
@@ -109,6 +118,21 @@ func set_sfw_mode(enabled: bool, persist: bool = true) -> void:
 
 func is_sfw_mode() -> bool:
 	return sfw_mode
+
+
+func set_touch_light(enabled: bool, persist: bool = true) -> void:
+	if touch_light == enabled:
+		if persist:
+			save_settings()
+		return
+	touch_light = enabled
+	touch_light_changed.emit(touch_light)
+	if persist:
+		save_settings()
+
+
+func is_touch_light_enabled() -> bool:
+	return touch_light
 
 
 func _apply_master_volume() -> void:

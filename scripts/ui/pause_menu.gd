@@ -113,6 +113,7 @@ var _character_detail_open := false
 var _mobile_page_scrolls: Dictionary = {}
 var _mobile_nav_scroll: ScrollContainer
 var _mobile_profile_scroll: ScrollContainer
+var _touch_light_toggle: CheckButton
 
 
 func _ready() -> void:
@@ -414,6 +415,7 @@ func _apply_mobile_navigation() -> void:
 			zoom_btn.custom_minimum_size.y = 36.0
 	master_volume_slider.custom_minimum_size.x = 0.0
 	fullscreen_toggle.visible = false
+	_ensure_touch_light_toggle()
 	%OptionsTitle.visible = false
 	%ControlsGrid.call("_apply_touch_hints")
 	%Footer.visible = false
@@ -1257,6 +1259,10 @@ func _sync_options_controls() -> void:
 			fullscreen_toggle.button_pressed = bool(
 				_game_settings.call("is_fullscreen")
 			)
+		if _touch_light_toggle != null and _game_settings.has_method("is_touch_light_enabled"):
+			_touch_light_toggle.button_pressed = bool(
+				_game_settings.call("is_touch_light_enabled")
+			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
 	_sync_content_mode_controls()
 	_syncing_options = false
@@ -1326,6 +1332,35 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 		and _game_settings.has_method("set_fullscreen")
 	):
 		_game_settings.call("set_fullscreen", enabled)
+
+
+func _ensure_touch_light_toggle() -> void:
+	if _touch_light_toggle != null or fullscreen_toggle == null:
+		return
+	var parent := fullscreen_toggle.get_parent()
+	if parent == null:
+		return
+	_touch_light_toggle = CheckButton.new()
+	_touch_light_toggle.name = "TouchLightToggle"
+	_touch_light_toggle.text = "Glowing Touch"
+	_touch_light_toggle.custom_minimum_size.y = MobileUi.TOUCH_TARGET
+	_touch_light_toggle.mouse_filter = Control.MOUSE_FILTER_PASS
+	_touch_light_toggle.toggled.connect(_on_touch_light_toggled)
+	parent.add_child(_touch_light_toggle)
+	parent.move_child(_touch_light_toggle, fullscreen_toggle.get_index() + 1)
+	if _game_settings != null and _game_settings.has_method("is_touch_light_enabled"):
+		_touch_light_toggle.set_pressed_no_signal(bool(_game_settings.call("is_touch_light_enabled")))
+	else:
+		_touch_light_toggle.set_pressed_no_signal(true)
+
+
+func _on_touch_light_toggled(enabled: bool) -> void:
+	if (
+		not _syncing_options
+		and _game_settings != null
+		and _game_settings.has_method("set_touch_light")
+	):
+		_game_settings.call("set_touch_light", enabled)
 
 
 func _focus_first_button(buttons: Array[Button], fallback: Button) -> void:
