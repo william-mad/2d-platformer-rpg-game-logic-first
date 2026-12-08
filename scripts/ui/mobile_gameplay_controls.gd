@@ -86,7 +86,13 @@ func _input(event: InputEvent) -> void:
 	if get_tree().paused and not hit_stop_only:
 		_release_all_actions()
 		return
-	if _world_input_blocked or _player_input_claimed:
+	var dialogue := get_node_or_null("/root/DialogueController")
+	var intro_dialogue_active := (
+		_intro_movement_only
+		and dialogue != null
+		and bool(dialogue.call("is_dialogue_active"))
+	)
+	if (_world_input_blocked and not _intro_movement_only) or _player_input_claimed or intro_dialogue_active:
 		return
 
 	var touch := event as InputEventScreenTouch
@@ -168,7 +174,7 @@ func _on_world_input_lock_changed(locked: bool) -> void:
 	var pause_system := get_node_or_null("/root/PauseSystem")
 	var hit_stop_only: bool = pause_system != null and pause_system.is_hit_stop_only()
 	_world_input_blocked = locked and not hit_stop_only
-	if _world_input_blocked:
+	if _world_input_blocked and not _intro_movement_only:
 		_release_all_actions()
 
 
