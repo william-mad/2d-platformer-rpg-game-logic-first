@@ -166,8 +166,8 @@ enum MonsterSightReaction {
 @export_group("Action Fatigue")
 @export var tired_enabled: bool = true
 @export var tired_value_name: StringName = &"tired"
-@export_range(0.0, 100.0, 0.1, "suffix:/h") var tired_growth_per_action_game_hour: float = 25.0
-@export_range(0.0, 100.0, 0.1, "suffix:/h") var tired_growth_per_fight_game_hour: float = 60.0
+@export_range(0.0, 200.0, 0.1, "suffix:/h") var tired_growth_per_action_game_hour: float = 50.0
+@export_range(0.0, 200.0, 0.1, "suffix:/h") var tired_growth_per_fight_game_hour: float = 120.0
 @export_range(0.0, 200.0, 0.1, "suffix:/h") var tired_recovery_per_rest_game_hour: float = 100.0
 @export var tired_inactive_states: Array[StringName] = [
 	&"Idle",

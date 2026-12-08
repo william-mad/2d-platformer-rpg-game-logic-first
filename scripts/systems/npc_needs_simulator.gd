@@ -212,14 +212,14 @@ func _apply_tired_change(
 	elif state_text == "Rest":
 		rate = -absf(float(settings.get("rest_recovery_per_game_hour", 100.0)))
 	elif state_text == "Fight":
-		rate = absf(float(settings.get("fight_growth_per_game_hour", 60.0)))
+		rate = absf(float(settings.get("fight_growth_per_game_hour", 120.0)))
 	else:
 		var inactive_states = settings.get(
 			"inactive_states", [&"Idle", &"Sleep", &"Collapse", &"DisabledDead"]
 		)
 		if _variant_array_has_string(inactive_states, state_text):
 			return
-		rate = absf(float(settings.get("action_growth_per_game_hour", 25.0)))
+		rate = absf(float(settings.get("action_growth_per_game_hour", 50.0)))
 	var minimum_value := float(settings.get("rest_floor", 40.0)) if state_text == "Rest" else 0.0
 	social_stats[value_name] = clampf(
 		float(social_stats.get(value_name, 0.0)) + rate * game_hours,
