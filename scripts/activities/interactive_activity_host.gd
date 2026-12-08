@@ -21,6 +21,8 @@ var latest_result: Dictionary = {}
 @onready var options_label: Label = $HudLayer/HudMount/SelectionPanel/Margin/VBox/Options
 @onready var help_label: Label = $HudLayer/HudMount/SelectionPanel/Margin/VBox/Help
 
+var _mobile_buttons_box: VBoxContainer
+
 
 func _ready() -> void:
 	set_process(false)
@@ -230,7 +232,45 @@ func _update_selection_menu() -> void:
 		var prefix := "> " if index == selected_index else "  "
 		lines.append("%s%s" % [prefix, definitions[index].display_name])
 	options_label.text = "\n".join(lines)
-	help_label.text = launch_options.get_confirm_text()
+	if OS.has_feature("mobile"):
+		help_label.text = "Tap an activity to begin"
+		_rebuild_mobile_selection_buttons()
+	else:
+		help_label.text = launch_options.get_confirm_text()
+
+
+func _rebuild_mobile_selection_buttons() -> void:
+	var vbox := options_label.get_parent() as VBoxContainer
+	if vbox == null:
+		return
+	if _mobile_buttons_box == null or not is_instance_valid(_mobile_buttons_box):
+		_mobile_buttons_box = VBoxContainer.new()
+		_mobile_buttons_box.name = "MobileSelectionButtons"
+		_mobile_buttons_box.add_theme_constant_override("separation", 8)
+		vbox.add_child(_mobile_buttons_box)
+		vbox.move_child(_mobile_buttons_box, options_label.get_index() + 1)
+	for child in _mobile_buttons_box.get_children():
+		child.queue_free()
+	options_label.visible = false
+	for index in definitions.size():
+		var btn := Button.new()
+		btn.text = definitions[index].display_name
+		btn.custom_minimum_size = Vector2(220.0, 48.0)
+		btn.pressed.connect(select_definition.bind(index))
+		_mobile_buttons_box.add_child(btn)
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.custom_minimum_size = Vector2(220.0, 44.0)
+	cancel_btn.pressed.connect(_on_mobile_cancel_pressed)
+	_mobile_buttons_box.add_child(cancel_btn)
+
+
+func _on_mobile_cancel_pressed() -> void:
+	if not started:
+		return
+	var result := _make_unselected_result("cancelled", "user_cancelled")
+	latest_result = result.duplicate(true)
+	cancel_requested.emit(&"user_cancelled", result)
 
 
 func _make_unselected_result(status: String, finish_reason: String) -> Dictionary:

@@ -945,6 +945,8 @@ func _refresh_characters() -> void:
 		var profile := social_view_model.get_actor_profile(owner_id)
 		var button := Button.new()
 		button.name = "Character_%s" % _safe_node_name(owner_id)
+		if _mobile_ui_enabled:
+			button.mouse_filter = Control.MOUSE_FILTER_PASS
 		button.text = String(profile.get("display_name", owner_id))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
@@ -1159,6 +1161,7 @@ func _refresh_save_slots() -> void:
 		button.custom_minimum_size = Vector2(0, 48)
 		if _mobile_ui_enabled:
 			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			button.mouse_filter = Control.MOUSE_FILTER_PASS
 		button.text = _format_save_summary(summary, "Empty - select to save")
 		button.pressed.connect(_on_save_slot_pressed.bind(slot))
 		save_slots.add_child(button)
@@ -1184,6 +1187,7 @@ func _refresh_load_slots() -> void:
 		button.custom_minimum_size = Vector2(0, 48)
 		if _mobile_ui_enabled:
 			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			button.mouse_filter = Control.MOUSE_FILTER_PASS
 		button.text = _format_save_summary(summary, "Empty")
 		button.disabled = not (
 			bool(summary.get("exists", false))

@@ -43,6 +43,7 @@ var _intro_movement_only: bool = false
 var _input_generation: int = 0
 var _world_input_blocked: bool = false
 var _player_input_claimed: bool = false
+var _interactive_activity_claimed: bool = false
 var _player_claim_token: int = 0
 
 
@@ -188,13 +189,22 @@ func _on_player_control_claim_changed(_player: Node, claimed: bool, token: int) 
 	if not claimed and token != _player_claim_token:
 		return
 	_player_claim_token = token if claimed else 0
-	_player_input_claimed = claimed
+	var claim_reason := &""
+	if claimed and _player != null:
+		var flow := get_node_or_null("/root/GameplayFlow")
+		if flow != null and flow.has_method("get_player_control_claim"):
+			var claim: Dictionary = flow.call("get_player_control_claim", _player)
+			claim_reason = StringName(claim.get("reason", &""))
+	_interactive_activity_claimed = claimed and claim_reason == &"interactive_activity"
+	_player_input_claimed = claimed and not _interactive_activity_claimed
 	if claimed:
 		_release_all_actions()
+	queue_redraw()
 
 
 func _on_scene_load_started(_path: String) -> void:
 	_player_input_claimed = false
+	_interactive_activity_claimed = false
 	_player_claim_token = 0
 	_interaction_interactor_ref = null
 	_release_all_actions()
@@ -502,7 +512,16 @@ func _update_joystick(position: Vector2) -> void:
 		next_actions.append(&"left")
 	elif axes.x > JOYSTICK_RELEASE_DEADZONE and previous_actions.has(&"right"):
 		next_actions.append(&"right")
-	if not _intro_movement_only:
+	if _interactive_activity_claimed:
+		if axes.y <= -JOYSTICK_DEADZONE:
+			next_actions.append(&"up")
+		elif axes.y >= JOYSTICK_DEADZONE:
+			next_actions.append(&"crouch")
+		elif axes.y < -JOYSTICK_RELEASE_DEADZONE and previous_actions.has(&"up"):
+			next_actions.append(&"up")
+		elif axes.y > JOYSTICK_RELEASE_DEADZONE and previous_actions.has(&"crouch"):
+			next_actions.append(&"crouch")
+	elif not _intro_movement_only:
 		var jump_threshold := JUMP_RELEASE_THRESHOLD if previous_actions.has(&"jump") else JUMP_PRESS_THRESHOLD
 		var crouch_threshold := CROUCH_RELEASE_THRESHOLD if previous_actions.has(&"crouch") else CROUCH_PRESS_THRESHOLD
 		if axes.y <= -jump_threshold:
@@ -628,7 +647,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var action_font_size := maxi(11, roundi(13.0 * ui_scale))
 	var caption_font_size := maxi(9, roundi(10.0 * ui_scale))
-	_draw_centered_label("JUMP", joystick_center + Vector2(0.0, -86.0 * ui_scale), caption_font_size, caption_color)
+	_draw_centered_label("UP" if _interactive_activity_claimed else "JUMP", joystick_center + Vector2(0.0, -86.0 * ui_scale), caption_font_size, caption_color)
 	for action in ACTION_LABELS:
 		var center := get_action_button_center(action)
 		var is_active := int(_action_touch_counts.get(action, 0)) > 0

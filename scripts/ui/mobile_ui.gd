@@ -41,6 +41,8 @@ static func apply_theme(root: Control) -> void:
 
 static func style_controls(node: Node) -> void:
 	var control := node as Control
+	if control is ScrollContainer:
+		configure_touch_scroll(control as ScrollContainer)
 	if control is Button:
 		control.custom_minimum_size.y = maxf(control.custom_minimum_size.y, TOUCH_TARGET)
 		if control.has_theme_font_size_override("font_size"):
@@ -53,6 +55,23 @@ static func style_controls(node: Node) -> void:
 			maxi(SECONDARY_FONT_SIZE, control.get_theme_font_size("font_size")))
 	for child in node.get_children():
 		style_controls(child)
+
+
+static func configure_touch_scroll(scroll: ScrollContainer) -> void:
+	if scroll == null:
+		return
+	scroll.scroll_deadzone = 16
+	_set_scroll_children_pass(scroll)
+
+
+static func _set_scroll_children_pass(node: Node) -> void:
+	for child in node.get_children():
+		if child is ScrollBar or child is Slider:
+			continue
+		var control := child as Control
+		if control != null and control.mouse_filter == Control.MOUSE_FILTER_STOP:
+			control.mouse_filter = Control.MOUSE_FILTER_PASS
+		_set_scroll_children_pass(child)
 
 
 static func get_safe_rect(viewport: Viewport, margin: float = EDGE_MARGIN) -> Rect2:
@@ -96,11 +115,12 @@ static func wrap_in_scroll(content: Control, scroll_name: String) -> ScrollConta
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	scroll.scroll_deadzone = 12
+	scroll.scroll_deadzone = 16
 	parent.add_child(scroll)
 	parent.move_child(scroll, index)
 	content.reparent(scroll, false)
 	content.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_FILL
+	configure_touch_scroll(scroll)
 	return scroll
