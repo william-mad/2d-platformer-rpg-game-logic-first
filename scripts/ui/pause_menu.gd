@@ -1133,6 +1133,8 @@ func _sync_content_mode_controls() -> void:
 	elif _game_settings != null and _game_settings.has_method("is_sfw_mode"):
 		sfw_enabled = bool(_game_settings.call("is_sfw_mode"))
 	sfw_mode_toggle.visible = toggle_visible
+	sfw_mode_toggle.disabled = not toggle_visible
+	sfw_mode_toggle.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
 	sfw_mode_toggle.button_pressed = sfw_enabled
 	_configure_options_focus_navigation()
 

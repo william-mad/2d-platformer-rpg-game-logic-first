@@ -398,9 +398,13 @@ func _sync_content_mode_controls() -> void:
 
 	if content_mode_button != null:
 		content_mode_button.visible = toggle_visible
+		content_mode_button.disabled = not toggle_visible
+		content_mode_button.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
 		content_mode_button.text = "MODE: %s" % ("SFW" if sfw_enabled else "NSFW")
 	if sfw_mode_toggle != null:
 		sfw_mode_toggle.visible = toggle_visible
+		sfw_mode_toggle.disabled = not toggle_visible
+		sfw_mode_toggle.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
 		sfw_mode_toggle.button_pressed = sfw_enabled
 	_configure_main_menu_focus()
 	_configure_options_menu_focus()

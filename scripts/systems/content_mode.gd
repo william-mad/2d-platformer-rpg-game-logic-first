@@ -2,10 +2,11 @@ class_name ContentModeSystem extends Node
 
 signal mode_changed(sfw_enabled: bool)
 
-## Flip to `true` when exporting an SFW-only build:
+## Flip to `true` (or export with custom feature tag `sfw_build`) for an SFW-only build:
 ## - Forces SFW mode ON regardless of saved settings.
 ## - Hides all SFW/NSFW toggle buttons in the Title Screen and Options menus.
 const LOCK_SFW_BUILD := false
+const SFW_BUILD_FEATURE := "sfw_build"
 
 ## Gameplay mechanics and features disabled when SFW mode is active.
 ## Add future SFW-gated mechanic IDs here so every system checks one source of truth.
@@ -18,8 +19,13 @@ var _build_locked_sfw: bool = LOCK_SFW_BUILD
 var _syncing_from_settings: bool = false
 
 
+func _init() -> void:
+	_build_locked_sfw = _resolve_build_locked_sfw()
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_locked_sfw = _resolve_build_locked_sfw()
 	_bind_game_settings()
 
 
@@ -102,7 +108,11 @@ func set_build_lock_sfw(locked: bool) -> void:
 
 
 func reset_build_lock() -> void:
-	set_build_lock_sfw(LOCK_SFW_BUILD)
+	set_build_lock_sfw(_resolve_build_locked_sfw())
+
+
+static func _resolve_build_locked_sfw() -> bool:
+	return LOCK_SFW_BUILD or OS.has_feature(SFW_BUILD_FEATURE)
 
 
 func _bind_game_settings() -> void:

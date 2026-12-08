@@ -184,7 +184,9 @@ func _test_title_and_pause_menus(content_mode: Node) -> void:
 	await process_frame
 	_expect(bool(content_mode.call("is_sfw")), "LOCK_SFW_BUILD forces SFW mode ON")
 	_expect(not content_mode_btn.visible, "LOCK_SFW_BUILD hides Title Screen mode button")
+	_expect(content_mode_btn.disabled and content_mode_btn.focus_mode == Control.FOCUS_NONE, "LOCK_SFW_BUILD disables and unfocuses Title Screen mode button")
 	_expect(not sfw_tgl.visible, "LOCK_SFW_BUILD hides Title Options SFW toggle")
+	_expect(sfw_tgl.disabled and sfw_tgl.focus_mode == Control.FOCUS_NONE, "LOCK_SFW_BUILD disables and unfocuses Title Options SFW toggle")
 	_expect(
 		fullscreen_tgl.get_node_or_null(fullscreen_tgl.focus_neighbor_bottom) == back_opts_btn,
 		"LOCK_SFW_BUILD bypasses hidden SFW toggle in Title Options focus chain"
@@ -229,6 +231,7 @@ func _test_title_and_pause_menus(content_mode: Node) -> void:
 	content_mode.call("set_build_lock_sfw", true)
 	await process_frame
 	_expect(not pause_menu.sfw_mode_toggle.visible, "LOCK_SFW_BUILD hides Pause Menu SFW toggle")
+	_expect(pause_menu.sfw_mode_toggle.disabled and pause_menu.sfw_mode_toggle.focus_mode == Control.FOCUS_NONE, "LOCK_SFW_BUILD disables and unfocuses Pause Menu SFW toggle")
 	_expect(
 		pause_menu.fullscreen_toggle.get_node_or_null(pause_menu.fullscreen_toggle.focus_neighbor_bottom) == pause_menu.options_button,
 		"LOCK_SFW_BUILD closes Pause Options focus chain without hidden SFW toggle"
