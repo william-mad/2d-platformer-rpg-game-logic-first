@@ -27,28 +27,28 @@ choices = Array[ExtResource("3_choice")]([SubResource("Choice_yes"), SubResource
 script = ExtResource("2_node")
 node_id = &"player_yes"
 speaker_id = &"player"
-speaker_text = "She likes having you here."
+speaker_text = "Thank you for everything!"
 next_node_id = &"npc_yes"
 
 [sub_resource type="Resource" id="Node_npc_yes"]
 script = ExtResource("2_node")
 node_id = &"npc_yes"
 speaker_id = &"npc"
-speaker_text = "R-really? I'm glad. I like being here too... with both of you."
+speaker_text = "Please, stop it. I can't handle you two."
 terminal = true
 
 [sub_resource type="Resource" id="Node_player_help"]
 script = ExtResource("2_node")
 node_id = &"player_help"
 speaker_id = &"player"
-speaker_text = "You work hard. She notices."
+speaker_text = "You should rest sometimes as well."
 next_node_id = &"npc_help"
 
 [sub_resource type="Resource" id="Node_npc_help"]
 script = ExtResource("2_node")
 node_id = &"npc_help"
 speaker_id = &"npc"
-speaker_text = "Thank you. Hearing that from you makes the work feel much lighter."
+speaker_text = "You guys make the work feel so light, I can't help it."
 terminal = true
 
 [resource]
