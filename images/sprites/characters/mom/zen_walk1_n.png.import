@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eixnph1trhyh"
-path="res://.godot/imported/walk_1_mom.png-0d6fb0229d13c06ff8c4258844b690c7.ctex"
+uid="uid://cc02kg400dnqs"
+path="res://.godot/imported/zen_walk1_n.png-34962a36996439900c2bbdf3663bd849.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/sprites/characters/mom/walk_1_mom.png"
-dest_files=["res://.godot/imported/walk_1_mom.png-0d6fb0229d13c06ff8c4258844b690c7.ctex"]
+source_file="res://images/sprites/characters/mom/zen_walk1_n.png"
+dest_files=["res://.godot/imported/zen_walk1_n.png-34962a36996439900c2bbdf3663bd849.ctex"]
 
 [params]
 

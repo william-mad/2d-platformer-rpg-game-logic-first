@@ -13,7 +13,7 @@
 [ext_resource type="Script" uid="uid://codcu60axkbr8" path="res://scripts/creatures/travel_companion_component.gd" id="11_travel_component"]
 [ext_resource type="Resource" path="res://data/travel_policies/default_companion.tres" id="12_travel_policy"]
 [ext_resource type="Texture2D" uid="uid://4gp1piwttkar" path="res://images/sprites/characters/mom/mom_actions_1.png" id="12_wgv2s"]
-[ext_resource type="Texture2D" uid="uid://eixnph1trhyh" path="res://images/sprites/characters/mom/walk_1_mom.png" id="13_svwi8"]
+[ext_resource type="Texture2D" uid="uid://twifn5e235lr" path="res://images/sprites/characters/mom/zen_walk1.png" id="13_svwi8"]
 [ext_resource type="Script" uid="uid://cbgm4mn5im74" path="res://scenes/creatures/npc/npc_airborne_animation_controller.gd" id="14_animation"]
 [ext_resource type="Resource" uid="uid://4l8yx30wcjc2" path="res://data/dialogue/mom_sleep_checkin.tres" id="15_dialogue"]
 [ext_resource type="Script" uid="uid://b2och0lp77u0n" path="res://scripts/creatures/npc_platform_traversal.gd" id="16_platform_traversal"]

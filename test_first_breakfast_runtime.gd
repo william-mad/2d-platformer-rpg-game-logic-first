@@ -98,6 +98,21 @@ func _run() -> void:
 	_expect(not clock.is_clock_advancing(), "opening holds the clock")
 	_expect(not flow.is_world_progression_locked(), "walking is not blocked by a modal world lock")
 	_expect(player.is_physics_processing(), "arrival restores player control")
+	var walk_state: PlayerStateWalk = player.get_node("States/Walk")
+	var run_state: PlayerStateRun = player.get_node("States/Run")
+	var idle_state: PlayerStateIdle = player.get_node("States/Idle")
+	var dash_state: PlayerStateDash = player.get_node("States/Dash")
+	_expect(player.use_walk_locomotion, "intro breakfast forces walk locomotion after wakeup")
+	_expect(is_equal_approx(walk_state.walk_speed, opening.forced_walk_speed), "intro breakfast walks at indoor pace")
+	player.direction = Vector2.RIGHT
+	_expect(idle_state.process(0.016) == walk_state, "moving during intro breakfast enters Walk instead of Run")
+	_expect(run_state.process(0.016) == walk_state, "Run redirects to Walk while intro breakfast walk lock is active")
+	var tap_right := InputEventAction.new()
+	tap_right.action = &"right"
+	tap_right.pressed = true
+	dash_state.get_dash_state_from_input(tap_right)
+	_expect(dash_state.get_dash_state_from_input(tap_right) == null, "double-tapping cannot dash or trigger Run during intro breakfast")
+	player.direction = Vector2.ZERO
 	_expect(
 		bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_EMPTY
 		and is_equal_approx(player_idle_sprite.modulate.a, 1.0),
@@ -159,6 +174,9 @@ func _run() -> void:
 	await create_timer(0.15).timeout
 	_expect(opening.is_active() and not clock.is_clock_advancing(), "saved opening restores its owned holds")
 	_expect(opening._npc_tokens.size() == 3, "restore claims all three family members")
+	walk_state = player.get_node("States/Walk")
+	_expect(player.use_walk_locomotion, "reloading a mid-breakfast save keeps forced walk active")
+	_expect(is_equal_approx(walk_state.walk_speed, opening.forced_walk_speed), "reloaded mid-breakfast save preserves indoor walk speed")
 	player.global_position = opening.global_position
 	_expect(opening.interact(player), "normal interaction joins breakfast")
 	_expect(not opening._banner.visible, "dialogue hides the objective")
@@ -189,6 +207,7 @@ func _run() -> void:
 			break
 		await create_timer(0.025).timeout
 	_expect(opening._phase() == opening.AFTER_DAD, "Dad leaves before the second conversation")
+	_expect(player.use_walk_locomotion, "forced walk stays active until the final breakfast course ends")
 	_expect(String(locations.get_record_snapshot("dad").get("scene_path", "")) == "res://scenes/testscenes/realtest1.tscn", "Dad travels through the location tracker")
 	_expect(dialogue.is_dialogue_active(), "Mom and maid continue breakfast after Dad leaves")
 	dialogue.cancel_dialogue("retry_second_course")
@@ -199,6 +218,13 @@ func _run() -> void:
 			break
 		dialogue.advance()
 	_expect(not opening.is_active(), "completed breakfast clears the objective")
+	_expect(not player.use_walk_locomotion, "completing breakfast restores normal run locomotion")
+	_expect(is_equal_approx(walk_state.walk_run_speed_ratio, 0.9), "completing breakfast restores the default walk speed ratio")
+	var reloaded_idle: PlayerStateIdle = player.get_node("States/Idle")
+	var reloaded_run: PlayerStateRun = player.get_node("States/Run")
+	player.direction = Vector2.RIGHT
+	_expect(reloaded_idle.process(0.016) == reloaded_run, "moving after breakfast completes enters Run again")
+	player.direction = Vector2.ZERO
 	_expect(clock.get_hour() == 7 and clock.get_minute() == 40, "second course jumps to 7:40")
 	_expect(player.hunger < hunger_after_first, "final course reduces hunger again")
 	_expect(not clock.is_clock_advancing(), "combat tutorial inherits the 7:40 clock hold")

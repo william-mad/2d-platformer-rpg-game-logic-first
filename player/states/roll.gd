@@ -90,7 +90,7 @@ func process(delta: float) -> PlayerState:
 	if elapsed >= roll_duration:
 		if not player.is_on_floor():
 			return fall
-		return get_ground_movement_state_for_profile(true)
+		return get_ground_movement_state()
 	return null
 
 

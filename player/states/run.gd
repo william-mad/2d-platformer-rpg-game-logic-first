@@ -46,6 +46,8 @@ func handle_input(_event : InputEvent) -> PlayerState:
 func process(_delta: float) -> PlayerState:
 	if player.direction.x == 0:
 		return idle
+	if player.use_walk_locomotion:
+		return walk
 	return next_state
 
 func physics_update_before_move(_delta: float) -> void:

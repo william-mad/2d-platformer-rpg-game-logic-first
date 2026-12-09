@@ -368,9 +368,25 @@ func _test_complex_scene_wiring_and_mom_tracks() -> void:
 		_validate_mom_locomotion_clip(
 			player,
 			&"walk",
-			"walk_1_mom.png",
+			"zen_walk1.png",
 			Animation.LOOP_LINEAR,
 			0.8333333
+		)
+		var walk_clip := player.get_animation(&"walk")
+		var walk_tex := walk_clip.track_get_key_value(0, 0) as Texture2D if walk_clip != null else null
+		var wrapped_walk_tex := SpriteNormalMapBinder.wrap_texture(walk_tex) as CanvasTexture
+		_expect(
+			wrapped_walk_tex != null
+			and wrapped_walk_tex.diffuse_texture != null
+			and wrapped_walk_tex.diffuse_texture.resource_path.ends_with("/zen_walk1.png")
+			and wrapped_walk_tex.normal_texture != null
+			and wrapped_walk_tex.normal_texture.resource_path.ends_with("/zen_walk1_n.png"),
+			"Mom walk texture binds companion zen_walk1_n.png normal map"
+		)
+		_expect(
+			not FileAccess.file_exists("res://images/sprites/characters/mom/walk_1_mom.png")
+			and not FileAccess.file_exists("res://images/sprites/characters/mom/walk_1_mom_n.png"),
+			"Old walk_1_mom sprite and normal map are removed"
 		)
 		_validate_mom_locomotion_clip(
 			player,

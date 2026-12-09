@@ -17,6 +17,8 @@ const TRAINING_SPOT := preload("res://scripts/instances/dad_training_spot.gd")
 # PC integration: use the existing desktop fonts, without touch-menu styling.
 const PC_THEME: Theme = preload("res://ui/themes/sunlit_village_theme.tres")
 
+@export_range(40.0, 260.0, 5.0, "suffix:px/s") var forced_walk_speed: float = 120.0
+
 var _clock_token: int = 0
 var _npc_tokens: Dictionary = {}
 var _session_id: StringName = &""
@@ -28,6 +30,9 @@ var _exiting := false
 var _departure_requested := false
 var _defer_mom_seating := false
 var _mom_wakeup_spawn_position := Vector2.ZERO
+var _walk_mode_applied := false
+var _original_use_walk_locomotion := false
+var _original_walk_run_speed_ratio := 0.9
 
 
 func _ready() -> void:
@@ -106,6 +111,7 @@ func _restore_opening() -> void:
 	global_position = get_parent().get_node("PlayerMealSeat").global_position
 	if _player != null:
 		_player.register_interaction_candidate(self)
+		_apply_breakfast_walk_mode()
 	for door in get_parent().find_children("*", "NpcTravelDoor", true, false):
 		door.set_player_story_lock(self, "Join your family for breakfast first.")
 	var locations := get_node("/root/NpcLocations")
@@ -347,8 +353,51 @@ func _release_opening() -> void:
 	if is_instance_valid(_player):
 		_unseat_player_from_table()
 		_player.unregister_interaction_candidate(self)
+	_restore_player_locomotion()
 	for door in get_parent().find_children("*", "NpcTravelDoor", true, false):
 		door.clear_player_story_lock(self)
+
+
+func _apply_breakfast_walk_mode() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	var walk_state := _player.get_node_or_null("States/Walk") as PlayerStateWalk
+	if not _walk_mode_applied:
+		_original_use_walk_locomotion = _player.use_walk_locomotion
+		if walk_state != null:
+			_original_walk_run_speed_ratio = walk_state.walk_run_speed_ratio
+		_walk_mode_applied = true
+	_player.use_walk_locomotion = true
+	if walk_state != null:
+		walk_state.walk_run_speed_ratio = clampf(
+			forced_walk_speed / maxf(_player.get_run_speed(), 1.0),
+			0.1,
+			0.99
+		)
+	var run_state := _player.get_node_or_null("States/Run") as PlayerStateRun
+	if run_state != null and walk_state != null and _player.current_state == run_state:
+		_player.change_state(walk_state)
+
+
+func _restore_player_locomotion() -> void:
+	if not _walk_mode_applied:
+		return
+	_walk_mode_applied = false
+	if _player == null or not is_instance_valid(_player):
+		return
+	_player.use_walk_locomotion = _original_use_walk_locomotion
+	var walk_state := _player.get_node_or_null("States/Walk") as PlayerStateWalk
+	if walk_state != null:
+		walk_state.walk_run_speed_ratio = _original_walk_run_speed_ratio
+	var run_state := _player.get_node_or_null("States/Run") as PlayerStateRun
+	if (
+		not _player.use_walk_locomotion
+		and walk_state != null
+		and run_state != null
+		and _player.current_state == walk_state
+		and not is_zero_approx(_player.direction.x)
+	):
+		_player.change_state(run_state)
 
 
 func _exit_tree() -> void:

@@ -114,7 +114,7 @@ func process(delta: float) -> PlayerState:
 
 	if player.is_on_floor():
 		if player.direction.x != 0:
-			return run
+			return get_ground_movement_state()
 
 		return idle
 
@@ -138,6 +138,9 @@ func physics_process(_delta: float) -> PlayerState:
 
 
 func get_dash_state_from_input(_event: InputEvent, apply_facing: bool = true) -> PlayerState:
+	if player != null and player.use_walk_locomotion:
+		return null
+
 	var tap_direction := get_tap_direction(_event)
 
 	if tap_direction == 0.0:
