@@ -1161,6 +1161,7 @@ func _get_world_simulation_profile() -> Dictionary:
 		"tired": {
 			"enabled": npc_state_machine.tired_enabled,
 			"value_name": String(npc_state_machine.tired_value_name),
+			"idle_growth_per_game_hour": npc_state_machine.tired_growth_per_idle_game_hour,
 			"action_growth_per_game_hour": npc_state_machine.tired_growth_per_action_game_hour,
 			"fight_growth_per_game_hour": npc_state_machine.tired_growth_per_fight_game_hour,
 			"rest_recovery_per_game_hour": npc_state_machine.tired_recovery_per_rest_game_hour,
