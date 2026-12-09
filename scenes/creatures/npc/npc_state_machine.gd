@@ -166,11 +166,11 @@ enum MonsterSightReaction {
 @export_group("Action Fatigue")
 @export var tired_enabled: bool = true
 @export var tired_value_name: StringName = &"tired"
+@export_range(0.0, 100.0, 0.1, "suffix:/h") var tired_growth_per_idle_game_hour: float = 10.0
 @export_range(0.0, 200.0, 0.1, "suffix:/h") var tired_growth_per_action_game_hour: float = 50.0
 @export_range(0.0, 200.0, 0.1, "suffix:/h") var tired_growth_per_fight_game_hour: float = 120.0
 @export_range(0.0, 200.0, 0.1, "suffix:/h") var tired_recovery_per_rest_game_hour: float = 100.0
 @export var tired_inactive_states: Array[StringName] = [
-	&"Idle",
 	&"Sleep",
 	&"Collapse",
 	&"Downed",
@@ -5852,6 +5852,8 @@ func _get_tired_delta(game_hours: float) -> float:
 		)
 	if _current_state_is(&"Fight"):
 		return tired_growth_per_fight_game_hour * game_hours
+	if _current_state_is(&"Idle"):
+		return tired_growth_per_idle_game_hour * game_hours
 	if _current_state_matches_any(tired_inactive_states):
 		return 0.0
 
