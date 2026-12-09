@@ -8,7 +8,7 @@
 script = ExtResource("2_node")
 node_id = &"wakeup_01"
 speaker_id = &"mom"
-speaker_text = "There you are. I was starting to think you meant to sleep through the whole morning."
+speaker_text = "You're STILL in bed darling?. I was starting to think you died."
 next_node_id = &"wakeup_02"
 
 [sub_resource type="Resource" id="Node_wakeup_02"]
@@ -22,7 +22,7 @@ next_node_id = &"wakeup_03"
 script = ExtResource("2_node")
 node_id = &"wakeup_03"
 speaker_id = &"mom"
-speaker_text = "Breakfast is ready in the kitchen. Come sit with us before it gets cold, love."
+speaker_text = "Breakfast is ready. Come sit with us before it gets cold."
 terminal = true
 
 [resource]
