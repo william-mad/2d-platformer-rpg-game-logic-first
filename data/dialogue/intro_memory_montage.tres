@@ -16,7 +16,7 @@ next_node_id = &"memory_02"
 script = ExtResource("2_node")
 node_id = &"memory_02"
 speaker_id = &"memory"
-speaker_text = "You're conscious?"
+speaker_text = "Are you... conscious?"
 next_node_id = &"memory_03"
 
 [sub_resource type="Resource" id="Node_memory_03"]
@@ -32,7 +32,7 @@ script = ExtResource("2_node")
 node_id = &"memory_04"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Hello? You there..."
+speaker_text = "Hello?"
 next_node_id = &"memory_05"
 
 [sub_resource type="Resource" id="Node_memory_05"]
@@ -62,7 +62,7 @@ next_node_id = &"memory_08"
 script = ExtResource("2_node")
 node_id = &"memory_08"
 speaker_id = &"memory"
-speaker_text = "Can you tell what I am?"
+speaker_text = "Wow, you're reacting to me, can you tell what I am?"
 next_node_id = &"memory_09"
 
 [sub_resource type="Resource" id="Node_memory_09"]
@@ -94,7 +94,7 @@ script = ExtResource("2_node")
 node_id = &"memory_12"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Cosplayer?"
+speaker_text = "Maybe a cosplayer?"
 next_node_id = &"memory_13"
 
 [sub_resource type="Resource" id="Node_memory_13"]
@@ -109,7 +109,7 @@ next_node_id = &"memory_14"
 script = ExtResource("2_node")
 node_id = &"memory_14"
 speaker_id = &"memory"
-speaker_text = "—I'M... The Goddess, child."
+speaker_text = "—I'm a Goddess, child."
 next_node_id = &"memory_15"
 
 [sub_resource type="Resource" id="Node_memory_15"]
@@ -124,7 +124,7 @@ next_node_id = &"memory_16"
 script = ExtResource("2_node")
 node_id = &"memory_16"
 speaker_id = &"memory"
-speaker_text = "And you've lived an honorable life."
+speaker_text = "And you've led an honorable life."
 next_node_id = &"memory_17"
 
 [sub_resource type="Resource" id="Node_memory_17"]
@@ -139,7 +139,7 @@ next_node_id = &"memory_18"
 script = ExtResource("2_node")
 node_id = &"memory_18"
 speaker_id = &"memory"
-speaker_text = "And had an honorable death."
+speaker_text = "And you've had an honorable death."
 next_node_id = &"memory_19"
 
 [sub_resource type="Resource" id="Node_memory_19"]
@@ -170,7 +170,7 @@ next_node_id = &"memory_22"
 script = ExtResource("2_node")
 node_id = &"memory_22"
 speaker_id = &"memory"
-speaker_text = "You've already died."
+speaker_text = "You've died."
 next_node_id = &"memory_23"
 
 [sub_resource type="Resource" id="Node_memory_23"]
@@ -185,7 +185,7 @@ next_node_id = &"memory_24"
 script = ExtResource("2_node")
 node_id = &"memory_24"
 speaker_id = &"memory"
-speaker_text = "You aren't hallucinating."
+speaker_text = "This is not a dream."
 next_node_id = &"memory_25"
 
 [sub_resource type="Resource" id="Node_memory_25"]
@@ -200,7 +200,7 @@ next_node_id = &"memory_26"
 script = ExtResource("2_node")
 node_id = &"memory_26"
 speaker_id = &"memory"
-speaker_text = "You died, Kid."
+speaker_text = "Not from what I saw."
 next_node_id = &"memory_27"
 
 [sub_resource type="Resource" id="Node_memory_27"]
@@ -215,14 +215,14 @@ next_node_id = &"memory_28"
 script = ExtResource("2_node")
 node_id = &"memory_28"
 speaker_id = &"memory"
-speaker_text = "And because of the life you lived, you've been given a second chance."
+speaker_text = "You've been rewarded! A second life of sorts."
 next_node_id = &"memory_29"
 
 [sub_resource type="Resource" id="Node_memory_29"]
 script = ExtResource("2_node")
 node_id = &"memory_29"
 speaker_id = &"memory"
-speaker_text = "Some would say it's a second life."
+speaker_text = "Most would say it's a blessing."
 next_node_id = &"memory_30"
 
 [sub_resource type="Resource" id="Node_memory_30"]
@@ -237,7 +237,7 @@ next_node_id = &"memory_31"
 script = ExtResource("2_node")
 node_id = &"memory_31"
 speaker_id = &"memory"
-speaker_text = "Yes! for some peo-"
+speaker_text = "Yes! for some people."
 next_node_id = &"memory_32"
 
 [sub_resource type="Resource" id="Node_memory_32"]
@@ -261,7 +261,7 @@ script = ExtResource("2_node")
 node_id = &"memory_34"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I'm going to be Chinese, right?"
+speaker_text = "I'm going to be Chinese, right? If I'm human."
 next_node_id = &"memory_35"
 
 [sub_resource type="Resource" id="Node_memory_35"]
@@ -284,7 +284,7 @@ script = ExtResource("2_node")
 node_id = &"memory_37"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I don't want to be Indian."
+speaker_text = "I don't think I want to be Indian."
 next_node_id = &"memory_38"
 
 [sub_resource type="Resource" id="Node_memory_38"]
@@ -300,7 +300,7 @@ script = ExtResource("2_node")
 node_id = &"memory_39"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "What is this light?"
+speaker_text = "What is this light? It's not something I can imagine."
 next_node_id = &"memory_40"
 
 [sub_resource type="Resource" id="Node_memory_40"]
@@ -308,7 +308,7 @@ script = ExtResource("2_node")
 node_id = &"memory_40"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Is this real?"
+speaker_text = "Lady, is this real?"
 next_node_id = &"memory_41"
 
 [sub_resource type="Resource" id="Node_memory_41"]
@@ -353,7 +353,7 @@ next_node_id = &"memory_46"
 script = ExtResource("2_node")
 node_id = &"memory_46"
 speaker_id = &"memory"
-speaker_text = "It is."
+speaker_text = "It is!"
 next_node_id = &"memory_47"
 
 [sub_resource type="Resource" id="Node_memory_47"]
@@ -383,7 +383,7 @@ next_node_id = &"memory_50"
 script = ExtResource("2_node")
 node_id = &"memory_50"
 speaker_id = &"memory"
-speaker_text = "That's not—"
+speaker_text = "That's not tr—"
 next_node_id = &"memory_51"
 
 [sub_resource type="Resource" id="Node_memory_51"]
@@ -406,7 +406,7 @@ next_node_id = &"memory_53"
 script = ExtResource("2_node")
 node_id = &"memory_53"
 speaker_id = &"memory"
-speaker_text = "Goddess."
+speaker_text = "Herself."
 next_node_id = &"memory_54"
 
 [sub_resource type="Resource" id="Node_memory_54"]
@@ -422,7 +422,7 @@ script = ExtResource("2_node")
 node_id = &"memory_55"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Who apparently was a tramp this entire time..."
+speaker_text = "Who apparently was a tramp this entire time—"
 next_node_id = &"memory_56"
 
 [sub_resource type="Resource" id="Node_memory_56"]
@@ -430,7 +430,7 @@ script = ExtResource("2_node")
 node_id = &"memory_56"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "...decides to reward me for being a loser?"
+speaker_text = "...Decides to reward me for being a loser?"
 next_node_id = &"memory_57"
 
 [sub_resource type="Resource" id="Node_memory_57"]
@@ -475,7 +475,7 @@ next_node_id = &"memory_62"
 script = ExtResource("2_node")
 node_id = &"memory_62"
 speaker_id = &"memory"
-speaker_text = "What?"
+speaker_text = "No?"
 next_node_id = &"memory_63"
 
 [sub_resource type="Resource" id="Node_memory_63"]
@@ -505,7 +505,7 @@ next_node_id = &"memory_66"
 script = ExtResource("2_node")
 node_id = &"memory_66"
 speaker_id = &"memory"
-speaker_text = "Stop spiraling please."
+speaker_text = "Stop spiraling."
 next_node_id = &"memory_67"
 
 [sub_resource type="Resource" id="Node_memory_67"]
@@ -513,14 +513,14 @@ script = ExtResource("2_node")
 node_id = &"memory_67"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I've figured it out."
+speaker_text = "I've already figured it out."
 next_node_id = &"memory_68"
 
 [sub_resource type="Resource" id="Node_memory_68"]
 script = ExtResource("2_node")
 node_id = &"memory_68"
 speaker_id = &"memory"
-speaker_text = "What do you even mean?!"
+speaker_text = "What do you mean?"
 next_node_id = &"memory_69"
 
 [sub_resource type="Resource" id="Node_memory_69"]
@@ -528,14 +528,14 @@ script = ExtResource("2_node")
 node_id = &"memory_69"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I knew it."
+speaker_text = "I see it now, drop the act."
 next_node_id = &"memory_70"
 
 [sub_resource type="Resource" id="Node_memory_70"]
 script = ExtResource("2_node")
 node_id = &"memory_70"
 speaker_id = &"memory"
-speaker_text = "You knew WHAT?"
+speaker_text = "Most people just dissapear."
 next_node_id = &"memory_71"
 
 [sub_resource type="Resource" id="Node_memory_71"]
@@ -551,7 +551,7 @@ script = ExtResource("2_node")
 node_id = &"memory_72"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Ran over like a deer."
+speaker_text = "I got ran over like a deer."
 next_node_id = &"memory_73"
 
 [sub_resource type="Resource" id="Node_memory_73"]
@@ -559,14 +559,14 @@ script = ExtResource("2_node")
 node_id = &"memory_73"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "A fake goddess."
+speaker_text = "To meet a fake goddess."
 next_node_id = &"memory_74"
 
 [sub_resource type="Resource" id="Node_memory_74"]
 script = ExtResource("2_node")
 node_id = &"memory_74"
 speaker_id = &"memory"
-speaker_text = "Real goddess."
+speaker_text = "It's been ages."
 next_node_id = &"memory_75"
 
 [sub_resource type="Resource" id="Node_memory_75"]
@@ -581,7 +581,7 @@ next_node_id = &"memory_76"
 script = ExtResource("2_node")
 node_id = &"memory_76"
 speaker_id = &"memory"
-speaker_text = "Who is that?"
+speaker_text = "Is that your old god? It seems he treated you poorly."
 next_node_id = &"memory_77"
 
 [sub_resource type="Resource" id="Node_memory_77"]
@@ -596,7 +596,7 @@ next_node_id = &"memory_78"
 script = ExtResource("2_node")
 node_id = &"memory_78"
 speaker_id = &"memory"
-speaker_text = "REWARDED FOR YOUR VIRTUES."
+speaker_text = "I am rewarding you, for your virtues."
 next_node_id = &"memory_79"
 
 [sub_resource type="Resource" id="Node_memory_79"]
@@ -604,7 +604,7 @@ script = ExtResource("2_node")
 node_id = &"memory_79"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I NEVER HAD any virtues."
+speaker_text = "I NEVER HAD ANY virtues."
 next_node_id = &"memory_80"
 
 [sub_resource type="Resource" id="Node_memory_80"]
@@ -619,7 +619,7 @@ next_node_id = &"memory_81"
 script = ExtResource("2_node")
 node_id = &"memory_81"
 speaker_id = &"memory"
-speaker_text = "..."
+speaker_text = "Such a shame."
 next_node_id = &"memory_82"
 
 [sub_resource type="Resource" id="Node_memory_82"]
