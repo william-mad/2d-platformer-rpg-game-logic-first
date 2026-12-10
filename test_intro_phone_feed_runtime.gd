@@ -87,7 +87,7 @@ func _run() -> void:
 	walk.physics_update_before_move(0.016)
 	_expect(is_equal_approx(intro.player.velocity.x, 60.0), "actual walk physics uses the slower intro pace")
 	_expect(not intro.phone_feed.visible, "feed starts hidden after the phone-call handoff")
-	_expect(intro.phone_feed.offset_left == -76.0 and intro.phone_feed.offset_top == 46.0, "feed sits 48px right and 24px up without reaching the clock display")
+	_expect(intro.phone_feed.anchor_left == 0.0 and intro.phone_feed.offset_left == 32.0 and intro.phone_feed.offset_top == 46.0, "feed sits on the left side so the player can scroll with the left thumb and walk with the right")
 	intro._process(1.0)
 	_expect(not intro.phone_feed.visible, "feed waits for its authored post-call delay")
 	intro._process(1.1)
