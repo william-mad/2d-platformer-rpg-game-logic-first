@@ -14,6 +14,8 @@ const PLACEHOLDER_COLORS: Array[Color] = [Color("4a6570"), Color("79606c"), Colo
 	set(value):
 		images = value
 		_liked_posts.clear()
+		_kill_snap_back()
+		scroll_offset = clampf(scroll_offset, 0.0, get_max_scroll())
 		_refresh_posts()
 @export_range(1, 20, 1) var placeholder_count := 3:
 	set(value):
@@ -26,6 +28,9 @@ const PLACEHOLDER_COLORS: Array[Color] = [Color("4a6570"), Color("79606c"), Colo
 @export_range(60.0, 900.0, 10.0, "suffix:px/s") var scroll_speed := 360.0
 @export_range(0.0, 3.0, 0.05, "suffix:s") var fade_seconds := 0.7
 @export var active_on_start := true
+@export_range(32.0, 140.0, 2.0, "suffix:px") var bottom_overscroll_max := 76.0
+@export_range(0.08, 0.6, 0.02, "suffix:s") var overscroll_snap_back_seconds := 0.28
+@export_range(0.2, 1.0, 0.05) var overscroll_resistance := 0.55
 
 @export_group("Faint Edge Shine")
 @export_range(0.0, 0.35, 0.01) var shine_strength := 0.14:
@@ -53,6 +58,8 @@ var _liked_posts: Dictionary = {}
 var _last_reported_post: int = -1
 var _fade_tween: Tween
 var _heart_tween: Tween
+var _snap_back_tween: Tween
+var _loading_indicator: _BottomLoadingIndicator
 var _touch_index: int = -1
 var _touch_start_pos: Vector2 = Vector2.ZERO
 var _touch_last_y: float = 0.0
@@ -67,6 +74,7 @@ func _ready() -> void:
 	content.clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heart.hide()
+	_ensure_loading_indicator()
 	if heart_burst_fx != null:
 		heart_burst_fx.auto_process = false
 		heart_burst_fx.clear()
@@ -104,6 +112,7 @@ func deactivate() -> void:
 	_last_reported_post = -1
 	set_process(false)
 	_stop_heart()
+	_kill_snap_back()
 	_kill_fade()
 	_fade_tween = create_tween()
 	# Input processing is already stopped, but its dismissal still needs to
@@ -130,7 +139,13 @@ func _process(delta: float) -> void:
 		return
 	var direction := Input.get_axis(up_action, down_action)
 	if not is_zero_approx(direction):
-		scroll_by(direction * scroll_speed * delta)
+		scroll_by(direction * scroll_speed * delta, direction > 0.0 or get_bottom_overscroll() > 0.0)
+	elif get_bottom_overscroll() > 0.0 and _touch_index < 0:
+		if _snap_back_tween == null or not _snap_back_tween.is_valid():
+			_start_overscroll_snap_back()
+	if _loading_indicator != null and _loading_indicator.visible:
+		_loading_indicator.spinner_angle = fmod(_loading_indicator.spinner_angle + delta * 6.5, TAU)
+		_loading_indicator.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -151,6 +166,8 @@ func _input(event: InputEvent) -> void:
 			_touch_dragged = false
 			if was_tap and get_global_rect().has_point(touch.position):
 				like_current_post()
+			elif get_bottom_overscroll() > 0.0:
+				_start_overscroll_snap_back()
 			get_viewport().set_input_as_handled()
 		return
 	var drag := event as InputEventScreenDrag
@@ -159,7 +176,7 @@ func _input(event: InputEvent) -> void:
 		_touch_last_y = drag.position.y
 		if drag.position.distance_to(_touch_start_pos) >= TOUCH_DRAG_THRESHOLD:
 			_touch_dragged = true
-		scroll_by(-delta_y)
+		scroll_by(-delta_y, true)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action(like_action):
@@ -182,8 +199,22 @@ func _can_interact() -> bool:
 	return dialogue == null or not dialogue.is_dialogue_active()
 
 
-func scroll_by(pixels: float) -> void:
-	var next := clampf(scroll_offset + pixels, 0.0, SIDE * (get_post_count() - 1))
+func get_max_scroll() -> float:
+	return SIDE * (get_post_count() - 1)
+
+
+func get_bottom_overscroll() -> float:
+	return maxf(scroll_offset - get_max_scroll(), 0.0)
+
+
+func scroll_by(pixels: float, allow_overscroll: bool = false) -> void:
+	_kill_snap_back()
+	var max_scroll := get_max_scroll()
+	var max_limit := max_scroll + bottom_overscroll_max if allow_overscroll else max_scroll
+	var applied := pixels
+	if allow_overscroll and pixels > 0.0 and scroll_offset >= max_scroll:
+		applied *= overscroll_resistance
+	var next := clampf(scroll_offset + applied, 0.0, max_limit)
 	if is_equal_approx(next, scroll_offset):
 		return
 	scroll_offset = next
@@ -245,13 +276,69 @@ func _draw() -> void:
 func _refresh_posts() -> void:
 	if not is_inside_tree() or not is_node_ready():
 		return
-	scroll_offset = clampf(scroll_offset, 0.0, SIDE * (get_post_count() - 1))
-	var first_index := floori(scroll_offset / SIDE)
-	var y := -fmod(scroll_offset, SIDE)
-	# Virtualize the strip: just two full-bleed image nodes regardless of how
-	# many images are authored, with no margins or blank gaps during scrolling.
-	_set_post(first_post, first_index, y)
-	_set_post(second_post, first_index + 1, y + SIDE)
+	var max_scroll := get_max_scroll()
+	scroll_offset = clampf(scroll_offset, 0.0, max_scroll + bottom_overscroll_max)
+	var overscroll := get_bottom_overscroll()
+	if overscroll > 0.0:
+		_set_post(first_post, get_post_count() - 1, -overscroll)
+		second_post.visible = false
+	else:
+		var first_index := floori(scroll_offset / SIDE)
+		var y := -fmod(scroll_offset, SIDE)
+		# Virtualize the strip: just two full-bleed image nodes regardless of how
+		# many images are authored, with no margins or blank gaps during scrolling.
+		_set_post(first_post, first_index, y)
+		_set_post(second_post, first_index + 1, y + SIDE)
+	_update_loading_indicator(overscroll)
+
+
+func _ensure_loading_indicator() -> void:
+	if _loading_indicator != null and is_instance_valid(_loading_indicator):
+		return
+	_loading_indicator = _BottomLoadingIndicator.new()
+	_loading_indicator.name = "BottomLoadingIndicator"
+	_loading_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading_indicator.visible = false
+	content.add_child(_loading_indicator)
+	var heart_index := heart.get_index()
+	if heart_index >= 0:
+		content.move_child(_loading_indicator, heart_index)
+
+
+func _update_loading_indicator(overscroll: float) -> void:
+	if _loading_indicator == null or not is_instance_valid(_loading_indicator):
+		return
+	var visible_now := overscroll > 0.5
+	_loading_indicator.visible = visible_now
+	if not visible_now:
+		return
+	var strip_height := ceilf(overscroll)
+	_loading_indicator.position = Vector2(0.0, SIDE - strip_height)
+	_loading_indicator.size = Vector2(SIDE, strip_height)
+	_loading_indicator.reveal_ratio = clampf(overscroll / 32.0, 0.0, 1.0)
+	_loading_indicator.queue_redraw()
+
+
+func _start_overscroll_snap_back() -> void:
+	_kill_snap_back()
+	var max_scroll := get_max_scroll()
+	if scroll_offset <= max_scroll:
+		return
+	_snap_back_tween = create_tween()
+	_snap_back_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	_snap_back_tween.set_trans(Tween.TRANS_CUBIC)
+	_snap_back_tween.set_ease(Tween.EASE_OUT)
+	_snap_back_tween.tween_method(_set_scroll_offset_from_tween, scroll_offset, max_scroll, overscroll_snap_back_seconds)
+
+
+func _set_scroll_offset_from_tween(value: float) -> void:
+	scroll_offset = value
+	_refresh_posts()
+
+
+func _kill_snap_back() -> void:
+	if _snap_back_tween != null and _snap_back_tween.is_valid():
+		_snap_back_tween.kill()
 
 
 func _set_post(post: TextureRect, index: int, y: float) -> void:
@@ -291,5 +378,26 @@ func _stop_heart() -> void:
 
 func _exit_tree() -> void:
 	_active = false
+	_kill_snap_back()
 	_kill_fade()
 	_stop_heart()
+
+class _BottomLoadingIndicator extends Control:
+	var spinner_angle := 0.0
+	var reveal_ratio := 0.0
+
+	func _draw() -> void:
+		if size.y <= 1.0 or reveal_ratio <= 0.01:
+			return
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.08, 0.92 * reveal_ratio), true)
+		var center := size * 0.5
+		var outer_r := minf(12.0, maxf(size.y * 0.32, 6.0))
+		var inner_r := outer_r * 0.52
+		var spoke_count := 12
+		for i in range(spoke_count):
+			var frac := float(i) / float(spoke_count)
+			var angle := spinner_angle + frac * TAU
+			var dir := Vector2(cos(angle), sin(angle))
+			var alpha := (0.22 + 0.78 * frac) * reveal_ratio
+			draw_line(center + dir * inner_r, center + dir * outer_r, Color(0.92, 0.94, 0.98, alpha), 2.0, true)
+
