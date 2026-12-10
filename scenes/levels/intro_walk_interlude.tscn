@@ -128,11 +128,11 @@ mouse_filter = 2
 
 [node name="PhoneSocialFeed" parent="PhoneFeedLayer/Screen" instance=ExtResource("12_feed")]
 layout_mode = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -76.0
+anchor_left = 0.0
+anchor_right = 0.0
+offset_left = 32.0
 offset_top = 46.0
-offset_right = 172.0
+offset_right = 280.0
 offset_bottom = 294.0
 images = Array[Texture2D]([ExtResource("19_post01"), ExtResource("20_post02"), ExtResource("21_post03"), ExtResource("22_post04"), ExtResource("23_post05"), ExtResource("24_post06"), ExtResource("25_post07"), ExtResource("26_post08"), ExtResource("27_post09"), ExtResource("28_post10"), ExtResource("29_post11"), ExtResource("30_post12"), ExtResource("31_post13"), ExtResource("32_post14"), ExtResource("33_post15"), ExtResource("34_post16"), ExtResource("35_post17"), ExtResource("36_post18"), ExtResource("37_post19"), ExtResource("38_post20"), ExtResource("39_post21"), ExtResource("40_post22")])
 active_on_start = false
