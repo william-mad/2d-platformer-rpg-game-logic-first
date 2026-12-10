@@ -170,6 +170,7 @@ collision_mask = 2
 monitorable = false
 script = ExtResource("78_house_window")
 window_id = &"left_outer"
+peek_room_id = &"bedroom"
 window_region = Rect2(52, 260, 72, 76)
 
 [node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowLeftOuter"]
@@ -198,6 +199,7 @@ collision_mask = 2
 monitorable = false
 script = ExtResource("78_house_window")
 window_id = &"left_inner"
+peek_room_id = &"classroom"
 window_region = Rect2(132, 260, 72, 76)
 
 [node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowLeftInner"]
@@ -226,6 +228,7 @@ collision_mask = 2
 monitorable = false
 script = ExtResource("78_house_window")
 window_id = &"right_inner"
+peek_room_id = &"kitchen"
 window_region = Rect2(424, 260, 70, 76)
 
 [node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowRightInner"]
@@ -254,6 +257,7 @@ collision_mask = 2
 monitorable = false
 script = ExtResource("78_house_window")
 window_id = &"right_outer"
+peek_room_id = &"hall"
 window_region = Rect2(504, 260, 70, 76)
 
 [node name="WindowSprite" type="Sprite2D" parent="HouseExterior/HouseWindows/WindowRightOuter"]
