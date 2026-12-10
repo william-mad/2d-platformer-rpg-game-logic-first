@@ -4,6 +4,9 @@ const COMPANION_RESTORE_RETRY_SECONDS: float = 0.05
 const COMPANION_RESTORE_MAX_ATTEMPTS: int = 20
 var pending_player_data: Dictionary = {}
 var pending_target_spawn_id: StringName = &""
+var _has_pending_return_position: bool = false
+var _pending_return_position: Vector2 = Vector2.ZERO
+var window_peek_session: Dictionary = {}
 var travel_session: Dictionary = _empty_travel_session()
 var _pending_companion_restore: bool = false
 var _companion_restore_player_ref: WeakRef
@@ -51,6 +54,8 @@ func capture_player(
 func apply_to_player(player: Node) -> bool:
 	if player == null or not is_instance_valid(player):
 		return false
+	if is_window_peek_active():
+		return false
 	if pending_player_data.is_empty():
 		if is_travel_active():
 			call_deferred("_restore_companion_after_scene_change", player)
@@ -64,7 +69,14 @@ func apply_to_player(player: Node) -> bool:
 	if player.has_method("apply_save_data"):
 		player.call("apply_save_data", data)
 
-	_move_player_to_spawn(player, target_spawn_id)
+	if _has_pending_return_position and player is Node2D:
+		(player as Node2D).global_position = _pending_return_position
+		if player is CharacterBody2D:
+			(player as CharacterBody2D).velocity = Vector2.ZERO
+		_has_pending_return_position = false
+		_pending_return_position = Vector2.ZERO
+	else:
+		_move_player_to_spawn(player, target_spawn_id)
 	player.set_meta(&"arrival_spawn_id", target_spawn_id)
 	if is_travel_active():
 		call_deferred("_restore_companion_after_scene_change", player)
@@ -431,3 +443,79 @@ func _get_property_if_present(object: Object, property_name: StringName):
 			return object.get(property_name)
 
 	return null
+
+
+func is_window_peek_active() -> bool:
+	return bool(window_peek_session.get("active", false))
+
+
+func get_window_peek_session() -> Dictionary:
+	return window_peek_session.duplicate(true)
+
+
+func clear_window_peek_session() -> void:
+	window_peek_session.clear()
+
+
+func start_window_peek(
+	player: Node,
+	window_id: StringName,
+	target_room: StringName,
+	return_scene_path: String,
+	return_position: Vector2,
+	target_scene_path: String = "res://scenes/testscenes/realhometest.tscn"
+) -> bool:
+	if player == null or not is_instance_valid(player) or target_room == &"":
+		return false
+	if is_window_peek_active():
+		return false
+	var loader := get_node_or_null("/root/SceneLoader")
+	if loader != null and bool(loader.call("is_scene_transition_in_progress")):
+		return false
+	var saved_data: Dictionary = {}
+	if player.has_method("get_save_data"):
+		var raw = player.call("get_save_data")
+		if raw is Dictionary:
+			saved_data = (raw as Dictionary).duplicate(true)
+			saved_data.erase("global_position")
+	window_peek_session = {
+		"active": true,
+		"window_id": window_id,
+		"target_room": target_room,
+		"return_scene_path": return_scene_path,
+		"return_position": return_position,
+		"target_scene_path": target_scene_path,
+		"saved_player_data": saved_data,
+	}
+	pending_player_data.clear()
+	pending_target_spawn_id = &""
+	_has_pending_return_position = false
+	if loader != null and loader.has_method("change_scene"):
+		if bool(loader.call("change_scene", target_scene_path)):
+			return true
+		window_peek_session.clear()
+		return false
+	if get_tree().change_scene_to_file(target_scene_path) == OK:
+		return true
+	window_peek_session.clear()
+	return false
+
+
+func exit_window_peek() -> bool:
+	if not is_window_peek_active():
+		return false
+	var session := window_peek_session.duplicate(true)
+	window_peek_session.clear()
+	var saved = session.get("saved_player_data", {})
+	if saved is Dictionary and not (saved as Dictionary).is_empty():
+		pending_player_data = (saved as Dictionary).duplicate(true)
+	else:
+		pending_player_data.clear()
+	pending_target_spawn_id = &""
+	_pending_return_position = session.get("return_position", Vector2.ZERO)
+	_has_pending_return_position = true
+	var return_scene := String(session.get("return_scene_path", "res://scenes/testscenes/realtest1.tscn"))
+	var loader := get_node_or_null("/root/SceneLoader")
+	if loader != null and loader.has_method("change_scene"):
+		return bool(loader.call("change_scene", return_scene))
+	return get_tree().change_scene_to_file(return_scene) == OK
