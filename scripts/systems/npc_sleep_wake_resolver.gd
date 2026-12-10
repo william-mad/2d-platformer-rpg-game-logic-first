@@ -146,6 +146,14 @@ static func move_record_to_sleep_definition_for_skip(
 	if definition == null:
 		return false
 
+	var wake_spot_destination := get_wake_spot_destination(definition, runtime)
+	if not wake_spot_destination.is_empty():
+		return move_record_to_destination(record, wake_spot_destination)
+
+	var explicit_wake_destination := get_explicit_wake_destination(definition)
+	if not explicit_wake_destination.is_empty():
+		return move_record_to_destination(record, explicit_wake_destination)
+
 	return move_record_to_destination(record, {
 		"scene_path": definition.scene_path,
 		"position": definition.position,
