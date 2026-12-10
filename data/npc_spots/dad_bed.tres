@@ -15,7 +15,9 @@ value_delta_per_game_hour = -12.5
 priority = 70
 require_npc_value_threshold = false
 finish_when_npc_value_sated = false
-wake_at_home_position = false
+wake_at_home_position = true
+wake_scene_path = "res://scenes/testscenes/realhometest.tscn"
+wake_position = Vector2(-280, 368)
 owner_ids = Array[StringName]([&"dad"])
 active_time_windows = Array[Dictionary]([{
 "end_hour": 6.0,
