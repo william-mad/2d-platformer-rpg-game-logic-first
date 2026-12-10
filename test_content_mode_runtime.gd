@@ -427,10 +427,10 @@ func _test_intro_walk_insta_feed(content_mode: Node) -> void:
 		walk.feed_reaction_caption.get_current_line_text() == "It's not like she ruined his life or anything.",
 		"SFW reaction 2 triggers on second SFW Amber post (idx 4)"
 	)
-	walk._on_phone_feed_post_changed(18)
+	walk._on_phone_feed_post_changed(16)
 	_expect(
 		walk.feed_reaction_caption.get_current_line_text() == "Life is going to get hard again",
-		"SFW reaction 3 triggers on last SFW Amber post (idx 18)"
+		"SFW reaction 3 triggers on last SFW Amber post (idx 16)"
 	)
 	walk._on_phone_feed_post_changed(19)
 	_expect(
