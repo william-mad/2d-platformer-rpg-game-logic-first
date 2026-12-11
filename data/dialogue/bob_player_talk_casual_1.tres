@@ -23,7 +23,7 @@ next_node_id = &"c1_03"
 script = ExtResource("2_node")
 node_id = &"c1_03"
 speaker_id = &"npc"
-portrait_expression = &"smug"
+portrait_expression = &"neutral"
 speaker_text = "Figured. Nobody else walks around looking that lost."
 next_node_id = &"c1_04"
 
@@ -31,7 +31,7 @@ next_node_id = &"c1_04"
 script = ExtResource("2_node")
 node_id = &"c1_04"
 speaker_id = &"player"
-portrait_expression = &"dread"
+portrait_expression = &"neutral"
 speaker_text = "Is it that obvious?"
 next_node_id = &"c1_05"
 
