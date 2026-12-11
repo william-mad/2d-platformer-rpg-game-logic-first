@@ -8,13 +8,15 @@
 script = ExtResource("2_node")
 node_id = &"wakeup_01"
 speaker_id = &"mom"
-speaker_text = "You're STILL in bed darling? I was starting to think you left early."
+portrait_expression = &"teasing"
+speaker_text = "You're still in bed? I was starting to think you left early."
 next_node_id = &"wakeup_02"
 
 [sub_resource type="Resource" id="Node_wakeup_02"]
 script = ExtResource("2_node")
 node_id = &"wakeup_02"
 speaker_id = &"player"
+portrait_expression = &"surprised"
 speaker_text = "Good morning mom"
 next_node_id = &"thought_in_red_01"
 
@@ -22,7 +24,7 @@ next_node_id = &"thought_in_red_01"
 script = ExtResource("2_node")
 node_id = &"thought_in_red_01"
 speaker_id = &"player"
-speaker_text = "what do you mean? mom?"
+speaker_text = "what do you mean mom?"
 next_node_id = &"wakeup_03"
 presentation_style = 2
 
@@ -30,7 +32,8 @@ presentation_style = 2
 script = ExtResource("2_node")
 node_id = &"wakeup_03"
 speaker_id = &"mom"
-speaker_text = "Breakfast is ready. Come sit with us before it gets cold."
+portrait_expression = &"warm"
+speaker_text = "Breakfast is ready. Come sit with us."
 next_node_id = &"thought_in_red_02"
 
 [sub_resource type="Resource" id="Node_thought_in_red_02"]
