@@ -8,6 +8,7 @@ enum PortraitSide { LEFT, RIGHT }
 @export var aliases: Array[StringName] = []
 @export var texture: Texture2D
 @export var side: PortraitSide = PortraitSide.RIGHT
+@export var flip_h: bool = false
 ## Disable to hide this character's portrait while retaining its image/settings.
 @export var enabled: bool = true
 ## Optional modular expression textures keyed by expression name (e.g. "happy",
