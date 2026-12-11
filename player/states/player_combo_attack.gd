@@ -103,6 +103,8 @@ func process(delta: float) -> PlayerState:
 	_dash_buffer = maxf(0.0, _dash_buffer - delta)
 	attack_timer -= delta * attack_rate
 	_update_attack_timeline()
+	if current_attack == null:
+		return null
 	var recovery_exit := _consume_recovery_exit()
 	if recovery_exit != null:
 		return recovery_exit
@@ -206,6 +208,8 @@ func _update_attack_timeline() -> void:
 		# The activation samples overlaps immediately, so a slow frame that spans
 		# the entire contact window still resolves a single strike.
 		player.attack_hitbox.activate(current_attack, player, facing_x, false)
+		if current_attack == null:
+			return
 	if elapsed >= current_attack.startup_seconds + current_attack.active_seconds:
 		if player.attack_hitbox.active_definition != null:
 			player.attack_hitbox.cancel()
