@@ -6,6 +6,7 @@ signal advance_requested(session_id: StringName)
 signal cancel_requested(session_id: StringName)
 
 @export_range(1.0, 120.0, 1.0, "suffix: chars/s") var characters_per_second: float = 36.0
+@export_range(1.0, 120.0, 1.0, "suffix: chars/s") var thought_characters_per_second: float = 20.0
 @export_range(1.0, 10.0, 0.25, "suffix:x") var held_advance_speed_multiplier: float = 8.0
 @export var advance_action: StringName = &"attack"
 @export_range(0.1, 0.5, 0.01, "suffix:s") var advance_tap_seconds := 0.25
@@ -26,6 +27,7 @@ signal cancel_requested(session_id: StringName)
 var active_session_id: StringName = &""
 var input_enabled: bool = false
 var _revealed_characters: float = 0.0
+var _active_presentation_style: int = DialogueNode.PresentationStyle.SPEECH
 var _text_character_count: int = 0
 var _portrait_revealed_session_id: StringName = &""
 var _advance_press_started := -1
@@ -44,7 +46,11 @@ func _process(delta: float) -> void:
 		or _is_text_fully_revealed()
 	):
 		return
-	var speed := characters_per_second
+	var speed := (
+		thought_characters_per_second
+		if _active_presentation_style != DialogueNode.PresentationStyle.SPEECH
+		else characters_per_second
+	)
 	if Input.is_action_pressed(advance_action):
 		_advance_tap_eligible = false
 		speed *= held_advance_speed_multiplier
@@ -394,6 +400,7 @@ func _apply_presentation_style(
 		speaker_label.text = speaker_name
 		return
 	var style: int = dialogue_node.presentation_style
+	_active_presentation_style = style
 	if style == DialogueNode.PresentationStyle.SPEECH:
 		speaker_label.text = speaker_name
 		return
@@ -432,6 +439,7 @@ func _apply_presentation_style(
 
 
 func _clear_presentation_style() -> void:
+	_active_presentation_style = DialogueNode.PresentationStyle.SPEECH
 	var layout := _get_dialogue_layout()
 	if layout != null:
 		layout.remove_theme_constant_override("margin_top")
