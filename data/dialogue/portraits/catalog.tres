@@ -13,6 +13,98 @@
 [ext_resource type="Texture2D" uid="uid://cdgar0j3clqh8" path="res://images/dialog/portraits/pinkgirl_dialog.png" id="image_pinkgirl"]
 [ext_resource type="Texture2D" uid="uid://3po0ir8xk63w" path="res://images/dialog/portraits/greengirl_dialog.png" id="image_greengirl"]
 [ext_resource type="Texture2D" uid="uid://cut41ixrpad22" path="res://images/dialog/portraits/real_player_dialog.png" id="image_real_player"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r1c1_01.png" id="expr_player_neutral"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r1c2_02.png" id="expr_player_happy"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r1c3_03.png" id="expr_player_surprised"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r1c4_04.png" id="expr_player_worried"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r2c1_05.png" id="expr_player_determined"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r2c2_06.png" id="expr_player_sad"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r2c3_07.png" id="expr_player_blush"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r2c4_08.png" id="expr_player_dread"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r3c1_09.png" id="expr_player_smug"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r3c2_10.png" id="expr_player_shocked"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r3c3_11.png" id="expr_player_horrified"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/hero/hero_r3c4_12.png" id="expr_player_panic"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r1c1_01.png" id="expr_real_player_tired"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r1c2_02.png" id="expr_real_player_injured_numb"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r1c3_03.png" id="expr_real_player_injured_blank"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r1c4_04.png" id="expr_real_player_injured_shocked"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r2c1_05.png" id="expr_real_player_injured_angry"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r2c2_06.png" id="expr_real_player_injured_panic"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r2c3_07.png" id="expr_real_player_injured_sad"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/prologue_player/prologue_player_r2c4_08.png" id="expr_real_player_injured_resigned"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r1c1_01.png" id="expr_goddess_radiant"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r1c2_02.png" id="expr_goddess_aloof"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r1c3_03.png" id="expr_goddess_pointing"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r1c4_04.png" id="expr_goddess_pale_amused"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r2c1_05.png" id="expr_goddess_orb"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r2c2_06.png" id="expr_goddess_divine_wrath"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r2c3_07.png" id="expr_goddess_shush"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r2c4_08.png" id="expr_goddess_calm_hands"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r3c1_09.png" id="expr_goddess_eclipse"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r3c2_10.png" id="expr_goddess_side_profile"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r3c3_11.png" id="expr_goddess_clasped"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/goddess/goddess_r3c4_12.png" id="expr_goddess_blessing"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r1c1_01.png" id="expr_mom_neutral"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r1c2_02.png" id="expr_mom_happy"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r1c3_03.png" id="expr_mom_teasing"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r1c4_04.png" id="expr_mom_surprised"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r2c1_05.png" id="expr_mom_worried"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r2c2_06.png" id="expr_mom_stern"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r2c3_07.png" id="expr_mom_angry"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r2c4_08.png" id="expr_mom_blush"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r3c1_09.png" id="expr_mom_tired"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r3c2_10.png" id="expr_mom_sad"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r3c3_11.png" id="expr_mom_shocked"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_standard/mom_standard_r3c4_12.png" id="expr_mom_warm"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r1c1_01.png" id="expr_mom_peek_smile"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r1c2_02.png" id="expr_mom_cover_eyes_upset"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r1c3_03.png" id="expr_mom_facepalm"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r1c4_04.png" id="expr_mom_embarrassed_hide"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r2c1_05.png" id="expr_mom_cooking"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r2c2_06.png" id="expr_mom_tea"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r2c3_07.png" id="expr_mom_magic"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r2c4_08.png" id="expr_mom_eating"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r3c1_09.png" id="expr_mom_anxious"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r3c2_10.png" id="expr_mom_scolding"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r3c3_11.png" id="expr_mom_fond"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/mom_elaborate/mom_elaborate_r3c4_12.png" id="expr_mom_gasp"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r1c1_01.png" id="expr_maid_neutral"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r1c2_02.png" id="expr_maid_happy"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r1c3_03.png" id="expr_maid_smug"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r1c4_04.png" id="expr_maid_surprised"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r2c1_05.png" id="expr_maid_flustered"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r2c2_06.png" id="expr_maid_unimpressed"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r2c3_07.png" id="expr_maid_stern"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r2c4_08.png" id="expr_maid_angry"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r3c1_09.png" id="expr_maid_shy"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r3c2_10.png" id="expr_maid_exhausted"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r3c3_11.png" id="expr_maid_sad"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_standard/maid_standard_r3c4_12.png" id="expr_maid_warm"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r1c1_01.png" id="expr_maid_serving_tea"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r1c2_02.png" id="expr_maid_sipping_tea"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r1c3_03.png" id="expr_maid_dusting"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r1c4_04.png" id="expr_maid_wiping_sweat"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r2c1_05.png" id="expr_maid_shush"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r2c2_06.png" id="expr_maid_giggle"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r2c3_07.png" id="expr_maid_shocked"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r2c4_08.png" id="expr_maid_scolding"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r3c1_09.png" id="expr_maid_headache"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r3c2_10.png" id="expr_maid_broom_threat"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r3c3_11.png" id="expr_maid_panicked_blush"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/maid_elaborate/maid_elaborate_r3c4_12.png" id="expr_maid_reading"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r1c1_01.png" id="expr_bob_neutral"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r1c2_02.png" id="expr_bob_friendly"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r1c3_03.png" id="expr_bob_skeptical"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r1c4_04.png" id="expr_bob_laughing"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r2c1_05.png" id="expr_bob_shocked"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r2c2_06.png" id="expr_bob_smug"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r2c3_07.png" id="expr_bob_confused"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r2c4_08.png" id="expr_bob_angry"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r3c1_09.png" id="expr_bob_tipsy"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r3c2_10.png" id="expr_bob_drunk_grin"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r3c3_11.png" id="expr_bob_drunk_laugh"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/expressions/bob/bob_r3c4_12.png" id="expr_bob_hungover"]
 
 [sub_resource type="Resource" id="Portrait_player"]
 resource_name = "Player"
@@ -22,18 +114,84 @@ aliases = Array[StringName]([&"__player__"])
 texture = ExtResource("image_player")
 side = 0
 
+expressions = {
+"neutral": ExtResource("expr_player_neutral"),
+"happy": ExtResource("expr_player_happy"),
+"surprised": ExtResource("expr_player_surprised"),
+"worried": ExtResource("expr_player_worried"),
+"determined": ExtResource("expr_player_determined"),
+"sad": ExtResource("expr_player_sad"),
+"blush": ExtResource("expr_player_blush"),
+"dread": ExtResource("expr_player_dread"),
+"smug": ExtResource("expr_player_smug"),
+"shocked": ExtResource("expr_player_shocked"),
+"horrified": ExtResource("expr_player_horrified"),
+"panic": ExtResource("expr_player_panic")
+}
 [sub_resource type="Resource" id="Portrait_mom"]
 resource_name = "Fantasy Mom"
 script = ExtResource("2_entry")
 character_id = &"mom"
 texture = ExtResource("image_mom")
 
+expressions = {
+"neutral": ExtResource("expr_mom_neutral"),
+"happy": ExtResource("expr_mom_happy"),
+"teasing": ExtResource("expr_mom_teasing"),
+"surprised": ExtResource("expr_mom_surprised"),
+"worried": ExtResource("expr_mom_worried"),
+"stern": ExtResource("expr_mom_stern"),
+"angry": ExtResource("expr_mom_angry"),
+"blush": ExtResource("expr_mom_blush"),
+"tired": ExtResource("expr_mom_tired"),
+"sad": ExtResource("expr_mom_sad"),
+"shocked": ExtResource("expr_mom_shocked"),
+"warm": ExtResource("expr_mom_warm"),
+"peek_smile": ExtResource("expr_mom_peek_smile"),
+"cover_eyes_upset": ExtResource("expr_mom_cover_eyes_upset"),
+"facepalm": ExtResource("expr_mom_facepalm"),
+"embarrassed_hide": ExtResource("expr_mom_embarrassed_hide"),
+"cooking": ExtResource("expr_mom_cooking"),
+"tea": ExtResource("expr_mom_tea"),
+"magic": ExtResource("expr_mom_magic"),
+"eating": ExtResource("expr_mom_eating"),
+"anxious": ExtResource("expr_mom_anxious"),
+"scolding": ExtResource("expr_mom_scolding"),
+"fond": ExtResource("expr_mom_fond"),
+"gasp": ExtResource("expr_mom_gasp")
+}
 [sub_resource type="Resource" id="Portrait_maid"]
 resource_name = "Maid"
 script = ExtResource("2_entry")
 character_id = &"maid"
 texture = ExtResource("image_maid")
 
+expressions = {
+"neutral": ExtResource("expr_maid_neutral"),
+"happy": ExtResource("expr_maid_happy"),
+"smug": ExtResource("expr_maid_smug"),
+"surprised": ExtResource("expr_maid_surprised"),
+"flustered": ExtResource("expr_maid_flustered"),
+"unimpressed": ExtResource("expr_maid_unimpressed"),
+"stern": ExtResource("expr_maid_stern"),
+"angry": ExtResource("expr_maid_angry"),
+"shy": ExtResource("expr_maid_shy"),
+"exhausted": ExtResource("expr_maid_exhausted"),
+"sad": ExtResource("expr_maid_sad"),
+"warm": ExtResource("expr_maid_warm"),
+"serving_tea": ExtResource("expr_maid_serving_tea"),
+"sipping_tea": ExtResource("expr_maid_sipping_tea"),
+"dusting": ExtResource("expr_maid_dusting"),
+"wiping_sweat": ExtResource("expr_maid_wiping_sweat"),
+"shush": ExtResource("expr_maid_shush"),
+"giggle": ExtResource("expr_maid_giggle"),
+"shocked": ExtResource("expr_maid_shocked"),
+"scolding": ExtResource("expr_maid_scolding"),
+"headache": ExtResource("expr_maid_headache"),
+"broom_threat": ExtResource("expr_maid_broom_threat"),
+"panicked_blush": ExtResource("expr_maid_panicked_blush"),
+"reading": ExtResource("expr_maid_reading")
+}
 [sub_resource type="Resource" id="Portrait_dad"]
 resource_name = "Dad"
 script = ExtResource("2_entry")
@@ -46,6 +204,20 @@ script = ExtResource("2_entry")
 character_id = &"bob"
 texture = ExtResource("image_bob")
 
+expressions = {
+"neutral": ExtResource("expr_bob_neutral"),
+"friendly": ExtResource("expr_bob_friendly"),
+"skeptical": ExtResource("expr_bob_skeptical"),
+"laughing": ExtResource("expr_bob_laughing"),
+"shocked": ExtResource("expr_bob_shocked"),
+"smug": ExtResource("expr_bob_smug"),
+"confused": ExtResource("expr_bob_confused"),
+"angry": ExtResource("expr_bob_angry"),
+"tipsy": ExtResource("expr_bob_tipsy"),
+"drunk_grin": ExtResource("expr_bob_drunk_grin"),
+"drunk_laugh": ExtResource("expr_bob_drunk_laugh"),
+"hungover": ExtResource("expr_bob_hungover")
+}
 [sub_resource type="Resource" id="Portrait_real_mom"]
 resource_name = "Real Mom"
 script = ExtResource("2_entry")
@@ -60,6 +232,20 @@ character_id = &"goddess"
 aliases = Array[StringName]([&"memory"])
 texture = ExtResource("image_goddess")
 
+expressions = {
+"radiant": ExtResource("expr_goddess_radiant"),
+"aloof": ExtResource("expr_goddess_aloof"),
+"pointing": ExtResource("expr_goddess_pointing"),
+"pale_amused": ExtResource("expr_goddess_pale_amused"),
+"orb": ExtResource("expr_goddess_orb"),
+"divine_wrath": ExtResource("expr_goddess_divine_wrath"),
+"shush": ExtResource("expr_goddess_shush"),
+"calm_hands": ExtResource("expr_goddess_calm_hands"),
+"eclipse": ExtResource("expr_goddess_eclipse"),
+"side_profile": ExtResource("expr_goddess_side_profile"),
+"clasped": ExtResource("expr_goddess_clasped"),
+"blessing": ExtResource("expr_goddess_blessing")
+}
 [sub_resource type="Resource" id="Portrait_npc"]
 resource_name = "Unknown speaker"
 script = ExtResource("2_entry")
@@ -87,6 +273,16 @@ character_id = &"real_player"
 texture = ExtResource("image_real_player")
 side = 0
 
+expressions = {
+"tired": ExtResource("expr_real_player_tired"),
+"injured_numb": ExtResource("expr_real_player_injured_numb"),
+"injured_blank": ExtResource("expr_real_player_injured_blank"),
+"injured_shocked": ExtResource("expr_real_player_injured_shocked"),
+"injured_angry": ExtResource("expr_real_player_injured_angry"),
+"injured_panic": ExtResource("expr_real_player_injured_panic"),
+"injured_sad": ExtResource("expr_real_player_injured_sad"),
+"injured_resigned": ExtResource("expr_real_player_injured_resigned")
+}
 [resource]
 resource_name = "Dialogue Box Portraits"
 script = ExtResource("1_catalog")
