@@ -385,7 +385,10 @@ func _restore_player_locomotion() -> void:
 	_walk_mode_applied = false
 	if _player == null or not is_instance_valid(_player):
 		return
-	_player.use_walk_locomotion = _original_use_walk_locomotion
+	if _player.has_method("sync_story_run_unlock"):
+		_player.call("sync_story_run_unlock")
+	else:
+		_player.use_walk_locomotion = _original_use_walk_locomotion
 	var walk_state := _player.get_node_or_null("States/Walk") as PlayerStateWalk
 	if walk_state != null:
 		walk_state.walk_run_speed_ratio = _original_walk_run_speed_ratio
