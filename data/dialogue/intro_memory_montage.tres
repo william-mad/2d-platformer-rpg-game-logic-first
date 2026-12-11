@@ -48,21 +48,21 @@ script = ExtResource("2_node")
 node_id = &"memory_06"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Are you listening to me? Did the paramedics arrive? My vision's kinda blurry."
+speaker_text = "Are you listening to me? Did the paramedics arrive? My vision's blurry."
 next_node_id = &"memory_07"
 
 [sub_resource type="Resource" id="Node_memory_07"]
 script = ExtResource("2_node")
 node_id = &"memory_07"
 speaker_id = &"memory"
-speaker_text = "you can even talk? that's not common."
+speaker_text = "you can even talk? that's not very common."
 next_node_id = &"memory_08"
 
 [sub_resource type="Resource" id="Node_memory_08"]
 script = ExtResource("2_node")
 node_id = &"memory_08"
 speaker_id = &"memory"
-speaker_text = "Wow, you're reacting to me, can you tell what I am?"
+speaker_text = "Wow, you're even reacting to me, can you tell what I am?"
 next_node_id = &"memory_09"
 
 [sub_resource type="Resource" id="Node_memory_09"]
@@ -132,7 +132,7 @@ script = ExtResource("2_node")
 node_id = &"memory_17"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I... No, I didn't."
+speaker_text = "I... Not so far, I didn't."
 next_node_id = &"memory_18"
 
 [sub_resource type="Resource" id="Node_memory_18"]
@@ -215,7 +215,7 @@ next_node_id = &"memory_28"
 script = ExtResource("2_node")
 node_id = &"memory_28"
 speaker_id = &"memory"
-speaker_text = "You've been rewarded! A second life of sorts."
+speaker_text = "You've been granted second life of sorts."
 next_node_id = &"memory_29"
 
 [sub_resource type="Resource" id="Node_memory_29"]
@@ -261,7 +261,7 @@ script = ExtResource("2_node")
 node_id = &"memory_34"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I'm going to be Chinese, right? If I'm human."
+speaker_text = "I'm going to be Chinese, right? If I'm going to be human."
 next_node_id = &"memory_35"
 
 [sub_resource type="Resource" id="Node_memory_35"]
@@ -292,7 +292,7 @@ script = ExtResource("2_node")
 node_id = &"memory_38"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "Wait."
+speaker_text = "And what is this light?"
 next_node_id = &"memory_39"
 
 [sub_resource type="Resource" id="Node_memory_39"]
@@ -300,7 +300,7 @@ script = ExtResource("2_node")
 node_id = &"memory_39"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "What is this light? It's not something I can imagine."
+speaker_text = "It doesn't seem like something I would imagine."
 next_node_id = &"memory_40"
 
 [sub_resource type="Resource" id="Node_memory_40"]
@@ -376,7 +376,7 @@ script = ExtResource("2_node")
 node_id = &"memory_49"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "I lived the shittiest life."
+speaker_text = "I lived the worst life."
 next_node_id = &"memory_50"
 
 [sub_resource type="Resource" id="Node_memory_50"]
