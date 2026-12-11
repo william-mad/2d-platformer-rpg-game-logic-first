@@ -15,63 +15,63 @@ next_node_id = &"line_1"
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
-speaker_text = "You're all here already?"
+speaker_text = "Morning."
 next_node_id = &"line_2"
 
 [sub_resource type="Resource" id="Line_2"]
 script = ExtResource("2_node")
 node_id = &"line_2"
 speaker_id = &"dad"
-speaker_text = "Hunters don't get much done by sleeping in. Eat first. The day can wait a minute."
+speaker_text = "try the greens, you're gonna need to be light in the morning from now on."
 next_node_id = &"line_3"
 
 [sub_resource type="Resource" id="Line_3"]
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"maid"
-speaker_text = "I... saved this place for you. And there's more tea, if you'd like some."
+speaker_text = "Eat the lentils too, they're good for strength."
 next_node_id = &"line_4"
 
 [sub_resource type="Resource" id="Line_4"]
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"mom"
-speaker_text = "Thank you. You've barely touched your own plate, though. Please eat, too."
+speaker_text = "You've barely touched your own plate, though. Please eat, too."
 next_node_id = &"line_5"
 
 [sub_resource type="Resource" id="Line_5"]
 script = ExtResource("2_node")
 node_id = &"line_5"
 speaker_id = &"maid"
-speaker_text = "Of course. I just wanted to make sure everyone had enough."
+speaker_text = "Of course. Sorry."
 next_node_id = &"line_6"
 
 [sub_resource type="Resource" id="Line_6"]
 script = ExtResource("2_node")
 node_id = &"line_6"
 speaker_id = &"dad"
-speaker_text = "She takes good care of us. You should thank her."
+speaker_text = "Ready for your first training session buddy?"
 next_node_id = &"line_7"
 
 [sub_resource type="Resource" id="Line_7"]
 script = ExtResource("2_node")
 node_id = &"line_7"
 speaker_id = &"player"
-speaker_text = "Thanks. This looks good."
+speaker_text = "uh, sure? It's today?"
 next_node_id = &"line_8"
 
 [sub_resource type="Resource" id="Line_8"]
 script = ExtResource("2_node")
 node_id = &"line_8"
 speaker_id = &"maid"
-speaker_text = "You're welcome."
+speaker_text = "And he won't let us forget it."
 next_node_id = &"line_9"
 
 [sub_resource type="Resource" id="Line_9"]
 script = ExtResource("2_node")
 node_id = &"line_9"
 speaker_id = &"dad"
-speaker_text = "Good. I'll finish up and get the practice dummy ready. Meet me outside at seven-forty. A hunter needs more than a strong arm."
+speaker_text = "I really won't. I'll finish up with the practice dummy. Meet me outside at seven-forty."
 terminal = true
 
 [resource]
