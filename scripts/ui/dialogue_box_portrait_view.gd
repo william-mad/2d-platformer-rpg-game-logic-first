@@ -11,11 +11,17 @@ func _ready() -> void:
 	clear()
 
 
-func show_portrait(portrait: DialogueBoxPortrait) -> void:
+func show_portrait(
+	portrait: DialogueBoxPortrait,
+	expression_id: StringName = &""
+) -> void:
 	clear()
-	if portrait == null or not portrait.enabled or portrait.texture == null:
+	if portrait == null or not portrait.enabled:
 		return
-	image.texture = portrait.texture
+	var resolved_texture := portrait.get_texture(expression_id)
+	if resolved_texture == null:
+		return
+	image.texture = resolved_texture
 	visible = true
 
 
