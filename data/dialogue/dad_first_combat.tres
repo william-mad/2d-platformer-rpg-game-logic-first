@@ -15,35 +15,35 @@ next_node_id = &"line_1"
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
-speaker_text = "And the dummy is going to teach me all that?"
+speaker_text = "were you practicing these lines?"
 next_node_id = &"line_2"
 
 [sub_resource type="Resource" id="Line_2"]
 script = ExtResource("2_node")
 node_id = &"line_2"
 speaker_id = &"dad"
-speaker_text = "It won't chase you, but that spring will swing it back at you. Stand close, face it, and land three clean attacks. Swinging at the air doesn't count."
+speaker_text = "It won't chase you, but that spring will swing it back at you. Stand close, face it, and land one or two attacks, walk back, then do it again."
 next_node_id = &"line_3"
 
 [sub_resource type="Resource" id="Line_3"]
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"dad"
-speaker_text = "Use your regular attack. Watch it lean away, then step back before it returns. If it lands on you, it'll knock you flat. This is practice, not a test of how much punishment you can take."
+speaker_text = "If you don't step back before it returns, it'll knock you flat."
 next_node_id = &"line_4"
 
 [sub_resource type="Resource" id="Line_4"]
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"player"
-speaker_text = "Three hits. Then what?"
+speaker_text = "how many hits? Three?"
 next_node_id = &"line_5"
 
 [sub_resource type="Resource" id="Line_5"]
 script = ExtResource("2_node")
 node_id = &"line_5"
 speaker_id = &"dad"
-speaker_text = "Step back out of reach and let it stop swinging. A real enemy gets a turn too. If the rebound catches you, get up and try one clean strike-and-retreat again. Then come tell me what you learned."
+speaker_text = "try three, then we talk."
 terminal = true
 
 [resource]
