@@ -22,7 +22,6 @@
 [ext_resource type="Script" uid="uid://dv7yuq7ydxoyl" path="res://scripts/activities/interactive_activity_launch_options.gd" id="20_activity_launch_options"]
 [ext_resource type="Script" uid="uid://dd4s28glmoxa6" path="res://scripts/instances/intro_bed_arrival.gd" id="21_intro_bed_arrival"]
 [ext_resource type="AudioStream" uid="uid://brj46n6bnd7sh" path="res://sounds/birds.mp3" id="22_intro_birds"]
-[ext_resource type="Resource" uid="uid://bjlepgbvcnoco" path="res://data/dialogue/intro_memory_home_epilogue.tres" id="23_intro_memory_epilogue"]
 [ext_resource type="Script" uid="uid://dninfdqdtix1o" path="res://scripts/testscenes/realhome_bathroom_privacy.gd" id="26_bathroom_privacy"]
 [ext_resource type="Script" uid="uid://ciarx48ccamy3" path="res://scripts/instances/locked_door_feedback.gd" id="27_locked_door_feedback"]
 [ext_resource type="Texture2D" uid="uid://bpcmqrwbvg0pe" path="res://images/backgrounds/realhome_second_floor_light_clipped.png" id="27_second_floor_light_clipped"]
@@ -1489,7 +1488,6 @@ camera_limit_bottom = 388
 [node name="IntroBedArrival" type="CanvasLayer" parent="." unique_id=503228460]
 layer = 110
 script = ExtResource("21_intro_bed_arrival")
-epilogue_dialogue_definition = ExtResource("23_intro_memory_epilogue")
 
 [node name="IntroBedArrivalOverlay" type="ColorRect" parent="IntroBedArrival" unique_id=590305496]
 unique_name_in_owner = true
