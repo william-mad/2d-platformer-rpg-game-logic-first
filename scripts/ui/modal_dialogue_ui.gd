@@ -74,7 +74,7 @@ func display_node(
 	var sfw_enabled := _is_sfw_mode()
 	var effective_speaker_text := dialogue_node.get_effective_speaker_text(sfw_enabled)
 	active_session_id = session_id
-	speaker_label.text = speaker_name
+	_apply_presentation_style(dialogue_node, speaker_name)
 	dialogue_label.text = effective_speaker_text
 	_text_character_count = effective_speaker_text.length()
 	_revealed_characters = 0.0
@@ -209,6 +209,7 @@ func hide_and_clear() -> void:
 	)
 	if panel != null:
 		panel.visible = false
+	_clear_presentation_style()
 	if speaker_label != null:
 		speaker_label.text = ""
 	if dialogue_label != null:
@@ -365,3 +366,119 @@ func _filter_choices_for_content_mode(
 		if choice != null and not choice.nsfw_only:
 			filtered.append(choice)
 	return filtered if not filtered.is_empty() else choices
+
+var _thought_panel_style: StyleBoxFlat
+var _red_thought_panel_style: StyleBoxFlat
+var _thought_italic_font: FontVariation
+var _red_thought_italic_font: FontVariation
+
+
+func _apply_presentation_style(
+	dialogue_node: DialogueNode,
+	speaker_name: String
+) -> void:
+	_clear_presentation_style()
+	if dialogue_node == null:
+		speaker_label.text = speaker_name
+		return
+	var style: int = dialogue_node.presentation_style
+	if style == DialogueNode.PresentationStyle.SPEECH:
+		speaker_label.text = speaker_name
+		return
+	if style == DialogueNode.PresentationStyle.THOUGHT:
+		speaker_label.text = (
+			"%s (Thought)" % speaker_name
+			if not speaker_name.strip_edges().is_empty()
+			else "Thought"
+		)
+		if panel != null:
+			panel.add_theme_stylebox_override("panel", _get_thought_panel_style())
+		if speaker_label != null:
+			speaker_label.add_theme_color_override("font_color", Color(0.28, 0.37, 0.47, 1.0))
+		if dialogue_label != null:
+			dialogue_label.add_theme_color_override("font_color", Color(0.19, 0.24, 0.30, 1.0))
+			var italic_font := _get_thought_italic_font(false)
+			if italic_font != null:
+				dialogue_label.add_theme_font_override("font", italic_font)
+		return
+	if style == DialogueNode.PresentationStyle.RED_THOUGHT:
+		speaker_label.text = (
+			"%s (Thought)" % speaker_name
+			if not speaker_name.strip_edges().is_empty()
+			else "Thought"
+		)
+		if panel != null:
+			panel.add_theme_stylebox_override("panel", _get_red_thought_panel_style())
+		if speaker_label != null:
+			speaker_label.add_theme_color_override("font_color", Color(0.95, 0.28, 0.34, 1.0))
+			speaker_label.add_theme_color_override("font_shadow_color", Color(0.32, 0.02, 0.06, 0.85))
+		if dialogue_label != null:
+			dialogue_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.36, 1.0))
+			dialogue_label.add_theme_color_override("font_outline_color", Color(0.26, 0.02, 0.05, 0.95))
+			dialogue_label.add_theme_color_override("font_shadow_color", Color(0.55, 0.04, 0.10, 0.6))
+			dialogue_label.add_theme_constant_override("outline_size", 2)
+			var red_font := _get_thought_italic_font(true)
+			if red_font != null:
+				dialogue_label.add_theme_font_override("font", red_font)
+
+
+func _clear_presentation_style() -> void:
+	if panel != null:
+		panel.remove_theme_stylebox_override("panel")
+	if speaker_label != null:
+		speaker_label.remove_theme_color_override("font_color")
+		speaker_label.remove_theme_color_override("font_shadow_color")
+	if dialogue_label != null:
+		dialogue_label.remove_theme_color_override("font_color")
+		dialogue_label.remove_theme_color_override("font_outline_color")
+		dialogue_label.remove_theme_color_override("font_shadow_color")
+		dialogue_label.remove_theme_constant_override("outline_size")
+		dialogue_label.remove_theme_font_override("font")
+
+
+func _get_thought_panel_style() -> StyleBoxFlat:
+	if _thought_panel_style == null:
+		_thought_panel_style = StyleBoxFlat.new()
+		_thought_panel_style.bg_color = Color(0.86, 0.89, 0.93, 0.96)
+		_thought_panel_style.border_color = Color(0.38, 0.47, 0.56, 0.95)
+		_thought_panel_style.set_border_width_all(3)
+		_thought_panel_style.set_corner_radius_all(12)
+		_thought_panel_style.shadow_color = Color(0.14, 0.19, 0.25, 0.42)
+		_thought_panel_style.shadow_size = 8
+	return _thought_panel_style
+
+
+func _get_red_thought_panel_style() -> StyleBoxFlat:
+	if _red_thought_panel_style == null:
+		_red_thought_panel_style = StyleBoxFlat.new()
+		_red_thought_panel_style.bg_color = Color(0.11, 0.04, 0.06, 0.97)
+		_red_thought_panel_style.border_color = Color(0.78, 0.15, 0.21, 1.0)
+		_red_thought_panel_style.set_border_width_all(3)
+		_red_thought_panel_style.set_corner_radius_all(9)
+		_red_thought_panel_style.shadow_color = Color(0.48, 0.03, 0.08, 0.72)
+		_red_thought_panel_style.shadow_size = 12
+	return _red_thought_panel_style
+
+
+func _get_thought_italic_font(is_red: bool) -> FontVariation:
+	var cached := _red_thought_italic_font if is_red else _thought_italic_font
+	if cached != null:
+		return cached
+	if dialogue_label == null:
+		return null
+	var base_font := dialogue_label.get_theme_font("font")
+	if base_font == null:
+		return null
+	var variation := FontVariation.new()
+	variation.base_font = base_font
+	variation.variation_transform = Transform2D(
+		Vector2(1.0, 0.0),
+		Vector2(-0.20 if is_red else -0.16, 1.0),
+		Vector2.ZERO
+	)
+	if is_red:
+		_red_thought_italic_font = variation
+	else:
+		_thought_italic_font = variation
+	return variation
+
