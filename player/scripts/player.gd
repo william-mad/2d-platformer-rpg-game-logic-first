@@ -222,7 +222,9 @@ func _ready() -> void:
 	_bind_gameplay_control_claim_notifications()
 	if player_hud != null and player_hud.has_method("bind_player_inventory"):
 		player_hud.call("bind_player_inventory", get_inventory(), self)
-	pass
+	_scene_forced_walk_locomotion = use_walk_locomotion
+	_bind_story_run_unlock_signals()
+	sync_story_run_unlock()
 
 
 func _configure_nonblocking_npc_collisions() -> void:
@@ -2044,3 +2046,68 @@ func force_flee_from(threat: Node2D, duration: float = 1.2, speed: float = 700.0
 	apply_facing_left(flee_direction < 0.0)
 	velocity.x = flee_direction * maxf(speed, 0.0)
 	knockback_timer = maxf(knockback_timer, maxf(duration, 0.0))
+
+const DAY1_RUN_UNLOCKED_KEY: StringName = &"day1_run_unlocked"
+var _scene_forced_walk_locomotion: bool = false
+
+
+func is_day1_run_locked() -> bool:
+	var saves := get_node_or_null("/root/SaveSystem")
+	var world_time := get_node_or_null("/root/WorldTime")
+	if saves == null or world_time == null:
+		return false
+	if int(world_time.get("day")) > 0:
+		return false
+	if bool(saves.call("get_value", DAY1_RUN_UNLOCKED_KEY, false)):
+		return false
+	var breakfast_phase := StringName(saves.call("get_value", &"first_breakfast_phase", &""))
+	var combat_phase := StringName(saves.call("get_value", &"first_combat_tutorial_phase", &""))
+	return breakfast_phase != &"" or combat_phase != &""
+
+
+func sync_story_run_unlock() -> void:
+	if _scene_forced_walk_locomotion:
+		return
+	var should_walk := is_day1_run_locked()
+	use_walk_locomotion = should_walk
+	if states.is_empty():
+		return
+	var walk_state := get_node_or_null("States/Walk") as PlayerStateWalk
+	var run_state := get_node_or_null("States/Run") as PlayerStateRun
+	if should_walk and run_state != null and walk_state != null and current_state == run_state:
+		change_state(walk_state)
+	elif (
+		not should_walk
+		and walk_state != null
+		and run_state != null
+		and current_state == walk_state
+		and not is_zero_approx(direction.x)
+	):
+		change_state(run_state)
+
+
+func _bind_story_run_unlock_signals() -> void:
+	var world_time := get_node_or_null("/root/WorldTime")
+	if (
+		world_time != null
+		and world_time.has_signal(&"day_changed")
+		and not world_time.is_connected(&"day_changed", _on_world_day_changed_for_run_unlock)
+	):
+		world_time.connect(&"day_changed", _on_world_day_changed_for_run_unlock)
+	var saves := get_node_or_null("/root/SaveSystem")
+	if (
+		saves != null
+		and saves.has_signal(&"load_finished")
+		and not saves.is_connected(&"load_finished", _on_save_loaded_for_run_unlock)
+	):
+		saves.connect(&"load_finished", _on_save_loaded_for_run_unlock)
+
+
+func _on_world_day_changed_for_run_unlock(_new_day: int, _snapshot: Dictionary) -> void:
+	sync_story_run_unlock()
+
+
+func _on_save_loaded_for_run_unlock(success: bool, _path: String) -> void:
+	if success:
+		sync_story_run_unlock()
+
