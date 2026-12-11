@@ -15,6 +15,7 @@ next_node_id = &"line_1"
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
+portrait_expression = &"smug"
 speaker_text = "That was easy, are we done?"
 next_node_id = &"line_2"
 
@@ -29,13 +30,14 @@ next_node_id = &"line_3"
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"dad"
-speaker_text = "That's your first lesson earned. I'll be here every morning from seven-forty until nine-thirty. If you can give me a hundred hits everyday, you can call it done."
+speaker_text = "That's just your first lesson. I'll be here every morning from seven-forty until nine-thirty. If you can give me a hundred hits everyday, you can call it done."
 next_node_id = &"line_4"
 
 [sub_resource type="Resource" id="Line_4"]
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"player"
+portrait_expression = &"shocked"
 speaker_text = "one hundred?????."
 next_node_id = &"line_5"
 
