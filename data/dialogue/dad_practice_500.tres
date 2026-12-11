@@ -15,6 +15,7 @@ next_node_id = &"line_1"
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
+portrait_expression = &"determined"
 speaker_text = "So, am I ready to beat anything now?"
 next_node_id = &"line_2"
 
