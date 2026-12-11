@@ -8,13 +8,15 @@
 script = ExtResource("2_node")
 node_id = &"line_0"
 speaker_id = &"mom"
-speaker_text = "He always sounds stern before a lesson. He was up early checking that dummy for loose boards."
+portrait_expression = &"tea"
+speaker_text = "He's really excited about this lesson. He was up very early checking that dummy for loose boards."
 next_node_id = &"line_1"
 
 [sub_resource type="Resource" id="Line_1"]
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
+portrait_expression = &"dread"
 speaker_text = "So this isn't an excuse to torture me?"
 next_node_id = &"line_2"
 
@@ -22,6 +24,7 @@ next_node_id = &"line_2"
 script = ExtResource("2_node")
 node_id = &"line_2"
 speaker_id = &"maid"
+portrait_expression = &"happy"
 speaker_text = "We don't think so, He even asked me to leave the path clear for you."
 next_node_id = &"line_3"
 
@@ -29,6 +32,7 @@ next_node_id = &"line_3"
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"mom"
+portrait_expression = &"worried"
 speaker_text = "You should still be careful with that thing."
 next_node_id = &"line_4"
 
@@ -36,6 +40,7 @@ next_node_id = &"line_4"
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"player"
+portrait_expression = &"worried"
 speaker_text = "ok."
 next_node_id = &"line_5"
 
@@ -43,6 +48,7 @@ next_node_id = &"line_5"
 script = ExtResource("2_node")
 node_id = &"line_5"
 speaker_id = &"maid"
+portrait_expression = &"shocked"
 speaker_text = "I think it's made to knock you down, stay clear."
 next_node_id = &"line_6"
 
@@ -50,6 +56,7 @@ next_node_id = &"line_6"
 script = ExtResource("2_node")
 node_id = &"line_6"
 speaker_id = &"mom"
+portrait_expression = &"fond"
 speaker_text = "Finish your tea, then go outside and talk to your father by the practice dummy. Listen to him before you do anything ok?"
 terminal = true
 
