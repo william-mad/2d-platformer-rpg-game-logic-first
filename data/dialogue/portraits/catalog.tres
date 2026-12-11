@@ -21,6 +21,7 @@ character_id = &"player"
 aliases = Array[StringName]([&"__player__"])
 texture = ExtResource("image_player")
 side = 0
+flip_h = true
 
 [sub_resource type="Resource" id="Portrait_mom"]
 resource_name = "Fantasy Mom"
@@ -86,6 +87,7 @@ script = ExtResource("2_entry")
 character_id = &"real_player"
 texture = ExtResource("image_real_player")
 side = 0
+flip_h = true
 
 [resource]
 resource_name = "Dialogue Box Portraits"
