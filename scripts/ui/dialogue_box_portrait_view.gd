@@ -22,6 +22,7 @@ func show_portrait(
 	if resolved_texture == null:
 		return
 	image.texture = resolved_texture
+	image.flip_h = portrait.flip_h
 	visible = true
 
 
@@ -29,3 +30,4 @@ func clear() -> void:
 	visible = false
 	if image != null:
 		image.texture = null
+		image.flip_h = false
