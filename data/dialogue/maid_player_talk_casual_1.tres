@@ -7,7 +7,7 @@
 script = ExtResource("2_node")
 node_id = &"c1_01"
 speaker_id = &"npc"
-portrait_expression = &"surprised"
+portrait_expression = &"neutral"
 speaker_text = "Oh—hey. Sorry, am I in your way?"
 next_node_id = &"c1_02"
 
@@ -31,7 +31,7 @@ next_node_id = &"c1_04"
 script = ExtResource("2_node")
 node_id = &"c1_04"
 speaker_id = &"player"
-portrait_expression = &"worried"
+portrait_expression = &"neutral"
 speaker_text = "Looks like you're always working."
 next_node_id = &"c1_05"
 
@@ -39,7 +39,7 @@ next_node_id = &"c1_05"
 script = ExtResource("2_node")
 node_id = &"c1_05"
 speaker_id = &"npc"
-portrait_expression = &"wiping_sweat"
+portrait_expression = &"happy"
 speaker_text = "Someone has to keep this house from falling apart."
 terminal = true
 
