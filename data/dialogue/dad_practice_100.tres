@@ -30,10 +30,25 @@ script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"dad"
 speaker_text = "Keep your feet ready after every strike. The space you leave yourself is part of the attack."
+next_node_id = &"line_4"
+
+[sub_resource type="Resource" id="Line_4"]
+script = ExtResource("2_node")
+node_id = &"line_4"
+speaker_id = &"dad"
+speaker_text = "And you can put a little more effort into your movement on the daily, alright? I'm not going to be watching you slogging around through your life."
+next_node_id = &"line_5"
+
+[sub_resource type="Resource" id="Line_5"]
+script = ExtResource("2_node")
+node_id = &"line_5"
+speaker_id = &"player"
+speaker_text = "Guess I can just run around the house all day now."
 terminal = true
+presentation_style = 1
 
 [resource]
 script = ExtResource("1_definition")
 dialogue_id = &"dad_practice_100"
 entry_node_id = &"line_0"
-nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3")])
+nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3"), SubResource("Line_4"), SubResource("Line_5")])
