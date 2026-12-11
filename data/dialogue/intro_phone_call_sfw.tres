@@ -54,7 +54,7 @@ script = ExtResource("2_node")
 node_id = &"line_07"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "What is Sister doing here?"
+speaker_text = "What is she doing here?"
 next_node_id = &"line_08"
 
 [sub_resource type="Resource" id="Node_line_08"]
@@ -83,7 +83,7 @@ next_node_id = &"line_11"
 script = ExtResource("2_node")
 node_id = &"line_11"
 speaker_id = &"caller"
-speaker_text = "You should come see her. We're staying at Grandma's hotel. Everyone keeps asking about you."
+speaker_text = "Rude. You should come see her. We're staying at Grandma's hotel. Everyone keeps asking about you."
 next_node_id = &"line_12"
 
 [sub_resource type="Resource" id="Node_line_12"]
@@ -91,7 +91,7 @@ script = ExtResource("2_node")
 node_id = &"line_12"
 speaker_id = &"player"
 portrait_character_id = &"real_player"
-speaker_text = "What if I'm busy?"
+speaker_text = "I'm pretty busy."
 next_node_id = &"line_13"
 
 [sub_resource type="Resource" id="Node_line_13"]
