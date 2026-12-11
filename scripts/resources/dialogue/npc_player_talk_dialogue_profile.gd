@@ -17,18 +17,7 @@ const VALID_DIALOGUE_GENDERS: PackedStringArray = [
 	DIALOGUE_GENDER_FEMALE,
 ]
 const FLIRT_LOVE_GATE_COUNT := 10
-const DEFAULT_FLIRT_LOVE_GATE_RESPONSES: Array[DialogueDefinition] = [
-	preload("res://data/dialogue/dating_flirt_gate_00_10.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_11_20.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_21_30.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_31_40.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_41_50.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_51_60.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_61_70.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_71_80.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_81_90.tres"),
-	preload("res://data/dialogue/dating_flirt_gate_91_100.tres"),
-]
+const DEFAULT_FLIRT_LOVE_GATE_RESPONSES: Array[DialogueDefinition] = []
 const INSULT_ANGER_GATE_COUNT := 10
 const DEFAULT_INSULT_ANGER_GATE_RESPONSES: Array[DialogueDefinition] = [
 	preload("res://data/dialogue/insult_anger_gate_00_09.tres"),
@@ -45,7 +34,6 @@ const DEFAULT_INSULT_ANGER_GATE_RESPONSES: Array[DialogueDefinition] = [
 const REQUIRED_CATEGORIES: Array[StringName] = [
 	CATEGORY_CASUAL,
 	CATEGORY_COMPLIMENT,
-	CATEGORY_FLIRT,
 	CATEGORY_INSULT,
 	CATEGORY_GOSSIP,
 ]
@@ -224,7 +212,13 @@ static func get_insult_anger_gate_index(current_anger: float) -> int:
 
 
 func is_player_flirt_available(allowed_gender_tags: Array[StringName]) -> bool:
-	return allowed_gender_tags.has(StringName(dialogue_gender))
+	if not allowed_gender_tags.has(StringName(dialogue_gender)):
+		return false
+	return (
+		not flirt_responses.is_empty()
+		or not flirt_love_gate_responses.is_empty()
+		or not DEFAULT_FLIRT_LOVE_GATE_RESPONSES.is_empty()
+	)
 
 
 func should_offer_insult_fight(current_anger: float) -> bool:
@@ -533,6 +527,15 @@ func get_validation_error() -> String:
 			if dialogue_ids.has(definition.dialogue_id):
 				return "player_talk_dialogue_id_duplicate"
 			dialogue_ids[definition.dialogue_id] = true
+	for definition in flirt_responses:
+		if definition == null:
+			return "player_talk_flirt_response_missing"
+		var definition_error := definition.get_validation_error()
+		if not definition_error.is_empty():
+			return definition_error
+		if dialogue_ids.has(definition.dialogue_id):
+			return "player_talk_dialogue_id_duplicate"
+		dialogue_ids[definition.dialogue_id] = true
 	var dating_gates := (
 		flirt_love_gate_responses
 		if not flirt_love_gate_responses.is_empty()
@@ -540,20 +543,21 @@ func get_validation_error() -> String:
 	)
 	if flirt_love_variants_per_gate < 1:
 		return "player_talk_flirt_love_variants_per_gate_invalid"
-	var expected_dating_response_count := FLIRT_LOVE_GATE_COUNT
-	if not flirt_love_gate_responses.is_empty():
-		expected_dating_response_count *= flirt_love_variants_per_gate
-	if dating_gates.size() != expected_dating_response_count:
-		return "player_talk_flirt_love_gate_count_invalid"
-	for gate_definition in dating_gates:
-		if gate_definition == null:
-			return "player_talk_flirt_love_gate_missing"
-		var gate_error := gate_definition.get_validation_error()
-		if not gate_error.is_empty():
-			return gate_error
-		if dialogue_ids.has(gate_definition.dialogue_id):
-			return "player_talk_dialogue_id_duplicate"
-		dialogue_ids[gate_definition.dialogue_id] = true
+	if not dating_gates.is_empty():
+		var expected_dating_response_count := FLIRT_LOVE_GATE_COUNT
+		if not flirt_love_gate_responses.is_empty():
+			expected_dating_response_count *= flirt_love_variants_per_gate
+		if dating_gates.size() != expected_dating_response_count:
+			return "player_talk_flirt_love_gate_count_invalid"
+		for gate_definition in dating_gates:
+			if gate_definition == null:
+				return "player_talk_flirt_love_gate_missing"
+			var gate_error := gate_definition.get_validation_error()
+			if not gate_error.is_empty():
+				return gate_error
+			if dialogue_ids.has(gate_definition.dialogue_id):
+				return "player_talk_dialogue_id_duplicate"
+			dialogue_ids[gate_definition.dialogue_id] = true
 	var insult_gates := (
 		insult_anger_gate_responses
 		if not insult_anger_gate_responses.is_empty()
