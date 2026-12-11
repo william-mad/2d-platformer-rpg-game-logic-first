@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Node_1"]
+script = ExtResource("2_node")
+node_id = &"c1_01"
+speaker_id = &"npc"
+portrait_expression = &"friendly"
+speaker_text = "Hey. You're the kid from up the road, right?"
+next_node_id = &"c1_02"
+
+[sub_resource type="Resource" id="Node_2"]
+script = ExtResource("2_node")
+node_id = &"c1_02"
+speaker_id = &"player"
+portrait_expression = &"neutral"
+speaker_text = "Yeah."
+next_node_id = &"c1_03"
+
+[sub_resource type="Resource" id="Node_3"]
+script = ExtResource("2_node")
+node_id = &"c1_03"
+speaker_id = &"npc"
+portrait_expression = &"smug"
+speaker_text = "Figured. Nobody else walks around looking that lost."
+next_node_id = &"c1_04"
+
+[sub_resource type="Resource" id="Node_4"]
+script = ExtResource("2_node")
+node_id = &"c1_04"
+speaker_id = &"player"
+portrait_expression = &"dread"
+speaker_text = "Is it that obvious?"
+next_node_id = &"c1_05"
+
+[sub_resource type="Resource" id="Node_5"]
+script = ExtResource("2_node")
+node_id = &"c1_05"
+speaker_id = &"npc"
+portrait_expression = &"tipsy"
+speaker_text = "A little. Don't sweat it though, there's not much to miss around here anyway."
+terminal = true
+
+[resource]
+script = ExtResource("1_def")
+dialogue_id = &"bob_player_talk_casual_1"
+entry_node_id = &"c1_01"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_1"), SubResource("Node_2"), SubResource("Node_3"), SubResource("Node_4"), SubResource("Node_5")])
