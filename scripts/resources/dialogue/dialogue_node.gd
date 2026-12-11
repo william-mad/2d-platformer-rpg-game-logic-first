@@ -2,6 +2,7 @@ class_name DialogueNode
 extends Resource
 
 enum BoxPortraitSide { DEFAULT, LEFT, RIGHT, HIDDEN }
+enum PresentationStyle { SPEECH, THOUGHT, RED_THOUGHT }
 
 @export var node_id: StringName = &""
 @export var speaker_id: StringName = &""
@@ -15,6 +16,11 @@ enum BoxPortraitSide { DEFAULT, LEFT, RIGHT, HIDDEN }
 @export var portrait_character_id: StringName = &""
 ## Default uses the character's catalog preference; Hidden affects only this line.
 @export var portrait_side: BoxPortraitSide = BoxPortraitSide.DEFAULT
+
+@export_category("Presentation")
+## SPEECH renders normal dialogue; THOUGHT renders quiet inner thoughts;
+## RED_THOUGHT renders the intrusive second voice in crimson styling.
+@export var presentation_style: PresentationStyle = PresentationStyle.SPEECH
 
 @export_category("Content Mode (optional SFW override)")
 ## When non-empty, replaces speaker_text while SFW mode is active.
