@@ -41,12 +41,6 @@ enum WakeupPhase {
 	&"player": "Player",
 }
 @export_range(2.0, 20.0, 0.5, "suffix:s") var mom_walk_timeout_seconds: float = 10.0
-@export_category("Post-arrival Dialogue")
-@export var epilogue_dialogue_definition: DialogueDefinition
-@export var epilogue_speaker_names: Dictionary = {
-	&"mom": "Mom",
-	&"player": "Player",
-}
 
 @onready var overlay: ColorRect = %IntroBedArrivalOverlay
 @onready var birds: AudioStreamPlayer = %IntroBedArrivalBirds
@@ -195,7 +189,7 @@ func _finish_player_arrival() -> void:
 		else:
 			_after_wakeup_thoughts()
 		return
-	_start_epilogue_dialogue()
+	_restore_player_control()
 
 
 func _ensure_wakeup_caption() -> void:
@@ -492,28 +486,6 @@ func _refresh_wakeup_caption_visibility() -> void:
 		and bool(gameplay_flow.call("is_world_progression_locked"))
 	)
 	_wakeup_caption_screen.visible = not locked
-
-
-func _start_epilogue_dialogue() -> void:
-	var dialogue_controller := get_node_or_null("/root/DialogueController")
-	if (
-		dialogue_controller == null
-		or not dialogue_controller.has_method("begin_modal_dialogue")
-		or epilogue_dialogue_definition == null
-	):
-		_restore_player_control()
-		return
-	var result = dialogue_controller.call(
-		"begin_modal_dialogue",
-		self,
-		epilogue_dialogue_definition,
-		epilogue_speaker_names
-	)
-	if not (result is Dictionary) or not bool(result.get("accepted", false)):
-		push_warning("Intro post-arrival dialogue was rejected.")
-		_restore_player_control()
-		return
-	_dialogue_session_id = StringName(result.get("session_id", &""))
 
 
 func _on_dialogue_session_finished(result: Dictionary) -> void:
