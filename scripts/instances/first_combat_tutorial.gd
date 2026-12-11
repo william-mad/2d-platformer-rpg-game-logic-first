@@ -36,6 +36,7 @@ var _dad: Node2D
 var _refresh_elapsed := 0.0
 var _reward_remaining := 0.0
 var _exiting := false
+var _conclusion_auto_started := false
 
 
 func _ready() -> void:
@@ -118,6 +119,9 @@ func _process(delta: float) -> void:
 			and absf(_player.global_position.x - _dummy.global_position.x) >= clearance
 		):
 			get_node("/root/SaveSystem").set_value(SAVE_KEY, REPORT)
+			_conclusion_auto_started = false
+	if _phase() == REPORT and not _conclusion_auto_started:
+		_try_auto_start_conclusion()
 	_refresh_presentation()
 
 
@@ -146,12 +150,36 @@ func get_interaction_prompt(_actor: Node) -> String:
 func interact(actor: Node) -> bool:
 	if not can_interact(actor):
 		return false
-	_session_phase = _phase()
+	return _begin_phase_dialogue(_phase())
+
+
+func _try_auto_start_conclusion() -> void:
+	if (
+		_exiting
+		or _session_id != &""
+		or _phase() != REPORT
+		or not is_instance_valid(_dummy)
+		or not is_instance_valid(_dad)
+		or not is_instance_valid(_player)
+		or _player.dead
+		or _player.is_downed
+	):
+		return
+	var dialogue := get_node_or_null("/root/DialogueController")
+	if dialogue != null and dialogue.has_method("is_dialogue_active") and bool(dialogue.call("is_dialogue_active")):
+		return
+	if _begin_phase_dialogue(REPORT):
+		_conclusion_auto_started = true
+
+
+func _begin_phase_dialogue(phase: StringName) -> bool:
+	_session_phase = phase
 	var definition := LESSON if _session_phase == TALK else CONCLUSION
 	var result: Dictionary = get_node("/root/DialogueController").begin_modal_dialogue(
 		self, definition, {&"dad": "Dad", &"player": "Player"}, _player
 	)
 	if not bool(result.get("accepted", false)):
+		_session_phase = &""
 		return false
 	_session_id = StringName(result.get("session_id", &""))
 	_refresh_presentation()
@@ -278,6 +306,7 @@ func _on_load_finished(success: bool, _path: String) -> void:
 		return
 	_session_id = &""
 	_session_phase = &""
+	_conclusion_auto_started = false
 	_reward_remaining = 0.0
 	presentation.set_reward_text("")
 	_release()
