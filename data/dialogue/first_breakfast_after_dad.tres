@@ -15,42 +15,42 @@ next_node_id = &"line_1"
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
-speaker_text = "So this isn't an excuse to send me out of the house?"
+speaker_text = "So this isn't an excuse to torture me?"
 next_node_id = &"line_2"
 
 [sub_resource type="Resource" id="Line_2"]
 script = ExtResource("2_node")
 node_id = &"line_2"
 speaker_id = &"maid"
-speaker_text = "No. He asked me to leave the path clear for you. Twice."
+speaker_text = "We don't think so, He even asked me to leave the path clear for you."
 next_node_id = &"line_3"
 
 [sub_resource type="Resource" id="Line_3"]
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"mom"
-speaker_text = "Finish your plate first. Food keeps hunger down; going out hungry won't make you a better hunter."
+speaker_text = "You should still be careful with that thing."
 next_node_id = &"line_4"
 
 [sub_resource type="Resource" id="Line_4"]
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"player"
-speaker_text = "All right. Breakfast first, then the dummy."
+speaker_text = "ok."
 next_node_id = &"line_5"
 
 [sub_resource type="Resource" id="Line_5"]
 script = ExtResource("2_node")
 node_id = &"line_5"
 speaker_id = &"maid"
-speaker_text = "There. Last of the tea. That should keep you going."
+speaker_text = "I think it's made to knock you down, stay clear."
 next_node_id = &"line_6"
 
 [sub_resource type="Resource" id="Line_6"]
 script = ExtResource("2_node")
 node_id = &"line_6"
 speaker_id = &"mom"
-speaker_text = "Finish your tea, then go outside and talk to your father by the practice dummy. Listen before you start swinging."
+speaker_text = "Finish your tea, then go outside and talk to your father by the practice dummy. Listen to him before you do anything ok?"
 terminal = true
 
 [resource]
