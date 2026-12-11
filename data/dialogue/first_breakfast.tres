@@ -8,6 +8,7 @@
 script = ExtResource("2_node")
 node_id = &"line_0"
 speaker_id = &"mom"
+portrait_expression = &"warm"
 speaker_text = "Good morning, love. Come sit with us. Your breakfast is still warm."
 next_node_id = &"line_1"
 
@@ -15,6 +16,7 @@ next_node_id = &"line_1"
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
+portrait_expression = &"neutral"
 speaker_text = "Morning."
 next_node_id = &"line_2"
 
@@ -29,6 +31,7 @@ next_node_id = &"line_3"
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"maid"
+portrait_expression = &"serving_tea"
 speaker_text = "Eat the lentils too, they're good for strength."
 next_node_id = &"line_4"
 
@@ -36,6 +39,7 @@ next_node_id = &"line_4"
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"mom"
+portrait_expression = &"fond"
 speaker_text = "You've barely touched your own plate, though. Please eat, too."
 next_node_id = &"line_5"
 
@@ -43,6 +47,7 @@ next_node_id = &"line_5"
 script = ExtResource("2_node")
 node_id = &"line_5"
 speaker_id = &"maid"
+portrait_expression = &"flustered"
 speaker_text = "Of course. Sorry."
 next_node_id = &"line_6"
 
@@ -57,6 +62,7 @@ next_node_id = &"line_7"
 script = ExtResource("2_node")
 node_id = &"line_7"
 speaker_id = &"player"
+portrait_expression = &"surprised"
 speaker_text = "uh, sure? It's today?"
 next_node_id = &"line_8"
 
@@ -64,6 +70,7 @@ next_node_id = &"line_8"
 script = ExtResource("2_node")
 node_id = &"line_8"
 speaker_id = &"maid"
+portrait_expression = &"giggle"
 speaker_text = "And he won't let us forget it."
 next_node_id = &"line_9"
 
