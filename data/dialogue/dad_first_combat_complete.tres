@@ -8,39 +8,46 @@
 script = ExtResource("2_node")
 node_id = &"line_0"
 speaker_id = &"dad"
-speaker_text = "Better. You found your reach, landed your hits, and stayed clear of the rebound. Remember that rhythm when something hits back."
+speaker_text = "That was ok for a start."
 next_node_id = &"line_1"
 
 [sub_resource type="Resource" id="Line_1"]
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
-speaker_text = "Get close enough to hit. Not so close that I forget to leave."
+speaker_text = "That was easy, are we done?"
 next_node_id = &"line_2"
 
 [sub_resource type="Resource" id="Line_2"]
 script = ExtResource("2_node")
 node_id = &"line_2"
 speaker_id = &"dad"
-speaker_text = "Exactly. Watch your health, and don't waste all your strength or mana trying to finish a fight in one rush."
+speaker_text = "No."
 next_node_id = &"line_3"
 
 [sub_resource type="Resource" id="Line_3"]
 script = ExtResource("2_node")
 node_id = &"line_3"
 speaker_id = &"dad"
-speaker_text = "That's your first lesson earned. I'll be here every morning from seven-forty until nine-thirty. The dummy is yours to practise on."
+speaker_text = "That's your first lesson earned. I'll be here every morning from seven-forty until nine-thirty. If you can give me a hundred hits everyday, you can call it done."
 next_node_id = &"line_4"
 
 [sub_resource type="Resource" id="Line_4"]
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"player"
-speaker_text = "Tomorrow, then. I'll try to make the dummy nervous."
+speaker_text = "one hundred?????."
+next_node_id = &"line_5"
+
+[sub_resource type="Resource" id="Line_5"]
+script = ExtResource("2_node")
+node_id = &"line_5"
+speaker_id = &"dad"
+speaker_text = "This is just day one."
 terminal = true
 
 [resource]
 script = ExtResource("1_definition")
 dialogue_id = &"dad_first_combat_complete"
 entry_node_id = &"line_0"
-nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3"), SubResource("Line_4")])
+nodes = Array[ExtResource("2_node")]([SubResource("Line_0"), SubResource("Line_1"), SubResource("Line_2"), SubResource("Line_3"), SubResource("Line_4"), SubResource("Line_5")])
