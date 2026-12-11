@@ -44,6 +44,7 @@ consequences = {
 script = ExtResource("2_node")
 node_id = &"question"
 speaker_id = &"mom"
+portrait_expression = &"shocked"
 speaker_text = "Ow—careful! You nearly hit me. Did you mean to do that?"
 choices = Array[ExtResource("3_choice")]([SubResource("Choice_apologize"), SubResource("Choice_excuse"), SubResource("Choice_justify"), SubResource("Choice_defiant")])
 
@@ -51,6 +52,7 @@ choices = Array[ExtResource("3_choice")]([SubResource("Choice_apologize"), SubRe
 script = ExtResource("2_node")
 node_id = &"mom_apology"
 speaker_id = &"mom"
+portrait_expression = &"worried"
 speaker_text = "All right. I know things get messy in a fight. Just watch your aim."
 terminal = true
 
@@ -58,6 +60,7 @@ terminal = true
 script = ExtResource("2_node")
 node_id = &"mom_excuse"
 speaker_id = &"mom"
+portrait_expression = &"scolding"
 speaker_text = "I understand. Please look around before you swing again."
 terminal = true
 
@@ -65,6 +68,7 @@ terminal = true
 script = ExtResource("2_node")
 node_id = &"mom_justify"
 speaker_id = &"mom"
+portrait_expression = &"worried"
 speaker_text = "I know. Just make sure I'm out of the way first."
 terminal = true
 
@@ -72,6 +76,7 @@ terminal = true
 script = ExtResource("2_node")
 node_id = &"mom_defiant"
 speaker_id = &"mom"
+portrait_expression = &"angry"
 speaker_text = "It is your problem if you're hurting the people beside you."
 terminal = true
 
