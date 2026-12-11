@@ -2110,4 +2110,3 @@ func _on_world_day_changed_for_run_unlock(_new_day: int, _snapshot: Dictionary) 
 func _on_save_loaded_for_run_unlock(success: bool, _path: String) -> void:
 	if success:
 		sync_story_run_unlock()
-
