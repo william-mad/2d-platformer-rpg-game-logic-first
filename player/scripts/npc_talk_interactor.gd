@@ -42,6 +42,10 @@ const INSULT_CONFRONTATION_SOCIAL_REASONS := {
 @export var interaction_prompt: String = "Talk"
 
 @export_group("Menus")
+## When enabled, pressing Talk on an NPC starts a Casual conversation directly
+## without opening the interaction/talk option menus. Disable later to restore
+## the full Talk/Trade/Travel/Gossip/Escalation menu flow.
+@export var direct_casual_talk_enabled: bool = true
 @export var option_actions: Array[StringName] = [
 	&"option1",
 	&"option2",
@@ -279,6 +283,16 @@ func _try_open_interaction_menu() -> bool:
 		"confrontation_only",
 		false
 	))
+	if direct_casual_talk_enabled and not menu_confrontation_only:
+		var casual_index := talk_option_ids.find(NpcPlayerTalkDialogueProfile.CATEGORY_CASUAL)
+		var casual_delta := _get_talk_option_delta(casual_index if casual_index >= 0 else 0)
+		_begin_player_talk_response(
+			NpcPlayerTalkDialogueProfile.CATEGORY_CASUAL,
+			casual_delta,
+			&"talk_casual"
+		)
+		menu_target_npc = null
+		return not _active_player_talk.is_empty()
 	active_menu = MENU_INTERACTION
 	_show_interaction_menu("")
 	cooldown = cooldown_seconds
@@ -704,7 +718,8 @@ func _begin_player_talk_response(
 	var profile_error := profile.get_validation_error() if profile != null else "player_talk_profile_missing"
 	if not profile_error.is_empty():
 		interaction_blocked.emit(player, target_npc, selected_interaction_id, profile_error)
-		_show_talk_menu("No responses are configured for this NPC.")
+		if _menu_is_open():
+			_show_talk_menu("No responses are configured for this NPC.")
 		return
 
 	var context := {
@@ -731,13 +746,15 @@ func _begin_player_talk_response(
 		interaction_blocked.emit(
 			player, target_npc, selected_interaction_id, "player_talk_response_missing"
 		)
-		_show_talk_menu("That kind of conversation is unavailable.")
+		if _menu_is_open():
+			_show_talk_menu("That kind of conversation is unavailable.")
 		return
 	if not definition.get_validation_error().is_empty():
 		interaction_blocked.emit(
 			player, target_npc, selected_interaction_id, "player_talk_response_invalid"
 		)
-		_show_talk_menu("That response could not be opened.")
+		if _menu_is_open():
+			_show_talk_menu("That response could not be opened.")
 		return
 
 	var machine := _get_machine(target_npc)
@@ -746,7 +763,8 @@ func _begin_player_talk_response(
 		interaction_blocked.emit(
 			player, target_npc, selected_interaction_id, "talk_state_missing"
 		)
-		_show_talk_menu("This NPC cannot begin a conversation.")
+		if _menu_is_open():
+			_show_talk_menu("This NPC cannot begin a conversation.")
 		return
 
 	_active_player_talk = {
@@ -2050,7 +2068,8 @@ func _get_authoritative_interaction_gate(target_npc: Node2D) -> Dictionary:
 		var refusal_reason := String(typed_result.get("reason", ""))
 		var profile := _get_player_talk_dialogue_profile(target_npc)
 		if (
-			INSULT_CONFRONTATION_SOCIAL_REASONS.has(refusal_reason)
+			not direct_casual_talk_enabled
+			and INSULT_CONFRONTATION_SOCIAL_REASONS.has(refusal_reason)
 			and profile != null
 			and profile.insult_escalation_enabled
 		):
