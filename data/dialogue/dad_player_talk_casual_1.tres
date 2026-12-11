@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Node_1"]
+script = ExtResource("2_node")
+node_id = &"c1_01"
+speaker_id = &"npc"
+speaker_text = "What, you got nothing to do?"
+next_node_id = &"c1_02"
+
+[sub_resource type="Resource" id="Node_2"]
+script = ExtResource("2_node")
+node_id = &"c1_02"
+speaker_id = &"player"
+portrait_expression = &"worried"
+speaker_text = "Sorry."
+terminal = true
+
+[resource]
+script = ExtResource("1_def")
+dialogue_id = &"dad_player_talk_casual_1"
+entry_node_id = &"c1_01"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_1"), SubResource("Node_2")])
