@@ -8,6 +8,7 @@
 script = ExtResource("2_node")
 node_id = &"warning"
 speaker_id = &"mom"
+portrait_expression = &"anxious"
 speaker_text = "I heard the monster bell, but I don't see any monsters."
 next_node_id = &"question"
 
@@ -42,6 +43,7 @@ consequences = {
 script = ExtResource("2_node")
 node_id = &"question"
 speaker_id = &"mom"
+portrait_expression = &"stern"
 speaker_text = "What happened?"
 choices = Array[ExtResource("3_choice")]([SubResource("Choice_apologize"), SubResource("Choice_excuse"), SubResource("Choice_justify")])
 
@@ -49,6 +51,7 @@ choices = Array[ExtResource("3_choice")]([SubResource("Choice_apologize"), SubRe
 script = ExtResource("2_node")
 node_id = &"mom_apology"
 speaker_id = &"mom"
+portrait_expression = &"warm"
 speaker_text = "Thank you for telling me. Only use the bell when there is a real danger."
 terminal = true
 
@@ -56,6 +59,7 @@ terminal = true
 script = ExtResource("2_node")
 node_id = &"mom_excuse"
 speaker_id = &"mom"
+portrait_expression = &"worried"
 speaker_text = "Maybe. Take a moment to check before you ring it again."
 terminal = true
 
@@ -63,6 +67,7 @@ terminal = true
 script = ExtResource("2_node")
 node_id = &"mom_justify"
 speaker_id = &"mom"
+portrait_expression = &"scolding"
 speaker_text = "Being safe also means checking first. That bell brings everyone running."
 terminal = true
 
