@@ -14,7 +14,7 @@ next_node_id = &"c1_02"
 script = ExtResource("2_node")
 node_id = &"c1_02"
 speaker_id = &"player"
-portrait_expression = &"worried"
+portrait_expression = &"neutral"
 speaker_text = "Sorry."
 terminal = true
 
