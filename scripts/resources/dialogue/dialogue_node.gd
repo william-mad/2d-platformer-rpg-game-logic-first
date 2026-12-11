@@ -14,6 +14,9 @@ enum PresentationStyle { SPEECH, THOUGHT, RED_THOUGHT }
 @export_category("Box Portrait (optional overrides)")
 ## Empty uses the current speaker, including the actual NPC behind generic "npc" lines.
 @export var portrait_character_id: StringName = &""
+## Optional expression key looked up on the speaker's portrait catalog entry
+## (e.g. &"happy", &"shocked", &"tea"). Empty uses the default portrait.
+@export var portrait_expression: StringName = &""
 ## Default uses the character's catalog preference; Hidden affects only this line.
 @export var portrait_side: BoxPortraitSide = BoxPortraitSide.DEFAULT
 
