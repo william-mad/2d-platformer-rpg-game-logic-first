@@ -60,13 +60,14 @@ enum Phase {
 @export var post_reaction_texts: Dictionary = {
 	1: "I wonder why donald broke up with her...",
 	5: "It's not like she posts thirst traps all day",
-	18: "Damn sis",
+	18: "Damn sis.",
+	20: "I bet it feels great in there.",
 	21: "The internets failing...",
 }
 @export var sfw_post_reaction_texts: Dictionary = {
 	1: "I wonder why donald broke up with her...",
 	4: "It's not like she ruined his life or anything.",
-	16: "Life is going to get hard again",
+	16: "Life is going to get hard again.",
 	19: "The internets failing...",
 }
 ## Zero-based NSFW feed indices omitted when SFW mode is active and sfw_feed_images is left blank.
