@@ -162,7 +162,7 @@ func _update_box_portrait(dialogue_node: DialogueNode, character_id: StringName)
 	speech_row.move_child(
 		box_portrait, 0 if side == DialogueBoxPortrait.PortraitSide.LEFT else speech_row.get_child_count() - 1
 	)
-	box_portrait.show_portrait(portrait)
+	box_portrait.show_portrait(portrait, dialogue_node.portrait_expression)
 
 
 func disable_input() -> void:
