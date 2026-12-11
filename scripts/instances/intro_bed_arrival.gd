@@ -29,8 +29,8 @@ enum WakeupPhase {
 	"Breakfast smells nice",
 ])
 @export_range(0.0, 2.0, 0.05, "suffix:s") var wakeup_lead_in_seconds: float = 0.25
-@export_range(1.0, 2000.0, 1.0, "suffix:chars/s") var wakeup_chars_per_second: float = 28.0
-@export_range(0.0, 5.0, 0.05, "suffix:s") var wakeup_line_hold_seconds: float = 1.35
+@export_range(1.0, 2000.0, 1.0, "suffix:chars/s") var wakeup_chars_per_second: float = 20.0
+@export_range(0.0, 5.0, 0.05, "suffix:s") var wakeup_line_hold_seconds: float = 1.8
 @export_range(0.0, 2.0, 0.05, "suffix:s") var wakeup_line_fade_seconds: float = 0.35
 @export_range(0.0, 2.0, 0.05, "suffix:s") var wakeup_line_gap_seconds: float = 0.2
 @export_category("Mom Wakeup Visit")
