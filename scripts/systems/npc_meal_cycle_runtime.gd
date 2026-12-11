@@ -1694,6 +1694,8 @@ static func _complete_recipe_preparation(
 		recipe,
 		batch_count
 	)
+	if meal_points > 0.0 and controller.next_spot_value_when_done > meal_points:
+		meal_points = controller.next_spot_value_when_done
 	if meal_points <= 0.0:
 		_set_recipe_preparation_waiting(runtime, controller, state)
 		return false
