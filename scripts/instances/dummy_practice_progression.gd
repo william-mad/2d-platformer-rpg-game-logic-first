@@ -59,6 +59,7 @@ var _knockdown_bark_index := 0
 var _dad_bark_panel: PanelContainer
 var _dad_bark_label: Label
 var _dad_bark_remaining := 0.0
+var _auto_triggered_milestone := 0
 
 
 func _ready() -> void:
@@ -165,6 +166,7 @@ func _on_dummy_struck(damage: float, _tags: Array[StringName]) -> void:
 			reward_xp, &"dummy_practice_ten_hits", {"practice_hits": total}
 		)
 		_show_reward("+%d XP — %d practice hits" % [reward_xp, total])
+	_try_auto_start_milestone_dialogue()
 	_refresh_presentation()
 
 
@@ -175,6 +177,7 @@ func _process(delta: float) -> void:
 	if get_node("/root/GameplayFlow").is_world_progression_locked():
 		return
 	_update_day1_overtime()
+	_try_auto_start_milestone_dialogue()
 	if _reward_remaining > 0.0:
 		_reward_remaining = maxf(0.0, _reward_remaining - delta)
 		if _reward_remaining == 0.0:
@@ -221,8 +224,29 @@ func get_interaction_prompt(_actor: Node) -> String:
 func interact(actor: Node) -> bool:
 	if not can_interact(actor):
 		return false
+	return _begin_milestone_dialogue(get_pending_milestone())
+
+
+func _try_auto_start_milestone_dialogue() -> void:
+	if _exiting or _session_id != &"" or _first_lesson_has_priority():
+		return
 	var milestone := get_pending_milestone()
-	var definition := DIALOGUES[MILESTONES.find(milestone)]
+	if milestone <= 0 or milestone == _auto_triggered_milestone:
+		return
+	if not is_dad_watching() or not is_instance_valid(_player) or _player.dead or _player.is_downed:
+		return
+	var dialogue := get_node_or_null("/root/DialogueController")
+	if dialogue != null and dialogue.has_method("is_dialogue_active") and bool(dialogue.call("is_dialogue_active")):
+		return
+	if _begin_milestone_dialogue(milestone):
+		_auto_triggered_milestone = milestone
+
+
+func _begin_milestone_dialogue(milestone: int) -> bool:
+	var idx := MILESTONES.find(milestone)
+	if idx < 0:
+		return false
+	var definition := DIALOGUES[idx]
 	var result: Dictionary = get_node("/root/DialogueController").begin_modal_dialogue(
 		self, definition, {&"dad": "Dad", &"player": "Player"}, _player
 	)
@@ -326,6 +350,7 @@ func _on_load_finished(success: bool, _path: String) -> void:
 	_reward_remaining = 0.0
 	_release_day1_overtime()
 	_day1_overtime_granted = false
+	_auto_triggered_milestone = 0
 	_clear_dad_bark()
 	presentation.set_reward_text("")
 	_restore()
