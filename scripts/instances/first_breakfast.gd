@@ -27,6 +27,7 @@ var _objective_revealed := false
 var _banner: Panel
 var _label: Label
 var _exiting := false
+var _player_seat_locked := false
 var _departure_requested := false
 var _defer_mom_seating := false
 var _mom_wakeup_spawn_position := Vector2.ZERO
@@ -209,6 +210,7 @@ func _start_conversation() -> bool:
 	if not bool(result.get("accepted", false)):
 		return false
 	_session_id = StringName(result.get("session_id", &""))
+	_unlock_player_from_seat()
 	_seat_player_at_table()
 	_refresh_banner()
 	return true
@@ -222,7 +224,26 @@ func _seat_player_at_table() -> void:
 		_player.call("begin_table_eat_seat", player_seat)
 
 
+func _lock_player_in_seat() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	_player_seat_locked = true
+	_player.velocity = Vector2.ZERO
+	_player.set_physics_process(false)
+	_player.set_process_unhandled_input(false)
+
+
+func _unlock_player_from_seat() -> void:
+	if not _player_seat_locked:
+		return
+	_player_seat_locked = false
+	if _player != null and is_instance_valid(_player):
+		_player.set_physics_process(true)
+		_player.set_process_unhandled_input(true)
+
+
 func _unseat_player_from_table() -> void:
+	_unlock_player_from_seat()
 	if _player != null and is_instance_valid(_player) and _player.has_method("end_table_eat_seat"):
 		_player.call("end_table_eat_seat")
 
@@ -233,16 +254,17 @@ func _on_dialogue_finished(result: Dictionary) -> void:
 	if _session_id == &"" or StringName(result.get("session_id", &"")) != _session_id:
 		return
 	_session_id = &""
-	_unseat_player_from_table()
 	if bool(result.get("completed", false)):
 		# A completed stage consumes real shared food exactly once. Passive needs
 		# remain frozen; jumping the clock must not simulate eating a second time.
 		if _phase() == ACTIVE:
 			_serve_course(true)
+			_lock_player_in_seat()
 			get_node("/root/SaveSystem").set_value(SAVE_KEY, DEPARTING)
 			_jump_to(DEPARTURE_HOUR)
 			call_deferred("_begin_departure")
 		elif _phase() == AFTER_DAD:
+			_unseat_player_from_table()
 			_serve_course(false)
 			get_node("/root/SaveSystem").set_value(SAVE_KEY, COMPLETE)
 			_jump_to(TRAINING_HOUR)
@@ -251,6 +273,10 @@ func _on_dialogue_finished(result: Dictionary) -> void:
 			get_parent().get_node("FirstCombatTutorial").begin_after_breakfast()
 			_release_opening()
 			get_node("/root/NpcWorldSimulation").call_deferred("simulate_now", PackedStringArray(["dad"]))
+		else:
+			_unseat_player_from_table()
+	else:
+		_unseat_player_from_table()
 	_refresh_banner()
 
 
