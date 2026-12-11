@@ -113,6 +113,7 @@ character_id = &"player"
 aliases = Array[StringName]([&"__player__"])
 texture = ExtResource("image_player")
 side = 0
+flip_h = true
 
 expressions = {
 "neutral": ExtResource("expr_player_neutral"),
@@ -272,6 +273,7 @@ script = ExtResource("2_entry")
 character_id = &"real_player"
 texture = ExtResource("image_real_player")
 side = 0
+flip_h = true
 
 expressions = {
 "tired": ExtResource("expr_real_player_tired"),
