@@ -23,7 +23,7 @@ next_node_id = &"c1_03"
 script = ExtResource("2_node")
 node_id = &"c1_03"
 speaker_id = &"mom"
-portrait_expression = &"scolding"
+portrait_expression = &"neutral"
 speaker_text = "Don't trip on the cabinet."
 next_node_id = &"c1_04"
 
@@ -39,7 +39,7 @@ next_node_id = &"c1_05"
 script = ExtResource("2_node")
 node_id = &"c1_05"
 speaker_id = &"mom"
-portrait_expression = &"facepalm"
+portrait_expression = &"happy"
 speaker_text = "You're going to be asleep by noon at this pace."
 terminal = true
 
