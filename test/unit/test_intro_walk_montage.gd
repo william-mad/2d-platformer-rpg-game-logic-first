@@ -4,7 +4,7 @@ const INTRO_WALK_SCENE := preload("res://scenes/levels/intro_walk_interlude.tscn
 const START_INTRO_SCENE := preload("res://scenes/levels/start_game_intro.tscn")
 const PHONE_DIALOGUE := preload("res://data/dialogue/intro_phone_call.tres")
 const MONTAGE_DIALOGUE := preload("res://data/dialogue/intro_memory_montage.tres")
-const HOME_EPILOGUE := preload("res://data/dialogue/intro_memory_home_epilogue.tres")
+const MOM_WAKEUP_DIALOGUE := preload("res://data/dialogue/intro_mom_wakeup.tres")
 
 
 func test_sequence_dialogue_handoffs_and_final_line_remain_in_order() -> void:
@@ -44,7 +44,7 @@ func test_sequence_dialogue_handoffs_and_final_line_remain_in_order() -> void:
 
 
 func test_intro_dialogue_is_complete_and_connects_the_call_to_the_new_morning() -> void:
-	for definition in [PHONE_DIALOGUE, MONTAGE_DIALOGUE, HOME_EPILOGUE]:
+	for definition in [PHONE_DIALOGUE, MONTAGE_DIALOGUE, MOM_WAKEUP_DIALOGUE]:
 		assert_eq(
 			definition.get_validation_error(),
 			"",
@@ -67,9 +67,9 @@ func test_intro_dialogue_is_complete_and_connects_the_call_to_the_new_morning() 
 		"the final joke must be readable before the alternative-world transition"
 	)
 	assert_eq(
-		HOME_EPILOGUE.get_node(&"home_memory_03").speaker_text,
-		"Who... are you?",
-		"the alternative Mom should preserve the first-contact mystery beat"
+		MOM_WAKEUP_DIALOGUE.get_node(&"thought_in_red_01").presentation_style,
+		DialogueNode.PresentationStyle.RED_THOUGHT,
+		"the wakeup intrusive thought should use red thought styling"
 	)
 
 
