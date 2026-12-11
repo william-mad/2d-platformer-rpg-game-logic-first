@@ -21,6 +21,7 @@ terminal = true
 script = ExtResource("2_node")
 node_id = &"morning_checkin"
 speaker_id = &"mom"
+portrait_expression = &"warm"
 speaker_text = "Morning, sweetheart. Did you get enough rest?"
 choices = Array[ExtResource("3_choice")]([SubResource("DialogueChoice_ready"), SubResource("DialogueChoice_tired")])
 
