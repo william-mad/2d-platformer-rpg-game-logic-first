@@ -46,11 +46,11 @@ enum Phase {
 @export_range(0.0, 12.0, 0.1, "suffix:s") var phone_feed_delay_seconds := 6.2
 @export var post_call_thought_lines: PackedStringArray = PackedStringArray([
 	"Why did it need to be today?",
-	"Fuck it, I'm going.",
+	"Might as well go.",
 ])
 @export var sfw_post_call_thought_lines: PackedStringArray = PackedStringArray([
 	"Why did it need to be today?",
-	"Fuck it, I'm going.",
+	"Might as well go.",
 ])
 @export_range(0.0, 2.0, 0.05, "suffix:s") var post_call_lead_in_seconds: float = 0.35
 @export_range(1.0, 120.0, 1.0, "suffix:chars/s") var post_call_chars_per_second: float = 26.0
