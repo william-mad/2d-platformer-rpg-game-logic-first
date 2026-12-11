@@ -8,21 +8,22 @@
 script = ExtResource("2_node")
 node_id = &"line_0"
 speaker_id = &"dad"
-speaker_text = "There you are. A fight isn't a contest to see who can swing the most. It's distance, timing, and knowing when to stop."
+speaker_text = "Son, a fight isn't a contest to see who can swing the most. It's distance, timing, and knowing when to run away."
 next_node_id = &"line_1"
 
 [sub_resource type="Resource" id="Line_1"]
 script = ExtResource("2_node")
 node_id = &"line_1"
 speaker_id = &"player"
-speaker_text = "were you practicing these lines?"
+portrait_expression = &"smug"
+speaker_text = "Were you practicing these lines?"
 next_node_id = &"line_2"
 
 [sub_resource type="Resource" id="Line_2"]
 script = ExtResource("2_node")
 node_id = &"line_2"
 speaker_id = &"dad"
-speaker_text = "It won't chase you, but that spring will swing it back at you. Stand close, face it, and land one or two attacks, walk back, then do it again."
+speaker_text = "It won't chase you, but that spring will swing it back at you. Stand close and land one or two attacks, walk back, then do it again."
 next_node_id = &"line_3"
 
 [sub_resource type="Resource" id="Line_3"]
@@ -36,6 +37,7 @@ next_node_id = &"line_4"
 script = ExtResource("2_node")
 node_id = &"line_4"
 speaker_id = &"player"
+portrait_expression = &"surprised"
 speaker_text = "how many hits? Three?"
 next_node_id = &"line_5"
 
@@ -43,7 +45,7 @@ next_node_id = &"line_5"
 script = ExtResource("2_node")
 node_id = &"line_5"
 speaker_id = &"dad"
-speaker_text = "try three, then we talk."
+speaker_text = "Try three, then we talk."
 terminal = true
 
 [resource]
