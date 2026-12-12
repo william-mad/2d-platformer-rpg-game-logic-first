@@ -606,7 +606,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 focus_neighbor_top = NodePath("../FullscreenToggle")
-focus_neighbor_bottom = NodePath("../BackOptionsButton")
+focus_neighbor_bottom = NodePath("../CleanModeToggle")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
@@ -614,6 +614,20 @@ theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1
 theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_font_sizes/font_size = 15
 text = "SFW MODE"
+
+[node name="CleanModeToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+focus_neighbor_top = NodePath("../SfwModeToggle")
+focus_neighbor_bottom = NodePath("../BackOptionsButton")
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_font_sizes/font_size = 15
+text = "CLEAN VISUALS (HIDE DEBUG)"
 
 [node name="ControlsTitle" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
 layout_mode = 2
@@ -773,7 +787,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(568, 42)
 layout_mode = 2
-focus_neighbor_top = NodePath("../SfwModeToggle")
+focus_neighbor_top = NodePath("../CleanModeToggle")
 focus_neighbor_bottom = NodePath("../VolumeRow/MasterVolumeSlider")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(1, 0.945098, 0.823529, 1)

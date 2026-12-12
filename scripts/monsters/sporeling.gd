@@ -199,6 +199,7 @@ func _ready() -> void:
 	if mushroom_sprite != null:
 		mushroom_sprite.animation_finished.connect(_on_mushroom_animation_finished)
 		mushroom_sprite.play(&"idle")
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	_set_state(State.IDLE, true)
 	decision_timer = rng.randf_range(0.0, maxf(decision_interval_seconds, 0.05))
 	hop_timer = _jittered_interval(idle_hop_interval_seconds)
@@ -1120,9 +1121,18 @@ func _get_state_color() -> Color:
 			return idle_color
 
 
+func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_apply_state_visual()
+
+
 func _apply_state_visual() -> void:
 	_restore_visual_shape()
 	if state_label != null:
+		state_label.visible = not CleanModeSystem.is_clean_active(self)
 		state_label.text = _get_state_name()
 
 

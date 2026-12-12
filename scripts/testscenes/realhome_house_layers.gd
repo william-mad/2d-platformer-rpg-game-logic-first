@@ -14,8 +14,15 @@ class_name RealHomeHouseLayers extends Node
 ## 5) Player bed sleep/intro overlay (`layout_house2_interactable_player_bed`)
 ##    showing the player sleeping or waking in bed while cleanly hiding the
 ##    standing player body sprites until they get out of bed.
+## 6) Z-axis interior door swing overlays (`layout_house2_door_zaxis`) for
+##    the bedroom and bathroom doorways, layered ahead of characters (`z=8`)
+##    and behind `HouseOverPlayerColliders` (`z=15`) without horizontal flipping.
 
 const CHARACTER_GROUPS: Array[StringName] = [&"player", &"npc", &"social_npc"]
+
+const ZAXIS_DOOR_FRAME_AJAR: int = 0
+const ZAXIS_DOOR_FRAME_HALF: int = 1
+const ZAXIS_DOOR_FRAME_OPEN: int = 2
 
 const WINDOW_FRAME_DAY: int = 0
 const WINDOW_FRAME_TWILIGHT: int = 1
@@ -71,8 +78,18 @@ const KNOB_ANIMATION_DURATION: float = 0.42
 @export var player_bed_overlay_path: NodePath = NodePath("../HouseInteractable2/PlayerBedOverlay")
 @export var player_sleep_spot_path: NodePath = NodePath("../PlayerSleepSpot")
 
+@export_group("Z-Axis Interior Doors")
+@export var zaxis_doors_root_path: NodePath = NodePath("../HouseZAxisDoors")
+@export var zaxis_doors_z_index: int = 8
+@export var bedroom_zaxis_overlay_path: NodePath = NodePath("../HouseZAxisDoors/BedroomDoorZAxisOverlay")
+@export var bedroom_interior_door_path: NodePath = NodePath("../BedroomClassroomInteriorDoor")
+@export var bathroom_zaxis_overlay_path: NodePath = NodePath("../HouseZAxisDoors/BathroomDoorZAxisOverlay")
+@export var bathroom_interior_door_path: NodePath = NodePath("../HallBathroomInteriorDoor")
+
 var _door_overlays: Dictionary = {}
 var _door_timers: Dictionary = {}
+var _zaxis_doors_root: Node2D
+var _zaxis_doors: Dictionary = {}
 var _oc1_sprite: Sprite2D
 var _first_breakfast: Node
 var _seated_characters: Dictionary = {}
@@ -108,6 +125,7 @@ func _ready() -> void:
 
 	_connect_door_sources(&"mom", mom_door_sources)
 	_connect_door_sources(&"maid", maid_door_sources)
+	_setup_zaxis_doors()
 
 	var host := get_parent()
 	if host != null:
@@ -118,6 +136,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_door_knob_animations(delta)
+	_update_zaxis_doors()
 	_update_oc1_character_layering()
 	_update_player_bed_visual()
 	_poll_bedroom_window_time(delta)
@@ -125,6 +144,7 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	_disconnect_world_time_signals()
+	_disconnect_zaxis_doors()
 	var host := get_parent()
 	if host != null and host.child_entered_tree.is_connected(_on_host_child_entered_tree):
 		host.child_entered_tree.disconnect(_on_host_child_entered_tree)
@@ -266,6 +286,46 @@ func get_player_bed_frame() -> int:
 
 func refresh_bed_now() -> void:
 	_update_player_bed_visual()
+
+
+static func zaxis_frame_for_open_progress(progress: float) -> int:
+	var p := clampf(progress, 0.0, 1.0)
+	if p < 1.0 / 3.0:
+		return ZAXIS_DOOR_FRAME_AJAR
+	if p < 2.0 / 3.0:
+		return ZAXIS_DOOR_FRAME_HALF
+	return ZAXIS_DOOR_FRAME_OPEN
+
+
+static func zaxis_frame_for_close_progress(progress: float) -> int:
+	var p := clampf(progress, 0.0, 1.0)
+	if p < 1.0 / 3.0:
+		return ZAXIS_DOOR_FRAME_OPEN
+	if p < 2.0 / 3.0:
+		return ZAXIS_DOOR_FRAME_HALF
+	return ZAXIS_DOOR_FRAME_AJAR
+
+
+func get_zaxis_door_overlay(door_key: StringName) -> Sprite2D:
+	var entry: Dictionary = _zaxis_doors.get(door_key, {})
+	var overlay := entry.get("overlay") as Sprite2D
+	if overlay != null and is_instance_valid(overlay):
+		return overlay
+	return null
+
+
+func is_zaxis_door_visible(door_key: StringName) -> bool:
+	var overlay := get_zaxis_door_overlay(door_key)
+	return overlay != null and overlay.visible
+
+
+func get_zaxis_door_frame(door_key: StringName) -> int:
+	var overlay := get_zaxis_door_overlay(door_key)
+	return overlay.frame if overlay != null else ZAXIS_DOOR_FRAME_AJAR
+
+
+func refresh_zaxis_doors_now() -> void:
+	_update_zaxis_doors()
 
 
 func _connect_door_sources(door_id: StringName, source_paths: Array[NodePath]) -> void:
@@ -656,3 +716,118 @@ func _restore_bed_hidden_character(entry: Dictionary) -> void:
 			var restored_mod := visual.modulate
 			restored_mod.a = float(sprite_entry.get("original_alpha", 1.0))
 			visual.modulate = restored_mod
+
+
+func _setup_zaxis_doors() -> void:
+	_zaxis_doors_root = get_node_or_null(zaxis_doors_root_path) as Node2D
+	if _zaxis_doors_root != null:
+		_zaxis_doors_root.z_index = zaxis_doors_z_index
+	_register_zaxis_door(&"bedroom", bedroom_interior_door_path, bedroom_zaxis_overlay_path)
+	_register_zaxis_door(&"bathroom", bathroom_interior_door_path, bathroom_zaxis_overlay_path)
+	_update_zaxis_doors()
+
+
+func _register_zaxis_door(door_key: StringName, door_path: NodePath, overlay_path: NodePath) -> void:
+	var door := get_node_or_null(door_path)
+	var overlay := get_node_or_null(overlay_path) as Sprite2D
+	if overlay != null:
+		overlay.flip_h = false
+		overlay.visible = false
+		overlay.frame = ZAXIS_DOOR_FRAME_AJAR
+	if door == null or overlay == null:
+		return
+	var anim_player := door.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	var state_cb := Callable(self, "_on_zaxis_door_state_changed").bind(door_key)
+	var anim_cb := Callable(self, "_on_zaxis_door_animation_started").bind(door_key)
+	if door.has_signal(&"door_opened") and not door.is_connected(&"door_opened", state_cb):
+		door.connect(&"door_opened", state_cb)
+	if door.has_signal(&"door_closed") and not door.is_connected(&"door_closed", state_cb):
+		door.connect(&"door_closed", state_cb)
+	if anim_player != null and anim_player.has_signal(&"animation_started") and not anim_player.is_connected(&"animation_started", anim_cb):
+		anim_player.connect(&"animation_started", anim_cb)
+	_zaxis_doors[door_key] = {
+		"door": door,
+		"overlay": overlay,
+		"anim_player": anim_player,
+		"state_cb": state_cb,
+		"anim_cb": anim_cb,
+	}
+
+
+func _disconnect_zaxis_doors() -> void:
+	for entry in _zaxis_doors.values():
+		var door := entry.get("door") as Node
+		var anim_player := entry.get("anim_player") as AnimationPlayer
+		var state_cb: Callable = entry.get("state_cb", Callable())
+		var anim_cb: Callable = entry.get("anim_cb", Callable())
+		if door != null and is_instance_valid(door) and state_cb.is_valid():
+			if door.has_signal(&"door_opened") and door.is_connected(&"door_opened", state_cb):
+				door.disconnect(&"door_opened", state_cb)
+			if door.has_signal(&"door_closed") and door.is_connected(&"door_closed", state_cb):
+				door.disconnect(&"door_closed", state_cb)
+		if anim_player != null and is_instance_valid(anim_player) and anim_cb.is_valid():
+			if anim_player.is_connected(&"animation_started", anim_cb):
+				anim_player.disconnect(&"animation_started", anim_cb)
+	_zaxis_doors.clear()
+
+
+func _on_zaxis_door_state_changed(_door_id: StringName, door_key: StringName) -> void:
+	_update_zaxis_door_visual(door_key)
+
+
+func _on_zaxis_door_animation_started(_anim_name: StringName, door_key: StringName) -> void:
+	_update_zaxis_door_visual(door_key)
+
+
+func _update_zaxis_doors() -> void:
+	if _zaxis_doors_root != null and is_instance_valid(_zaxis_doors_root):
+		if _zaxis_doors_root.z_index != zaxis_doors_z_index:
+			_zaxis_doors_root.z_index = zaxis_doors_z_index
+	for door_key in _zaxis_doors.keys():
+		_update_zaxis_door_visual(door_key)
+
+
+func _update_zaxis_door_visual(door_key: StringName) -> void:
+	var entry: Dictionary = _zaxis_doors.get(door_key, {})
+	if entry.is_empty():
+		return
+	var door := entry.get("door") as Node
+	var overlay := entry.get("overlay") as Sprite2D
+	var anim_player := entry.get("anim_player") as AnimationPlayer
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	if overlay.flip_h:
+		overlay.flip_h = false
+	if door == null or not is_instance_valid(door):
+		overlay.visible = false
+		overlay.frame = ZAXIS_DOOR_FRAME_AJAR
+		return
+
+	var door_is_open := bool(door.get("_door_is_open"))
+	var is_playing := anim_player != null and is_instance_valid(anim_player) and anim_player.is_playing()
+	var current_anim := anim_player.current_animation if is_playing else &""
+
+	if current_anim == &"open":
+		var open_len := maxf(anim_player.current_animation_length, 0.001)
+		var open_progress := clampf(anim_player.current_animation_position / open_len, 0.0, 1.0)
+		overlay.visible = true
+		overlay.frame = zaxis_frame_for_open_progress(open_progress)
+		return
+
+	if current_anim == &"close":
+		var close_len := maxf(anim_player.current_animation_length, 0.001)
+		var close_progress := clampf(anim_player.current_animation_position / close_len, 0.0, 1.0)
+		if close_progress >= 1.0 and not door_is_open:
+			overlay.visible = false
+			overlay.frame = ZAXIS_DOOR_FRAME_AJAR
+			return
+		overlay.visible = true
+		overlay.frame = zaxis_frame_for_close_progress(close_progress)
+		return
+
+	if door_is_open:
+		overlay.visible = true
+		overlay.frame = ZAXIS_DOOR_FRAME_OPEN
+	else:
+		overlay.visible = false
+		overlay.frame = ZAXIS_DOOR_FRAME_AJAR

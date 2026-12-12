@@ -77,6 +77,7 @@ func _ready() -> void:
 	if world_definition != null and spot_id == &"":
 		spot_id = world_definition.spot_id
 	_ensure_visual_nodes()
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	_setup_lesson_state_values()
 	if not lesson_enabled:
 		_register_live_spot()
@@ -94,6 +95,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if state == STATE_RUNNING and OS.is_debug_build():
 		print("Magic lesson controller unloaded resumably: npc=%s session=%s phase=running" % [
 			active_mom_id, active_action_session_id
@@ -1207,8 +1209,14 @@ func _update_label_layout() -> void:
 	label.offset_bottom = -lesson_zone_half_extents.y + 4.0
 
 
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_update_visual()
+
+
 func _update_visual() -> void:
+	var show_debug := not CleanModeSystem.is_clean_active(self)
 	if zone_visual != null:
+		zone_visual.visible = show_debug
 		if state == STATE_RUNNING:
 			zone_visual.color = ready_color.lerp(busy_color, _get_lesson_progress_ratio())
 		elif _magic_lesson_disabled():
@@ -1219,6 +1227,9 @@ func _update_visual() -> void:
 			zone_visual.color = ready_color
 
 	if label == null:
+		return
+	label.visible = show_debug
+	if not show_debug:
 		return
 
 	var value_text := str(int(round(lesson_progress)))

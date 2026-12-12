@@ -61,6 +61,7 @@ var _close_button: Button
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	_refresh_spawn_point_visual()
 	_update_world_visuals(ready_text)
 	set_process(false)
@@ -113,7 +114,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	_release_player_control_claim()
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_refresh_spawn_point_visual()
 
 
 func can_interact(actor: Node) -> bool:
@@ -684,13 +690,14 @@ func _get_spawn_position() -> Vector2:
 
 
 func _refresh_spawn_point_visual() -> void:
+	var marker_visible := show_spawn_marker and not CleanModeSystem.is_clean_active(self)
 	if spawn_point != null:
 		spawn_point.position = spawn_offset
-		spawn_point.visible = show_spawn_marker
+		spawn_point.visible = marker_visible
 
 	if spawn_link != null:
 		spawn_link.points = PackedVector2Array([Vector2.ZERO, spawn_offset])
-		spawn_link.visible = show_spawn_marker
+		spawn_link.visible = marker_visible
 
 
 func _get_spawn_parent() -> Node:

@@ -234,6 +234,7 @@ func _ready() -> void:
 	_update_visual_mood()
 	_setup_npc_tags()
 	_update_name_tag()
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 
 	sight_area.body_entered.connect(_on_sight_area_body_entered)
 	sight_area.body_exited.connect(_on_sight_area_body_exited)
@@ -259,6 +260,7 @@ func _configure_nonblocking_actor_collisions() -> void:
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if _reprimand_coordinator != null:
 		_reprimand_coordinator.shutdown()
 	_cancel_active_autonomous_dialogue("npc_exit")
@@ -1773,6 +1775,9 @@ func refresh_player_relationship_presentation(
 func _update_favor_bar_visibility(presentation: Dictionary = {}) -> void:
 	if favor_bar == null:
 		return
+	if CleanModeSystem.is_clean_active(self):
+		favor_bar.visible = false
+		return
 	var had_cached_player := (
 		cached_player != null and is_instance_valid(cached_player)
 	)
@@ -1916,13 +1921,19 @@ func _setup_npc_tags() -> void:
 		add_to_group(tag_text)
 
 
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_update_name_tag()
+	_update_favor_bar_visibility()
+
+
 func _update_name_tag() -> void:
 	# Refreshes the visible name label, optionally including the stable location id.
 	if name_label == null:
 		return
 
-	name_label.visible = show_name_tag
-	if not show_name_tag:
+	var should_show := show_name_tag and not CleanModeSystem.is_clean_active(self)
+	name_label.visible = should_show
+	if not should_show:
 		return
 
 	var label_text := get_display_name()

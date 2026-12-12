@@ -32,10 +32,15 @@ func _run_tests() -> void:
 	var interactable2 := home.get_node_or_null("HouseInteractable2") as Sprite2D
 	var bed_overlay := home.get_node_or_null("HouseInteractable2/PlayerBedOverlay") as Sprite2D
 	var oc1 := home.get_node_or_null("HouseInteractableOC1") as Sprite2D
+	var zaxis_doors := home.get_node_or_null("HouseZAxisDoors") as Node2D
+	var bedroom_zaxis := home.get_node_or_null("HouseZAxisDoors/BedroomDoorZAxisOverlay") as Sprite2D
+	var bathroom_zaxis := home.get_node_or_null("HouseZAxisDoors/BathroomDoorZAxisOverlay") as Sprite2D
 	var overplayer := home.get_node_or_null("HouseOverPlayerColliders") as Sprite2D
 	var controller := home.get_node_or_null("HouseLayerController") as RealHomeHouseLayers
 	var player := home.get_node_or_null("Player") as CharacterBody2D
 	var sleep_spot := home.get_node_or_null("PlayerSleepSpot") as PlayerSleepSpot
+	var bedroom_interior_door := home.get_node_or_null("BedroomClassroomInteriorDoor") as InteriorDoor
+	var bathroom_interior_door := home.get_node_or_null("HallBathroomInteriorDoor") as InteriorDoor
 	var maid_door := home.get_node_or_null("LockedSideRoomDoor") as Area2D
 	var mom_door := home.get_node_or_null("MomBedroomDoor") as Area2D
 	var mom_locked := home.get_node_or_null("MomBedroomLockedDoorFeedback")
@@ -43,9 +48,11 @@ func _run_tests() -> void:
 	_expect(
 		layout != null and interactable1 != null and mom_overlay != null and maid_overlay != null
 		and window_overlay != null and interactable2 != null and bed_overlay != null
-		and oc1 != null and overplayer != null and controller != null
-		and player != null and sleep_spot != null and maid_door != null and mom_door != null and mom_locked != null,
-		"All realhouse1 layers, overlays, controller, sleep spot, and doors exist in realhometest.tscn"
+		and oc1 != null and zaxis_doors != null and bedroom_zaxis != null and bathroom_zaxis != null
+		and overplayer != null and controller != null
+		and player != null and sleep_spot != null and bedroom_interior_door != null and bathroom_interior_door != null
+		and maid_door != null and mom_door != null and mom_locked != null,
+		"All realhouse1 layers, overlays, z-axis doors, controller, sleep spot, and doors exist in realhometest.tscn"
 	)
 	if controller == null or player == null:
 		home.queue_free()
@@ -61,6 +68,21 @@ func _run_tests() -> void:
 	_check_canvas_layer(maid_overlay, "realhouse1/layout_house_interactable1(1).png", "realhouse1/layout_house_interactable1(1)_n.png", 0, Vector2(546, 229))
 	_check_canvas_layer(window_overlay, "realhouse1/layout_house2_interactable_window.png", "realhouse1/layout_house2_interactable_window_n.png", 0, Vector2(-896, 176))
 	_check_canvas_layer(bed_overlay, "realhouse1/layout_house2_interactable_player_bed.png", "realhouse1/layout_house2_interactable_player_bed_n.png", 0, Vector2(-872, 264))
+	_check_canvas_layer(bedroom_zaxis, "realhouse1/layout_house2_door_zaxis.png", "realhouse1/layout_house2_door_zaxis_n.png", 0, Vector2(-607, 245))
+	_check_canvas_layer(bathroom_zaxis, "realhouse1/layout_house2_door_zaxis.png", "realhouse1/layout_house2_door_zaxis_n.png", 0, Vector2(641, 246))
+	_expect(
+		zaxis_doors.position == Vector2(0, 55)
+		and zaxis_doors.z_index == 8
+		and zaxis_doors.z_index > player.z_index
+		and zaxis_doors.z_index < overplayer.z_index,
+		"HouseZAxisDoors layers ahead of characters (0 < 8) and behind HouseOverPlayerColliders (8 < 15)"
+	)
+	_expect(
+		bedroom_zaxis.hframes == 3 and bathroom_zaxis.hframes == 3
+		and not bedroom_zaxis.visible and not bathroom_zaxis.visible
+		and not bedroom_zaxis.flip_h and not bathroom_zaxis.flip_h,
+		"Bedroom and bathroom z-axis doors use 3 frames, start closed/hidden, and keep native direction (flip_h=false)"
+	)
 	_expect(window_overlay.hframes == 4 and bed_overlay.hframes == 4, "Bedroom window and player bed overlays both use 4 horizontal frames")
 	_expect(bed_overlay.frame == RealHomeHouseLayers.BED_FRAME_EMPTY, "Player bed starts empty during normal house entry")
 	_expect(not mom_overlay.visible and not maid_overlay.visible, "Door knob overlays start hidden")
@@ -103,10 +125,11 @@ func _run_tests() -> void:
 	LockedDoorCue.clear(player)
 
 	# 5) Test dynamic OC1 table layering:
-	#    - Walking/standing Player at dining table stays IN FRONT of OC1 (z=0 > oc1=-6)
+	#    - Walking/standing Player at dining table stays IN FRONT of OC1 (default_player_z > oc1=-6)
+	var default_player_z := player.z_index
 	player.global_position = Vector2(110.0, 374.0)
 	controller.refresh_oc1_now()
-	_expect(player.z_index == 0 and player.z_index > oc1.z_index, "Walking player at table draws in front of OC1 table")
+	_expect(player.z_index == default_player_z and player.z_index > oc1.z_index, "Walking player at table draws in front of OC1 table")
 	_expect(not controller.is_character_under_oc1(player), "Walking player is not flagged under OC1")
 
 	#    - Player performing a seated/eating action at the table goes BEHIND OC1 (-7) and IN FRONT OF chairs (-8)
@@ -121,7 +144,7 @@ func _run_tests() -> void:
 	)
 	player.set("active_spot_action", &"")
 	controller.refresh_oc1_now()
-	_expect(player.z_index == 0 and not controller.is_character_under_oc1(player), "Player restores z_index=0 after leaving table action")
+	_expect(player.z_index == default_player_z and not controller.is_character_under_oc1(player), "Player restores original z_index after leaving table action")
 
 	#    - Seated/eating NPC at table goes under OC1 while walking Player right beside them stays in front of OC1!
 	var mom_scene := load("res://scenes/creatures/mom_npc.tscn") as PackedScene
@@ -147,7 +170,7 @@ func _run_tests() -> void:
 					"Eating NPC at table sits behind OC1 table (-6) and in front of chairs (-8)"
 				)
 				_expect(
-					player.z_index == 0 and player.z_index > oc1.z_index,
+					player.z_index == default_player_z and player.z_index > oc1.z_index,
 					"Walking Player remains in front of OC1 table while NPC is seated behind it"
 				)
 				machine.call("set_scripted_hold_animation", token, &"idle")
@@ -341,8 +364,89 @@ func _run_tests() -> void:
 		)
 		sleep_spot.call("_on_body_exited", player)
 
+	# 9) Test z-axis door open/close progression for bedroom and bathroom (never flipping, independent doors):
+	await _verify_zaxis_door_cycle(controller, bedroom_interior_door, &"bedroom", &"bathroom", bedroom_zaxis, bathroom_zaxis, player)
+	await _verify_zaxis_door_cycle(controller, bathroom_interior_door, &"bathroom", &"bedroom", bathroom_zaxis, bedroom_zaxis, player)
+
 	home.queue_free()
 	await _step_frames(2)
+
+
+func _verify_zaxis_door_cycle(
+	controller: RealHomeHouseLayers,
+	door: InteriorDoor,
+	door_key: StringName,
+	other_key: StringName,
+	overlay: Sprite2D,
+	other_overlay: Sprite2D,
+	player: CharacterBody2D
+) -> void:
+	door.close_delay_seconds = 0.01
+	var anim := door.get_node("AnimationPlayer") as AnimationPlayer
+	# Approach from LEFT side first, then RIGHT side, verifying flip_h stays false both ways.
+	for side_dir in [-1.0, 1.0]:
+		player.global_position = Vector2(door.global_position.x + side_dir * 42.0, 374.0)
+		var res: Dictionary = door.request_passage(player)
+		_expect(bool(res.get("accepted", false)), "%s door grants passage from side %s" % [String(door_key), str(side_dir)])
+		controller.refresh_zaxis_doors_now()
+		_expect(
+			overlay.visible and not overlay.flip_h and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_AJAR,
+			"%s z-axis door opens on frame 0 without flipping (vis=%s, frame=%d, flip=%s)" % [
+				String(door_key), str(overlay.visible), overlay.frame, str(overlay.flip_h)
+			]
+		)
+		_expect(
+			not other_overlay.visible and not controller.is_zaxis_door_visible(other_key),
+			"%s z-axis door stays hidden while %s door opens" % [String(other_key), String(door_key)]
+		)
+		anim.seek(0.09, true)
+		controller.refresh_zaxis_doors_now()
+		_expect(
+			overlay.visible and not overlay.flip_h and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_HALF,
+			"%s z-axis door passes through half-open frame 1 mid-open (got %d)" % [String(door_key), overlay.frame]
+		)
+		anim.seek(0.16, true)
+		controller.refresh_zaxis_doors_now()
+		_expect(
+			overlay.visible and not overlay.flip_h and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_OPEN,
+			"%s z-axis door reaches wide-open frame 2 (got %d)" % [String(door_key), overlay.frame]
+		)
+		# Finish open animation -> stays held at wide-open frame 2 while passage is active.
+		await create_timer(0.05).timeout
+		controller.refresh_zaxis_doors_now()
+		_expect(
+			overlay.visible and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_OPEN and not overlay.flip_h,
+			"%s z-axis door stays wide open on frame 2 while actor is crossing" % String(door_key)
+		)
+		# Clear doorway to opposite side -> close animation plays 2 -> 1 -> 0 -> hidden.
+		player.global_position.x = door.global_position.x - side_dir * (door.clearance_distance + 8.0)
+		door.call("_physics_process", 0.0)
+		await create_timer(0.03).timeout
+		if anim.is_playing() and anim.current_animation == &"close":
+			anim.seek(0.02, true)
+			controller.refresh_zaxis_doors_now()
+			_expect(
+				overlay.visible and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_OPEN,
+				"%s z-axis door starts closing from frame 2 (got %d)" % [String(door_key), overlay.frame]
+			)
+			anim.seek(0.09, true)
+			controller.refresh_zaxis_doors_now()
+			_expect(
+				overlay.visible and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_HALF,
+				"%s z-axis door closes through frame 1 (got %d)" % [String(door_key), overlay.frame]
+			)
+			anim.seek(0.15, true)
+			controller.refresh_zaxis_doors_now()
+			_expect(
+				overlay.visible and overlay.frame == RealHomeHouseLayers.ZAXIS_DOOR_FRAME_AJAR,
+				"%s z-axis door finishes closing through frame 0 (got %d)" % [String(door_key), overlay.frame]
+			)
+		await create_timer(0.24).timeout
+		controller.refresh_zaxis_doors_now()
+		_expect(
+			not overlay.visible and not overlay.flip_h and not controller.is_zaxis_door_visible(door_key),
+			"%s z-axis door hides cleanly once closed (vis=%s)" % [String(door_key), str(overlay.visible)]
+		)
 
 
 func _check_canvas_layer(

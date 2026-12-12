@@ -53,6 +53,10 @@ const VALUE_ALIASES := {
 
 @export_group("Visual")
 @export var label_prefix: String = "Need"
+@export var show_debug_visual: bool = true:
+	set(value):
+		show_debug_visual = value
+		_apply_debug_visual_visibility()
 @export var show_owner_debug_label: bool = true
 @export var low_need_color: Color = Color(0.18, 0.82, 0.28, 0.46)
 @export var high_need_color: Color = Color(0.95, 0.12, 0.08, 0.54)
@@ -76,16 +80,25 @@ var request_check_timer: float = 0.0
 var visual_dirty: bool = true
 var request_dirty: bool = true
 var registered_world_spot_id: StringName = &""
+var _zone_visual_authored_visible: bool = true
+var _label_authored_visible: bool = true
 
 
 func _ready() -> void:
 	_apply_world_definition()
+	if zone_visual != null:
+		_zone_visual_authored_visible = zone_visual.visible
+	if label != null:
+		_label_authored_visible = label.visible
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	_apply_debug_visual_visibility()
 	add_to_group("npc_need_spot")
 	_register_world_spot()
 	call_deferred("_setup")
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	_unregister_world_spot()
 	if connected_machine == null or not is_instance_valid(connected_machine):
 		return
@@ -274,6 +287,7 @@ func _append_live_owner_id_npcs(request_npcs: Array[Node2D]) -> void:
 
 
 func _update_visual() -> void:
+	_apply_debug_visual_visibility()
 	if not is_work_spot() and value_name == &"":
 		current_value = 0.0
 		if zone_visual != null:
@@ -785,6 +799,22 @@ func _connect_machine_signals() -> void:
 
 func is_work_spot() -> bool:
 	return false
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_update_visual()
+
+
+func _should_show_debug_visual() -> bool:
+	return show_debug_visual and not CleanModeSystem.is_clean_active(self)
+
+
+func _apply_debug_visual_visibility() -> void:
+	var should_show := _should_show_debug_visual()
+	if zone_visual != null:
+		zone_visual.visible = should_show and _zone_visual_authored_visible
+	if label != null:
+		label.visible = should_show and _label_authored_visible
 
 
 func get_routine_task_definition() -> NpcSpotDefinition:

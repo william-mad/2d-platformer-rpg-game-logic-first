@@ -1,8 +1,33 @@
 class_name PlayerStateSit extends PlayerState
 
+@export var seated_z_index: int = -7
+
 var bench_seat: NpcBenchRestSeat = null
 var bench_spot: NpcBenchRestSpot = null
 var bench_sprite_center_y: float = NAN
+var _has_saved_z_index: bool = false
+var _saved_player_z_index: int = 1
+
+
+func _exit_tree() -> void:
+	_restore_seated_z_index()
+
+
+func _apply_seated_z_index() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if not _has_saved_z_index:
+		_saved_player_z_index = player.z_index
+		_has_saved_z_index = true
+	if player.z_index != seated_z_index:
+		player.z_index = seated_z_index
+
+
+func _restore_seated_z_index() -> void:
+	if _has_saved_z_index and player != null and is_instance_valid(player):
+		player.z_index = _saved_player_z_index
+	_has_saved_z_index = false
+	_saved_player_z_index = 1
 
 
 func _sync_sit_sprite_position() -> void:
@@ -31,6 +56,7 @@ func enter() -> void:
 
 	if is_instance_valid(bench_seat):
 		player.global_position.x = roundf(bench_seat.global_position.x)
+	_apply_seated_z_index()
 	if player.sit_sprite != null:
 		player.sit_sprite.centered = false
 		_sync_sit_sprite_position()
@@ -49,6 +75,8 @@ func exit() -> void:
 	bench_seat = null
 	bench_spot = null
 	bench_sprite_center_y = NAN
+
+	_restore_seated_z_index()
 
 	if player != null and player.has_method("restore_default_camera_smoothing"):
 		player.restore_default_camera_smoothing()

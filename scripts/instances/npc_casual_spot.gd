@@ -21,15 +21,40 @@ class_name NpcCasualSpot extends Node2D
 @export var rest_sprite_center_offset: Vector2 = Vector2(0.0, -52.0)
 
 var registered_world_spot_id: StringName = &""
+var _zone_visual_authored_visible: bool = true
+var _label_authored_visible: bool = true
 
 
 func _ready() -> void:
+	var zone_visual := get_node_or_null("ZoneVisual") as CanvasItem
+	if zone_visual != null:
+		_zone_visual_authored_visible = zone_visual.visible
+	var spot_label := get_node_or_null("Label") as CanvasItem
+	if spot_label != null:
+		_label_authored_visible = spot_label.visible
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	_apply_debug_visual_visibility()
 	add_to_group("npc_casual_spot")
 	_register_world_spot()
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	_unregister_world_spot()
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_apply_debug_visual_visibility()
+
+
+func _apply_debug_visual_visibility() -> void:
+	var show_debug := not CleanModeSystem.is_clean_active(self)
+	var zone_visual := get_node_or_null("ZoneVisual") as CanvasItem
+	if zone_visual != null:
+		zone_visual.visible = show_debug and _zone_visual_authored_visible
+	var spot_label := get_node_or_null("Label") as CanvasItem
+	if spot_label != null:
+		spot_label.visible = show_debug and _label_authored_visible
 
 
 func get_persistent_spot_id() -> StringName:

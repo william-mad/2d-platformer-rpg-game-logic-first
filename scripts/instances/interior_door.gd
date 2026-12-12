@@ -10,7 +10,13 @@ signal door_closed(door_id: StringName)
 @export var door_id: StringName = &""
 
 @export_group("Actor Access")
-@export var allow_player: bool = true
+@export var allow_player: bool = true:
+	set(value):
+		if not value and _door_is_open:
+			_lock_player_on_close = true
+			return
+		_lock_player_on_close = false
+		allow_player = value
 @export var player_group: StringName = &"player"
 @export var npc_group: StringName = &"npc"
 @export var interaction_action: StringName = &"up"
@@ -43,6 +49,7 @@ var _next_grant_serial: int = 0
 var _close_serial: int = 0
 var _active_close_serial: int = 0
 var _door_is_open: bool = false
+var _lock_player_on_close: bool = false
 var _is_exiting: bool = false
 
 
@@ -101,6 +108,10 @@ func _exit_tree() -> void:
 	_close_serial += 1
 	for actor_id in _grants.keys():
 		_cancel_grant(int(actor_id), &"door_exiting")
+
+
+func is_open() -> bool:
+	return _door_is_open
 
 
 func can_actor_use(actor: Node) -> bool:
@@ -429,4 +440,7 @@ func _mark_door_closed(close_serial: int) -> void:
 	if close_serial != _close_serial or not _grants.is_empty() or not _door_is_open:
 		return
 	_door_is_open = false
+	if _lock_player_on_close:
+		_lock_player_on_close = false
+		allow_player = false
 	door_closed.emit(door_id)

@@ -119,6 +119,8 @@ func _is_tracked_player(actor: Node) -> bool:
 func _door_is_locked_for(actor: Node) -> bool:
 	var interior_door := _door as InteriorDoor
 	if interior_door != null:
+		if interior_door.is_open():
+			return false
 		return not interior_door.can_actor_use(actor)
 
 	var travel_door := _door as NpcTravelDoor

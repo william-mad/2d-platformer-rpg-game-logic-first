@@ -102,7 +102,7 @@ func _player_can_supply_meal_ingredients(_player: Node2D) -> bool:
 
 
 func _update_meal_cycle_visual() -> void:
-	var phase_is_active := _configured_stage() == meal_cycle_stage
+	var phase_is_active := _configured_stage() == meal_cycle_stage and _should_show_debug_visual()
 	if zone_visual != null:
 		zone_visual.visible = phase_is_active
 	if label != null:

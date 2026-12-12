@@ -1,6 +1,7 @@
 class_name NpcStateRoutineTask extends NpcState
 
 const Stages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
+const TaskPlane = preload("res://scripts/visual/character_task_plane.gd")
 
 @export var routine_target_path: NodePath
 @export var routine_value_name: StringName = &""
@@ -10,6 +11,8 @@ const Stages = preload("res://scripts/systems/npc_routine_stage_policy.gd")
 @export_range(-100.0, 100.0, 0.1, "suffix:/h") var default_value_delta_per_game_hour: float = 0.0
 @export var default_finish_when_value_sated: bool = true
 @export var progress_tick_seconds: float = 1.0
+@export var task_plane_z_index: int = -2
+@export_range(0.0, 16.0, 1.0, "suffix:px") var task_plane_lift_px: float = 3.0
 
 var active_routine_target: Node2D
 var routine_timer: float = 0.0
@@ -22,6 +25,9 @@ var warned_resolution_failures: Dictionary = {}
 var staged_definition: NpcSpotDefinition
 var stage_checkpoint: Dictionary = {}
 var stage_animation_id: StringName = &""
+var _task_plane_active: bool = false
+var _saved_task_plane_z: int = 0
+var _task_plane_lift_store: Dictionary = {}
 
 
 func on_action_session_refreshed() -> void:
@@ -46,12 +52,18 @@ func enter() -> void:
 		return
 
 	if not is_close_to(active_routine_target.global_position, machine.stop_distance):
+		_clear_task_plane_presentation()
 		machine.call_deferred(
 			"request_active_action_approach", action_session_id, "walk_to_routine_task", 20
 		)
 		return
 
 	_begin_routine_task(active_routine_target)
+
+
+func exit() -> void:
+	_clear_task_plane_presentation()
+	super.exit()
 
 
 func physics_process(delta: float) -> NpcState:
@@ -77,8 +89,11 @@ func physics_process(delta: float) -> NpcState:
 				return get_state(&"Idle")
 
 	if not is_close_to(active_routine_target.global_position, machine.stop_distance):
+		_clear_task_plane_presentation()
 		machine.begin_active_action_approach(action_session_id)
 		return get_state(&"MoveToTarget")
+
+	_sync_task_plane_presentation(active_routine_target)
 
 	if staged_definition != null:
 		return _process_staged_routine(delta)
@@ -107,6 +122,7 @@ func _begin_routine_task(routine_target: Node2D) -> void:
 			stage_checkpoint = Stages.for_activity(definition, machine.get_active_action_descriptor())
 			total_routine_seconds = machine.get_real_seconds_for_game_minutes(Stages.total_minutes(definition), default_duration_seconds)
 			_update_stage_presentation()
+			_sync_task_plane_presentation(routine_target)
 			return
 	active_value_name = _get_task_value_name(routine_target)
 	active_value_delta_per_game_hour = _get_task_value_delta_per_game_hour(routine_target)
@@ -114,6 +130,7 @@ func _begin_routine_task(routine_target: Node2D) -> void:
 	routine_timer = _get_task_duration_seconds(routine_target)
 	total_routine_seconds = maxf(routine_timer, 0.001)
 	_play_routine_animation(routine_target)
+	_sync_task_plane_presentation(routine_target)
 
 
 func _process_staged_routine(delta: float) -> NpcState:
@@ -376,11 +393,44 @@ func _routine_value_is_sated() -> bool:
 
 
 func _clear_routine_target() -> void:
+	_clear_task_plane_presentation()
 	if machine != null:
 		machine.set_action_target(&"RoutineTask", null, action_session_id)
 	active_routine_target = null
 	routine_timer = 0.0
 	progress_elapsed = 0.0
+
+
+func _uses_aligned_routine_presentation(routine_target: Node2D) -> bool:
+	if routine_target == null or not is_instance_valid(routine_target):
+		return false
+	if routine_target is NpcShowerSpot or routine_target is DadTrainingSpot:
+		return true
+	if stage_animation_id in [&"shower", &"sharpen_blade"]:
+		return true
+	var task_anim := _get_task_animation_name(routine_target)
+	return task_anim in [&"shower", &"sharpen_blade"]
+
+
+func _sync_task_plane_presentation(routine_target: Node2D) -> void:
+	if npc == null or not is_instance_valid(npc) or _uses_aligned_routine_presentation(routine_target):
+		_clear_task_plane_presentation()
+		return
+	if not _task_plane_active:
+		_saved_task_plane_z = npc.z_index
+		_task_plane_active = true
+	if npc.z_index != task_plane_z_index:
+		npc.z_index = task_plane_z_index
+	if task_plane_lift_px > 0.0:
+		TaskPlane.apply_visual_lift(npc, task_plane_lift_px, _task_plane_lift_store)
+
+
+func _clear_task_plane_presentation() -> void:
+	TaskPlane.restore_visual_lift(_task_plane_lift_store)
+	if _task_plane_active and npc != null and is_instance_valid(npc):
+		npc.z_index = _saved_task_plane_z
+	_task_plane_active = false
+	_saved_task_plane_z = 0
 
 
 func _play_routine_animation(routine_target: Node2D) -> void:

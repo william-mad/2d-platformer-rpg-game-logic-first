@@ -30,6 +30,18 @@ const MEAL_OWNER_CLEANUP := "cleanup"
 @export var player_work_interaction_id: StringName = &"work"
 @export var interaction_priority: int = 100
 
+const TaskPlane = preload("res://scripts/visual/character_task_plane.gd")
+
+@export_group("Shared Work Layout")
+@export var enable_shared_work_layout: bool = true
+@export_range(0.0, 48.0, 1.0, "suffix:px") var pair_worker_offset_x: float = 12.0
+@export_range(0.0, 48.0, 1.0, "suffix:px") var triple_worker_side_offset_x: float = 12.0
+@export var left_worker_z_index: int = -3
+@export var right_worker_z_index: int = -2
+@export var solo_npc_worker_z_index: int = -2
+@export var player_front_worker_z_index: int = -1
+@export_range(0.0, 16.0, 1.0, "suffix:px") var worker_visual_lift_px: float = 3.0
+
 @export_group("Optional Eat Phase")
 @export var eat_world_definition: NpcSpotDefinition
 @export_range(0.1, 100.0, 0.1) var food_consumed_per_full_eat: float = 25.0
@@ -62,6 +74,8 @@ var debug_meal_spot_disabled_logged: bool = false
 var debug_work_spot_disabled_logged: bool = false
 var debug_last_meal_cycle_label: String = ""
 var _meal_processing_service := InventoryProcessingService.new()
+var _active_worker_entries: Dictionary = {}
+var _active_worker_order_counter: int = 0
 
 
 func _ready() -> void:
@@ -89,7 +103,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	player_work_cooldown = maxf(player_work_cooldown - delta, 0.0)
-	if _update_active_player_action(delta):
+	var updated_player := _update_active_player_action(delta)
+	if not _active_worker_entries.is_empty():
+		_sync_active_workers_layout()
+	if updated_player:
 		return
 
 
@@ -107,6 +124,7 @@ func _apply_world_definition() -> void:
 
 func _exit_tree() -> void:
 	_breadcrumb("work_spot:exit", "%s spot=%s" % [name, String(spot_id)])
+	_clear_all_active_workers()
 	_disconnect_world_time_day_signal()
 	_unregister_eat_world_spot()
 	super._exit_tree()
@@ -598,6 +616,286 @@ func is_work_spot() -> bool:
 	return true
 
 
+func register_active_worker(worker: Node2D) -> void:
+	if not enable_shared_work_layout or worker == null or not is_instance_valid(worker):
+		return
+	var wid := worker.get_instance_id()
+	if not _active_worker_entries.has(wid):
+		_active_worker_order_counter += 1
+		_active_worker_entries[wid] = {
+			"ref": weakref(worker),
+			"original_z": worker.z_index,
+			"order": _active_worker_order_counter,
+			"slot_x": roundf(global_position.x),
+			"slot_z": worker.z_index,
+			"slot_name": &"middle",
+		}
+	_sync_active_workers_layout()
+
+
+func unregister_active_worker(worker: Node2D) -> void:
+	if worker == null:
+		_prune_invalid_active_workers()
+		_sync_active_workers_layout()
+		return
+	var wid := worker.get_instance_id()
+	if _active_worker_entries.has(wid):
+		var entry: Dictionary = _active_worker_entries[wid]
+		_active_worker_entries.erase(wid)
+		_restore_active_worker_z(entry)
+	_sync_active_workers_layout()
+
+
+func is_active_worker(worker: Node2D) -> bool:
+	if worker == null or not is_instance_valid(worker):
+		return false
+	return _active_worker_entries.has(worker.get_instance_id())
+
+
+func get_active_worker_count() -> int:
+	_prune_invalid_active_workers()
+	return _active_worker_entries.size()
+
+
+func get_worker_slot_name(worker: Node2D) -> StringName:
+	if worker == null or not is_instance_valid(worker):
+		return &""
+	var entry: Dictionary = _active_worker_entries.get(worker.get_instance_id(), {})
+	return StringName(entry.get("slot_name", &""))
+
+
+func get_worker_target_global_position(worker: Node2D) -> Vector2:
+	if worker != null and is_instance_valid(worker):
+		var wid := worker.get_instance_id()
+		if _active_worker_entries.has(wid):
+			var entry: Dictionary = _active_worker_entries[wid]
+			return Vector2(float(entry.get("slot_x", roundf(global_position.x))), global_position.y)
+	return global_position
+
+
+func get_worker_approach_tolerance(worker: Node2D, base_stop_distance: float) -> float:
+	if not enable_shared_work_layout or not is_active_worker(worker):
+		return base_stop_distance
+	var max_offset := maxf(absf(pair_worker_offset_x), absf(triple_worker_side_offset_x))
+	return maxf(base_stop_distance, max_offset + 6.0)
+
+
+func refresh_active_workers_layout() -> void:
+	_sync_active_workers_layout()
+
+
+func _clear_all_active_workers() -> void:
+	for entry in _active_worker_entries.values():
+		_restore_active_worker_z(entry)
+	_active_worker_entries.clear()
+
+
+func _prune_invalid_active_workers() -> void:
+	for wid in _active_worker_entries.keys():
+		var entry: Dictionary = _active_worker_entries[wid]
+		var ref := entry.get("ref") as WeakRef
+		var worker := ref.get_ref() as Node2D if ref != null else null
+		if worker == null or not is_instance_valid(worker) or not worker.is_inside_tree():
+			_active_worker_entries.erase(wid)
+			continue
+		if _worker_is_player(worker):
+			if active_player != worker or active_player_action != &"work":
+				_active_worker_entries.erase(wid)
+				_restore_active_worker_z(entry)
+			continue
+		var npc_machine := worker.get_node_or_null("NpcStateMachine")
+		if npc_machine != null and bool(npc_machine.get("active")):
+			var current_state: Variant = npc_machine.get("current_state")
+			if (
+				not (current_state is Node)
+				or not is_instance_valid(current_state)
+				or StringName((current_state as Node).name) != &"Work"
+			):
+				_active_worker_entries.erase(wid)
+				_restore_active_worker_z(entry)
+
+
+func _sync_active_workers_layout() -> void:
+	if not enable_shared_work_layout:
+		return
+	_prune_invalid_active_workers()
+	var count := _active_worker_entries.size()
+	if count <= 0:
+		return
+
+	var records: Array[Dictionary] = []
+	for wid in _active_worker_entries.keys():
+		var entry: Dictionary = _active_worker_entries[wid]
+		var ref := entry.get("ref") as WeakRef
+		var worker := ref.get_ref() as Node2D if ref != null else null
+		if worker == null or not is_instance_valid(worker):
+			continue
+		var role := _get_shared_worker_role(worker)
+		records.append({
+			"wid": wid,
+			"worker": worker,
+			"entry": entry,
+			"role": role,
+			"rank": _get_shared_worker_sort_rank(role),
+			"order": int(entry.get("order", 0)),
+		})
+
+	if records.is_empty():
+		return
+
+	var center_x := roundf(global_position.x)
+	if records.size() == 1:
+		var rec := records[0]
+		var worker := rec["worker"] as Node2D
+		var entry: Dictionary = rec["entry"]
+		var role := rec["role"] as StringName
+		var target_z := (
+			player_front_worker_z_index
+			if role == &"player"
+			else solo_npc_worker_z_index
+		)
+		_apply_worker_slot(worker, entry, center_x, target_z, &"middle")
+		return
+
+	records.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var rank_a := int(a["rank"])
+		var rank_b := int(b["rank"])
+		if rank_a != rank_b:
+			return rank_a < rank_b
+		return int(a["order"]) < int(b["order"])
+	)
+
+	if records.size() == 2:
+		var left_rec := records[0]
+		var right_rec := records[1]
+		var dx := roundf(maxf(pair_worker_offset_x, 0.0))
+		_apply_worker_slot(
+			left_rec["worker"] as Node2D,
+			left_rec["entry"] as Dictionary,
+			center_x - dx,
+			_resolve_slot_z(left_rec, left_worker_z_index),
+			&"left"
+		)
+		_apply_worker_slot(
+			right_rec["worker"] as Node2D,
+			right_rec["entry"] as Dictionary,
+			center_x + dx,
+			_resolve_slot_z(right_rec, right_worker_z_index),
+			&"right"
+		)
+		return
+
+	# 3+ workers: Venn diagram disposition — Player centered in front over Mom (left) and Maid (right),
+	# while Mom and Maid stay slightly overlapping behind the Player.
+	var dx_triple := roundf(maxf(triple_worker_side_offset_x, 0.0))
+	var center_rec: Dictionary = {}
+	var side_records: Array[Dictionary] = []
+	for rec in records:
+		if center_rec.is_empty() and (rec["role"] as StringName) == &"player":
+			center_rec = rec
+		else:
+			side_records.append(rec)
+
+	if center_rec.is_empty():
+		# Fallback if 3 NPCs share a work spot without the player: middle-ranked NPC takes front center.
+		center_rec = side_records[1]
+		side_records.remove_at(1)
+
+	var left_side := side_records[0]
+	var right_side := side_records[1]
+	_apply_worker_slot(
+		left_side["worker"] as Node2D,
+		left_side["entry"] as Dictionary,
+		center_x - dx_triple,
+		_resolve_slot_z(left_side, left_worker_z_index),
+		&"left"
+	)
+	_apply_worker_slot(
+		right_side["worker"] as Node2D,
+		right_side["entry"] as Dictionary,
+		center_x + dx_triple,
+		_resolve_slot_z(right_side, right_worker_z_index),
+		&"right"
+	)
+	var center_z := maxi(
+		_resolve_slot_z(center_rec, player_front_worker_z_index),
+		maxi(left_worker_z_index, right_worker_z_index) + 1
+	)
+	_apply_worker_slot(
+		center_rec["worker"] as Node2D,
+		center_rec["entry"] as Dictionary,
+		center_x,
+		center_z,
+		&"middle"
+	)
+	for extra_idx in range(2, side_records.size()):
+		var extra_rec := side_records[extra_idx]
+		_apply_worker_slot(
+			extra_rec["worker"] as Node2D,
+			extra_rec["entry"] as Dictionary,
+			center_x,
+			left_worker_z_index - 1,
+			&"back"
+		)
+
+
+func _apply_worker_slot(
+	worker: Node2D,
+	entry: Dictionary,
+	slot_x: float,
+	slot_z: int,
+	slot_name: StringName
+) -> void:
+	entry["slot_x"] = slot_x
+	entry["slot_z"] = slot_z
+	entry["slot_name"] = slot_name
+	if not is_equal_approx(worker.global_position.x, slot_x):
+		worker.global_position.x = slot_x
+	if worker.z_index != slot_z:
+		worker.z_index = slot_z
+	if worker_visual_lift_px > 0.0:
+		TaskPlane.apply_visual_lift(worker, worker_visual_lift_px, entry)
+
+
+func _resolve_slot_z(rec: Dictionary, default_npc_z: int) -> int:
+	var role := rec["role"] as StringName
+	if role == &"player":
+		return player_front_worker_z_index
+	return default_npc_z
+
+
+func _get_shared_worker_role(worker: Node2D) -> StringName:
+	if _worker_is_player(worker):
+		return &"player"
+	var npc_id := String(_get_npc_id(worker)).strip_edges().to_lower()
+	if npc_id == "mom" or npc_id == "zenith":
+		return &"mom"
+	if npc_id == "maid":
+		return &"maid"
+	return &"other"
+
+
+func _get_shared_worker_sort_rank(role: StringName) -> int:
+	match role:
+		&"mom":
+			return 0
+		&"player":
+			return 1
+		&"maid":
+			return 3
+	return 2
+
+
+func _restore_active_worker_z(entry: Dictionary) -> void:
+	TaskPlane.restore_visual_lift(entry)
+	var ref := entry.get("ref") as WeakRef
+	if ref == null:
+		return
+	var worker := ref.get_ref() as Node2D
+	if worker != null and is_instance_valid(worker):
+		worker.z_index = int(entry.get("original_z", 0))
+
+
 func can_serve_npc_need(
 	npc_node: Node2D,
 	requested_state_name: StringName,
@@ -652,6 +950,8 @@ func _start_player_action(player: Node2D, action_name: StringName, duration: flo
 	active_player_action = action_name
 	active_player_action_duration = maxf(duration, 0.0)
 	active_player_action_timer = active_player_action_duration
+	if action_name == &"work":
+		register_active_worker(player)
 	if active_player.has_method("begin_spot_action"):
 		active_player.call("begin_spot_action", self, action_name)
 	_queue_visual_update()
@@ -727,10 +1027,14 @@ func _cancel_player_action() -> void:
 
 
 func _clear_player_action() -> void:
+	var previous_player := active_player
+	var was_working := active_player_action == &"work"
 	active_player = null
 	active_player_action = &""
 	active_player_action_timer = 0.0
 	active_player_action_duration = 0.0
+	if was_working and previous_player != null:
+		unregister_active_worker(previous_player)
 	_queue_visual_update()
 
 
@@ -1264,6 +1568,7 @@ func _start_local_meal_cycle_cleanup_if_food_depleted() -> void:
 
 
 func _update_visual() -> void:
+	_apply_debug_visual_visibility()
 	if meal_cycle_enabled:
 		_update_meal_cycle_visual()
 		return
@@ -1300,6 +1605,7 @@ func _update_visual() -> void:
 
 
 func _update_meal_cycle_visual() -> void:
+	_apply_debug_visual_visibility()
 	if meal_cycle_stage == MEAL_STAGE_FOOD:
 		current_value = get_food_available()
 		if zone_visual != null:

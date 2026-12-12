@@ -81,6 +81,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var master_volume_value: Label = %MasterVolumeValue
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
 @onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
+@onready var clean_mode_toggle: CheckButton = get_node_or_null("%CleanModeToggle") as CheckButton
 @onready var title_confirmation: Control = %TitleConfirmation
 @onready var cancel_title_button: Button = %CancelTitleButton
 @onready var confirm_title_button: Button = %ConfirmTitleButton
@@ -594,7 +595,10 @@ func _connect_controls() -> void:
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	if sfw_mode_toggle != null:
 		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
+	if clean_mode_toggle != null:
+		clean_mode_toggle.toggled.connect(_on_clean_mode_toggled)
 	_bind_content_mode_signals()
+	_bind_clean_mode_signals()
 	if map_canvas != null:
 		map_canvas.set_external_left_navigation_target(map_button)
 		map_canvas.scene_node_selected.connect(select_map_node)
@@ -1100,6 +1104,7 @@ func _sync_options_controls() -> void:
 			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
 	_sync_content_mode_controls()
+	_sync_clean_mode_controls()
 	_syncing_options = false
 
 
@@ -1148,6 +1153,53 @@ func _on_sfw_mode_toggled(enabled: bool) -> void:
 		return
 	if _game_settings != null and _game_settings.has_method("set_sfw_mode"):
 		_game_settings.call("set_sfw_mode", enabled)
+
+
+func _bind_clean_mode_signals() -> void:
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	if clean_mode == null or not clean_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_clean_mode_changed")
+	if not clean_mode.is_connected(&"mode_changed", callback):
+		clean_mode.connect(&"mode_changed", callback)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	var was_syncing := _syncing_options
+	_syncing_options = true
+	_sync_clean_mode_controls()
+	_syncing_options = was_syncing
+
+
+func _sync_clean_mode_controls() -> void:
+	if clean_mode_toggle == null:
+		return
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	var toggle_visible := true
+	var clean_enabled := false
+	if clean_mode != null:
+		if clean_mode.has_method("is_toggle_visible"):
+			toggle_visible = bool(clean_mode.call("is_toggle_visible"))
+		if clean_mode.has_method("is_clean"):
+			clean_enabled = bool(clean_mode.call("is_clean"))
+	elif _game_settings != null and _game_settings.has_method("is_clean_mode"):
+		clean_enabled = bool(_game_settings.call("is_clean_mode"))
+	clean_mode_toggle.visible = toggle_visible
+	clean_mode_toggle.disabled = not toggle_visible
+	clean_mode_toggle.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
+	clean_mode_toggle.button_pressed = clean_enabled
+	_configure_options_focus_navigation()
+
+
+func _on_clean_mode_toggled(enabled: bool) -> void:
+	if _syncing_options:
+		return
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	if clean_mode != null and clean_mode.has_method("set_clean_mode"):
+		clean_mode.call("set_clean_mode", enabled)
+		return
+	if _game_settings != null and _game_settings.has_method("set_clean_mode"):
+		_game_settings.call("set_clean_mode", enabled)
 
 
 func _on_master_volume_changed(value: float) -> void:
@@ -1206,21 +1258,22 @@ func _configure_static_focus_navigation() -> void:
 func _configure_options_focus_navigation() -> void:
 	if master_volume_slider == null or fullscreen_toggle == null or options_button == null:
 		return
-	master_volume_slider.focus_neighbor_top = master_volume_slider.get_path_to(options_button)
-	master_volume_slider.focus_neighbor_bottom = master_volume_slider.get_path_to(fullscreen_toggle)
-	master_volume_slider.focus_neighbor_left = master_volume_slider.get_path_to(master_volume_slider)
-	master_volume_slider.focus_neighbor_right = master_volume_slider.get_path_to(master_volume_slider)
-	fullscreen_toggle.focus_neighbor_top = fullscreen_toggle.get_path_to(master_volume_slider)
-	fullscreen_toggle.focus_neighbor_left = fullscreen_toggle.get_path_to(options_button)
-	fullscreen_toggle.focus_neighbor_right = fullscreen_toggle.get_path_to(fullscreen_toggle)
-	if sfw_mode_toggle != null and sfw_mode_toggle.visible:
-		fullscreen_toggle.focus_neighbor_bottom = fullscreen_toggle.get_path_to(sfw_mode_toggle)
-		sfw_mode_toggle.focus_neighbor_top = sfw_mode_toggle.get_path_to(fullscreen_toggle)
-		sfw_mode_toggle.focus_neighbor_left = sfw_mode_toggle.get_path_to(options_button)
-		sfw_mode_toggle.focus_neighbor_right = sfw_mode_toggle.get_path_to(sfw_mode_toggle)
-		sfw_mode_toggle.focus_neighbor_bottom = sfw_mode_toggle.get_path_to(options_button)
-	else:
-		fullscreen_toggle.focus_neighbor_bottom = fullscreen_toggle.get_path_to(options_button)
+	var controls: Array[Control] = [master_volume_slider, fullscreen_toggle]
+	for toggle: CheckButton in [sfw_mode_toggle, clean_mode_toggle]:
+		if toggle != null and toggle.visible and not toggle.disabled:
+			controls.append(toggle)
+	for index in controls.size():
+		var control := controls[index]
+		var top_target: Control = options_button if index == 0 else controls[index - 1]
+		var bottom_target: Control = options_button if index == controls.size() - 1 else controls[index + 1]
+		control.focus_neighbor_top = control.get_path_to(top_target)
+		control.focus_neighbor_bottom = control.get_path_to(bottom_target)
+		if control == master_volume_slider:
+			control.focus_neighbor_left = control.get_path_to(control)
+			control.focus_neighbor_right = control.get_path_to(control)
+		else:
+			control.focus_neighbor_left = control.get_path_to(options_button)
+			control.focus_neighbor_right = control.get_path_to(control)
 
 
 func _configure_focus_cues() -> void:
@@ -1234,6 +1287,7 @@ func _configure_focus_cues() -> void:
 		title_button,
 		fullscreen_toggle,
 		sfw_mode_toggle,
+		clean_mode_toggle,
 		recent_changes_toggle,
 		map_open_profile_button,
 		cancel_title_button,

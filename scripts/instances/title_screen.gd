@@ -21,6 +21,7 @@ const FOCUS_ACCENT_COLOR := Color(1.0, 0.905882, 0.639216, 1.0)
 @onready var master_volume_value: Label = %MasterVolumeValue
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
 @onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
+@onready var clean_mode_toggle: CheckButton = get_node_or_null("%CleanModeToggle") as CheckButton
 @onready var back_options_button: Button = %BackOptionsButton
 
 var save_slot_buttons: Array[Button] = []
@@ -49,8 +50,11 @@ func _ready() -> void:
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	if sfw_mode_toggle != null:
 		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
+	if clean_mode_toggle != null:
+		clean_mode_toggle.toggled.connect(_on_clean_mode_toggled)
 	back_options_button.pressed.connect(_hide_options_menu)
 	_bind_content_mode_signals()
+	_bind_clean_mode_signals()
 	_sync_options_controls()
 	_configure_main_menu_focus()
 	_configure_options_menu_focus()
@@ -150,6 +154,7 @@ func _configure_focus_cues() -> void:
 	_register_focus_button(close_load_menu_button)
 	_register_focus_button(fullscreen_toggle)
 	_register_focus_button(sfw_mode_toggle)
+	_register_focus_button(clean_mode_toggle)
 	_register_focus_button(back_options_button)
 	_setup_volume_focus_accent()
 	master_volume_slider.focus_entered.connect(_on_volume_focus_entered)
@@ -295,8 +300,8 @@ func _configure_main_menu_focus() -> void:
 
 func _configure_options_menu_focus() -> void:
 	var controls: Array[Control] = []
-	for control: Control in [master_volume_slider, fullscreen_toggle, sfw_mode_toggle, back_options_button]:
-		if control != null and control.visible:
+	for control: Control in [master_volume_slider, fullscreen_toggle, sfw_mode_toggle, clean_mode_toggle, back_options_button]:
+		if control != null and control.visible and (not (control is BaseButton) or not (control as BaseButton).disabled):
 			controls.append(control)
 	_wire_vertical_focus_loop(controls)
 
@@ -363,6 +368,7 @@ func _sync_options_controls() -> void:
 			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
 	_sync_content_mode_controls()
+	_sync_clean_mode_controls()
 	_syncing_options = false
 
 
@@ -433,6 +439,56 @@ func _on_sfw_mode_toggled(enabled: bool) -> void:
 	var game_settings := get_node_or_null("/root/GameSettings")
 	if game_settings != null and game_settings.has_method("set_sfw_mode"):
 		game_settings.call("set_sfw_mode", enabled)
+
+
+func _bind_clean_mode_signals() -> void:
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	if clean_mode == null or not clean_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_clean_mode_changed")
+	if not clean_mode.is_connected(&"mode_changed", callback):
+		clean_mode.connect(&"mode_changed", callback)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	var was_syncing := _syncing_options
+	_syncing_options = true
+	_sync_clean_mode_controls()
+	_syncing_options = was_syncing
+
+
+func _sync_clean_mode_controls() -> void:
+	if clean_mode_toggle == null:
+		return
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	var toggle_visible := true
+	var clean_enabled := false
+	if clean_mode != null:
+		if clean_mode.has_method("is_toggle_visible"):
+			toggle_visible = bool(clean_mode.call("is_toggle_visible"))
+		if clean_mode.has_method("is_clean"):
+			clean_enabled = bool(clean_mode.call("is_clean"))
+	else:
+		var game_settings := get_node_or_null("/root/GameSettings")
+		if game_settings != null and game_settings.has_method("is_clean_mode"):
+			clean_enabled = bool(game_settings.call("is_clean_mode"))
+	clean_mode_toggle.visible = toggle_visible
+	clean_mode_toggle.disabled = not toggle_visible
+	clean_mode_toggle.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
+	clean_mode_toggle.button_pressed = clean_enabled
+	_configure_options_menu_focus()
+
+
+func _on_clean_mode_toggled(enabled: bool) -> void:
+	if _syncing_options:
+		return
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	if clean_mode != null and clean_mode.has_method("set_clean_mode"):
+		clean_mode.call("set_clean_mode", enabled)
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_clean_mode"):
+		game_settings.call("set_clean_mode", enabled)
 
 
 func _on_master_volume_changed(value: float) -> void:
