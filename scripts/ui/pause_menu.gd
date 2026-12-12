@@ -85,6 +85,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var master_volume_value: Label = %MasterVolumeValue
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
 @onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
+@onready var clean_mode_toggle: CheckButton = get_node_or_null("%CleanModeToggle") as CheckButton
 @onready var title_confirmation: Control = %TitleConfirmation
 @onready var cancel_title_button: Button = %CancelTitleButton
 @onready var confirm_title_button: Button = %ConfirmTitleButton
@@ -740,7 +741,10 @@ func _connect_controls() -> void:
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	if sfw_mode_toggle != null:
 		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
+	if clean_mode_toggle != null:
+		clean_mode_toggle.toggled.connect(_on_clean_mode_toggled)
 	_bind_content_mode_signals()
+	_bind_clean_mode_signals()
 	if map_canvas != null:
 		map_canvas.set_external_left_navigation_target(map_button)
 		map_canvas.scene_node_selected.connect(select_map_node)
@@ -1265,6 +1269,7 @@ func _sync_options_controls() -> void:
 			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
 	_sync_content_mode_controls()
+	_sync_clean_mode_controls()
 	_syncing_options = false
 
 
@@ -1313,6 +1318,53 @@ func _on_sfw_mode_toggled(enabled: bool) -> void:
 		return
 	if _game_settings != null and _game_settings.has_method("set_sfw_mode"):
 		_game_settings.call("set_sfw_mode", enabled)
+
+
+func _bind_clean_mode_signals() -> void:
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	if clean_mode == null or not clean_mode.has_signal(&"mode_changed"):
+		return
+	var callback := Callable(self, "_on_clean_mode_changed")
+	if not clean_mode.is_connected(&"mode_changed", callback):
+		clean_mode.connect(&"mode_changed", callback)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	var was_syncing := _syncing_options
+	_syncing_options = true
+	_sync_clean_mode_controls()
+	_syncing_options = was_syncing
+
+
+func _sync_clean_mode_controls() -> void:
+	if clean_mode_toggle == null:
+		return
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	var toggle_visible := true
+	var clean_enabled := false
+	if clean_mode != null:
+		if clean_mode.has_method("is_toggle_visible"):
+			toggle_visible = bool(clean_mode.call("is_toggle_visible"))
+		if clean_mode.has_method("is_clean"):
+			clean_enabled = bool(clean_mode.call("is_clean"))
+	elif _game_settings != null and _game_settings.has_method("is_clean_mode"):
+		clean_enabled = bool(_game_settings.call("is_clean_mode"))
+	clean_mode_toggle.visible = toggle_visible
+	clean_mode_toggle.disabled = not toggle_visible
+	clean_mode_toggle.focus_mode = Control.FOCUS_ALL if toggle_visible else Control.FOCUS_NONE
+	clean_mode_toggle.button_pressed = clean_enabled
+	_configure_options_focus_navigation()
+
+
+func _on_clean_mode_toggled(enabled: bool) -> void:
+	if _syncing_options:
+		return
+	var clean_mode := get_node_or_null("/root/CleanMode")
+	if clean_mode != null and clean_mode.has_method("set_clean_mode"):
+		clean_mode.call("set_clean_mode", enabled)
+		return
+	if _game_settings != null and _game_settings.has_method("set_clean_mode"):
+		_game_settings.call("set_clean_mode", enabled)
 
 
 func _on_master_volume_changed(value: float) -> void:
@@ -1404,8 +1456,10 @@ func _configure_options_focus_navigation() -> void:
 	var controls: Array[Control] = [master_volume_slider]
 	if fullscreen_toggle.visible:
 		controls.append(fullscreen_toggle)
-	if sfw_mode_toggle != null and sfw_mode_toggle.visible:
+	if sfw_mode_toggle != null and sfw_mode_toggle.visible and not sfw_mode_toggle.disabled:
 		controls.append(sfw_mode_toggle)
+	if clean_mode_toggle != null and clean_mode_toggle.visible and not clean_mode_toggle.disabled:
+		controls.append(clean_mode_toggle)
 	for index in controls.size():
 		var control := controls[index]
 		var prev_target: Control = return_target if index == 0 else controls[index - 1]
@@ -1433,6 +1487,7 @@ func _configure_focus_cues() -> void:
 		title_button,
 		fullscreen_toggle,
 		sfw_mode_toggle,
+		clean_mode_toggle,
 		recent_changes_toggle,
 		map_open_profile_button,
 		cancel_title_button,
@@ -1735,7 +1790,7 @@ func _is_navigation_control(control: Control) -> bool:
 
 
 func _should_return_to_navigation(control: Control) -> bool:
-	if control == fullscreen_toggle or control == sfw_mode_toggle:
+	if control == fullscreen_toggle or control == sfw_mode_toggle or control == clean_mode_toggle:
 		return true
 	if not (control is Button):
 		return false

@@ -451,7 +451,7 @@ func _sync_custom_rest_alignment(rest_target: Node2D) -> void:
 	var seat_x := roundf(rest_target.global_position.x)
 	npc.global_position.x = seat_x
 
-	if _active_rest_pose_mode == &"couch":
+	if _active_rest_pose_mode == &"couch" or _active_rest_pose_mode == &"bench":
 		if not _has_saved_npc_z_index or _z_adjusted_npc != npc:
 			_saved_npc_z_index = npc.z_index
 			_has_saved_npc_z_index = true

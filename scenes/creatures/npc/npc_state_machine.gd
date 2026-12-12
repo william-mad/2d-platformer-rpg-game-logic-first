@@ -563,6 +563,7 @@ func _ready() -> void:
 	_cache_feedback_components()
 	initialize_states()
 	_bind_npc_control_claim_notifications()
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	call_deferred("refresh_social_configuration_validation")
 
 	if active and current_state == null:
@@ -638,6 +639,7 @@ func _npc_has_authored_scene_origin() -> bool:
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if interaction_overlay != null:
 		_cancel_interaction_overlay("scene_exit")
 
@@ -6034,7 +6036,7 @@ func _cache_optional_nodes() -> void:
 	_sprite_2d = _get_optional_npc_node(sprite_path, "Sprite2D") as Sprite2D
 	_debug_label = _get_optional_npc_node(debug_label_path, "Label") as Label
 	if _debug_label != null:
-		_debug_label.visible = developer_state_label_enabled
+		_debug_label.visible = _should_show_debug_label()
 
 
 func _cache_behavior_controller() -> void:
@@ -7607,11 +7609,20 @@ func _get_npc_property_if_exists(property_name: StringName, fallback):
 	return fallback
 
 
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_update_debug_label()
+
+
+func _should_show_debug_label() -> bool:
+	return developer_state_label_enabled and not CleanModeSystem.is_clean_active(self)
+
+
 func _update_debug_label() -> void:
-	if _debug_label == null or current_state == null:
+	if _debug_label == null:
 		return
-	_debug_label.visible = developer_state_label_enabled
-	if not developer_state_label_enabled:
+	var show_label := _should_show_debug_label()
+	_debug_label.visible = show_label
+	if not show_label or current_state == null:
 		return
 
 	var formatted := _format_debug_label_text()

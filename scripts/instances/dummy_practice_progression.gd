@@ -421,7 +421,7 @@ func _update_day1_overtime() -> void:
 	var machine := _dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
 	if machine != null:
 		machine.request_scripted_state(_dad_overtime_claim_token, &"ScriptedHold")
-		machine.set_scripted_hold_animation(_dad_overtime_claim_token, &"idle")
+		machine.set_scripted_hold_animation(_dad_overtime_claim_token, &"sharpen_blade")
 		if is_instance_valid(_dummy):
 			machine.face_x_direction(_dummy.global_position.x - _dad.global_position.x)
 	_show_dad_bark("Running behind? Fine, I'll give you until ten before work. Keep swinging!", 3.6)

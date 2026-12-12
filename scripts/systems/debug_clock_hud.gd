@@ -12,6 +12,7 @@ var event_stack: VBoxContainer
 var event_lines: Array[Dictionary] = []
 var clock_refresh_timer: float = 0.0
 var cached_player: Node
+var _ui_initialized: bool = false
 
 
 func _ready() -> void:
@@ -22,14 +23,29 @@ func _ready() -> void:
 		set_process(false)
 		return
 
-	visible = debug_clock_enabled
-	set_process(debug_clock_enabled)
-	if not debug_clock_enabled:
-		return
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	_sync_clean_mode_visibility()
 
-	_build_ui()
-	_connect_world_time()
-	_connect_event_bus()
+
+func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_sync_clean_mode_visibility()
+
+
+func _sync_clean_mode_visibility() -> void:
+	var should_show := debug_clock_enabled and not CleanModeSystem.is_clean_active(self)
+	visible = should_show
+	set_process(should_show)
+	if not should_show:
+		return
+	if not _ui_initialized:
+		_ui_initialized = true
+		_build_ui()
+		_connect_world_time()
+		_connect_event_bus()
 	_update_clock()
 
 

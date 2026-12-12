@@ -311,6 +311,7 @@ func _validate_realhome_bathroom_privacy() -> void:
 
 	var door := home.get_node_or_null("HallBathroomInteriorDoor") as InteriorDoor
 	var privacy := home.get_node_or_null("BathroomPrivacy")
+	var locked_feedback := home.get_node_or_null("BathroomLockedDoorFeedback")
 	var player := home.get_node_or_null("Player") as CharacterBody2D
 	_expect(door != null and privacy != null, "realhometest wires bathroom privacy to its InteriorDoor")
 	if door == null or privacy == null or player == null:
@@ -318,6 +319,7 @@ func _validate_realhome_bathroom_privacy() -> void:
 		await process_frame
 		return
 
+	door.close_delay_seconds = 0.05
 	door.clearance_area.monitoring = false
 	_expect(door.allow_player and door.can_actor_use(player), "bathroom starts available to the Player")
 
@@ -331,16 +333,40 @@ func _validate_realhome_bathroom_privacy() -> void:
 
 	var entry_result: Dictionary = door.request_passage(mom)
 	_expect(bool(entry_result.get("accepted", false)), "Mom is granted bathroom entry")
-	mom.global_position.x = door.global_position.x + door.clearance_distance + 1.0
+	mom.global_position.x = door.global_position.x + door.clearance_distance + 40.0
 	door.call("_physics_process", 0.0)
-	_expect(not door.allow_player and not door.can_actor_use(player), "Mom completing passage into Bathroom disables Player access")
+	_expect(
+		door.is_open() and door.allow_player and door.can_actor_use(player),
+		"bathroom door does not lock while it is still open after Mom clears"
+	)
+	if locked_feedback != null:
+		_expect(
+			not bool(locked_feedback.call("can_interact", player)),
+			"locked door feedback stays inactive while the bathroom door is still open"
+		)
+	# Direct lock attempt while still open must also wait until the door closes.
+	door.allow_player = false
+	_expect(door.allow_player, "InteriorDoor refuses to lock while still open")
+	for _tick in range(40):
+		if not door.is_open():
+			break
+		await create_timer(0.025).timeout
+	_expect(
+		not door.is_open() and not door.allow_player and not door.can_actor_use(player),
+		"bathroom door locks for Player once it finishes closing with Mom inside"
+	)
 	_expect(door.can_actor_use(mom), "disabled Player access does not disable Mom's access")
 
 	var exit_result: Dictionary = door.request_passage(mom)
 	_expect(bool(exit_result.get("accepted", false)), "Mom remains authorized to leave the locked bathroom")
-	mom.global_position.x = door.global_position.x - door.clearance_distance - 1.0
+	_expect(door.is_open() and door.allow_player, "opening the bathroom door unlocks it while open")
+	mom.global_position.x = door.global_position.x - door.clearance_distance - 40.0
 	door.call("_physics_process", 0.0)
-	_expect(door.allow_player and door.can_actor_use(player), "Mom completing passage into Hall restores Player access")
+	for _tick in range(40):
+		if not door.is_open():
+			break
+		await create_timer(0.025).timeout
+	_expect(not door.is_open() and door.allow_player and door.can_actor_use(player), "Mom completing passage into Hall keeps Player access unlocked after close")
 
 	door.allow_player = false
 	privacy.call("reconcile_from_live_state")
@@ -420,8 +446,8 @@ func _validate_realhometest_player_slice() -> void:
 	var expected_seat_ids := [&"mom_eat", &"dad_meal_eat", &"maid_meal_eat", &"player_meal_eat"]
 	var expected_seat_positions := [
 		Vector2(49.0, 347.0),
-		Vector2(169.0, 347.0),
 		Vector2(214.0, 347.0),
+		Vector2(169.0, 347.0),
 		Vector2(110.0, 347.0),
 	]
 	for seat_index in meal_seats.size():

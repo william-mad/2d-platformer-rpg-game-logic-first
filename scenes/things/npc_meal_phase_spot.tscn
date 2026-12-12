@@ -11,11 +11,7 @@ collision_mask = 6
 monitorable = false
 script = ExtResource("1_meal_phase_spot")
 label_prefix = "Meal"
-
-[node name="ZoneVisual" type="Polygon2D" parent="."]
-unique_name_in_owner = true
-color = Color(0.18, 0.82, 0.28, 0.38)
-polygon = PackedVector2Array(-18, -22, 18, -22, 18, 22, -18, 22)
+show_debug_visual = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_meal_phase")
@@ -23,6 +19,7 @@ debug_color = Color(0.18, 0.82, 0.28, 0.25)
 
 [node name="Label" type="Label" parent="."]
 unique_name_in_owner = true
+visible = false
 offset_left = -58.0
 offset_top = -78.0
 offset_right = 58.0

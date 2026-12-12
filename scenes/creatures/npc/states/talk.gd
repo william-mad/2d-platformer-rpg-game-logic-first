@@ -1138,7 +1138,10 @@ func _update_talk_progress() -> void:
 
 
 func _talk_progress_is_enabled() -> bool:
-	return should_show_talk_progress(show_talk_limits, OS.has_feature("mobile"))
+	return (
+		should_show_talk_progress(show_talk_limits, OS.has_feature("mobile"))
+		and not CleanModeSystem.is_clean_active(self)
+	)
 
 
 static func should_show_talk_progress(show_limits: bool, mobile_runtime: bool) -> bool:

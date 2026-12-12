@@ -712,6 +712,12 @@ custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 text = "SFW Mode"
 
+[node name="CleanModeToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Clean Visuals (Hide Debug)"
+
 [node name="OptionsSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 layout_mode = 2
 

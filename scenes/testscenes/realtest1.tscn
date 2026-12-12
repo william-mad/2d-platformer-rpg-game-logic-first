@@ -57,6 +57,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/house_windows_closed_n.png" id="77_house_win_closed_n"]
 [ext_resource type="Script" path="res://scripts/visual/house_window.gd" id="78_house_window"]
 [ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="81_lantern_flame"]
+[ext_resource type="PackedScene" path="res://scenes/art/props/seat_1.tscn" id="82_seat_1"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
 diffuse_texture = ExtResource("63_house_ext_day")
@@ -355,6 +356,10 @@ owner_ids = Array[StringName]([&"dad"])
 
 [node name="PracticeDummy" parent="." unique_id=1318855900 instance=ExtResource("28_practice_dummy")]
 position = Vector2(-760, 384)
+
+[node name="DadTrainingSeat" parent="." instance=ExtResource("82_seat_1")]
+z_index = -10
+position = Vector2(-660, 389)
 
 [node name="DadTrainingSpot" parent="." instance=ExtResource("41_dad_training_spot")]
 position = Vector2(-660, 384)

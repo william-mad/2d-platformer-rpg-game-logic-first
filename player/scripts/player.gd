@@ -193,6 +193,7 @@ var _camera_smooth_initialized: bool = false
 var _camera_smooth_world_pos: Vector2 = Vector2.ZERO
 var _camera_applied_lag_offset: Vector2 = Vector2.ZERO
 var _active_camera_smoothing_speed: float = 6.5
+var _debug_label_hidden_by_clean_mode: bool = false
 var player_hud
 var _intro_walk_movement_profile: bool = false
 
@@ -236,6 +237,8 @@ func _ready() -> void:
 	_scene_forced_walk_locomotion = use_walk_locomotion
 	_bind_story_run_unlock_signals()
 	sync_story_run_unlock()
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	_sync_debug_state_label()
 
 
 func _configure_nonblocking_npc_collisions() -> void:
@@ -261,6 +264,7 @@ func _register_relationship_identity() -> void:
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if not states.is_empty() and sit_state != null and current_state == sit_state:
 		sit_state.exit()
 	_stop_damage_flash()
@@ -897,7 +901,25 @@ func initialize_states () -> void:
 	change_state(current_state)
 	current_state.enter()
 	$Label.text = current_state.name
+	_sync_debug_state_label()
 	pass
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_sync_debug_state_label()
+
+
+func _sync_debug_state_label() -> void:
+	var state_label := get_node_or_null("Label") as CanvasItem
+	if state_label == null:
+		return
+	if CleanModeSystem.is_clean_active(self):
+		if state_label.visible:
+			_debug_label_hidden_by_clean_mode = true
+		state_label.visible = false
+	elif _debug_label_hidden_by_clean_mode:
+		_debug_label_hidden_by_clean_mode = false
+		state_label.visible = true
 	
 
 func change_state( new_state : PlayerState ) -> void:
@@ -2150,4 +2172,3 @@ func _on_world_day_changed_for_run_unlock(_new_day: int, _snapshot: Dictionary) 
 func _on_save_loaded_for_run_unlock(success: bool, _path: String) -> void:
 	if success:
 		sync_story_run_unlock()
-

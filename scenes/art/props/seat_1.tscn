@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://images/sprites/assets/seat 1.png" id="1_texture"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/seat 1_n.png" id="2_normal"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_seat_1"]
+diffuse_texture = ExtResource("1_texture")
+normal_texture = ExtResource("2_normal")
+
+[node name="Seat1" type="Node2D"]
+texture_filter = 1
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -24)
+texture = SubResource("CanvasTexture_seat_1")

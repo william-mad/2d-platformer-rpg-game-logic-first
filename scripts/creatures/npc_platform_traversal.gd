@@ -1293,7 +1293,7 @@ func _try_air_ledge_assist(target_position: Vector2) -> bool:
 
 
 func _setup_debug_overlay() -> void:
-	if not debug_enabled or npc == null or not has_owner():
+	if not debug_enabled or CleanModeSystem.is_clean_active(npc) or npc == null or not has_owner():
 		if _debug_overlay != null and is_instance_valid(_debug_overlay):
 			_debug_overlay.visible = false
 		return
@@ -1313,7 +1313,7 @@ func _setup_debug_overlay() -> void:
 
 
 func _update_debug_overlay() -> void:
-	if not debug_enabled:
+	if not debug_enabled or CleanModeSystem.is_clean_active(npc):
 		if _debug_overlay != null and is_instance_valid(_debug_overlay):
 			_debug_overlay.visible = false
 		return

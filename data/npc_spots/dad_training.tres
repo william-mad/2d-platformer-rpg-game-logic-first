@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Stage_coach"]
 script = ExtResource("2_stage")
 stage_id = &"coach"
-animation_name = &"idle"
+animation_name = &"sharpen_blade"
 game_minutes = 110.0
 
 [resource]
@@ -21,7 +21,7 @@ target_assignment_method = &"assign_routine_task_target"
 require_npc_value_threshold = false
 finish_when_npc_value_sated = false
 capability_tags = Array[StringName]([&"combat_training"])
-routine_animation_name = &"idle"
+routine_animation_name = &"sharpen_blade"
 routine_game_minutes = 110.0
 routine_finish_when_value_sated = false
 routine_template_id = &"dad_dummy_coaching_v1"

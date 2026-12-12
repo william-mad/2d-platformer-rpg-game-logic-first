@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://data/dialogue/dad_autonomous_dialogue_profile.tres" id="2_autonomous_dialogue"]
@@ -65,6 +65,148 @@ tracks/3/keys = {
 "update": 1,
 "values": [0]
 }
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("BodyVisual/DadSprite:offset")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 57)]
+}
+
+[sub_resource type="Animation" id="Animation_dad_eat"]
+resource_name = "eat"
+length = 0.1
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BodyVisual/DadSprite:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("4_idle")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BodyVisual/DadSprite:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BodyVisual/DadSprite:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [3]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("BodyVisual/DadSprite:frame")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("BodyVisual/DadSprite:offset")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(-3, 56)]
+}
+
+[sub_resource type="Animation" id="Animation_dad_sharpen_blade"]
+resource_name = "sharpen_blade"
+length = 0.92
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BodyVisual/DadSprite:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("4_idle")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BodyVisual/DadSprite:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [6]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BodyVisual/DadSprite:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [3]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("BodyVisual/DadSprite:frame")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.32, 0.38, 0.47, 0.58, 0.86),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [12, 13, 14, 15, 16, 17]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("BodyVisual/DadSprite:offset")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(3, -2)]
+}
 
 [sub_resource type="Animation" id="Animation_dad_walk"]
 resource_name = "walk"
@@ -119,10 +261,24 @@ tracks/3/keys = {
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
 }
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("BodyVisual/DadSprite:offset")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_dad"]
 _data = {
+&"eat": SubResource("Animation_dad_eat"),
 &"idle": SubResource("Animation_dad_idle"),
+&"sharpen_blade": SubResource("Animation_dad_sharpen_blade"),
 &"walk": SubResource("Animation_dad_walk")
 }
 
@@ -144,6 +300,7 @@ polygon = PackedVector2Array()
 texture_filter = 1
 position = Vector2(0, -38)
 texture = ExtResource("4_idle")
+offset = Vector2(0, 57)
 hframes = 6
 vframes = 3
 
@@ -158,8 +315,8 @@ animation_aliases = {
 "dead": "idle",
 "disabled": "idle",
 "downed": "idle",
-"eat": "idle",
-"eating": "idle",
+"eat": "eat",
+"eating": "eat",
 "fight": "walk",
 "fighting": "walk",
 "flee": "walk",
@@ -171,8 +328,9 @@ animation_aliases = {
 "recreation": "idle",
 "rest": "idle",
 "resting": "idle",
-"routine_task": "idle",
+"routine_task": "sharpen_blade",
 "see_player": "idle",
+"sharpen": "sharpen_blade",
 "shower": "idle",
 "sleep": "idle",
 "sleeping": "idle",
@@ -180,11 +338,12 @@ animation_aliases = {
 "talking": "idle",
 "walk_1": "walk",
 "walking": "walk",
-"work": "idle",
-"working": "idle",
-"work_1": "idle",
+"work": "sharpen_blade",
+"working": "sharpen_blade",
+"work_1": "sharpen_blade",
 "run": "walk"
 }
+force_unflipped_animation_names = PackedStringArray("eat", "eating", "sharpen_blade", "sharpen", "work", "working", "work_1", "routine_task")
 grounded_locomotion_enabled = true
 
 [node name="CollisionShape2D" parent="."]

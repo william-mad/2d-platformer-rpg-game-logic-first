@@ -31,7 +31,7 @@ var _excluded_receiver_until_msec: Dictionary = {}
 
 
 func _ready() -> void:
-	if development_only and not OS.is_debug_build():
+	if development_only and (not OS.is_debug_build() or CleanModeSystem.is_build_locked_active(self)):
 		queue_free()
 		return
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -43,6 +43,31 @@ func _ready() -> void:
 	set_physics_process(false)
 	_update_visuals()
 	_initialize_authored_pickup()
+	if development_only:
+		CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+		_sync_development_only_visibility()
+
+
+func _exit_tree() -> void:
+	if development_only:
+		CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_sync_development_only_visibility()
+
+
+func _sync_development_only_visibility() -> void:
+	if not development_only:
+		return
+	var show_dev := not CleanModeSystem.is_clean_active(self)
+	visible = show_dev
+	set_deferred("monitoring", show_dev)
+	set_deferred("monitorable", show_dev)
+	if not show_dev:
+		_nearby_receivers.clear()
+		_current_receiver = null
+		set_physics_process(false)
 
 
 func _initialize_authored_pickup() -> void:

@@ -167,9 +167,11 @@ func _test_title_and_pause_menus(content_mode: Node) -> void:
 		fullscreen_tgl.get_node_or_null(fullscreen_tgl.focus_neighbor_bottom) == sfw_tgl,
 		"Title Options Down from Fullscreen reaches SfwModeToggle"
 	)
+	var clean_tgl := title.get_node_or_null("%CleanModeToggle") as CheckButton
+	var expected_after_sfw: Control = clean_tgl if (clean_tgl != null and clean_tgl.visible) else back_opts_btn
 	_expect(
-		sfw_tgl.get_node_or_null(sfw_tgl.focus_neighbor_bottom) == back_opts_btn,
-		"Title Options Down from SfwModeToggle reaches Back"
+		sfw_tgl.get_node_or_null(sfw_tgl.focus_neighbor_bottom) == expected_after_sfw,
+		"Title Options Down from SfwModeToggle reaches next visible option"
 	)
 	await _capture("title_options_sfw")
 
@@ -188,7 +190,7 @@ func _test_title_and_pause_menus(content_mode: Node) -> void:
 	_expect(not sfw_tgl.visible, "LOCK_SFW_BUILD hides Title Options SFW toggle")
 	_expect(sfw_tgl.disabled and sfw_tgl.focus_mode == Control.FOCUS_NONE, "LOCK_SFW_BUILD disables and unfocuses Title Options SFW toggle")
 	_expect(
-		fullscreen_tgl.get_node_or_null(fullscreen_tgl.focus_neighbor_bottom) == back_opts_btn,
+		fullscreen_tgl.get_node_or_null(fullscreen_tgl.focus_neighbor_bottom) == expected_after_sfw,
 		"LOCK_SFW_BUILD bypasses hidden SFW toggle in Title Options focus chain"
 	)
 	content_mode.call("reset_build_lock")
@@ -232,8 +234,13 @@ func _test_title_and_pause_menus(content_mode: Node) -> void:
 	await process_frame
 	_expect(not pause_menu.sfw_mode_toggle.visible, "LOCK_SFW_BUILD hides Pause Menu SFW toggle")
 	_expect(pause_menu.sfw_mode_toggle.disabled and pause_menu.sfw_mode_toggle.focus_mode == Control.FOCUS_NONE, "LOCK_SFW_BUILD disables and unfocuses Pause Menu SFW toggle")
+	var expected_pause_after_fullscreen: Control = (
+		pause_menu.clean_mode_toggle
+		if (pause_menu.clean_mode_toggle != null and pause_menu.clean_mode_toggle.visible)
+		else pause_menu.options_button
+	)
 	_expect(
-		pause_menu.fullscreen_toggle.get_node_or_null(pause_menu.fullscreen_toggle.focus_neighbor_bottom) == pause_menu.options_button,
+		pause_menu.fullscreen_toggle.get_node_or_null(pause_menu.fullscreen_toggle.focus_neighbor_bottom) == expected_pause_after_fullscreen,
 		"LOCK_SFW_BUILD closes Pause Options focus chain without hidden SFW toggle"
 	)
 	content_mode.call("reset_build_lock")

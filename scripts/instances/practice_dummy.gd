@@ -90,9 +90,9 @@ func _ready() -> void:
 		_damage_area_rest = _damage_area.transform
 
 	if debug_label != null:
-		debug_label.visible = debug_label_visible
 		_update_debug_label()
 
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	_connect_world_time()
 	var saves := get_node_or_null("/root/SaveSystem")
 	if saves != null:
@@ -487,6 +487,7 @@ func _clear_hit_tween() -> void:
 
 
 func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	# Removed scenes can outlive a transition; do not keep autoload callbacks.
 	for binding in [
 		["/root/SaveSystem", &"load_finished", _on_load_finished],
@@ -516,12 +517,17 @@ func _on_world_day_changed(_day: int, _snapshot: Dictionary) -> void:
 	_update_debug_label()
 
 
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_update_debug_label()
+
+
 func _update_debug_label() -> void:
 	if debug_label == null:
 		return
 
-	debug_label.visible = debug_label_visible
-	if not debug_label_visible:
+	var should_show := debug_label_visible and not CleanModeSystem.is_clean_active(self)
+	debug_label.visible = should_show
+	if not should_show:
 		return
 
 	debug_label.text = "hits:%d  active:%.1fs  total:%.1fs" % [

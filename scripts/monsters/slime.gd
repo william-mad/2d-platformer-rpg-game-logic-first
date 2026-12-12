@@ -91,9 +91,18 @@ func _ready() -> void:
 	add_to_group(&"slime")
 	rng.seed = Time.get_ticks_usec() + get_instance_id()
 	idle_direction = -1.0 if rng.randf() < 0.5 else 1.0
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	_set_state(State.IDLE, true)
 	decision_timer = rng.randf_range(0.0, maxf(decision_interval_seconds, 0.05))
 	hop_timer = _jittered_interval(idle_hop_interval_seconds)
+
+
+func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
+	_apply_state_visual()
 
 
 func _physics_process(delta: float) -> void:
@@ -414,6 +423,7 @@ func _get_state_color() -> Color:
 func _apply_state_visual() -> void:
 	_restore_visual_shape()
 	if state_label != null:
+		state_label.visible = not CleanModeSystem.is_clean_active(self)
 		state_label.text = _get_state_name()
 
 

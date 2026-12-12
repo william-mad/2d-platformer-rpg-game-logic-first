@@ -43,6 +43,15 @@ func _ready() -> void:
 	add_to_group("player_sleep_spot")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	_update_label()
+
+
+func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _on_clean_mode_changed(_clean_enabled: bool) -> void:
 	_update_label()
 
 
@@ -168,7 +177,10 @@ func _update_label() -> void:
 		if not sleep_transition_running:
 			value_text = "Sleep %d%%" % int(round(progress * 100.0))
 
-	label.text = "%s\n%s" % [owner_debug_text, value_text]
+	if CleanModeSystem.is_clean_active(self):
+		label.text = value_text
+	else:
+		label.text = "%s\n%s" % [owner_debug_text, value_text]
 
 
 func _on_body_entered(body: Node2D) -> void:

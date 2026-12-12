@@ -58,14 +58,25 @@ func _ready() -> void:
 
 	_ensure_scroll_layout()
 	_ensure_npc_selector()
-	visible = starts_visible
+	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	visible = starts_visible and not CleanModeSystem.is_clean_active(self)
 	set_process(visible)
 	set_process_unhandled_input(true)
 	_update_stats_text()
 
 
+func _exit_tree() -> void:
+	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _on_clean_mode_changed(clean_enabled: bool) -> void:
+	if clean_enabled:
+		pause_overlay_visible = false
+		_set_overlay_visible(false)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if pause_overlay_visible:
+	if pause_overlay_visible or CleanModeSystem.is_clean_active(self):
 		return
 
 	if toggle_action == &"" or not event.is_action_pressed(toggle_action):
@@ -75,7 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_pause_overlay() -> void:
-	if not DebugToolsConfig.CHARACTER_STATS_OVERLAY_ENABLED:
+	if not DebugToolsConfig.CHARACTER_STATS_OVERLAY_ENABLED or CleanModeSystem.is_clean_active(self):
 		return
 	if pause_overlay_visible:
 		return
