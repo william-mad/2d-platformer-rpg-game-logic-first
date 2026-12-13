@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/instances/scene_boundary.gd" id="1_boundary"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_boundary"]
-size = Vector2(72, 320)
+size = Vector2(180, 3200)
 
 [node name="SceneBoundary" type="Area2D" groups=["door_transition", "npc_travel_door", "scene_boundary"]]
 collision_layer = 0
@@ -14,6 +14,6 @@ auto_trigger_for_player = true
 hide_door_visual = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -160)
+position = Vector2(0, -1400)
 shape = SubResource("RectangleShape2D_boundary")
 debug_color = Color(0.24, 0.86, 0.56, 0.28)
