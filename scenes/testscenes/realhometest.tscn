@@ -63,6 +63,7 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_interactable_player_bed_n.png" id="65_house_player_bed_n"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_door_zaxis.png" id="66_house_door_zaxis"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_door_zaxis_n.png" id="67_house_door_zaxis_n"]
+[ext_resource type="Resource" path="res://data/dialogue/mom_magic_lesson_invite.tres" id="68_mom_magic_lesson_invite_dialogue"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -1483,14 +1484,18 @@ visible = false
 position = Vector2(-301, 368)
 script = ExtResource("12_magic_lesson")
 world_definition = ExtResource("13_mom_magic_lesson")
+invitation_dialogue_definition = ExtResource("68_mom_magic_lesson_invite_dialogue")
+arrival_room_visibility_animation = &"classroom"
 interactive_activity_definitions = Array[ExtResource("17_0rflt")]([ExtResource("19_mana_balance"), ExtResource("30_rune_weaving")])
 interactive_activity_launch_options = SubResource("ActivityLaunchOptions_magic_training")
 
 [node name="MomLessonPosition" type="Marker2D" parent="MomMagicLessonSpot" unique_id=1540572963]
-position = Vector2(-96, 0)
+position = Vector2(-96, 5)
 
 [node name="PlayerLessonPosition" type="Marker2D" parent="MomMagicLessonSpot" unique_id=2055724212]
-position = Vector2(96, 0)
+position = Vector2(96, 5)
+script = ExtResource("9_player_spawn")
+spawn_id = &"mom_magic_lesson"
 
 [node name="CharacterStatsOverlay" parent="." unique_id=1403932194 instance=ExtResource("5_stats_overlay")]
 visible = true

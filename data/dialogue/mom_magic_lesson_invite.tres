@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="Choice_accept"]
+script = ExtResource("3_choice")
+choice_id = &"accept"
+text = "Yes, let's practice."
+terminal = true
+
+[sub_resource type="Resource" id="Choice_decline"]
+script = ExtResource("3_choice")
+choice_id = &"decline"
+text = "Not right now."
+terminal = true
+
+[sub_resource type="Resource" id="Node_invite"]
+script = ExtResource("2_node")
+node_id = &"invite"
+speaker_id = &"mom"
+portrait_expression = &"magic"
+speaker_text = "It's time for your magic lesson. Ready to practice?"
+choices = Array[ExtResource("3_choice")]([SubResource("Choice_accept"), SubResource("Choice_decline")])
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"mom_magic_lesson_invite"
+entry_node_id = &"invite"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_invite")])

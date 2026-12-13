@@ -27,8 +27,12 @@ const STATE_FAILED := &"failed"
 @export_range(0.5, 60.0, 0.1, "suffix:s") var prompt_timeout_seconds: float = 20.0
 @export var prompt_title: String = "Study magic with Mom?"
 @export var prompt_options: PackedStringArray = ["Yes", "Not now"]
+@export var invitation_dialogue_definition: DialogueDefinition
+@export var invitation_accept_choice_id: StringName = MagicLessonInvitationDialogue.DEFAULT_ACCEPT_CHOICE_ID
+@export var invitation_portrait_expression: StringName = MagicLessonInvitationDialogue.DEFAULT_PORTRAIT_EXPRESSION
 @export var mom_marker_path: NodePath = NodePath("MomLessonPosition")
 @export var player_marker_path: NodePath = NodePath("PlayerLessonPosition")
+@export var arrival_room_visibility_animation: StringName = &""
 @export var lesson_zone_half_extents: Vector2 = Vector2(256.0, 88.0)
 @export var require_player_in_lesson_zone: bool = true
 @export var lock_player_during_lesson: bool = false
@@ -68,6 +72,7 @@ var completed_day: int = -1
 var skipped_day: int = -1
 var interactive_activity_runner: InteractiveActivityRunner
 var interactive_activity_active: bool = false
+var active_invitation_dialogue_session_id: StringName = &""
 var zone_visual: Polygon2D
 var label: Label
 
@@ -91,6 +96,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_register_live_spot()
+	_sync_arrival_presentation_if_needed()
 	_update_visual()
 
 
@@ -100,6 +106,7 @@ func _exit_tree() -> void:
 		print("Magic lesson controller unloaded resumably: npc=%s session=%s phase=running" % [
 			active_mom_id, active_action_session_id
 		])
+	_close_active_invitation_dialogue("lesson_scene_unloaded")
 	_shutdown_interactive_activity_local(&"lesson_scene_unloaded")
 	_unlock_participants()
 	_unregister_live_spot()
@@ -174,8 +181,9 @@ func begin_invitation(mom: Node2D, player: Node2D) -> bool:
 	if state == STATE_INVITING and mom == active_mom and player == active_player:
 		return true
 
+	var use_modal_dialogue := MagicLessonInvitationDialogue.should_use_modal_dialogue(self, player)
 	var interactor := _get_player_prompt_interactor(player)
-	if interactor == null or not interactor.has_method("show_npc_prompt"):
+	if not use_modal_dialogue and (interactor == null or not interactor.has_method("show_npc_prompt")):
 		_log_lesson_transition(String(state), "inviting", false, "prompt_interactor_missing")
 		return false
 
@@ -196,6 +204,14 @@ func begin_invitation(mom: Node2D, player: Node2D) -> bool:
 	state = STATE_INVITING
 	reward_applied = false
 	lesson_timer = 0.0
+
+	if use_modal_dialogue:
+		if not _begin_invitation_modal_dialogue(mom, player):
+			_clear_participants()
+			state = STATE_IDLE
+			return false
+		lesson_invitation_started.emit(mom, player)
+		return true
 
 	var shown := bool(interactor.call(
 		"show_npc_prompt",
@@ -222,6 +238,7 @@ func accept_lesson(mom: Node2D, player: Node2D, _prompt_id: StringName = &"") ->
 		return false
 	if mom != active_mom or player != active_player:
 		return false
+	_close_active_invitation_dialogue("invitation_accepted")
 	var handoff_result := _transition_activity({
 		"expected_lesson_phases": ["inviting", "accepted"],
 		"lesson_phase": "handoff",
@@ -232,6 +249,16 @@ func accept_lesson(mom: Node2D, player: Node2D, _prompt_id: StringName = &"") ->
 			"reason", "handoff_rejected"
 		)))
 		return false
+	var defer_check := can_defer_lesson_start_for_player(player)
+	if bool(defer_check.get("deferred", false)):
+		var accepted_mom_id := active_mom_id
+		state = STATE_IDLE
+		_clear_participants()
+		stage_pending_participants(mom, player)
+		var simulator := get_node_or_null("/root/NpcWorldSimulation")
+		if simulator != null and simulator.has_method("resume_live_activity") and not accepted_mom_id.is_empty():
+			simulator.call("resume_live_activity", StringName(accepted_mom_id), mom)
+		return true
 	var start_result := start_lesson(mom, player, active_action_session_id)
 	return bool(start_result.get("accepted", false))
 
@@ -241,6 +268,7 @@ func decline_lesson(mom: Node2D, player: Node2D, _prompt_id: StringName = &"") -
 		return
 	if mom != active_mom or player != active_player:
 		return
+	_close_active_invitation_dialogue("invitation_declined")
 
 	if not _terminal_session_is_current(active_action_session_id):
 		_log_lesson_transition("inviting", "declined", false, "stale_terminal_session")
@@ -365,6 +393,7 @@ func cancel_lesson(reason: StringName, expected_session_id: String = "") -> bool
 	if not _terminal_session_is_current(expected_session):
 		_log_lesson_transition(String(state), "cancelled", false, "stale_terminal_session")
 		return false
+	_close_active_invitation_dialogue("lesson_cancelled_%s" % String(reason))
 	_cancel_interactive_activity(reason)
 	var lesson_was_running := state == STATE_RUNNING
 	var activity_finished := (
@@ -386,8 +415,88 @@ func is_invitation_pending_for(mom: Node2D, player: Node2D) -> bool:
 	return state == STATE_INVITING and mom == active_mom and player == active_player
 
 
+func is_invitation_modal_dialogue_active() -> bool:
+	return state == STATE_INVITING and active_invitation_dialogue_session_id != &""
+
+
+func can_defer_invitation_start_for_player(player: Node2D) -> Dictionary:
+	return MagicLessonInvitationDialogue.can_defer_invitation_start(self, player)
+
+
 func is_lesson_active_for(mom: Node2D, player: Node2D) -> bool:
 	return state == STATE_RUNNING and mom == active_mom and player == active_player
+
+
+func is_accepted_lesson_pending_for(mom: Node2D, player: Node2D) -> bool:
+	if state != STATE_IDLE:
+		return false
+	if mom == null or player == null or not is_instance_valid(mom) or not is_instance_valid(player):
+		return false
+	var npc_id := _get_npc_id(mom)
+	if npc_id.is_empty():
+		return false
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null or not locations.has_method("get_record_snapshot"):
+		return false
+	var record: Dictionary = locations.call("get_record_snapshot", npc_id)
+	var activity = record.get("activity", {})
+	if not (activity is Dictionary) or activity.is_empty():
+		return false
+	if String(activity.get("spot_id", "")) != String(spot_id):
+		return false
+	if String(activity.get("lesson_phase", "inviting")) not in ["handoff", "accepted", "running"]:
+		return false
+	var activity_session_id := NpcActionSession._descriptor_session_id(activity)
+	var machine := mom.get_node_or_null("NpcStateMachine")
+	if machine != null and machine.has_method("get_active_action_session_id"):
+		var live_session_id := String(machine.call("get_active_action_session_id")).strip_edges()
+		if not live_session_id.is_empty() and live_session_id != activity_session_id:
+			return false
+	return true
+
+
+func can_defer_lesson_start_for_player(player: Node2D) -> Dictionary:
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return {"deferred": false, "reason": ""}
+	if _get_valid_interactive_activity_definitions().is_empty():
+		return {"deferred": false, "reason": ""}
+	if not player.has_method("can_accept_player_control_claim"):
+		return {"deferred": false, "reason": ""}
+	var eligibility = player.call("can_accept_player_control_claim", &"ui_only")
+	if eligibility is Dictionary and not bool(eligibility.get("accepted", false)):
+		var reason := String(eligibility.get("reason", ""))
+		if reason in ["player_not_grounded", "scene_transition_in_progress"]:
+			return {"deferred": true, "reason": reason}
+	return {"deferred": false, "reason": ""}
+
+
+func stage_pending_participants(mom: Node2D, player: Node2D) -> void:
+	var mom_position := _get_marker_position(mom_marker_path, global_position + Vector2(-28.0, 0.0))
+	var player_position := _get_marker_position(player_marker_path, global_position + Vector2(28.0, 0.0))
+
+	if mom != null and is_instance_valid(mom):
+		if (
+			absf(mom.global_position.x - mom_position.x) > 4.0
+			or absf(mom.global_position.y - mom_position.y) > 24.0
+		):
+			mom.global_position = mom_position
+		var mom_body := mom as CharacterBody2D
+		if mom_body != null:
+			mom_body.velocity = Vector2.ZERO
+		_face_mom_toward_x(mom, player_position.x)
+
+	if player != null and is_instance_valid(player):
+		if (
+			absf(player.global_position.x - player_position.x) > 4.0
+			or absf(player.global_position.y - player_position.y) > 24.0
+		):
+			player.global_position = player_position
+			if player.has_method("reset_camera_smoothing"):
+				player.call("reset_camera_smoothing")
+		_stop_body(player)
+		_face_player_toward_x(player, mom_position.x)
+
+	_sync_room_visibility()
 
 
 func lesson_is_done_for(_mom: Node2D, _player: Node2D) -> bool:
@@ -437,10 +546,109 @@ func _place_participants() -> void:
 		var mom_body := active_mom as CharacterBody2D
 		if mom_body != null:
 			mom_body.velocity = Vector2.ZERO
+		_face_mom_toward_x(active_mom, player_position.x)
 
 	if active_player != null and is_instance_valid(active_player):
 		active_player.global_position = player_position
 		_stop_body(active_player)
+		_face_player_toward_x(active_player, mom_position.x)
+		if active_player.has_method("reset_camera_smoothing"):
+			active_player.call("reset_camera_smoothing")
+
+	_sync_room_visibility()
+
+
+func _face_mom_toward_x(mom: Node2D, target_x: float) -> void:
+	if mom == null or not is_instance_valid(mom):
+		return
+	var dx := target_x - mom.global_position.x
+	if is_zero_approx(dx):
+		return
+	var machine := mom.get_node_or_null("NpcStateMachine")
+	if machine != null and machine.has_method("face_x_direction"):
+		machine.call("face_x_direction", dx)
+	elif mom.has_method("face_x_direction"):
+		mom.call("face_x_direction", dx)
+
+
+func _face_player_toward_x(player: Node2D, target_x: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var dx := target_x - player.global_position.x
+	if is_zero_approx(dx):
+		return
+	if player.has_method("apply_facing_left"):
+		player.call("apply_facing_left", dx < 0.0)
+
+
+func _get_player_arrival_spawn_id() -> StringName:
+	var marker := get_node_or_null(player_marker_path)
+	if marker == null:
+		return &""
+	if marker.has_method("get_spawn_id"):
+		return StringName(String(marker.call("get_spawn_id")))
+	for property in marker.get_property_list():
+		if String(property.get("name", "")) == "spawn_id":
+			return StringName(String(marker.get(&"spawn_id")))
+	return &""
+
+
+func _has_pending_accepted_record_for_spot() -> bool:
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null or not locations.has_method("get_records_snapshot"):
+		return false
+	var records: Dictionary = locations.call("get_records_snapshot")
+	for record_value in records.values():
+		if not (record_value is Dictionary):
+			continue
+		var activity = (record_value as Dictionary).get("activity", {})
+		if not (activity is Dictionary) or activity.is_empty():
+			continue
+		if String(activity.get("spot_id", "")) != String(spot_id):
+			continue
+		if String(activity.get("lesson_phase", "inviting")) in ["handoff", "accepted", "running"]:
+			return true
+	return false
+
+
+func _sync_arrival_presentation_if_needed() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player == null or not is_instance_valid(player):
+		return
+	var arrival_spawn_id := _get_player_arrival_spawn_id()
+	var arrived_for_lesson := (
+		arrival_spawn_id != &""
+		and StringName(player.get_meta(&"arrival_spawn_id", &"")) == arrival_spawn_id
+	)
+	var has_pending_lesson := arrived_for_lesson or _has_pending_accepted_record_for_spot()
+	if not has_pending_lesson:
+		return
+	var mom_position := _get_marker_position(mom_marker_path, global_position + Vector2(-28.0, 0.0))
+	var player_position := _get_marker_position(player_marker_path, global_position + Vector2(28.0, 0.0))
+	if not arrived_for_lesson:
+		player.global_position = player_position
+		_stop_body(player)
+	_face_player_toward_x(player, mom_position.x)
+	if player.has_method("reset_camera_smoothing"):
+		player.call("reset_camera_smoothing")
+	_sync_room_visibility()
+
+
+func _sync_room_visibility() -> void:
+	if arrival_room_visibility_animation == &"":
+		return
+	var scene_host := get_parent()
+	if scene_host == null:
+		scene_host = get_tree().current_scene
+	if scene_host == null:
+		return
+	var room_animation := scene_host.get_node_or_null("RoomVisibilityAnimation") as AnimationPlayer
+	if room_animation != null and room_animation.has_animation(arrival_room_visibility_animation):
+		room_animation.play(arrival_room_visibility_animation)
+		room_animation.advance(0.0)
+	var room_blackouts := scene_host.get_node_or_null("RoomBlackouts")
+	if room_blackouts != null and room_blackouts.has_method("_sync_lit_room_uniforms"):
+		room_blackouts.call("_sync_lit_room_uniforms", true)
 
 
 func _lock_participants() -> void:
@@ -891,6 +1099,8 @@ func _validate_invitation_start(mom: Node2D, player: Node2D) -> String:
 		return "" if mom == active_mom and player == active_player else "invitation_owned_by_other_participants"
 	if state == STATE_RUNNING:
 		return "lesson_already_running"
+	if is_accepted_lesson_pending_for(mom, player):
+		return "lesson_already_accepted"
 	if _attempt_already_used_today():
 		return "lesson_attempt_already_used"
 	if not _world_spot_is_available():
@@ -971,6 +1181,89 @@ func _clear_participants() -> void:
 	active_player = null
 	lesson_timer = 0.0
 	interactive_activity_active = false
+
+
+func _begin_invitation_modal_dialogue(mom: Node2D, player: Node2D) -> bool:
+	var controller := get_node_or_null("/root/DialogueController")
+	if controller == null or not controller.has_method("begin_modal_dialogue"):
+		return false
+	var definition := MagicLessonInvitationDialogue.resolve_definition(
+		invitation_dialogue_definition,
+		lesson_id,
+		prompt_title,
+		prompt_options,
+		mom,
+		invitation_portrait_expression,
+		invitation_accept_choice_id
+	)
+	var speaker_names := MagicLessonInvitationDialogue.build_speaker_names(
+		mom,
+		player,
+		definition
+	)
+	var callback := Callable(self, "_on_invitation_dialogue_finished")
+	if controller.has_signal(&"dialogue_session_finished") and not controller.is_connected(
+		&"dialogue_session_finished",
+		callback
+	):
+		controller.connect(&"dialogue_session_finished", callback)
+	MagicLessonInvitationDialogue.face_participants_for_invitation(mom, player)
+	var result = controller.call("begin_modal_dialogue", self, definition, speaker_names, player)
+	if not (result is Dictionary) or not bool(result.get("accepted", false)):
+		_disconnect_invitation_dialogue_signal()
+		var reason := (
+			String(result.get("reason", "rejected"))
+			if result is Dictionary
+			else "rejected"
+		)
+		_log_lesson_transition("idle", "inviting", false, "invitation_dialogue_%s" % reason)
+		return false
+	active_invitation_dialogue_session_id = StringName(result.get("session_id", &""))
+	return true
+
+
+func _close_active_invitation_dialogue(reason: String) -> void:
+	var session_id := active_invitation_dialogue_session_id
+	active_invitation_dialogue_session_id = &""
+	_disconnect_invitation_dialogue_signal()
+	if session_id == &"":
+		return
+	var controller := get_node_or_null("/root/DialogueController")
+	if controller != null and controller.has_method("cancel_dialogue_session"):
+		controller.call("cancel_dialogue_session", session_id, reason)
+
+
+func _disconnect_invitation_dialogue_signal() -> void:
+	var controller := get_node_or_null("/root/DialogueController")
+	if controller == null or not controller.has_signal(&"dialogue_session_finished"):
+		return
+	var callback := Callable(self, "_on_invitation_dialogue_finished")
+	if controller.is_connected(&"dialogue_session_finished", callback):
+		controller.disconnect(&"dialogue_session_finished", callback)
+
+
+func _on_invitation_dialogue_finished(result: Dictionary) -> void:
+	if active_invitation_dialogue_session_id == &"":
+		return
+	var finished_session_id := StringName(result.get("session_id", &""))
+	if finished_session_id != active_invitation_dialogue_session_id:
+		return
+	active_invitation_dialogue_session_id = &""
+	_disconnect_invitation_dialogue_signal()
+	if state != STATE_INVITING:
+		return
+	var mom := active_mom
+	var player := active_player
+	if mom == null or player == null or not is_instance_valid(mom) or not is_instance_valid(player):
+		cancel_lesson(&"invalid_participant")
+		return
+	if MagicLessonInvitationDialogue.is_accept_result(result, invitation_accept_choice_id):
+		accept_lesson(mom, player, lesson_id)
+		return
+	if bool(result.get("completed", false)) or MagicLessonInvitationDialogue.is_player_cancelled_result(result):
+		decline_lesson(mom, player, lesson_id)
+		return
+	cancel_lesson(StringName("invitation_dialogue_%s" % String(result.get("reason", "cancelled"))))
 
 
 func _attempt_already_used_today() -> bool:

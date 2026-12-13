@@ -91,15 +91,25 @@ func physics_process(delta: float) -> NpcState:
 	if _lesson_spot_has("is_lesson_active_for") and bool(lesson_spot.call("is_lesson_active_for", npc, player)):
 		_hold_inviter()
 		return next_state
+	if _lesson_spot_has("is_accepted_lesson_pending_for") and bool(
+		lesson_spot.call("is_accepted_lesson_pending_for", npc, player)
+	):
+		_hold_inviter()
+		return next_state
 
 	if not invitation_started:
 		return _process_approach(delta)
 
-	_hold_inviter()
-	prompt_timer -= delta
-	if prompt_timer <= 0.0:
-		_cancel_if_possible(&"invite_timeout")
-		return get_state(end_state_name)
+	var modal_dialogue_active := (
+		_lesson_spot_has("is_invitation_modal_dialogue_active")
+		and bool(lesson_spot.call("is_invitation_modal_dialogue_active"))
+	)
+	_hold_inviter(&"talk" if modal_dialogue_active else &"")
+	if not modal_dialogue_active:
+		prompt_timer -= delta
+		if prompt_timer <= 0.0:
+			_cancel_if_possible(&"invite_timeout")
+			return get_state(end_state_name)
 
 	if _lesson_spot_has("is_invitation_pending_for") and bool(lesson_spot.call("is_invitation_pending_for", npc, player)):
 		return next_state
@@ -145,7 +155,17 @@ func _process_approach(delta: float) -> NpcState:
 		move_toward_position(player.global_position, machine.get_effective_walk_speed(), invitation_distance)
 		return next_state
 
-	_hold_inviter()
+	if _lesson_spot_has("can_defer_invitation_start_for_player"):
+		var defer_result = lesson_spot.call("can_defer_invitation_start_for_player", player)
+		if defer_result is Dictionary and bool(defer_result.get("deferred", false)):
+			_hold_inviter(&"idle")
+			approach_timer -= delta
+			if approach_timer <= 0.0:
+				_cancel_if_possible(&"approach_timeout")
+				return get_state(end_state_name)
+			return next_state
+
+	_hold_inviter(&"talk")
 	invitation_started = true
 	prompt_timer = prompt_timeout_seconds
 	if not bool(lesson_spot.call("begin_invitation", npc, player)):
@@ -154,11 +174,16 @@ func _process_approach(delta: float) -> NpcState:
 	return next_state
 
 
-func _hold_inviter() -> void:
+func _hold_inviter(preferred_animation: StringName = &"") -> void:
 	stop_horizontal()
-	var active_hold_animation := _get_hold_animation_name()
-	if active_hold_animation != &"":
-		play_animation(active_hold_animation)
+	if preferred_animation != &"":
+		var anim_player := npc.get_node_or_null("AnimationPlayer") as AnimationPlayer if npc != null else null
+		if anim_player != null and anim_player.has_animation(preferred_animation):
+			play_animation(preferred_animation)
+	else:
+		var active_hold_animation := _get_hold_animation_name()
+		if active_hold_animation != &"":
+			play_animation(active_hold_animation)
 	if player != null and is_instance_valid(player):
 		face_x_direction(player.global_position.x - npc.global_position.x)
 
