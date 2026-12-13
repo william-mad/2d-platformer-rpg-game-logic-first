@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="Node_1"]
+script = ExtResource("2_node")
+node_id = &"line_01"
+speaker_id = &"mom"
+portrait_expression = &"scolding"
+speaker_text = "Come back here right now!"
+next_node_id = &"line_02"
+
+[sub_resource type="Resource" id="Node_2"]
+script = ExtResource("2_node")
+node_id = &"line_02"
+speaker_id = &"player"
+portrait_expression = &"worried"
+speaker_text = "Ok, mom."
+next_node_id = &"line_03"
+
+[sub_resource type="Resource" id="Node_3"]
+script = ExtResource("2_node")
+node_id = &"line_03"
+speaker_id = &"player"
+portrait_expression = &"neutral"
+speaker_text = "Sorry."
+terminal = true
+
+[resource]
+script = ExtResource("1_def")
+dialogue_id = &"mom_left_boundary_stop"
+entry_node_id = &"line_01"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_1"), SubResource("Node_2"), SubResource("Node_3")])
