@@ -1,47 +1,24 @@
-class_name MagicLessonRemoteInvitation extends Node2D
+class_name MagicLessonRemoteInvitation extends MagicLessonInvitationBase
 
-signal lesson_invitation_started(mom: Node2D, player: Node2D)
-signal lesson_declined(mom: Node2D, player: Node2D)
-signal lesson_cancelled(reason: StringName)
-
-const STATE_IDLE := &"idle"
-const STATE_INVITING := &"inviting"
 const STATE_ACCEPTED := &"accepted"
 const STATE_HANDOFF := &"handoff"
-const STATE_DECLINED := &"declined"
-const STATE_CANCELLED := &"cancelled"
-const STATE_FAILED := &"failed"
 
-var spot_id: StringName = &""
-var lesson_id: StringName = &"mom_magic_lesson"
-var world_definition: NpcSpotDefinition
 var lesson_scene_path: String = ""
 var lesson_position: Vector2 = Vector2.ZERO
 var mom_lesson_position: Vector2 = Vector2.ZERO
 var has_mom_lesson_position: bool = false
 var player_arrival_spawn_id: StringName = &""
-var prompt_title: String = "Study magic with Mom?"
-var prompt_options: PackedStringArray = ["Yes", "Not now"]
-var invitation_dialogue_definition: DialogueDefinition
-var invitation_accept_choice_id: StringName = MagicLessonInvitationDialogue.DEFAULT_ACCEPT_CHOICE_ID
-var invitation_portrait_expression: StringName = MagicLessonInvitationDialogue.DEFAULT_PORTRAIT_EXPRESSION
-var prompt_timeout_seconds: float = 20.0
-var mark_spot_unavailable_after_attempt: bool = true
 
-var state: StringName = STATE_IDLE
-var active_mom: Node2D
-var active_player: Node2D
-var completed_day: int = -1
-var skipped_day: int = -1
 var _scene_spot_config_loaded: bool = false
 var _scene_spot_config_key: String = ""
 var _cached_scene_spot_enabled: bool = true
 var _scene_spot_config_load_count: int = 0
-var active_action_session_id: String = ""
-var active_mom_id: String = ""
 var invitation_scene_path: String = ""
 var invitation_position: Vector2 = Vector2.ZERO
-var active_invitation_dialogue_session_id: StringName = &""
+
+
+func _init() -> void:
+	spot_id = &""
 
 
 func _exit_tree() -> void:
@@ -99,11 +76,6 @@ func begin_invitation(mom: Node2D, player: Node2D) -> bool:
 	if state == STATE_INVITING and mom == active_mom and player == active_player:
 		return true
 
-	var use_modal_dialogue := MagicLessonInvitationDialogue.should_use_modal_dialogue(self, player)
-	var interactor := _get_player_prompt_interactor(player)
-	if not use_modal_dialogue and (interactor == null or not interactor.has_method("show_npc_prompt")):
-		return false
-
 	var machine := mom.get_node_or_null("NpcStateMachine")
 	var machine_session_id := (
 		String(machine.call("get_active_action_session_id"))
@@ -121,31 +93,12 @@ func begin_invitation(mom: Node2D, player: Node2D) -> bool:
 
 	active_mom = mom
 	active_player = player
-	active_mom_id = _get_mom_location_id()
+	active_mom_id = _get_npc_id(mom)
 	invitation_scene_path = _get_current_scene_path()
 	invitation_position = mom.global_position
 	state = STATE_INVITING
 
-	if use_modal_dialogue:
-		if not _begin_invitation_modal_dialogue(mom, player):
-			_clear_participants()
-			state = STATE_IDLE
-			return false
-		lesson_invitation_started.emit(mom, player)
-		return true
-
-	var shown := bool(interactor.call(
-		"show_npc_prompt",
-		mom,
-		lesson_id,
-		prompt_title,
-		prompt_options,
-		self,
-		&"accept_lesson",
-		&"decline_lesson",
-		prompt_timeout_seconds
-	))
-	if not shown:
+	if not _begin_invitation_modal_dialogue(mom, player):
 		_clear_participants()
 		state = STATE_IDLE
 		return false
@@ -209,47 +162,24 @@ func decline_lesson(mom: Node2D, player: Node2D, _prompt_id: StringName = &"") -
 	call_deferred("queue_free")
 
 
-func cancel_lesson(reason: StringName) -> void:
+func cancel_lesson(reason: StringName, _expected_session_id: String = "") -> bool:
 	if state in [STATE_IDLE, STATE_DECLINED, STATE_CANCELLED, STATE_FAILED]:
-		return
+		return false
 	_close_active_invitation_dialogue("lesson_cancelled_%s" % String(reason))
 	if not _persistent_session_is_current():
 		_log_transition(String(state), "cancelled", false, "stale_terminal_session")
-		return
+		return false
 	if not _finish_scheduled_activity(active_action_session_id):
-		return
+		return false
 	state = STATE_CANCELLED
 	lesson_cancelled.emit(reason)
 	_clear_participants()
 	call_deferred("queue_free")
-
-
-func is_invitation_pending_for(mom: Node2D, player: Node2D) -> bool:
-	return state == STATE_INVITING and mom == active_mom and player == active_player
-
-
-func is_invitation_modal_dialogue_active() -> bool:
-	return state == STATE_INVITING and active_invitation_dialogue_session_id != &""
-
-
-func can_defer_invitation_start_for_player(player: Node2D) -> Dictionary:
-	return MagicLessonInvitationDialogue.can_defer_invitation_start(self, player)
-
-
-func is_lesson_active_for(_mom: Node2D, _player: Node2D) -> bool:
-	return false
+	return true
 
 
 func is_lesson_handoff_for(mom: Node2D, player: Node2D) -> bool:
 	return state == STATE_HANDOFF and mom == active_mom and player == active_player
-
-
-func lesson_is_done_for(_mom: Node2D, _player: Node2D) -> bool:
-	var current_day := _get_current_day()
-	return (
-		(state == STATE_DECLINED and skipped_day == current_day)
-		or (completed_day == current_day)
-	)
 
 
 func is_lesson_spot_enabled() -> bool:
@@ -268,20 +198,6 @@ func _move_player_to_lesson_scene(player: Node2D) -> bool:
 	return get_tree().change_scene_to_file(lesson_scene_path) == OK
 
 
-func _transition_activity(updates: Dictionary) -> Dictionary:
-	var locations := get_node_or_null("/root/NpcLocations")
-	if locations == null or not locations.has_method("transition_scheduled_activity"):
-		return {"accepted": false, "reason": "activity_transition_service_missing"}
-	if active_mom_id.is_empty():
-		return {"accepted": false, "reason": "mom_id_missing"}
-	return locations.call(
-		"transition_scheduled_activity",
-		StringName(active_mom_id),
-		StringName(active_action_session_id),
-		updates
-	)
-
-
 func _finish_scheduled_activity(expected_session_id: String) -> bool:
 	var locations := get_node_or_null("/root/NpcLocations")
 	if locations == null or not locations.has_method("finish_scheduled_activity"):
@@ -297,15 +213,6 @@ func _finish_scheduled_activity(expected_session_id: String) -> bool:
 	))
 
 
-func _mark_attempt_consumed() -> void:
-	if not mark_spot_unavailable_after_attempt:
-		return
-
-	var simulator := get_node_or_null("/root/NpcWorldSimulation")
-	if simulator != null and simulator.has_method("set_spot_value") and world_definition != null:
-		simulator.call("set_spot_value", spot_id, world_definition.spot_value_done_threshold, false)
-
-
 func _world_spot_is_available() -> bool:
 	if world_definition == null:
 		return true
@@ -318,26 +225,6 @@ func _world_spot_is_available() -> bool:
 		float(simulator.call("get_spot_value", spot_id, world_definition.spot_value_initial))
 		> world_definition.spot_value_done_threshold
 	)
-
-
-func _get_player_prompt_interactor(player: Node2D) -> Node:
-	if player == null or not is_instance_valid(player):
-		return null
-	if player.has_method("show_npc_prompt"):
-		return player
-
-	return player.get_node_or_null("NpcTalkInteractor")
-
-
-func _get_mom_location_id() -> String:
-	if active_mom == null or not is_instance_valid(active_mom):
-		return ""
-	if active_mom.has_method("get_npc_location_id"):
-		return String(active_mom.call("get_npc_location_id"))
-	if active_mom.has_meta("npc_location_id"):
-		return String(active_mom.get_meta("npc_location_id"))
-
-	return ""
 
 
 func _validate_handoff(mom: Node2D, player: Node2D) -> String:
@@ -378,23 +265,7 @@ func _validate_handoff(mom: Node2D, player: Node2D) -> String:
 
 
 func _persistent_session_is_current() -> bool:
-	if active_mom_id.is_empty() or active_action_session_id.is_empty():
-		return false
-	var locations := get_node_or_null("/root/NpcLocations")
-	if locations == null or not locations.has_method("get_record_snapshot"):
-		return false
-	var record: Dictionary = locations.call("get_record_snapshot", active_mom_id)
-	var activity = record.get("activity", {})
-	if not (activity is Dictionary) or activity.is_empty():
-		return false
-	if NpcActionSession._descriptor_session_id(activity) != active_action_session_id:
-		return false
-	var action = record.get("action", {})
-	return (
-		not (action is Dictionary)
-		or action.is_empty()
-		or NpcActionSession._descriptor_session_id(action) == active_action_session_id
-	)
+	return not active_action_session_id.is_empty() and _session_is_current(active_action_session_id)
 
 
 func _fail_handoff(reason: StringName) -> void:
@@ -414,150 +285,29 @@ func _fail_handoff(reason: StringName) -> void:
 	call_deferred("queue_free")
 
 
+func _log_invitation_dialogue_rejection(reason: String) -> void:
+	_log_transition("idle", "inviting", false, reason)
+
+
 func _log_transition(
 	old_phase: String,
 	new_phase: String,
 	accepted: bool,
 	reason: String
 ) -> void:
-	if not OS.is_debug_build():
-		return
-	var reservation_ids = []
-	var locations := get_node_or_null("/root/NpcLocations")
-	if locations != null and locations.has_method("get_record_snapshot") and not active_mom_id.is_empty():
-		var record: Dictionary = locations.call("get_record_snapshot", active_mom_id)
-		var activity = record.get("activity", {})
-		if activity is Dictionary:
-			reservation_ids = activity.get("reservation_ids", [])
-	print("Magic lesson remote: npc=%s session=%s phase=%s->%s scene=%s reservation=%s accepted=%s reason=%s" % [
-		active_mom_id, active_action_session_id, old_phase, new_phase,
-		lesson_scene_path, str(reservation_ids), str(accepted), reason,
-	])
+	_log_magic_lesson_event(
+		"Magic lesson remote",
+		lesson_scene_path,
+		old_phase,
+		new_phase,
+		accepted,
+		reason
+	)
 
 
 func _clear_participants() -> void:
 	active_mom = null
 	active_player = null
-
-
-func _begin_invitation_modal_dialogue(mom: Node2D, player: Node2D) -> bool:
-	var controller := get_node_or_null("/root/DialogueController")
-	if controller == null or not controller.has_method("begin_modal_dialogue"):
-		return false
-	var definition := MagicLessonInvitationDialogue.resolve_definition(
-		invitation_dialogue_definition,
-		lesson_id,
-		prompt_title,
-		prompt_options,
-		mom,
-		invitation_portrait_expression,
-		invitation_accept_choice_id
-	)
-	var speaker_names := MagicLessonInvitationDialogue.build_speaker_names(
-		mom,
-		player,
-		definition
-	)
-	var callback := Callable(self, "_on_invitation_dialogue_finished")
-	if controller.has_signal(&"dialogue_session_finished") and not controller.is_connected(
-		&"dialogue_session_finished",
-		callback
-	):
-		controller.connect(&"dialogue_session_finished", callback)
-	MagicLessonInvitationDialogue.face_participants_for_invitation(mom, player)
-	var result = controller.call("begin_modal_dialogue", self, definition, speaker_names, player)
-	if not (result is Dictionary) or not bool(result.get("accepted", false)):
-		_disconnect_invitation_dialogue_signal()
-		var reason := (
-			String(result.get("reason", "rejected"))
-			if result is Dictionary
-			else "rejected"
-		)
-		_log_transition("idle", "inviting", false, "invitation_dialogue_%s" % reason)
-		return false
-	active_invitation_dialogue_session_id = StringName(result.get("session_id", &""))
-	return true
-
-
-func _close_active_invitation_dialogue(reason: String) -> void:
-	var session_id := active_invitation_dialogue_session_id
-	active_invitation_dialogue_session_id = &""
-	_disconnect_invitation_dialogue_signal()
-	if session_id == &"":
-		return
-	var controller := get_node_or_null("/root/DialogueController")
-	if controller != null and controller.has_method("cancel_dialogue_session"):
-		controller.call("cancel_dialogue_session", session_id, reason)
-
-
-func _disconnect_invitation_dialogue_signal() -> void:
-	var controller := get_node_or_null("/root/DialogueController")
-	if controller == null or not controller.has_signal(&"dialogue_session_finished"):
-		return
-	var callback := Callable(self, "_on_invitation_dialogue_finished")
-	if controller.is_connected(&"dialogue_session_finished", callback):
-		controller.disconnect(&"dialogue_session_finished", callback)
-
-
-func _on_invitation_dialogue_finished(result: Dictionary) -> void:
-	if active_invitation_dialogue_session_id == &"":
-		return
-	var finished_session_id := StringName(result.get("session_id", &""))
-	if finished_session_id != active_invitation_dialogue_session_id:
-		return
-	active_invitation_dialogue_session_id = &""
-	_disconnect_invitation_dialogue_signal()
-	if state != STATE_INVITING:
-		return
-	var mom := active_mom
-	var player := active_player
-	if mom == null or player == null or not is_instance_valid(mom) or not is_instance_valid(player):
-		cancel_lesson(&"invalid_participant")
-		return
-	if MagicLessonInvitationDialogue.is_accept_result(result, invitation_accept_choice_id):
-		accept_lesson(mom, player, lesson_id)
-		return
-	if bool(result.get("completed", false)) or MagicLessonInvitationDialogue.is_player_cancelled_result(result):
-		decline_lesson(mom, player, lesson_id)
-		return
-	cancel_lesson(StringName("invitation_dialogue_%s" % String(result.get("reason", "cancelled"))))
-
-
-func _attempt_already_used_today() -> bool:
-	var current_day := _get_current_day()
-	return completed_day == current_day or skipped_day == current_day
-
-
-func _get_current_day() -> int:
-	var world_time := get_node_or_null("/root/WorldTime")
-	if world_time != null and world_time.has_method("get_snapshot"):
-		var snapshot: Dictionary = world_time.call("get_snapshot")
-		return int(snapshot.get("day", 0))
-
-	return 0
-
-
-func _get_current_total_hours() -> float:
-	var world_time := get_node_or_null("/root/WorldTime")
-	if world_time != null and world_time.has_method("get_snapshot"):
-		var snapshot: Dictionary = world_time.call("get_snapshot")
-		return float(snapshot.get(
-			"total_hours",
-			float(snapshot.get("day", 0)) * 24.0 + float(snapshot.get(
-				"time_of_day_hours",
-				snapshot.get("hour", 0.0)
-			))
-		))
-
-	return 0.0
-
-
-func _get_current_scene_path() -> String:
-	var current_scene := get_tree().current_scene
-	if current_scene == null:
-		return ""
-
-	return current_scene.scene_file_path
 
 
 func _magic_lesson_disabled() -> bool:

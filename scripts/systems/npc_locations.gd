@@ -18,6 +18,13 @@ var active_scene_path: String = ""
 var _last_omitted_unstable_save_signature: String = ""
 
 
+func _exit_tree() -> void:
+	live_npcs.clear()
+	npc_records.clear()
+	active_scene_context = null
+	active_scene_path = ""
+
+
 func register_npc(npc: Node) -> bool:
 	if npc == null or not is_instance_valid(npc):
 		return false
@@ -2622,13 +2629,18 @@ func _notify_activity_claim_release(
 
 
 func _resume_scheduled_activity_deferred(npc_id: String, npc: Node) -> void:
+	if npc == null or not is_instance_valid(npc) or npc.is_queued_for_deletion():
+		return
 	var simulator := get_node_or_null("/root/NpcWorldSimulation")
 	if simulator == null or not simulator.has_method("resume_live_activity"):
 		_breadcrumb("npc_locations:resume_activity_no_sim", npc_id)
 		return
 
 	_breadcrumb("npc_locations:resume_activity_deferred", npc_id)
-	simulator.call_deferred("resume_live_activity", StringName(npc_id), npc)
+	if simulator.has_method("resume_live_activity_deferred"):
+		simulator.call_deferred("resume_live_activity_deferred", StringName(npc_id), weakref(npc))
+	else:
+		simulator.call_deferred("resume_live_activity", StringName(npc_id), npc)
 
 
 func _record_watchdog_marker(source: StringName, detail: String = "") -> void:

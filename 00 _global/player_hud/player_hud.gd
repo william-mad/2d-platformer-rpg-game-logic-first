@@ -46,6 +46,10 @@ func _ready() -> void:
 	trade_screen.close_requested.connect(close_trade_screen)
 
 
+func _exit_tree() -> void:
+	bound_player_inventory = null
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(INVENTORY_ACTION):
 		return

@@ -61,7 +61,7 @@ enum State {
 @export var blast_knockout_damage: float = 25.0
 
 @export_group("Poison Cloud")
-@export var poison_cloud_scene: PackedScene = preload("res://scenes/monsters/poison_cloud.tscn")
+@export var poison_cloud_scene: PackedScene
 ## A detonation lights every other live puffshroom within the blast radius,
 ## rippling into one big explosion. Chained ones keep their own blast.
 @export_range(0.0, 2.0, 0.05, "suffix:s") var chain_detonation_delay_seconds: float = 0.18
@@ -112,6 +112,15 @@ var death_tween: Tween
 var explosion_hold_tween: Tween
 var death_cleanup_started: bool = false
 var damage_flash_timer: float = 0.0
+
+
+func _init() -> void:
+	if poison_cloud_scene == null:
+		poison_cloud_scene = load("res://scenes/monsters/poison_cloud.tscn") as PackedScene
+
+
+func _exit_tree() -> void:
+	poison_cloud_scene = null
 
 
 func _ready() -> void:

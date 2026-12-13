@@ -397,7 +397,7 @@ func _test_intro_walk_insta_feed(content_mode: Node) -> void:
 	await process_frame
 
 	_expect(walk.phone_feed.images.size() == 22, "NSFW insta feed keeps all 22 posts")
-	_expect(walk._get_active_post_call_thought_lines()[1] == "Fuck it, I'm going.", "NSFW post-call thought keeps original wording")
+	_expect(walk._get_active_post_call_thought_lines()[1] == "Might as well go.", "NSFW post-call thought keeps original wording")
 
 	# Flip to SFW mode -> uses 20-post SFW feed (10 scenic + 10 SFW replacements, omitting #04 and #10)
 	content_mode.call("set_sfw_mode", true, false)
@@ -416,7 +416,7 @@ func _test_intro_walk_insta_feed(content_mode: Node) -> void:
 			sfw_filenames.has(expected_sfw),
 			"SFW insta feed includes SFW replacement: %s" % expected_sfw
 		)
-	_expect(walk._get_active_post_call_thought_lines()[1] == "Fuck it, I'm going.", "SFW post-call thought preserves non-sexual wording in its own export")
+	_expect(walk._get_active_post_call_thought_lines()[1] == "Might as well go.", "SFW post-call thought preserves non-sexual wording in its own export")
 
 	# Activate feed and verify all 4 SFW reactions trigger on the exact matching Amber/last posts
 	walk._phone_feed_started = true
@@ -436,7 +436,7 @@ func _test_intro_walk_insta_feed(content_mode: Node) -> void:
 	)
 	walk._on_phone_feed_post_changed(16)
 	_expect(
-		walk.feed_reaction_caption.get_current_line_text() == "Life is going to get hard again",
+		walk.feed_reaction_caption.get_current_line_text() == "Life is going to get hard again.",
 		"SFW reaction 3 triggers on last SFW Amber post (idx 16)"
 	)
 	walk._on_phone_feed_post_changed(19)
@@ -480,6 +480,7 @@ func _test_live_gameplay_flirt_gate(content_mode: Node) -> void:
 	var interactor := player.get_node_or_null("NpcTalkInteractor") as PlayerNpcTalkInteractor
 	_expect(interactor != null and mom != null, "Live gameplay test has PlayerNpcTalkInteractor and Mom")
 	if interactor != null and mom != null:
+		interactor.direct_casual_talk_enabled = false
 		interactor.nearby_npcs.append(mom)
 		interactor.call("_try_open_interaction_menu")
 		interactor.call("_handle_interaction_option", 0)

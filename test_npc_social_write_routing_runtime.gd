@@ -65,6 +65,7 @@ class LessonRoutingMachine:
 
 
 var _saved_relationships: Dictionary = {}
+var _saved_variability_enabled: bool = true
 
 
 func before_each() -> void:
@@ -74,12 +75,19 @@ func before_each() -> void:
 		return
 	_saved_relationships = relationships.get_save_data()
 	relationships.clear_relationships()
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		_saved_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 
 func after_each() -> void:
 	var relationships := _relationships()
 	if relationships != null:
 		relationships.apply_save_data(_saved_relationships)
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = _saved_variability_enabled
 
 
 func test_player_talk_writes_trust_toward_player_and_marks_met() -> void:
@@ -447,13 +455,13 @@ func test_player_damage_routes_attacker_opinions_without_global_favor_leak() -> 
 
 
 func test_one_damage_event_commits_all_attacker_opinions_once() -> void:
-	var player := _player()
+	var attacker := StableNpcAttacker.new(&"routing_damage_attacker")
 	var npc := _npc(&"routing_damage_transaction_npc")
 	npc.damage_favor_penalty = 1.0
 	npc.damage_anger_multiplier = 1.0
 	npc.damage_fear_multiplier = 1.0
 	npc.damage_fear_health_threshold_percent = 100.0
-	add_child_autofree(player)
+	add_child_autofree(attacker)
 	add_child_autofree(npc)
 	npc.npc_state_machine.value_reactions_enabled = false
 
@@ -464,11 +472,11 @@ func test_one_damage_event_commits_all_attacker_opinions_once() -> void:
 		emitted_changed_values: Dictionary,
 		_relationship: Dictionary
 	) -> void:
-		if relationship_owner == npc and other == player:
+		if relationship_owner == npc and other == attacker:
 			emitted_changes.append(emitted_changed_values.duplicate(true))
 	_relationships().relationship_changed.connect(changed_callback)
 
-	npc.take_damage(10.0, player.global_position, player)
+	npc.take_damage(10.0, attacker.global_position, attacker)
 
 	_relationships().relationship_changed.disconnect(changed_callback)
 	assert_eq(

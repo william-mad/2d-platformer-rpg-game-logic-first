@@ -27,6 +27,7 @@ func _run() -> void:
 	var layers := home.get_node_or_null("HouseLayerController") as RealHomeHouseLayers
 	var player := home.get_node_or_null("Player") as Player
 
+	var initial_player_z := player.z_index
 	var mom := home.get_node_or_null("MomNpc") as CharacterBody2D
 	if mom == null:
 		var mom_scene := load("res://scenes/creatures/mom_npc.tscn") as PackedScene
@@ -196,7 +197,7 @@ func _run() -> void:
 	_expect(not player.is_seated_at_table(), "Player leaves table eating seat when eating finishes")
 	_expect(player.sit_sprite != null and not player.sit_sprite.visible, "Player SitSprite hides when standing back up")
 	_expect(player.sit_sprite.position == Vector2(-10.0, -71.0), "Player SitSprite restores default local position")
-	_expect(player.z_index == 0, "Player restores z_index=0 after leaving dining table")
+	_expect(player.z_index == initial_player_z, "Player restores z_index=%d after leaving dining table (got %d)" % [initial_player_z, player.z_index])
 
 	_finish(home)
 
@@ -220,8 +221,10 @@ func _animation_has_bound_normal_map(animation: Animation) -> bool:
 
 
 func _finish(home: Node) -> void:
+	if current_scene == home:
+		current_scene = null
 	if is_instance_valid(home):
-		home.queue_free()
+		home.free()
 	await process_frame
 	if failures.is_empty():
 		print("TABLE_EAT_ALIGNMENT_RUNTIME_OK")

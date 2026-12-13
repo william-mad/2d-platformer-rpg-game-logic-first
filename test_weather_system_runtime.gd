@@ -391,6 +391,10 @@ func _expect(condition: bool, message: String) -> void:
 
 
 func _finish() -> void:
+	var scene := current_scene
+	current_scene = null
+	if scene != null and is_instance_valid(scene):
+		scene.free()
 	if _failures.is_empty():
 		print("WEATHER_SYSTEM_RUNTIME_OK")
 		quit(0)

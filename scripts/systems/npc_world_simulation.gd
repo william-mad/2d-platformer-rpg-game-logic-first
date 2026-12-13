@@ -138,6 +138,27 @@ var _simulated_location_diagnostics: Array[Dictionary] = []
 var _logged_simulated_location_warning_keys: Dictionary = {}
 
 
+func _exit_tree() -> void:
+	live_spots.clear()
+	spot_definitions.clear()
+	_public_activity_definitions.clear()
+	_owned_activity_definitions.clear()
+	simulated_location_definitions.clear()
+	spot_reservations.clear()
+	spot_claim_counts.clear()
+	spot_runtime_states.clear()
+	_pending_live_meal_food_by_controller.clear()
+	_pending_accepted_lesson_starts.clear()
+	_decision_cycle_used_participants.clear()
+	_social_selection_debug_by_npc.clear()
+	_schedule_decision_debug_by_npc.clear()
+	_goal_utility_debug_by_npc.clear()
+	_schedule_overtime_last_observed_by_session.clear()
+	_schedule_overtime_last_observed_live_by_session.clear()
+	_schedule_overtime_sessions_emitted.clear()
+	_simulated_location_diagnostics.clear()
+
+
 func _ready() -> void:
 	social_rng.randomize()
 	_load_spot_definitions()
@@ -190,7 +211,7 @@ func apply_save_data(data: Dictionary) -> void:
 	# Loaded data is authoritative; never carry a live-scene batch across a load.
 	_pending_live_meal_food_by_controller.clear()
 	_live_meal_food_batch_timer = 0.0
-	_pending_accepted_lesson_starts.clear()
+	_clear_all_pending_accepted_lesson_starts()
 	spot_runtime_states.clear()
 	spot_reservations.clear()
 	var saved_states = data.get("spot_runtime_states", {})
@@ -619,7 +640,6 @@ func _process(delta: float) -> void:
 	if _world_simulation_debug_disabled():
 		_log_world_simulation_disabled("process")
 		return
-	_process_pending_accepted_lesson_starts(delta)
 	_process_queued_decisions()
 
 	simulation_timer -= delta
@@ -1588,6 +1608,16 @@ func _get_or_create_remote_invitation_spot(
 	return remote
 
 
+func resume_live_activity_deferred(npc_id: StringName, npc_reference: WeakRef) -> void:
+	if npc_reference == null:
+		return
+	var npc = npc_reference.get_ref() as Node
+	if npc == null or not is_instance_valid(npc) or npc.is_queued_for_deletion():
+		_breadcrumb("npc_world:resume_live_stale_body", String(npc_id))
+		return
+	resume_live_activity(npc_id, npc)
+
+
 func resume_live_activity(npc_id: StringName, npc: Node) -> void:
 	# Reconnects a spawned NPC to the real spot and normal state machine for the loaded scene.
 	if (
@@ -1934,24 +1964,53 @@ func _queue_pending_accepted_lesson_start(
 	var key := String(npc_id)
 	if key.is_empty() or session_id.is_empty():
 		return
-	var existing: Dictionary = _pending_accepted_lesson_starts.get(key, {})
-	if (
-		not existing.is_empty()
-		and String(existing.get("session_id", "")) == session_id
-	):
-		existing["npc"] = weakref(npc)
-		_pending_accepted_lesson_starts[key] = existing
-		return
+	var request_key := _accepted_lesson_ready_request_key(npc_id)
 	_pending_accepted_lesson_starts[key] = {
 		"session_id": session_id,
 		"npc": weakref(npc),
-		"elapsed": 0.0,
-		"attempts": 0,
+		"request_key": request_key,
+		"defer_blocked": false,
 	}
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	var player_node := get_tree().get_first_node_in_group("player") if is_inside_tree() else null
+	if (
+		gameplay_flow != null
+		and gameplay_flow.has_method("run_when_player_ready")
+		and player_node != null
+	):
+		gameplay_flow.call(
+			"run_when_player_ready",
+			request_key,
+			self,
+			player_node,
+			Callable(self, "_on_pending_accepted_lesson_player_ready").bind(npc_id, weakref(npc), session_id),
+			Callable(self, "_on_pending_accepted_lesson_player_failed").bind(npc_id, weakref(npc), session_id),
+			&"ui_only",
+			PENDING_ACCEPTED_LESSON_RETRY_TIMEOUT_SECONDS,
+			PENDING_ACCEPTED_LESSON_MAX_ATTEMPTS
+		)
 
 
 func _clear_pending_accepted_lesson_start(npc_id: StringName) -> void:
 	_pending_accepted_lesson_starts.erase(String(npc_id))
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	if gameplay_flow != null and gameplay_flow.has_method("cancel_player_ready_request"):
+		gameplay_flow.call("cancel_player_ready_request", _accepted_lesson_ready_request_key(npc_id))
+
+
+func _clear_all_pending_accepted_lesson_starts() -> void:
+	for npc_key_value in _pending_accepted_lesson_starts.keys():
+		var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+		if gameplay_flow != null and gameplay_flow.has_method("cancel_player_ready_request"):
+			gameplay_flow.call(
+				"cancel_player_ready_request",
+				_accepted_lesson_ready_request_key(StringName(String(npc_key_value)))
+			)
+	_pending_accepted_lesson_starts.clear()
+
+
+func _accepted_lesson_ready_request_key(npc_id: StringName) -> StringName:
+	return StringName("accepted_lesson:%s" % String(npc_id))
 
 
 func _can_defer_pending_accepted_lesson_start(
@@ -1964,50 +2023,77 @@ func _can_defer_pending_accepted_lesson_start(
 	var entry: Dictionary = _pending_accepted_lesson_starts[key]
 	if String(entry.get("session_id", "")) != session_id:
 		return true
+	if bool(entry.get("defer_blocked", false)):
+		return false
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	if gameplay_flow != null and gameplay_flow.has_method("has_pending_player_ready_request"):
+		return bool(gameplay_flow.call("has_pending_player_ready_request", _accepted_lesson_ready_request_key(npc_id)))
+	return true
+
+
+func _on_pending_accepted_lesson_player_ready(
+	npc_id: StringName,
+	npc_ref: WeakRef,
+	expected_session_id: String
+) -> void:
+	if not _pending_accepted_lesson_is_current(npc_id, npc_ref, expected_session_id):
+		_clear_pending_accepted_lesson_start(npc_id)
+		return
+	var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
+	resume_live_activity(npc_id, npc)
+
+
+func _on_pending_accepted_lesson_player_failed(
+	_reason: String,
+	npc_id: StringName,
+	npc_ref: WeakRef,
+	expected_session_id: String
+) -> void:
+	if not _pending_accepted_lesson_is_current(npc_id, npc_ref, expected_session_id):
+		_clear_pending_accepted_lesson_start(npc_id)
+		return
+	var key := String(npc_id)
+	var entry: Dictionary = _pending_accepted_lesson_starts.get(key, {})
+	entry["defer_blocked"] = true
+	_pending_accepted_lesson_starts[key] = entry
+	var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
+	resume_live_activity(npc_id, npc)
+
+
+func _pending_accepted_lesson_is_current(
+	npc_id: StringName,
+	npc_ref: WeakRef,
+	expected_session_id: String
+) -> bool:
+	var key := String(npc_id)
+	var entry: Dictionary = _pending_accepted_lesson_starts.get(key, {})
+	if entry.is_empty() or String(entry.get("session_id", "")) != expected_session_id:
+		return false
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null or not locations.has_method("get_live_npc"):
+		return false
+	var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
+	if (
+		npc == null
+		or not is_instance_valid(npc)
+		or npc.is_queued_for_deletion()
+		or locations.call("get_live_npc", key) != npc
+	):
+		return false
+	var record: Dictionary = locations.call("get_record_snapshot", key)
+	var activity = record.get("activity", {})
 	return (
-		float(entry.get("elapsed", 0.0)) < PENDING_ACCEPTED_LESSON_RETRY_TIMEOUT_SECONDS
-		and int(entry.get("attempts", 0)) < PENDING_ACCEPTED_LESSON_MAX_ATTEMPTS
+		activity is Dictionary
+		and not activity.is_empty()
+		and NpcActionSessionModel._descriptor_session_id(activity) == expected_session_id
+		and String(activity.get("lesson_phase", "inviting")) in ["handoff", "accepted", "running"]
 	)
 
 
 func _process_pending_accepted_lesson_starts(delta: float) -> void:
-	if _pending_accepted_lesson_starts.is_empty():
-		return
-	var locations := get_node_or_null("/root/NpcLocations")
-	if locations == null or not locations.has_method("get_live_npc"):
-		_pending_accepted_lesson_starts.clear()
-		return
-	for npc_key_value in _pending_accepted_lesson_starts.keys():
-		var npc_key := String(npc_key_value)
-		var entry: Dictionary = _pending_accepted_lesson_starts.get(npc_key, {})
-		if entry.is_empty():
-			_pending_accepted_lesson_starts.erase(npc_key)
-			continue
-		var expected_session_id := String(entry.get("session_id", ""))
-		var npc_ref := entry.get("npc") as WeakRef
-		var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
-		if (
-			npc == null
-			or not is_instance_valid(npc)
-			or npc.is_queued_for_deletion()
-			or locations.call("get_live_npc", npc_key) != npc
-		):
-			_pending_accepted_lesson_starts.erase(npc_key)
-			continue
-		var record: Dictionary = locations.call("get_record_snapshot", npc_key)
-		var activity = record.get("activity", {})
-		if (
-			not (activity is Dictionary)
-			or activity.is_empty()
-			or NpcActionSessionModel._descriptor_session_id(activity) != expected_session_id
-			or String(activity.get("lesson_phase", "inviting")) not in ["handoff", "accepted", "running"]
-		):
-			_pending_accepted_lesson_starts.erase(npc_key)
-			continue
-		entry["elapsed"] = float(entry.get("elapsed", 0.0)) + maxf(delta, 0.0)
-		entry["attempts"] = int(entry.get("attempts", 0)) + 1
-		_pending_accepted_lesson_starts[npc_key] = entry
-		resume_live_activity(StringName(npc_key), npc)
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	if gameplay_flow != null and gameplay_flow.has_method("process_pending_player_ready_requests"):
+		gameplay_flow.call("process_pending_player_ready_requests", delta)
 
 
 func _npc_is_following_activity(

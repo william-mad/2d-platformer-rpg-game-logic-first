@@ -45,7 +45,6 @@ class TestPlayer:
 	var control_claim_reject_reason: String = ""
 	var mutate_phase_during_prepare: String = ""
 	var phase_seen_during_prepare: String = ""
-	var last_prompt_id: StringName = &""
 
 	func begin_spot_action(_owner: Node, _action: StringName) -> void:
 		begin_count += 1
@@ -78,20 +77,6 @@ class TestPlayer:
 			"accepted": external_prepare_accepted,
 			"reason": "" if external_prepare_accepted else "test_player_prepare_rejected",
 		}
-
-	func show_npc_prompt(
-		_mom: Node2D,
-		prompt_id: StringName,
-		_title: String,
-		_options: PackedStringArray,
-		_callback_owner: Object,
-		_accept_method: StringName,
-		_decline_method: StringName,
-		_timeout_seconds: float
-	) -> bool:
-		last_prompt_id = prompt_id
-		return true
-
 
 class TestRemoteInvitation:
 	extends MagicLessonRemoteInvitation
@@ -1143,8 +1128,8 @@ func _test_live_cross_scene_magic_lesson_handoff(
 				"outside invitation uses mom_magic_lesson_invite dialogue definition"
 			)
 			_expect(
-				yard_interactor == null or String(yard_interactor.get("active_menu")) != "npc_prompt",
-				"outside invitation does not use the non-locking floating npc_prompt menu"
+				yard_interactor == null or not bool(yard_interactor.call("is_world_interaction_ui_open")),
+				"outside invitation uses the modal dialogue path rather than world interaction menu"
 			)
 			_expect(
 				gameplay_flow.is_player_control_claimed(yard_player)
@@ -1209,15 +1194,7 @@ func _test_live_cross_scene_magic_lesson_handoff(
 					home_player = get_first_node_in_group("player") as CharacterBody2D
 					home_mom = locations.call("get_live_npc", "mom") as CharacterBody2D
 					home_spot = current_scene.get_node_or_null("MomMagicLessonSpot") as MagicLessonSpot
-					var home_interactor := (
-						home_player.get_node_or_null("NpcTalkInteractor")
-						if home_player != null
-						else null
-					)
-					if (
-						(home_interactor != null and String(home_interactor.get("active_menu")) == "npc_prompt")
-						or bool(dialogue_controller.call("is_dialogue_active"))
-					):
+					if bool(dialogue_controller.call("is_dialogue_active")):
 						second_prompt_seen = true
 						break
 					var runner := (

@@ -263,10 +263,15 @@ func test_live_path_shares_scorer_and_selection_does_not_mutate_ownership() -> v
 	if global_relationships == null:
 		return
 	var original: Dictionary = global_relationships.get_save_data()
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	var orig_var_enabled := true
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		orig_var_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 	global_relationships.apply_save_data({"relationships": {
-		"live_seeker_rel": {
-			"liked_rel": {"favor": 90.0},
-			"neutral_rel": {"favor": 50.0},
+		"live_seeker": {
+			"liked": {"favor": 90.0},
+			"neutral": {"favor": 50.0},
 		},
 	}})
 	var requester := _live_actor(
@@ -310,6 +315,8 @@ func test_live_path_shares_scorer_and_selection_does_not_mutate_ownership() -> v
 	var session_before: Dictionary = fixture.planner.get("_sessions").duplicate(true)
 	Scorer.new().score_candidate(&"seeker", &"other", {"relationship": {"favor": 100.0}})
 	assert_eq(fixture.planner.get("_sessions"), session_before, "later scoring cannot retarget a session")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = orig_var_enabled
 	global_relationships.apply_save_data(original)
 
 

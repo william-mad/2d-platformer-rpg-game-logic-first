@@ -278,7 +278,8 @@ func _test_home_scene_clean_visuals(clean_mode: Node) -> void:
 	_expect(not shower_zone.visible, "Turning Clean mode OFF preserves authored-hidden MomShowerRoutineSpot")
 	_expect(not meal_zone.visible, "Turning Clean mode OFF preserves show_debug_visual=false MomMealCycleSpot")
 
-	home.queue_free()
+	current_scene = null
+	home.free()
 	await process_frame
 	await process_frame
 	completed_sections += 1
@@ -287,6 +288,15 @@ func _test_home_scene_clean_visuals(clean_mode: Node) -> void:
 func _test_yard_scene_clean_visuals(clean_mode: Node) -> void:
 	clean_mode.call("reset_build_lock")
 	clean_mode.call("set_clean_mode", false, false)
+
+	var world_time := root.get_node_or_null("WorldTime")
+	var npc_world_sim := root.get_node_or_null("NpcWorldSimulation")
+	var original_auto_advance := bool(world_time.get("auto_advance")) if world_time != null else false
+	var original_sim_process := npc_world_sim.is_processing() if npc_world_sim != null else false
+	if world_time != null:
+		world_time.set("auto_advance", false)
+	if npc_world_sim != null:
+		npc_world_sim.set_process(false)
 
 	var yard := load("res://scenes/testscenes/realtest1.tscn").instantiate() as Node2D
 	root.add_child(yard)
@@ -381,7 +391,12 @@ func _test_yard_scene_clean_visuals(clean_mode: Node) -> void:
 		"Turning Clean mode OFF restores MonsterSummonStation SpawnLink"
 	)
 
-	yard.queue_free()
+	current_scene = null
+	yard.free()
+	if world_time != null:
+		world_time.set("auto_advance", original_auto_advance)
+	if npc_world_sim != null:
+		npc_world_sim.set_process(original_sim_process)
 	await process_frame
 	await process_frame
 	completed_sections += 1

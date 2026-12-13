@@ -9,6 +9,12 @@ var _generation_by_npc_id: Dictionary = {}
 var _next_token_id: int = 1
 
 
+func _exit_tree() -> void:
+	live_registrations_by_npc_id.clear()
+	cached_snapshots_by_npc_id.clear()
+	_generation_by_npc_id.clear()
+
+
 func register_live_memory(
 	npc_id: String,
 	memory: NpcShortTermMemory,

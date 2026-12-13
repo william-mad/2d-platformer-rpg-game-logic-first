@@ -13,7 +13,7 @@ const BED_POSITION := Vector2(220.0, 420.0)
 const DAD_BED_POSITION := Vector2(292.0, 420.0)
 const DAD_HOME_POSITION := Vector2(1460.0, 384.0)
 const YARD_RETURN_POSITION := Vector2(520.0, 368.0)
-const YARD_TO_HOME_ARRIVAL := Vector2(-21.0, 370.0)
+const YARD_TO_HOME_ARRIVAL := Vector2(-36.0, 370.0)
 const BEDROOM_TO_HOME_ARRIVAL := Vector2(-680.0, 368.0)
 
 var _failures: Array[String] = []

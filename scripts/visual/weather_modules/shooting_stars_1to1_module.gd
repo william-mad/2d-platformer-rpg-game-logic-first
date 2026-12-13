@@ -7,7 +7,7 @@ extends Node2D
 ## big flaring meteor breakups with sparkle rings & fragments — all on the sky
 ## layer behind clouds, mountains, foothills, windmill, trees, and characters.
 
-const MILKYWAY_SHADER := preload("res://scripts/visual/weather_modules/shooting_stars_milkyway.gdshader")
+const MILKYWAY_SHADER_PATH := "res://scripts/visual/weather_modules/shooting_stars_milkyway.gdshader"
 const DEFAULT_VIEW_SIZE := Vector2(754.0, 496.0)
 const LOOP_DURATION := 10.0
 const TRAIN_DURATION := 1.6
@@ -105,7 +105,7 @@ func _build_layers() -> void:
 	_milky_rect.size = _view_size
 
 	_milky_mat = ShaderMaterial.new()
-	_milky_mat.shader = MILKYWAY_SHADER
+	_milky_mat.shader = load(MILKYWAY_SHADER_PATH) as Shader
 	_milky_mat.set_shader_parameter("view_size", _view_size)
 	_milky_mat.set_shader_parameter("cam_x", 0.0)
 	_milky_mat.set_shader_parameter("max_sky_y", 335.0)

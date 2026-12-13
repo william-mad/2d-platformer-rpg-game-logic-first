@@ -16,6 +16,13 @@ var _companion_restore_retry_scheduled: bool = false
 var _companion_restore_exhaustion_warned: bool = false
 
 
+func _exit_tree() -> void:
+	pending_player_data.clear()
+	window_peek_session.clear()
+	travel_session = _empty_travel_session()
+	_companion_restore_player_ref = null
+
+
 func _ready() -> void:
 	var locations := get_node_or_null("/root/NpcLocations")
 	if locations == null:
@@ -58,7 +65,7 @@ func apply_to_player(player: Node) -> bool:
 		return false
 	if pending_player_data.is_empty():
 		if is_travel_active():
-			call_deferred("_restore_companion_after_scene_change", player)
+			call_deferred("_restore_companion_after_scene_change", weakref(player))
 		return false
 
 	var data := pending_player_data.duplicate(true)
@@ -79,7 +86,7 @@ func apply_to_player(player: Node) -> bool:
 		_move_player_to_spawn(player, target_spawn_id)
 	player.set_meta(&"arrival_spawn_id", target_spawn_id)
 	if is_travel_active():
-		call_deferred("_restore_companion_after_scene_change", player)
+		call_deferred("_restore_companion_after_scene_change", weakref(player))
 	return true
 
 
@@ -211,8 +218,19 @@ func _capture_companion_for_scene(destination_scene_path: String) -> void:
 	locations.call("apply_simulated_record", npc_id, record, false)
 
 
-func _restore_companion_after_scene_change(player: Node) -> void:
-	if not is_travel_active() or not (player is Node2D):
+func _restore_companion_after_scene_change(player_or_ref) -> void:
+	var player: Node = (
+		(player_or_ref as WeakRef).get_ref() as Node
+		if player_or_ref is WeakRef
+		else player_or_ref as Node
+	)
+	if (
+		player == null
+		or not is_instance_valid(player)
+		or player.is_queued_for_deletion()
+		or not is_travel_active()
+		or not (player is Node2D)
+	):
 		return
 	_prepare_pending_companion_restore()
 	_companion_restore_player_ref = weakref(player)

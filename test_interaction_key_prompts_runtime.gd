@@ -350,6 +350,10 @@ func _expect(condition: bool, message: String) -> void:
 
 
 func _finish() -> void:
+	var lingering := current_scene
+	current_scene = null
+	if lingering != null and is_instance_valid(lingering):
+		lingering.free()
 	if _failures.is_empty():
 		print("INTERACTION_KEY_PROMPTS_RUNTIME_OK")
 		quit(0)

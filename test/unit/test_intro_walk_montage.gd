@@ -36,7 +36,7 @@ func test_sequence_dialogue_handoffs_and_final_line_remain_in_order() -> void:
 			assert_true(bool(intro.get("_birds_started")), "birds should fade in at the late montage beat")
 		assert_true(dialogue.advance(), "every goddess line should advance")
 	assert_true(bool(intro.get("_birds_started")), "birds should be playing before the dialogue finishes")
-	assert_eq(dialogue.current_node.speaker_text, "This is worse than Hell.")
+	assert_eq(dialogue.current_node.speaker_text, "Wallowing in your—")
 	assert_true(dialogue.is_dialogue_active(), "the last joke needs a player advance")
 	assert_true(dialogue.advance())
 	assert_false(dialogue.is_dialogue_active(), "completing the final line should close the dialogue")
@@ -63,7 +63,7 @@ func test_intro_dialogue_is_complete_and_connects_the_call_to_the_new_morning() 
 	)
 	assert_eq(
 		MONTAGE_DIALOGUE.nodes.back().speaker_text,
-		"This is worse than Hell.",
+		"Wallowing in your—",
 		"the final joke must be readable before the alternative-world transition"
 	)
 	assert_eq(

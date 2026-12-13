@@ -4,7 +4,18 @@ extends Node2D
 ## Daytime ambusher spawner: spore rockets are rarer than puffshrooms and
 ## bloom during the day at the yard edges. Attempts are deduped per game hour.
 
-@export var spore_rocket_scene: PackedScene = preload("res://scenes/monsters/spore_rocket.tscn")
+const DEFAULT_SPORE_ROCKET_SCENE_PATH := "res://scenes/monsters/spore_rocket.tscn"
+
+@export var spore_rocket_scene: PackedScene
+
+
+func _init() -> void:
+	if spore_rocket_scene == null:
+		spore_rocket_scene = load(DEFAULT_SPORE_ROCKET_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	spore_rocket_scene = null
 @export_range(0.0, 1.0, 0.01) var spawn_chance_per_hour: float = 0.08
 @export_range(1, 24, 1, "suffix:h") var spawn_attempt_interval_hours: int = 1
 @export_range(0, 50, 1) var max_live_spore_rockets: int = 2

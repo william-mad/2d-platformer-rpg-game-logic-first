@@ -218,13 +218,18 @@ func _run() -> void:
 			break
 		dialogue.advance()
 	_expect(not opening.is_active(), "completed breakfast clears the objective")
-	_expect(not player.use_walk_locomotion, "completing breakfast restores normal run locomotion")
 	_expect(is_equal_approx(walk_state.walk_run_speed_ratio, 0.9), "completing breakfast restores the default walk speed ratio")
+	_expect(player.is_day1_run_locked() and player.use_walk_locomotion, "Day 1 combat tutorial handoff keeps run locked until unlocked")
+	saves.set_value(player.DAY1_RUN_UNLOCKED_KEY, true)
+	player.sync_story_run_unlock()
+	_expect(not player.use_walk_locomotion, "unlocking Day 1 run restores normal run locomotion")
 	var reloaded_idle: PlayerStateIdle = player.get_node("States/Idle")
 	var reloaded_run: PlayerStateRun = player.get_node("States/Run")
 	player.direction = Vector2.RIGHT
-	_expect(reloaded_idle.process(0.016) == reloaded_run, "moving after breakfast completes enters Run again")
+	_expect(reloaded_idle.process(0.016) == reloaded_run, "moving after Day 1 run unlock enters Run again")
 	player.direction = Vector2.ZERO
+	saves.set_value(player.DAY1_RUN_UNLOCKED_KEY, false)
+	player.sync_story_run_unlock()
 	_expect(clock.get_hour() == 7 and clock.get_minute() == 40, "second course jumps to 7:40")
 	_expect(player.hunger < hunger_after_first, "final course reduces hunger again")
 	_expect(not clock.is_clock_advancing(), "combat tutorial inherits the 7:40 clock hold")

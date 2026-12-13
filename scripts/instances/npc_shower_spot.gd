@@ -302,3 +302,9 @@ static func _build_steam_scale_curve(start_scale: float, end_scale: float) -> Cu
 	c.add_point(Vector2(0.55, lerpf(start_scale, end_scale, 0.65)))
 	c.add_point(Vector2(1.0, end_scale))
 	return c
+
+
+static func release_shared_resources() -> void:
+	_water_streak_texture = null
+	_water_drop_texture = null
+	_steam_puff_texture = null

@@ -15,6 +15,11 @@ func _initialize() -> void:
 
 	var original_relationships: Dictionary = relationships.call("get_save_data")
 	relationships.call("clear_relationships")
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	var original_variability_enabled := true
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		original_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 	var world := Node2D.new()
 	world.name = "DirectedFearRuntimeWorld"
@@ -30,6 +35,12 @@ func _initialize() -> void:
 	world.add_child(monster)
 	monster.add_to_group(&"monster")
 
+	var attacker := CharacterBody2D.new()
+	attacker.name = "DirectedFearNpcAttacker"
+	attacker.set_meta(&"npc_location_id", &"directed_fear_attacker")
+	world.add_child(attacker)
+	attacker.add_to_group(&"npc")
+
 	var player_damaged_mom := await _spawn_mom(world, &"fear_test_player_damage")
 	player_damaged_mom.take_damage(
 		60.0,
@@ -37,19 +48,29 @@ func _initialize() -> void:
 		player,
 		0.0
 	)
-	var player_relationship: Dictionary = relationships.call(
+	_expect(
+		relationships.call("get_relationship", player_damaged_mom, player).is_empty(),
+		"PLAYER_NPC_COMBAT_IMMUNE skips direct player damage"
+	)
+	player_damaged_mom.take_damage(
+		60.0,
+		attacker.global_position,
+		attacker,
+		0.0
+	)
+	var attacker_relationship: Dictionary = relationships.call(
 		"get_relationship",
 		player_damaged_mom,
-		player
+		attacker
 	)
 	_expect(
 		not player_damaged_mom.social_stats.has("fear"),
-		"player damage never recreates the removed global fear value"
+		"low-health attacker damage never recreates the removed global fear value"
 	)
 	_expect(
-		float(player_relationship.get("fear", 0.0)) > 0.0
-		and String(player_relationship.get("last_reason", "")) == "damaged_by_player",
-		"low-health player damage records directed Mom-to-player fear"
+		float(attacker_relationship.get("fear", 0.0)) > 0.0
+		and String(attacker_relationship.get("last_reason", "")) == "damaged_by_npc",
+		"low-health damage records directed Mom-to-attacker fear"
 	)
 
 	var monster_damaged_mom := await _spawn_mom(world, &"fear_test_monster_damage")
@@ -122,6 +143,8 @@ func _initialize() -> void:
 
 	world.queue_free()
 	await process_frame
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = original_variability_enabled
 	relationships.call("apply_save_data", original_relationships)
 	_finish()
 

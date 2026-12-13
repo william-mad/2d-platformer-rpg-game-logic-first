@@ -57,7 +57,7 @@ func _run() -> void:
 	var merchant_inventory := first.inventory_component.get_inventory()
 	_expect(merchant_inventory.get_quantity(TradeService.GOLD_ITEM_ID) == 100, "starting merchant gold initialized")
 	_expect(merchant_inventory.get_quantity(&"cooked_slime_meat") == 5, "starting stock initialized")
-	_expect(first.merchant.get_price_to_player(&"cooked_slime_meat") == 4, "sell-to-player price uses base value")
+	_expect(first.merchant.get_price_to_player(&"cooked_slime_meat") == 5, "sell-to-player price uses neutral favor multiplier")
 	_expect(first.merchant.get_price_from_player(&"raw_slime_meat") == 1, "buy-from-player price uses deterministic rounding")
 
 	var result := TradeService.buy_from_merchant(player, merchant_inventory, &"cooked_slime_meat", 2, 4)
@@ -92,12 +92,12 @@ func _run() -> void:
 	root.add_child(trade_screen)
 	await process_frame
 	_expect(trade_screen.open_screen(player, first.merchant), "trade screen opens")
-	_expect(trade_screen.get_player_gold_text() == "Your gold: 44", "trade screen displays player gold")
+	_expect(trade_screen.get_player_gold_text() == "Your available gold: 44", "trade screen displays player gold")
 	_expect(trade_screen.get_buy_item_count() > 0 and trade_screen.get_sell_item_count() > 0, "trade screen displays tradable stock")
 	result = TradeService.buy_from_merchant(player, merchant_inventory, &"cooked_slime_meat", 1, 4)
-	_expect(result.success and trade_screen.get_player_gold_text() == "Your gold: 40", "trade screen updates from inventory signals")
+	_expect(result.success and trade_screen.get_player_gold_text() == "Your available gold: 40", "trade screen updates from inventory signals")
 	trade_screen.close_screen()
-	_expect(trade_screen.open_screen(player, first.merchant) and trade_screen.get_player_gold_text() == "Your gold: 40", "reopened trade screen reflects current state")
+	_expect(trade_screen.open_screen(player, first.merchant) and trade_screen.get_player_gold_text() == "Your available gold: 40", "reopened trade screen reflects current state")
 	trade_screen.close_screen()
 
 	npc_locations.unregister_npc(first)

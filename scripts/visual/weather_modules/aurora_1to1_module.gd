@@ -9,7 +9,7 @@ extends Node2D
 ## behind the curtains. Mounted on the sky CanvasLayer (behind clouds,
 ## mountains, hills, trees, buildings, and player).
 
-const AURORA_SHADER := preload("res://scripts/visual/weather_modules/aurora_1to1.gdshader")
+const AURORA_SHADER_PATH := "res://scripts/visual/weather_modules/aurora_1to1.gdshader"
 const DEFAULT_VIEW_SIZE := Vector2i(754, 496)
 
 const LOOP_DURATION := 12.0
@@ -96,7 +96,7 @@ func _build_layers() -> void:
 	_curtain_rect.size = Vector2(_view_size)
 
 	_shader_mat = ShaderMaterial.new()
-	_shader_mat.shader = AURORA_SHADER
+	_shader_mat.shader = load(AURORA_SHADER_PATH) as Shader
 	_shader_mat.set_shader_parameter("field_tex", _cached_field_tex)
 	_shader_mat.set_shader_parameter("view_size", Vector2(_view_size))
 	_shader_mat.set_shader_parameter("time_sec", 0.0)

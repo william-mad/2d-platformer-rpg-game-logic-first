@@ -1,7 +1,18 @@
 class_name NpcInventoryDropComponent
 extends Node
 
-@export var loot_container_scene: PackedScene = preload("res://scenes/items/world_loot_container.tscn")
+const DEFAULT_LOOT_CONTAINER_SCENE_PATH := "res://scenes/items/world_loot_container.tscn"
+
+@export var loot_container_scene: PackedScene
+
+
+func _init() -> void:
+	if loot_container_scene == null:
+		loot_container_scene = load(DEFAULT_LOOT_CONTAINER_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	loot_container_scene = null
 
 var _drop_completed: bool = false
 var _drop_in_progress: bool = false

@@ -7,7 +7,7 @@ extends Node2D
 ## when the lanterns are lit (off in daylight, smoothly igniting at dusk/night).
 
 const TORCH_SHEET_PATH := "res://images/sprites/effects/pixelfx/fire/torch.png"
-const FLAME_SHADER := preload("res://scripts/visual/lantern_torch_flame.gdshader")
+const FLAME_SHADER_PATH := "res://scripts/visual/lantern_torch_flame.gdshader"
 
 const TORCH_CELL_W := 72
 const TORCH_CELL_H := 120
@@ -144,7 +144,7 @@ func _build_visual() -> void:
 	_rect.size = cage_size
 
 	_mat = ShaderMaterial.new()
-	_mat.shader = FLAME_SHADER
+	_mat.shader = load(FLAME_SHADER_PATH) as Shader
 	_mat.set_shader_parameter("flame_atlas", _flame_atlas)
 	_mat.set_shader_parameter("frame_index", 0.0)
 	_mat.set_shader_parameter("frame_count", float(TORCH_FRAMES))
@@ -221,3 +221,8 @@ static func _ensure_flame_atlas() -> void:
 				_frame_energy[f] = clampf(raw_sums[f] / avg_lum, 0.78, 1.22)
 
 	_flame_atlas = ImageTexture.create_from_image(out_img)
+
+
+static func release_shared_resources() -> void:
+	_flame_atlas = null
+	_frame_energy.clear()

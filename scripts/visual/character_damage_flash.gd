@@ -1,8 +1,6 @@
 class_name CharacterDamageFlash extends RefCounted
 
-const DAMAGE_FLASH_SHADER: Shader = preload(
-	"res://scripts/visual/character_damage_flash.gdshader"
-)
+const DAMAGE_FLASH_SHADER_PATH := "res://scripts/visual/character_damage_flash.gdshader"
 
 var _tween: Tween
 var _entries: Array[Dictionary] = []
@@ -20,11 +18,12 @@ func play(
 	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
 		return
 
+	var flash_shader := load(DAMAGE_FLASH_SHADER_PATH) as Shader
 	for visual: CanvasItem in visuals:
 		if visual == null or not is_instance_valid(visual):
 			continue
 		var flash_material := ShaderMaterial.new()
-		flash_material.shader = DAMAGE_FLASH_SHADER
+		flash_material.shader = flash_shader
 		_entries.append({
 			"visual": weakref(visual),
 			"original_material": visual.material,

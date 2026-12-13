@@ -90,3 +90,7 @@ static func _get_shared_falloff_texture() -> GradientTexture2D:
 	gradient_texture.height = 256
 	_shared_falloff_texture = gradient_texture
 	return _shared_falloff_texture
+
+
+static func release_shared_resources() -> void:
+	_shared_falloff_texture = null

@@ -1,2 +1,11 @@
-# Auto detect text files and perform LF normalization
+# Keep Godot text files normalized to LF so Godot saves never churn with Windows autocrlf.
 * text=auto
+project.godot text eol=lf
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.gdshader text eol=lf
+*.cfg text eol=lf
+*.import text eol=lf
+*.json text eol=lf
+*.md text eol=lf

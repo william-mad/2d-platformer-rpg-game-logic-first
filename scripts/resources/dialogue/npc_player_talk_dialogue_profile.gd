@@ -19,17 +19,17 @@ const VALID_DIALOGUE_GENDERS: PackedStringArray = [
 const FLIRT_LOVE_GATE_COUNT := 10
 const DEFAULT_FLIRT_LOVE_GATE_RESPONSES: Array[DialogueDefinition] = []
 const INSULT_ANGER_GATE_COUNT := 10
-const DEFAULT_INSULT_ANGER_GATE_RESPONSES: Array[DialogueDefinition] = [
-	preload("res://data/dialogue/insult_anger_gate_00_09.tres"),
-	preload("res://data/dialogue/insult_anger_gate_10_19.tres"),
-	preload("res://data/dialogue/insult_anger_gate_20_29.tres"),
-	preload("res://data/dialogue/insult_anger_gate_30_39.tres"),
-	preload("res://data/dialogue/insult_anger_gate_40_49.tres"),
-	preload("res://data/dialogue/insult_anger_gate_50_59.tres"),
-	preload("res://data/dialogue/insult_anger_gate_60_69.tres"),
-	preload("res://data/dialogue/insult_anger_gate_70_79.tres"),
-	preload("res://data/dialogue/insult_anger_gate_80_89.tres"),
-	preload("res://data/dialogue/insult_anger_gate_90_100.tres"),
+const DEFAULT_INSULT_ANGER_GATE_RESPONSE_PATHS: PackedStringArray = [
+	"res://data/dialogue/insult_anger_gate_00_09.tres",
+	"res://data/dialogue/insult_anger_gate_10_19.tres",
+	"res://data/dialogue/insult_anger_gate_20_29.tres",
+	"res://data/dialogue/insult_anger_gate_30_39.tres",
+	"res://data/dialogue/insult_anger_gate_40_49.tres",
+	"res://data/dialogue/insult_anger_gate_50_59.tres",
+	"res://data/dialogue/insult_anger_gate_60_69.tres",
+	"res://data/dialogue/insult_anger_gate_70_79.tres",
+	"res://data/dialogue/insult_anger_gate_80_89.tres",
+	"res://data/dialogue/insult_anger_gate_90_100.tres",
 ]
 const REQUIRED_CATEGORIES: Array[StringName] = [
 	CATEGORY_CASUAL,
@@ -191,11 +191,18 @@ static func get_flirt_love_gate_index(current_love: float) -> int:
 	return clampi(int(float(whole_love - 1) / 10.0), 1, FLIRT_LOVE_GATE_COUNT - 1)
 
 
+static func _get_default_insult_anger_gate_responses() -> Array[DialogueDefinition]:
+	var loaded: Array[DialogueDefinition] = []
+	for path in DEFAULT_INSULT_ANGER_GATE_RESPONSE_PATHS:
+		loaded.append(load(path) as DialogueDefinition)
+	return loaded
+
+
 func get_insult_anger_gate_responses(current_anger: float) -> Array[DialogueDefinition]:
 	var gates := (
 		insult_anger_gate_responses
 		if not insult_anger_gate_responses.is_empty()
-		else DEFAULT_INSULT_ANGER_GATE_RESPONSES
+		else _get_default_insult_anger_gate_responses()
 	)
 	var gate_index := get_insult_anger_gate_index(current_anger)
 	if gate_index < 0 or gate_index >= gates.size():
@@ -561,7 +568,7 @@ func get_validation_error() -> String:
 	var insult_gates := (
 		insult_anger_gate_responses
 		if not insult_anger_gate_responses.is_empty()
-		else DEFAULT_INSULT_ANGER_GATE_RESPONSES
+		else _get_default_insult_anger_gate_responses()
 	)
 	if insult_gates.size() != INSULT_ANGER_GATE_COUNT:
 		return "player_talk_insult_anger_gate_count_invalid"

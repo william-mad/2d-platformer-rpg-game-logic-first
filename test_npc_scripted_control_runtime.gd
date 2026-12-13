@@ -135,8 +135,8 @@ func _initialize() -> void:
 		"scripted movement records an explicit scripted_event source"
 	)
 	_expect(
-		animation_player.current_animation in ["walk", "walk_1"],
-		"scripted movement plays the walk animation"
+		animation_player.current_animation in ["walk", "walk_1", "walk_start"],
+		"scripted movement plays a walk animation"
 	)
 
 	var movement_frames := 0

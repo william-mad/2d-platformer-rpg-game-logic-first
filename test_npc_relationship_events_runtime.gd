@@ -5,15 +5,23 @@ const History = preload("res://scripts/systems/npc_relationship_change_history.g
 const MenuScene = preload("res://ui/pause/pause_menu.tscn")
 
 var _saved_relationships: Dictionary
+var _saved_variability_enabled: bool = true
 
 
 func before_each() -> void:
 	_saved_relationships = _relationships().get_save_data()
 	_relationships().clear_relationships()
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		_saved_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 
 func after_each() -> void:
 	_relationships().apply_save_data(_saved_relationships)
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = _saved_variability_enabled
 
 
 func test_witnessed_monster_and_training_damage_do_not_spend_opinions() -> void:
@@ -45,30 +53,35 @@ func test_witnessed_monster_and_training_damage_do_not_spend_opinions() -> void:
 func test_harm_to_people_keeps_witness_and_direct_damage_consequences() -> void:
 	var npc := _npc("harm_witness")
 	var player := _actor("player")
+	var attacker := _actor("npc")
+	attacker.set_meta(&"npc_location_id", &"harm_attacker")
 	var victim := _actor("npc")
 	npc._on_event_bus_event(&"damage_dealt", _damage_payload(player, victim))
 	assert_eq(_relationships().get_opinion_metric(npc, player, &"trust"), 46.0, "witness still distrusts a person who hurts people")
 	npc.take_damage(5.0, Vector2.ZERO, _actor("monster"))
 	assert_eq(_relationships().get_favor(npc, player), 50.0, "monster damage never blames player")
 	npc.take_damage(15.0, Vector2.ZERO, player)
-	assert_eq(_relationships().get_favor(npc, player), 20.0, "player collateral retains the existing penalty")
+	assert_eq(_relationships().get_favor(npc, player), 50.0, "PLAYER_NPC_COMBAT_IMMUNE blocks player combat collateral")
+	npc.take_damage(15.0, Vector2.ZERO, attacker)
+	assert_eq(_relationships().get_favor(npc, attacker), 20.0, "non-immune attacker retains directed collateral penalty")
 
 
 func test_clamped_damage_still_starts_fight_without_false_change_signals() -> void:
 	var npc := _npc("angry")
-	var player := _actor("player")
+	var attacker := _actor("npc")
+	attacker.set_meta(&"npc_location_id", &"clamped_damage_attacker")
 	var rel := _relationships()
-	rel.set_favor(npc, player, 0.0)
-	rel.set_opinion_metric(npc, player, &"anger", 100.0)
+	rel.set_favor(npc, attacker, 0.0)
+	rel.set_opinion_metric(npc, attacker, &"anger", 100.0)
 	var signals: Array[Dictionary] = []
 	var callback := func(_owner: Node, _other: Node, changes: Dictionary, _row: Dictionary) -> void:
 		signals.append(changes)
 	rel.relationship_changed.connect(callback)
-	var before_history: Array = rel.get_recent_changes_by_id("angry", "__player__")
-	npc.take_damage(1.0, Vector2.ZERO, player)
+	var before_history: Array = rel.get_recent_changes_by_id("angry", "clamped_damage_attacker")
+	npc.take_damage(1.0, Vector2.ZERO, attacker)
 	assert_true(npc.npc_state_machine.is_primary_state(&"Fight"), "100 anger still triggers Fight at zero favor")
 	assert_true(signals.is_empty(), "clamped opinions do not emit fake changes")
-	assert_eq(rel.get_recent_changes_by_id("angry", "__player__"), before_history, "no fake history entry at limits")
+	assert_eq(rel.get_recent_changes_by_id("angry", "clamped_damage_attacker"), before_history, "no fake history entry at limits")
 	rel.relationship_changed.disconnect(callback)
 
 

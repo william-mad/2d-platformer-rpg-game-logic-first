@@ -5,6 +5,13 @@ signal world_progression_unlocked()
 signal npc_control_claim_changed(npc: Node, claimed: bool, token_id: int)
 signal player_control_claim_changed(player: Node, claimed: bool, token_id: int)
 
+const PLAYER_READY_DEFAULT_TIMEOUT_SECONDS: float = 2.0
+const PLAYER_READY_DEFAULT_MAX_ATTEMPTS: int = 120
+const PLAYER_READY_TRANSIENT_REASONS := [
+	"player_not_grounded",
+	"scene_transition_in_progress",
+]
+
 var _next_world_progression_lock_token: int = 1
 var _world_progression_locks: Dictionary = {}
 var _next_npc_control_claim_token: int = 1
@@ -18,16 +25,27 @@ var _logged_player_control_claim_rejections: Dictionary = {}
 var _logged_player_control_invalid_states: Dictionary = {}
 var _logged_player_control_unknown_modes: Dictionary = {}
 var _logged_player_control_stale_releases: Dictionary = {}
+var _pending_player_ready_requests: Dictionary = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func _process(_delta: float) -> void:
+func _exit_tree() -> void:
+	_world_progression_locks.clear()
+	_npc_control_claims.clear()
+	_npc_control_claim_tokens_by_instance_id.clear()
+	_player_control_claims.clear()
+	_player_control_claim_tokens_by_instance_id.clear()
+	clear_player_ready_requests()
+
+
+func _process(delta: float) -> void:
 	_cleanup_orphaned_world_progression_locks()
 	_cleanup_orphaned_npc_control_claims()
 	_cleanup_orphaned_player_control_claims()
+	process_pending_player_ready_requests(delta)
 
 
 func acquire_world_progression_lock(lock_owner: Object, reason: StringName) -> int:
@@ -94,6 +112,158 @@ func get_player_world_interaction_block_reason(player: Node) -> StringName:
 		if eligibility is Dictionary and not bool(eligibility.get("accepted", false)):
 			return StringName(eligibility.get("reason", &"player_unavailable"))
 	return &""
+
+
+func is_transient_player_claim_block_reason(reason: String) -> bool:
+	return reason in PLAYER_READY_TRANSIENT_REASONS
+
+
+func get_player_claim_readiness(
+	player: Node,
+	control_mode: StringName = &"ui_only"
+) -> Dictionary:
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return {"ready": false, "transient": false, "reason": "invalid_player"}
+	var scene_loader := get_node_or_null("/root/SceneLoader")
+	if (
+		scene_loader != null
+		and (
+			bool(scene_loader.call("is_scene_transition_in_progress"))
+			if scene_loader.has_method("is_scene_transition_in_progress")
+			else bool(scene_loader.get("loading_in_progress"))
+		)
+	):
+		return {"ready": false, "transient": true, "reason": "scene_transition_in_progress"}
+	if player.has_method("can_accept_player_control_claim"):
+		var eligibility = player.call("can_accept_player_control_claim", control_mode)
+		if eligibility is Dictionary and not bool(eligibility.get("accepted", false)):
+			var reason := String(eligibility.get("reason", "player_unavailable"))
+			return {
+				"ready": false,
+				"transient": is_transient_player_claim_block_reason(reason),
+				"reason": reason,
+			}
+	return {"ready": true, "transient": false, "reason": ""}
+
+
+func run_when_player_ready(
+	request_key: StringName,
+	request_owner: Object,
+	player: Node,
+	on_ready: Callable,
+	on_failed: Callable = Callable(),
+	control_mode: StringName = &"ui_only",
+	timeout_seconds: float = PLAYER_READY_DEFAULT_TIMEOUT_SECONDS,
+	max_attempts: int = PLAYER_READY_DEFAULT_MAX_ATTEMPTS
+) -> Dictionary:
+	if (
+		request_key == &""
+		or request_owner == null
+		or not is_instance_valid(request_owner)
+		or not on_ready.is_valid()
+	):
+		return {"status": "rejected", "reason": "invalid_ready_request"}
+	var readiness := get_player_claim_readiness(player, control_mode)
+	if bool(readiness.get("ready", false)):
+		_pending_player_ready_requests.erase(request_key)
+		on_ready.call()
+		return {"status": "ready", "reason": ""}
+	var reason := String(readiness.get("reason", "player_unavailable"))
+	if not bool(readiness.get("transient", false)):
+		_pending_player_ready_requests.erase(request_key)
+		if on_failed.is_valid():
+			on_failed.call(reason)
+		return {"status": "rejected", "reason": reason}
+	var existing: Dictionary = _pending_player_ready_requests.get(request_key, {})
+	var existing_owner_ref := existing.get("owner") as WeakRef
+	var existing_owner: Object = (
+		existing_owner_ref.get_ref() as Object
+		if existing_owner_ref != null
+		else null
+	)
+	var existing_player_ref := existing.get("player") as WeakRef
+	var existing_player: Node = (
+		existing_player_ref.get_ref() as Node
+		if existing_player_ref != null
+		else null
+	)
+	var preserve_counters: bool = (
+		not existing.is_empty()
+		and existing_owner == request_owner
+		and existing_player == player
+	)
+	_pending_player_ready_requests[request_key] = {
+		"owner": weakref(request_owner),
+		"player": weakref(player),
+		"on_ready": on_ready,
+		"on_failed": on_failed,
+		"control_mode": control_mode,
+		"timeout_seconds": maxf(timeout_seconds, 0.0),
+		"max_attempts": maxi(max_attempts, 1),
+		"elapsed": float(existing.get("elapsed", 0.0)) if preserve_counters else 0.0,
+		"attempts": int(existing.get("attempts", 0)) if preserve_counters else 0,
+	}
+	return {"status": "deferred", "reason": reason}
+
+
+func cancel_player_ready_request(request_key: StringName) -> void:
+	_pending_player_ready_requests.erase(request_key)
+
+
+func has_pending_player_ready_request(request_key: StringName) -> bool:
+	return _pending_player_ready_requests.has(request_key)
+
+
+func clear_player_ready_requests() -> void:
+	_pending_player_ready_requests.clear()
+
+
+func process_pending_player_ready_requests(delta: float) -> void:
+	if _pending_player_ready_requests.is_empty():
+		return
+	for request_key_variant in _pending_player_ready_requests.keys():
+		var request_key := StringName(request_key_variant)
+		var entry: Dictionary = _pending_player_ready_requests.get(request_key, {})
+		if entry.is_empty():
+			_pending_player_ready_requests.erase(request_key)
+			continue
+		var owner_ref := entry.get("owner") as WeakRef
+		var owner_obj: Object = owner_ref.get_ref() if owner_ref != null else null
+		var player_ref := entry.get("player") as WeakRef
+		var player_node: Node = player_ref.get_ref() as Node if player_ref != null else null
+		if (
+			owner_obj == null
+			or not is_instance_valid(owner_obj)
+			or (owner_obj is Node and not (owner_obj as Node).is_inside_tree())
+			or player_node == null
+			or not is_instance_valid(player_node)
+			or not player_node.is_inside_tree()
+		):
+			_pending_player_ready_requests.erase(request_key)
+			continue
+		var elapsed := float(entry.get("elapsed", 0.0)) + maxf(delta, 0.0)
+		var attempts := int(entry.get("attempts", 0)) + 1
+		var timeout_seconds := float(entry.get("timeout_seconds", PLAYER_READY_DEFAULT_TIMEOUT_SECONDS))
+		var max_attempts := int(entry.get("max_attempts", PLAYER_READY_DEFAULT_MAX_ATTEMPTS))
+		var control_mode := StringName(entry.get("control_mode", &"ui_only"))
+		var readiness := get_player_claim_readiness(player_node, control_mode)
+		if bool(readiness.get("ready", false)):
+			var on_ready: Callable = entry.get("on_ready", Callable())
+			_pending_player_ready_requests.erase(request_key)
+			if on_ready.is_valid():
+				on_ready.call()
+			continue
+		var reason := String(readiness.get("reason", "player_unavailable"))
+		var transient := bool(readiness.get("transient", false))
+		if not transient or elapsed >= timeout_seconds or attempts >= max_attempts:
+			var on_failed: Callable = entry.get("on_failed", Callable())
+			_pending_player_ready_requests.erase(request_key)
+			if on_failed.is_valid():
+				on_failed.call(reason)
+			continue
+		entry["elapsed"] = elapsed
+		entry["attempts"] = attempts
+		_pending_player_ready_requests[request_key] = entry
 
 
 func get_world_progression_locks() -> Array:

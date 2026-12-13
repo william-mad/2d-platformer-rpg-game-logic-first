@@ -70,3 +70,7 @@ static func apply_authored_defaults(profile: Dictionary, actor_id: String) -> Di
 		if default_accent is Color:
 			merged["accent_color"] = default_accent
 	return merged
+
+
+static func release_shared_resources() -> void:
+	_authored_snapshot_cache.clear()

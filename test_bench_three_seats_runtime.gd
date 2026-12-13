@@ -118,8 +118,11 @@ func _run() -> void:
 
 
 func _finish(yard: Node) -> void:
-	if is_instance_valid(yard):
-		yard.queue_free()
+	if current_scene == yard:
+		current_scene = null
+	if yard != null and is_instance_valid(yard):
+		yard.free()
+	await process_frame
 	await process_frame
 	if failures.is_empty():
 		print("BENCH_THREE_SEATS_RUNTIME_OK")

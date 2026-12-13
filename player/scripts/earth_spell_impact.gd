@@ -1,6 +1,6 @@
 extends Sprite2D
 
-const SHEET := preload("res://images/sprites/effects/earth/impact.png")
+const SHEET_PATH := "res://images/sprites/effects/earth/impact.png"
 const FRAME_ENDS := [0.04, 0.09, 0.14, 0.20, 0.26]
 var elapsed: float = 0.0
 
@@ -42,7 +42,7 @@ static func request_stop(effect: Node, source: Node, seconds: float) -> void:
 
 
 func _ready() -> void:
-	texture = SHEET
+	texture = load(SHEET_PATH) as Texture2D
 	hframes = 5
 	centered = false
 	offset = Vector2(-24, -32)
