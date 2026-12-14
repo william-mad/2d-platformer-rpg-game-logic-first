@@ -131,6 +131,36 @@ func _run() -> void:
 		_expect(not button.disabled, "choices remain clickable after text reveal")
 		_expect(ui.panel.get_global_rect().encloses(button.get_global_rect()), "choice stays inside the panel")
 	await _capture("maid-long-choices")
+
+	# Consecutive short lines across left/right portraits must keep full panel width.
+	var short_lines := DialogueDefinition.new()
+	short_lines.dialogue_id = &"short_line_layout_regression"
+	short_lines.entry_node_id = &"s1"
+	var s1 := DialogueNode.new()
+	s1.node_id = &"s1"
+	s1.speaker_id = &"player"
+	s1.speaker_text = "Mom."
+	s1.next_node_id = &"s2"
+	var s2 := DialogueNode.new()
+	s2.node_id = &"s2"
+	s2.speaker_id = &"caller"
+	s2.speaker_text = "Ok."
+	s2.next_node_id = &"s3"
+	var s3 := DialogueNode.new()
+	s3.node_id = &"s3"
+	s3.speaker_id = &"player"
+	s3.speaker_text = "Sorry."
+	s3.terminal = true
+	short_lines.nodes = [s1, s2, s3]
+	_expect(bool(controller.begin_modal_dialogue(self, short_lines, names).get("accepted", false)), "short-line regression dialogue starts")
+	for expected_left in [true, false, true]:
+		await _settle()
+		_check_layout(ui, expected_left)
+		ui._process(100.0)
+		await _settle()
+		_check_layout(ui, expected_left)
+		controller.advance()
+
 	ui.box_portrait.free()
 	ui.display_node(&"preview", "Maid", sample)
 	_expect(ui.visible and ui.input_enabled, "removing the optional portrait scene leaves dialogue functional")

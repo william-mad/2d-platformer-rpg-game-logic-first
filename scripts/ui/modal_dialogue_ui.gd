@@ -624,18 +624,13 @@ func _sync_layout_to_viewport() -> void:
 	if not is_node_ready():
 		return
 	var layout := _get_dialogue_layout()
-	if layout == null:
-		return
-	var viewport := get_viewport()
-	if viewport == null:
-		return
-	var viewport_size := viewport.get_visible_rect().size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
-		return
-	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layout.size = viewport_size
+	if layout != null:
+		layout.queue_sort()
+	var alignment_box := _get_bottom_alignment()
+	if alignment_box != null:
+		alignment_box.queue_sort()
 	if panel != null:
-		panel.reset_size()
+		panel.queue_sort()
 
 
 func _apply_presentation_style(
