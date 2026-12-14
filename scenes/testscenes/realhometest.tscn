@@ -64,6 +64,7 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_door_zaxis.png" id="66_house_door_zaxis"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_door_zaxis_n.png" id="67_house_door_zaxis_n"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_magic_lesson_invite.tres" id="68_mom_magic_lesson_invite_dialogue"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep.tres" id="69_maid_sweep_definition"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -1481,6 +1482,14 @@ position = Vector2(105, 347)
 player_work_interaction_id = &"meal_cleanup"
 world_definition = ExtResource("40_table_cleanup")
 restrict_to_target_npc = false
+
+[node name="MaidSweepSpot" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(-140, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("69_maid_sweep_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
 
 [node name="MomMagicLessonSpot" type="Node2D" parent="." unique_id=668963211]
 visible = false
