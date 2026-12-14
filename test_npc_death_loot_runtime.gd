@@ -55,8 +55,11 @@ func _test_death_drop_and_collection() -> void:
 	_expect_equal(player_inventory_component.get_inventory().get_quantity(&"slime_gel"), 3, "player receives second loot quantity")
 	_expect_true(loot.is_empty(), "successful collection empties loot")
 	_expect_true(loot.is_queued_for_deletion(), "empty loot container schedules removal")
+	npc.free()
+	player_inventory_component.free()
 
 	var auto_dead := _make_npc(&"loot.runtime.auto_dead")
+	auto_dead.position = Vector2(500.0, 0.0)
 	auto_dead.get_inventory().add(&"cooked_slime_meat", 2)
 	auto_dead.take_damage(999.0)
 	await process_frame

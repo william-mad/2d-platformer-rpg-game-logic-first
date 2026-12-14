@@ -1431,8 +1431,9 @@ position = Vector2(-916, 368)
 [node name="HomeRestSpot" parent="." unique_id=2057314550 instance=ExtResource("7_rest_spot")]
 visible = false
 position = Vector2(-383, 368)
-owner_npc_ids = Array[StringName]([&"mom"])
+owner_npc_ids = Array[StringName]([&"mom", &"maid"])
 npc_preference_weights = {
+"maid": 4.0,
 "mom": 4.0
 }
 rest_pose_kind = &"couch"
@@ -1460,11 +1461,13 @@ restrict_to_target_npc = false
 
 [node name="DadMealSeat" parent="." unique_id=2142335196 instance=ExtResource("36_meal_phase_spot")]
 position = Vector2(214, 347)
+npc_eat_sprite_center_offset = Vector2(-3, -18)
 world_definition = ExtResource("37_dad_meal_eat")
 restrict_to_target_npc = false
 
 [node name="MaidMealSeat" parent="." unique_id=1439300982 instance=ExtResource("36_meal_phase_spot")]
 position = Vector2(169, 347)
+npc_eat_sprite_center_offset = Vector2(0, -47)
 world_definition = ExtResource("38_maid_meal_eat")
 restrict_to_target_npc = false
 

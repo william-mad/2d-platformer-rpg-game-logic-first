@@ -995,14 +995,21 @@ func _descriptor_is_scheduled(descriptor: Dictionary) -> bool:
 func _descriptor_is_lesson_or_class_handoff(descriptor: Dictionary) -> bool:
 	if descriptor.is_empty():
 		return false
-	var text := "%s %s %s %s" % [
+	var text := "%s %s %s %s %s" % [
 		String(descriptor.get("action_kind", "")),
 		String(descriptor.get("source", "")),
 		String(descriptor.get("reason", "")),
+		String(descriptor.get("interaction_phase", "")),
 		String(descriptor.get("lesson_phase", "")),
 	]
 	text = text.to_lower()
-	return text.contains("lesson") or text.contains("class") or text.contains("invite_player")
+	return (
+		text.contains("lesson")
+		or text.contains("class")
+		or text.contains("invite_player")
+		or text.contains("inviteplayer")
+		or text.contains("handoff")
+	)
 
 
 func _get_current_portrait_character_id() -> StringName:

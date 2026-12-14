@@ -3787,13 +3787,17 @@ func assign_sleep_target(new_target: Node2D, request_priority: int = 20) -> bool
 
 func assign_invitation_spot(new_target: Node2D, request_priority: int = 75) -> bool:
 	# Stores a cooperative prompt spot; InvitePlayer will find the live player itself.
+	if new_target == null or not is_instance_valid(new_target):
+		return false
+	var target_spot_id := StringName(String(new_target.get("spot_id")))
+	if target_spot_id == &"" and new_target.get("world_definition") is NpcSpotDefinition:
+		target_spot_id = (new_target.get("world_definition") as NpcSpotDefinition).spot_id
 	if (
 		DebugToolsConfig.TROUBLESHOOTING_MODE
 		and DebugToolsConfig.DEBUG_DISABLE_MAGIC_LESSON_ACTIVITY
+		and target_spot_id == &"mom_magic_lesson"
 	):
 		_breadcrumb("npc_state:invitation_disabled", _get_npc_label())
-		return false
-	if new_target == null or not is_instance_valid(new_target):
 		return false
 
 	return _request_state_direct(

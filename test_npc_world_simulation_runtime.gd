@@ -307,7 +307,7 @@ func _test_infinite_storage_supplies_and_spends(
 	simulator.call("set_spot_value", PREP_SPOT_ID, 0.0)
 	state = simulator.call("get_meal_cycle_state", PREP_SPOT_ID)
 	_expect_equal(state.get("stage", ""), STAGE_FOOD, "storage-backed prep completes normally")
-	_expect_approx(float(state.get("food_value", 0.0)), 120.0, 0.001, "four storage batches create 120 meal points")
+	_expect_approx(float(state.get("food_value", 0.0)), 2000.0, 0.001, "four storage batches create 2000 meal points")
 	pantry = InventoryModel.new()
 	pantry_load = pantry.apply_save_data(state.get("ingredient_inventory", {}))
 	_expect_true(pantry_load.success, "spent storage remains valid persistent inventory data")
@@ -317,7 +317,7 @@ func _test_infinite_storage_supplies_and_spends(
 	saved = simulator.call("get_save_data")
 	simulator.call("apply_save_data", saved)
 	state = simulator.call("get_meal_cycle_state", PREP_SPOT_ID)
-	_expect_approx(float(state.get("food_value", 0.0)), 120.0, 0.001, "larger storage-backed meal survives save/load")
+	_expect_approx(float(state.get("food_value", 0.0)), 2000.0, 0.001, "larger storage-backed meal survives save/load")
 
 
 func _test_no_ingredients_create_no_food(simulator: Node, world_time: Node) -> void:

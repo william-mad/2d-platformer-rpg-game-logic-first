@@ -1341,14 +1341,39 @@ func transition_scheduled_activity(
 			)
 			return {"accepted": false, "reason": "activity_action_session_mismatch"}
 
-	var old_phase := String(activity.get("lesson_phase", "inviting"))
-	var expected_phases = updates.get("expected_lesson_phases", [])
+	var old_interaction_phase := String(activity.get(
+		"interaction_phase", activity.get("lesson_phase", "inviting")
+	))
+	var old_lesson_phase := String(activity.get(
+		"lesson_phase", activity.get("interaction_phase", "inviting")
+	))
+	var old_phase := (
+		old_lesson_phase
+		if activity.has("lesson_phase") and old_lesson_phase != old_interaction_phase
+		else old_interaction_phase
+	)
+	var expected_phases = updates.get(
+		"expected_interaction_phases",
+		updates.get("expected_lesson_phases", [])
+	)
 	if expected_phases is Array or expected_phases is PackedStringArray:
 		if not expected_phases.is_empty():
-			var phase_allowed := false
-			for expected_phase in expected_phases:
-				if String(expected_phase) == old_phase:
-					phase_allowed = true
+			var present_phases: Array[String] = []
+			if activity.has("interaction_phase"):
+				present_phases.append(String(activity.get("interaction_phase", "inviting")))
+			if activity.has("lesson_phase"):
+				present_phases.append(String(activity.get("lesson_phase", "inviting")))
+			if present_phases.is_empty():
+				present_phases.append("inviting")
+			var phase_allowed := true
+			for present_phase in present_phases:
+				var matched := false
+				for expected_phase in expected_phases:
+					if String(expected_phase) == present_phase:
+						matched = true
+						break
+				if not matched:
+					phase_allowed = false
 					break
 			if not phase_allowed:
 				_log_lesson_transition(
@@ -1398,12 +1423,38 @@ func transition_scheduled_activity(
 	var updated_record := current_record.duplicate(true)
 	var updated_activity: Dictionary = activity.duplicate(true)
 	var allowed_activity_fields := [
-		"lesson_phase", "target_scene_path", "target_position", "lesson_scene_path",
-		"lesson_position", "last_total_hours", "lesson_score",
+		"interaction_phase", "destination_scene_path", "destination_position",
+		"interaction_score",
+		"lesson_phase", "lesson_scene_path", "lesson_position", "lesson_score",
+		"target_scene_path", "target_position", "last_total_hours",
 	]
 	for field_name in allowed_activity_fields:
 		if updates.has(field_name):
 			updated_activity[field_name] = updates[field_name]
+	if updates.has("interaction_phase") or updates.has("lesson_phase"):
+		var synced_phase := String(updates.get(
+			"interaction_phase", updates.get("lesson_phase", old_phase)
+		))
+		updated_activity["interaction_phase"] = synced_phase
+		updated_activity["lesson_phase"] = synced_phase
+	if updates.has("destination_scene_path") or updates.has("lesson_scene_path"):
+		var synced_scene := String(updates.get(
+			"destination_scene_path", updates.get("lesson_scene_path", "")
+		))
+		updated_activity["destination_scene_path"] = synced_scene
+		updated_activity["lesson_scene_path"] = synced_scene
+	if updates.has("destination_position") or updates.has("lesson_position"):
+		var synced_pos = updates.get(
+			"destination_position", updates.get("lesson_position", Vector2.ZERO)
+		)
+		updated_activity["destination_position"] = synced_pos
+		updated_activity["lesson_position"] = synced_pos
+	if updates.has("interaction_score") or updates.has("lesson_score"):
+		var synced_score = updates.get(
+			"interaction_score", updates.get("lesson_score", 0.0)
+		)
+		updated_activity["interaction_score"] = synced_score
+		updated_activity["lesson_score"] = synced_score
 	updated_record["activity"] = updated_activity
 
 	var updated_action := action.duplicate(true)
@@ -1418,9 +1469,14 @@ func transition_scheduled_activity(
 		metadata = {}
 	else:
 		metadata = metadata.duplicate(true)
-	for lesson_field in ["lesson_phase", "lesson_scene_path", "lesson_position", "lesson_score"]:
-		if updates.has(lesson_field):
-			metadata[lesson_field] = updates[lesson_field]
+	for sync_field in [
+		"interaction_phase", "lesson_phase",
+		"destination_scene_path", "lesson_scene_path",
+		"destination_position", "lesson_position",
+		"interaction_score", "lesson_score",
+	]:
+		if updates.has(sync_field) or updated_activity.has(sync_field):
+			metadata[sync_field] = updated_activity[sync_field]
 	var metadata_updates = updates.get("action_metadata", {})
 	if metadata_updates is Dictionary:
 		for key in metadata_updates.keys():
@@ -1476,13 +1532,18 @@ func transition_scheduled_activity(
 	if relocate_npc and target_scene_path == active_scene_path:
 		call_deferred("_spawn_missing_npcs_for_active_scene")
 	_log_lesson_transition(npc_key, expected_session, activity, updates, true, "accepted")
+	var new_phase := String(updated_activity.get(
+		"interaction_phase", updated_activity.get("lesson_phase", old_phase)
+	))
 	return {
 		"accepted": true,
 		"reason": "accepted",
 		"session_id": expected_session,
 		"reservation_id": reservation_id,
+		"old_interaction_phase": old_phase,
+		"interaction_phase": new_phase,
 		"old_lesson_phase": old_phase,
-		"lesson_phase": String(updated_activity.get("lesson_phase", old_phase)),
+		"lesson_phase": new_phase,
 		"scene_path": String(updated_record.get("scene_path", "")),
 	}
 
@@ -1497,8 +1558,10 @@ func _log_lesson_transition(
 ) -> void:
 	if not OS.is_debug_build():
 		return
-	var old_phase := String(activity.get("lesson_phase", "inviting"))
-	var new_phase := String(updates.get("lesson_phase", old_phase))
+	var old_phase := String(activity.get("interaction_phase", activity.get("lesson_phase", "inviting")))
+	var new_phase := String(updates.get(
+		"interaction_phase", updates.get("lesson_phase", old_phase)
+	))
 	var reservation_ids = activity.get("reservation_ids", [])
 	print("Magic lesson transition: npc=%s session=%s phase=%s->%s scene=%s reservation=%s accepted=%s reason=%s" % [
 		npc_id, session_id, old_phase, new_phase,
@@ -2313,7 +2376,7 @@ func _normalize_lesson_action_metadata(record: Dictionary) -> void:
 		return
 	if not (action is Dictionary) or action.is_empty():
 		return
-	if not activity.has("lesson_phase"):
+	if not activity.has("lesson_phase") and not activity.has("interaction_phase"):
 		return
 	if (
 		NpcActionSessionModel._descriptor_session_id(activity)
@@ -2325,7 +2388,11 @@ func _normalize_lesson_action_metadata(record: Dictionary) -> void:
 		metadata = {}
 	else:
 		metadata = metadata.duplicate(true)
-	metadata["lesson_phase"] = String(activity.get("lesson_phase", "inviting"))
+	var phase := String(activity.get(
+		"interaction_phase", activity.get("lesson_phase", "inviting")
+	))
+	metadata["interaction_phase"] = phase
+	metadata["lesson_phase"] = phase
 	action["metadata"] = metadata
 	record["action"] = action
 

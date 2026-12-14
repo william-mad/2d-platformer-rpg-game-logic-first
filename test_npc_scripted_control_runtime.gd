@@ -134,6 +134,8 @@ func _initialize() -> void:
 		StringName(machine.get_active_action_descriptor().get("source", &"")) == &"scripted_event",
 		"scripted movement records an explicit scripted_event source"
 	)
+	await physics_frame
+	await physics_frame
 	_expect(
 		animation_player.current_animation in ["walk", "walk_1", "walk_start"],
 		"scripted movement plays a walk animation"

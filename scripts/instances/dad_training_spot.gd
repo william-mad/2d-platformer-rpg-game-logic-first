@@ -62,6 +62,10 @@ func is_dad_seated_sharpening() -> bool:
 	return _has_saved_dad_z and _seated_dad_ref != null and is_instance_valid(_seated_dad_ref.get_ref())
 
 
+func uses_aligned_routine_presentation() -> bool:
+	return true
+
+
 func _resolve_live_dad() -> Node2D:
 	var locations := get_node_or_null("/root/NpcLocations")
 	if locations != null and locations.has_method("get_live_npc"):

@@ -152,7 +152,10 @@ func _test_machine_same_state_identity_and_retarget() -> void:
 	)
 	_expect(machine.work_target == spot_b, "ambiguous rejection leaves the active target unchanged")
 	if sim != null:
-		sim.call("release_npc_spot_reservations", &"worker")
+		for reservation_id in sim.spot_reservations.keys():
+			var reservation: Dictionary = sim.spot_reservations[reservation_id]
+			if String(reservation.get("npc_id", "")) == "worker":
+				sim.call("release_spot_reservation", String(reservation_id))
 		if prev_spot_a != null:
 			sim.live_spots[&"work_a"] = prev_spot_a
 		else:

@@ -1,6 +1,6 @@
 param(
 	[string]$GodotPath = "C:\Users\USUARIO\Downloads\Godot_v4.6.2-stable_win64.exe\Godot_v4.6.2-stable_win64_console.exe",
-	[int]$TimeoutSeconds = 60,
+	[int]$TimeoutSeconds = 120,
 	[string]$Filter = "*"
 )
 

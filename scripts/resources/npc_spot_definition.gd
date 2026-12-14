@@ -70,6 +70,9 @@ const ScheduleWindowPolicy = preload(
 @export_file("*.tscn") var wake_scene_path: String = ""
 @export var wake_position: Vector2 = Vector2.ZERO
 
+@export_group("Cross-Scene Invitation")
+@export var invitation_config: CrossSceneInvitationConfig
+
 @export_group("Serving")
 @export var owner_ids: Array[StringName] = []
 # Legacy NPC-only list. Use owner_ids for new spots, especially when the player can also use it.

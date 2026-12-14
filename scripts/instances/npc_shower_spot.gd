@@ -47,6 +47,10 @@ func is_shower_running() -> bool:
 	return _shower_active
 
 
+func uses_aligned_routine_presentation() -> bool:
+	return true
+
+
 func set_shower_active_override(mode: int) -> void:
 	_manual_active_override = clampi(mode, -1, 1)
 	_sync_shower_active_state()
