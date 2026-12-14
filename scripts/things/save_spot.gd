@@ -89,9 +89,13 @@ func consume_player_interaction_input(actor: Node) -> bool:
 	return save_menu_open and actor == active_player
 
 
+func _get_save_system() -> Node:
+	return get_node_or_null("/root/SaveSystem")
+
+
 func _save_here(player: Node2D) -> bool:
 	# This is the only line a save point really needs: it asks the global save system to store the current scene.
-	if not has_node("/root/SaveSystem"):
+	if _get_save_system() == null:
 		_show_feedback(missing_system_text, false)
 		return true
 
@@ -106,7 +110,11 @@ func _save_to_slot(slot: String) -> void:
 	_close_save_menu()
 	save_slot = slot
 
-	var success: bool = SaveSystem.save_current_game(slot)
+	var save_system := _get_save_system()
+	if save_system == null:
+		_show_feedback(missing_system_text, false)
+		return
+	var success := bool(save_system.call("save_current_game", slot))
 	_show_feedback(saved_text if success else "Save failed", success)
 
 
@@ -231,8 +239,9 @@ func _release_player_control_claim() -> void:
 
 
 func _process_save_menu_shortcuts() -> void:
-	if has_node("/root/SaveSystem"):
-		var slots: Array = SaveSystem.get_save_slots()
+	var save_system := _get_save_system()
+	if save_system != null:
+		var slots: Array = save_system.call("get_save_slots")
 		for index in range(save_menu_slot_buttons.size()):
 			var action := StringName("option%d" % [index + 1])
 			if InputMap.has_action(action) and Input.is_action_just_pressed(action):
@@ -311,14 +320,15 @@ func _refresh_save_menu() -> void:
 	if save_menu_title_label != null:
 		save_menu_title_label.text = save_menu_title
 
-	if not has_node("/root/SaveSystem"):
+	var save_system := _get_save_system()
+	if save_system == null:
 		for button in save_menu_slot_buttons:
 			button.text = missing_system_text
 			button.disabled = true
 		_configure_save_menu_focus()
 		return
 
-	var summaries: Array = SaveSystem.get_save_summaries()
+	var summaries: Array = save_system.call("get_save_summaries")
 	for index in range(save_menu_slot_buttons.size()):
 		var button := save_menu_slot_buttons[index]
 		if index >= summaries.size():
@@ -330,7 +340,7 @@ func _refresh_save_menu() -> void:
 		button.disabled = false
 		button.text = "%d: %s" % [
 			index + 1,
-			SaveSystem.format_save_summary(summary, "Empty"),
+			String(save_system.call("format_save_summary", summary, "Empty")),
 		]
 
 	if save_menu_cancel_button != null:
@@ -356,11 +366,12 @@ func _configure_save_menu_focus() -> void:
 
 
 func _on_save_menu_slot_pressed(slot_index: int) -> void:
-	if not has_node("/root/SaveSystem"):
+	var save_system := _get_save_system()
+	if save_system == null:
 		_show_feedback(missing_system_text, false)
 		return
 
-	var slots: Array = SaveSystem.get_save_slots()
+	var slots: Array = save_system.call("get_save_slots")
 	if slot_index < 0 or slot_index >= slots.size():
 		return
 

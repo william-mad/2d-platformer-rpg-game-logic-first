@@ -16,6 +16,7 @@ const Scorer = preload(
 var _previous_total_hours: float = 0.0
 var _previous_auto_advance: bool = false
 var _previous_relationships: Dictionary = {}
+var _previous_variability_enabled: bool = true
 
 
 class TestActor:
@@ -47,6 +48,10 @@ func before_each() -> void:
 	if relationships != null:
 		_previous_relationships = relationships.get_save_data()
 		relationships.apply_save_data({"relationships": {}})
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		_previous_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 
 func after_each() -> void:
@@ -57,6 +62,9 @@ func after_each() -> void:
 	var relationships := root.get_node_or_null("Relationships")
 	if relationships != null:
 		relationships.apply_save_data(_previous_relationships)
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = _previous_variability_enabled
 
 
 func test_available_socially_acceptable_candidate_accepts() -> void:

@@ -1,6 +1,6 @@
 extends Sprite2D
 
-const TEXTURE := preload("res://images/sprites/characters/player/punch_impact.png")
+const TEXTURE_PATH := "res://images/sprites/characters/player/punch_impact.png"
 const FRAME_END_TIMES := [0.03, 0.07, 0.11, 0.14]
 
 var elapsed: float = 0.0
@@ -13,7 +13,7 @@ func configure(facing_x: float) -> void:
 
 
 func _ready() -> void:
-	texture = TEXTURE
+	texture = load(TEXTURE_PATH) as Texture2D
 	hframes = 4
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 20

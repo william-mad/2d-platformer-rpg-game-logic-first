@@ -38,7 +38,7 @@ enum Phase {
 ## without a direct collision (a very close target is tighter than the
 ## missile's own turning radius).
 @export_range(0.0, 200.0, 1.0, "suffix:px") var blast_proximity_distance: float = 45.0
-@export var impact_burst_scene: PackedScene = preload("res://scenes/monsters/impact_burst.tscn")
+@export var impact_burst_scene: PackedScene
 
 @export_group("Hurt")
 @export_range(0.0, 2.0, 0.01, "suffix:s") var hurt_stagger_seconds: float = 0.25
@@ -72,6 +72,15 @@ var damage_flash_timer: float = 0.0
 var detonation_started: bool = false
 var rng := RandomNumberGenerator.new()
 var death_tween: Tween
+
+
+func _init() -> void:
+	if impact_burst_scene == null:
+		impact_burst_scene = load("res://scenes/monsters/impact_burst.tscn") as PackedScene
+
+
+func _exit_tree() -> void:
+	impact_burst_scene = null
 
 
 func _ready() -> void:

@@ -22,7 +22,7 @@ extends Node2D
 ##      - World-locked pixel splash crowns, expanding puddle rings & droplets
 ##        planted on the real ground + feathered wet-ground mist.
 
-const STORM_SKY_SHADER := preload("res://scripts/visual/weather_modules/storm_deck_1to1.gdshader")
+const STORM_SKY_SHADER_PATH := "res://scripts/visual/weather_modules/storm_deck_1to1.gdshader"
 const DEFAULT_VIEW_SIZE := Vector2(754.0, 496.0)
 const LOOP_DURATION := 10.0
 const SLANT := 0.42
@@ -251,7 +251,7 @@ func _build_layers() -> void:
 	_deep_sky_rect.size = _view_size
 
 	_deep_sky_mat = ShaderMaterial.new()
-	_deep_sky_mat.shader = STORM_SKY_SHADER
+	_deep_sky_mat.shader = load(STORM_SKY_SHADER_PATH) as Shader
 	_deep_sky_mat.set_shader_parameter("field_tex", _cached_field_tex)
 	_deep_sky_mat.set_shader_parameter("view_size", _view_size)
 	_deep_sky_mat.set_shader_parameter("layer_role", 0.0)
@@ -289,7 +289,7 @@ func _build_layers() -> void:
 	_mid_veil_rect.size = _view_size
 
 	_mid_veil_mat = ShaderMaterial.new()
-	_mid_veil_mat.shader = STORM_SKY_SHADER
+	_mid_veil_mat.shader = load(STORM_SKY_SHADER_PATH) as Shader
 	_mid_veil_mat.set_shader_parameter("field_tex", _cached_field_tex)
 	_mid_veil_mat.set_shader_parameter("view_size", _view_size)
 	_mid_veil_mat.set_shader_parameter("layer_role", 1.0)

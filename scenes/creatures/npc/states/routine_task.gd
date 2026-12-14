@@ -404,7 +404,10 @@ func _clear_routine_target() -> void:
 func _uses_aligned_routine_presentation(routine_target: Node2D) -> bool:
 	if routine_target == null or not is_instance_valid(routine_target):
 		return false
-	if routine_target is NpcShowerSpot or routine_target is DadTrainingSpot:
+	if (
+		routine_target.has_method("uses_aligned_routine_presentation")
+		and bool(routine_target.call("uses_aligned_routine_presentation"))
+	):
 		return true
 	if stage_animation_id in [&"shower", &"sharpen_blade"]:
 		return true

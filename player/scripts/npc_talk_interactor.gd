@@ -8,11 +8,8 @@ const MENU_CLOSED := &""
 const MENU_INTERACTION := &"interaction"
 const MENU_TALK := &"talk"
 const MENU_GOSSIP := &"gossip"
-const MENU_NPC_PROMPT := &"npc_prompt"
 const DEFAULT_DIALOGUE_METADATA := &"default_dialogue_definition"
-const DEFAULT_PLAYER_TALK_PROFILE := preload(
-	"res://data/dialogue/generic_player_talk_dialogue_profile.tres"
-)
+const DEFAULT_PLAYER_TALK_PROFILE_PATH := "res://data/dialogue/generic_player_talk_dialogue_profile.tres"
 const SocialStateSchema = preload(
 	"res://scripts/systems/npc_social_state_schema.gd"
 )
@@ -133,11 +130,6 @@ var menu_title_label: Label
 var menu_feedback_label: Label
 var menu_option_labels: Array[Label] = []
 var current_menu_option_count: int = 0
-var prompt_id: StringName = &""
-var prompt_callback_target: Node
-var prompt_accept_method: StringName = &""
-var prompt_decline_method: StringName = &""
-var prompt_completed: bool = false
 var menu_target_can_trade: bool = false
 var interaction_menu_actions: Array[StringName] = []
 var talk_menu_source_indices: Array[int] = []
@@ -316,67 +308,6 @@ func _on_interaction_blocked_feedback(
 		)
 
 
-func show_npc_prompt(
-	npc: Node2D,
-	prompt_id_value: StringName,
-	title: String,
-	options: PackedStringArray,
-	callback_target: Node,
-	accept_method: StringName,
-	decline_method: StringName,
-	timeout_seconds: float = -1.0
-) -> bool:
-	if npc == null or not is_instance_valid(npc):
-		return false
-	if player == null or not is_instance_valid(player):
-		return false
-	if callback_target == null or not is_instance_valid(callback_target):
-		return false
-	if accept_method == &"" or decline_method == &"":
-		return false
-	if options.is_empty():
-		return false
-	if _menu_is_open():
-		return (
-			active_menu == MENU_NPC_PROMPT
-			and menu_target_npc == npc
-			and prompt_id == prompt_id_value
-		)
-	if not _is_valid_npc_candidate(npc):
-		return false
-
-	menu_target_npc = npc
-	active_menu = MENU_NPC_PROMPT
-	prompt_id = prompt_id_value
-	prompt_callback_target = callback_target
-	prompt_accept_method = accept_method
-	prompt_decline_method = decline_method
-	prompt_completed = false
-	_show_menu(title, options, "")
-	if active_menu != MENU_NPC_PROMPT:
-		return false
-	if timeout_seconds >= 0.0:
-		menu_timer = timeout_seconds
-		var hold_result := _begin_target_menu_hold(npc, timeout_seconds)
-		if not bool(hold_result.get("accepted", false)):
-			_invalidate_open_menu(String(hold_result.get("reason", "interaction_hold_rejected")))
-			return false
-	cooldown = cooldown_seconds
-	return true
-
-
-func show_magic_lesson_invite(mom: Node2D, lesson_spot: Node) -> bool:
-	return show_npc_prompt(
-		mom,
-		&"mom_magic_lesson",
-		"Study magic with Mom?",
-		PackedStringArray(["Yes", "Not now"]),
-		lesson_spot,
-		&"accept_lesson",
-		&"decline_lesson"
-	)
-
-
 func _show_interaction_menu(feedback: String = "") -> void:
 	var npc_label := _get_npc_label(menu_target_npc)
 	if menu_confrontation_only:
@@ -550,9 +481,6 @@ func _handle_menu_option_input() -> void:
 		_handle_gossip_option(selected_index)
 		return
 
-	if active_menu == MENU_NPC_PROMPT:
-		_handle_npc_prompt_option(selected_index)
-
 
 func _handle_interaction_option(selected_index: int) -> void:
 	if selected_index < 0 or selected_index >= interaction_menu_actions.size():
@@ -653,16 +581,6 @@ func _handle_gossip_option(selected_index: int) -> void:
 		selected_interaction_id,
 		gossip_subject
 	)
-
-
-func _handle_npc_prompt_option(selected_index: int) -> void:
-	if selected_index < 0 or selected_index >= current_menu_option_count:
-		return
-	if not _menu_target_is_still_valid():
-		_finish_npc_prompt(false, "target_left")
-		return
-
-	_finish_npc_prompt(selected_index == 0)
 
 
 func _get_talk_option_delta(selected_index: int) -> Dictionary:
@@ -1123,7 +1041,7 @@ func _get_player_talk_dialogue_profile(
 		) as NpcPlayerTalkDialogueProfile
 		if configured != null:
 			return configured
-	return DEFAULT_PLAYER_TALK_PROFILE as NpcPlayerTalkDialogueProfile
+	return load(DEFAULT_PLAYER_TALK_PROFILE_PATH) as NpcPlayerTalkDialogueProfile
 
 
 func _get_player_talk_portrait_presentation(
@@ -1625,10 +1543,6 @@ func _tick_menu_timer(delta: float) -> void:
 	if menu_timer > 0.0:
 		return
 
-	if active_menu == MENU_NPC_PROMPT:
-		_finish_npc_prompt(false, "prompt_timeout")
-		return
-
 	_finish_menu_attempt("interaction_timeout", true)
 
 
@@ -1637,58 +1551,10 @@ func _update_open_menu() -> void:
 	if invalidation_reason.is_empty():
 		return
 	if invalidation_reason == "target_left":
-		if active_menu == MENU_NPC_PROMPT:
-			_finish_npc_prompt(false, "target_left")
-			return
 		_finish_menu_attempt("target_left", true)
 		return
 
 	_invalidate_open_menu(invalidation_reason)
-
-
-func _finish_npc_prompt(accepted: bool, reason: String = "") -> void:
-	if active_menu != MENU_NPC_PROMPT:
-		_close_menu()
-		return
-	if prompt_completed:
-		return
-
-	prompt_completed = true
-	var target_npc := menu_target_npc
-	var callback_target := prompt_callback_target
-	var callback_method := prompt_accept_method if accepted else prompt_decline_method
-	var callback_prompt_id := prompt_id
-
-	if (
-		not reason.is_empty()
-		and target_npc != null
-		and is_instance_valid(target_npc)
-	):
-		interaction_blocked.emit(player, target_npc, callback_prompt_id, reason)
-
-	if (
-		callback_target != null
-		and is_instance_valid(callback_target)
-		and callback_method != &""
-		and callback_target.has_method(callback_method)
-		and target_npc != null
-		and is_instance_valid(target_npc)
-		and player != null
-		and is_instance_valid(player)
-	):
-		callback_target.call(callback_method, target_npc, player, callback_prompt_id)
-	if (
-		accepted
-		and reason.is_empty()
-		and target_npc != null
-		and is_instance_valid(target_npc)
-	):
-		_mark_player_npc_met(target_npc, callback_prompt_id)
-
-	if target_npc != null and is_instance_valid(target_npc):
-		_end_target_menu_hold(target_npc)
-	_close_menu(false)
-	cooldown = cooldown_seconds
 
 
 func _finish_menu_attempt(reason: String, apply_npc_cooldown: bool) -> void:
@@ -1745,7 +1611,6 @@ func _close_menu(release_target_hold: bool = true) -> void:
 	talk_menu_source_indices.clear()
 	menu_confrontation_only = false
 	menu_target_npc = null
-	_clear_prompt_state()
 	if menu_layer != null and is_instance_valid(menu_layer):
 		menu_layer.visible = false
 	if menu_panel != null and is_instance_valid(menu_panel):
@@ -1826,14 +1691,6 @@ func _player_gameplay_control_is_claimed() -> bool:
 		and player.has_method("is_gameplay_control_claimed")
 		and bool(player.call("is_gameplay_control_claimed"))
 	)
-
-
-func _clear_prompt_state() -> void:
-	prompt_id = &""
-	prompt_callback_target = null
-	prompt_accept_method = &""
-	prompt_decline_method = &""
-	prompt_completed = false
 
 
 func _begin_target_menu_hold(target_npc: Node2D, hold_seconds: float = -1.0) -> Dictionary:
@@ -1920,8 +1777,7 @@ func _on_target_interaction_invalidated(reason: String) -> void:
 func _invalidate_open_menu(reason: String) -> void:
 	var target_npc := menu_target_npc
 	if target_npc != null and is_instance_valid(target_npc):
-		var blocked_interaction_id := prompt_id if active_menu == MENU_NPC_PROMPT else interaction_id
-		interaction_blocked.emit(player, target_npc, blocked_interaction_id, reason)
+		interaction_blocked.emit(player, target_npc, interaction_id, reason)
 		_end_target_menu_hold(target_npc)
 	_close_menu(false)
 	cooldown = cooldown_seconds
@@ -2303,7 +2159,4 @@ func _on_body_exited(body: Node2D) -> void:
 	):
 		player.call("unregister_interaction_candidate", self)
 	if close_menu_when_target_exits and body == menu_target_npc:
-		if active_menu == MENU_NPC_PROMPT:
-			_finish_npc_prompt(false, "target_left")
-			return
 		_close_menu()

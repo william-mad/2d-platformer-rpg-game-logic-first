@@ -287,3 +287,9 @@ func _apply_frame(frame_index: int) -> void:
 		float(_frame_size.x),
 		float(_frame_size.y)
 	)
+
+
+static func release_shared_resources() -> void:
+	_texture_cache.clear()
+	_unshaded_material = null
+	_additive_material = null

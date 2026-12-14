@@ -12,6 +12,11 @@ func _initialize() -> void:
 	var controller := root.get_node("DialogueController")
 	var world_time := root.get_node("WorldTime")
 	var pause_system := root.get_node("PauseSystem")
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	var original_variability_enabled := true
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		original_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 	var world := Node2D.new()
 	world.name = "ModalDialogueRuntimeWorld"
@@ -32,6 +37,7 @@ func _initialize() -> void:
 	# Exercise the clean internal menu handoff. Authored dialogue remains available
 	# to scripted callers, but is no longer exposed as a player menu option.
 	var interactor = player.get_node("NpcTalkInteractor")
+	interactor.direct_casual_talk_enabled = false
 	interactor.nearby_npcs.append(mom)
 	interactor.interaction_applied.connect(_on_old_interaction_applied)
 	interactor.call("_try_open_interaction_menu")
@@ -244,6 +250,8 @@ func _initialize() -> void:
 	_expect(_state_name(machine_two) == &"Idle", "controller exit restores Mom to Idle")
 
 	Input.action_release(&"right")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = original_variability_enabled
 	_finish()
 
 

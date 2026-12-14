@@ -1,4 +1,4 @@
-extends Node
+extends SceneTree
 
 class TradePlayerStub extends Node2D:
 	var inventory := InventoryModel.new()
@@ -30,15 +30,28 @@ class TradeNpcStub extends Node2D:
 		return inventory_component.get_inventory()
 
 
-func _ready() -> void:
-	await get_tree().process_frame
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	await process_frame
 	var failures: PackedStringArray = []
-	var relationships := get_node("/root/Relationships")
+	var world := Node2D.new()
+	world.name = "TradePolicyTestWorld"
+	root.add_child(world)
+	current_scene = world
+	var relationships := root.get_node("/root/Relationships")
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	var original_variability_enabled := true
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		original_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 	relationships.call("clear_relationships")
 	var npc := TradeNpcStub.new()
-	add_child(npc)
+	world.add_child(npc)
 	var player := TradePlayerStub.new()
-	add_child(player)
+	world.add_child(player)
 	var merchant := npc.merchant
 	merchant.bind_trade_player(player)
 	merchant.initialize_starting_inventory()
@@ -58,6 +71,11 @@ func _ready() -> void:
 	relationships.call("set_favor", npc, player, 100.0, "test")
 	_expect(merchant.get_price_to_player(&"cooked_slime_meat") == 4 and merchant.get_price_from_player(&"cooked_slime_meat") == 3, "favor 100 uses rounded 0.90x charge and 0.75x payment", failures)
 	_expect(merchant.can_player_buy(&"cooked_slime_meat"), "high favor unlocks cooked meat", failures)
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = original_variability_enabled
+	current_scene = null
+	world.free()
+	await process_frame
 	_finish(failures)
 
 
@@ -69,8 +87,8 @@ func _expect(condition: bool, message: String, failures: PackedStringArray) -> v
 func _finish(failures: PackedStringArray) -> void:
 	if failures.is_empty():
 		print("TRADE_POLICY_RUNTIME_OK")
-		get_tree().quit(0)
+		quit(0)
 		return
 	for failure in failures:
 		push_error(failure)
-	get_tree().quit(1)
+	quit(1)

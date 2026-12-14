@@ -423,7 +423,14 @@ func test_main_authored_social_npcs_have_persistence_safe_ids() -> void:
 	assert_not_null(main_dad, "main-scene Dad exists")
 	assert_not_null(main_maid, "main-scene Maid exists")
 	_assert_placeholder_npc_body(bob, 25.0, 100.0, "Bob")
-	_assert_placeholder_npc_body(dad, 16.0, 124.0, "Dad")
+	var dad_collision := dad.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	assert_not_null(dad_collision, "Dad has a body collision")
+	if dad_collision != null and dad_collision.shape is CapsuleShape2D:
+		var dad_capsule := dad_collision.shape as CapsuleShape2D
+		assert_eq(dad_capsule.radius, 16.0, "Dad hitbox radius is authored")
+		assert_eq(dad_capsule.height, 124.0, "Dad hitbox height is authored")
+	assert_not_null(dad.get_node_or_null("BodyVisual/DadSprite") as Sprite2D, "Dad has an authored DadSprite visual")
+	assert_not_null(dad.get_node_or_null("AnimationPlayer") as AnimationPlayer, "Dad has an authored AnimationPlayer")
 	_assert_placeholder_npc_body(maid, 15.0, 112.0, "Maid")
 	mom.free()
 	bob.free()

@@ -541,12 +541,10 @@ func _sync_table_eat_alignment() -> void:
 	if sprite == null:
 		return
 	var top_overlay := sprite.get_node_or_null("TopOverlaySprite2D") as Sprite2D
-	if top_overlay == null:
-		return
 
 	if not _has_saved_sprite_offset or _aligned_sprite != sprite:
 		_saved_sprite_offset = sprite.offset
-		_saved_overlay_offset = top_overlay.offset
+		_saved_overlay_offset = top_overlay.offset if top_overlay != null else Vector2.ZERO
 		_has_saved_sprite_offset = true
 		_aligned_sprite = sprite
 		_aligned_overlay = top_overlay
@@ -564,7 +562,8 @@ func _sync_table_eat_alignment() -> void:
 		roundf(delta_world.y / scale_y) if not is_zero_approx(scale_y) else 0.0
 	)
 	sprite.offset = next_offset
-	top_overlay.offset = next_offset
+	if top_overlay != null:
+		top_overlay.offset = next_offset
 
 
 func _clear_table_eat_alignment() -> void:

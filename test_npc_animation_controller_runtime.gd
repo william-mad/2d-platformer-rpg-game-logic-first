@@ -392,7 +392,7 @@ func _test_complex_scene_wiring_and_mom_tracks() -> void:
 			player,
 			&"run_start",
 			"run_start_1_mom.png",
-			Animation.LOOP_NONE,
+			Animation.LOOP_LINEAR,
 			0.5
 		)
 		_validate_mom_locomotion_clip(
@@ -400,7 +400,7 @@ func _test_complex_scene_wiring_and_mom_tracks() -> void:
 			&"run",
 			"run_1_mom.png",
 			Animation.LOOP_LINEAR,
-			0.9
+			1.0
 		)
 		var visited: Dictionary = {}
 		for animation_name in player.get_animation_list():

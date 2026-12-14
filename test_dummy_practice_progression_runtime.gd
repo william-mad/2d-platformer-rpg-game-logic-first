@@ -198,19 +198,28 @@ func _run() -> void:
 	var xp_after_load: int = progression.get_global_xp()
 	saves.load_finished.emit(true, "practice_repeat_load")
 	_expect(progression.get_global_xp() == xp_after_load and practice.get_pending_milestone() == 0, "load notifications do not re-award ten-hit or claimed talk XP")
-	# Owed later conversations remain ordered even if the player keeps practising.
-	for hit in range(450):
+	# Owed later conversations remain ordered and auto-start at their witnessed milestones.
+	for hit in range(50):
 		dummy.player_struck.emit(1.0, MELEE_TAGS)
 		if practice.get_total_hits() == 170:
 			_expect(progression.get_global_xp() == xp_after_load + 17, "next day's 170-hit milestone continues at +17 XP after save/reload")
-	_expect(practice.get_witnessed_hits() == 600, "witness counter continues after the authored first 500")
-	_expect(practice.get_pending_milestone() == 200, "unclaimed conversations queue at their earliest milestone")
-	for milestone in [200, 300, 400, 500]:
+	_expect(practice.get_witnessed_hits() == 200 and practice.get_pending_milestone() == 200, "200 witnessed hits queues the 200-hit conversation")
+	_expect(dialogue.is_dialogue_active() and String(dialogue.current_definition.dialogue_id) == "dad_practice_200", "200-hit milestone auto-starts dad_practice_200")
+	dialogue.cancel_dialogue("test_retry_200")
+	_expect(practice.get_pending_milestone() == 200 and practice.interact(player), "cancelled 200-hit dialogue remains manually retryable")
+	_expect(String(dialogue.current_definition.dialogue_id) == "dad_practice_200", "retry opens dad_practice_200")
+	_complete_dialogue(dialogue)
+	for milestone in [300, 400, 500]:
+		for hit in range(100):
+			dummy.player_struck.emit(1.0, MELEE_TAGS)
 		_expect(practice.get_pending_milestone() == milestone, "owed milestone order is %d" % milestone)
-		_expect(practice.interact(player), "queued %d-hit dialogue can be started" % milestone)
+		_expect(dialogue.is_dialogue_active(), "%d-hit milestone auto-starts" % milestone)
 		_expect(String(dialogue.current_definition.dialogue_id) == "dad_practice_%d" % milestone, "each threshold uses its own authored dialogue")
 		_complete_dialogue(dialogue)
-	_expect(practice.get_pending_milestone() == 0 and not practice.can_interact(player), "exactly five authored milestone talks; no accidental 600-hit sixth talk")
+	for hit in range(100):
+		dummy.player_struck.emit(1.0, MELEE_TAGS)
+	_expect(practice.get_witnessed_hits() == 600, "witness counter continues after the authored first 500")
+	_expect(practice.get_pending_milestone() == 0 and not practice.can_interact(player) and not dialogue.is_dialogue_active(), "exactly five authored milestone talks; no accidental 600-hit sixth talk")
 	_expect(progression.get_global_xp() == 1941, "610 total hits pay 1+2+...+61 = 1891 XP plus five unchanged 10-XP talks")
 	var claimed: Array = saves.get_value(practice.CLAIMED_MILESTONES_KEY, [])
 	_expect(claimed == [100, 200, 300, 400, 500], "all five claimed milestones persist independently")
@@ -227,7 +236,10 @@ func _complete_dialogue(dialogue: Node) -> void:
 
 func _finish(yard: Node, clock: Node, hold: int) -> void:
 	clock.release_clock_hold(hold, self)
-	yard.queue_free()
+	if current_scene == yard:
+		current_scene = null
+	if is_instance_valid(yard):
+		yard.free()
 	await process_frame
 	await process_frame
 	if failures.is_empty():

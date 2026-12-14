@@ -1683,9 +1683,14 @@ func end_movement_lock(
 
 func is_movement_locked() -> bool:
 	if typeof(movement_lock_source) == TYPE_OBJECT and not is_instance_valid(movement_lock_source):
+		var stale_action := movement_lock_action
 		movement_lock_source = null
 		movement_lock_action = &""
-		if active_spot_action == &"magic_lesson":
+		if (
+			(typeof(active_spot) == TYPE_OBJECT and not is_instance_valid(active_spot))
+			or (stale_action != &"" and active_spot_action == stale_action)
+			or active_spot_action == &"magic_lesson"
+		):
 			active_spot = null
 			active_spot_action = &""
 

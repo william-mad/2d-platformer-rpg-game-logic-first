@@ -4,7 +4,18 @@ extends Area2D
 ## Debug twin of the manual slime spawner: stand inside the zone and press the
 ## charm action to pop a spore_rocket at the linked spawn point.
 
-@export var spore_rocket_scene: PackedScene = preload("res://scenes/monsters/spore_rocket.tscn")
+const DEFAULT_SPORE_ROCKET_SCENE_PATH := "res://scenes/monsters/spore_rocket.tscn"
+
+@export var spore_rocket_scene: PackedScene
+
+
+func _init() -> void:
+	if spore_rocket_scene == null:
+		spore_rocket_scene = load(DEFAULT_SPORE_ROCKET_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	spore_rocket_scene = null
 @export var spawn_action: StringName = &"charm"
 @export var ready_text: String = "C: ROCKET"
 @export var spawned_text: String = "ROCKET!"

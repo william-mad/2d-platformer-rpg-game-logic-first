@@ -180,3 +180,8 @@ static func _wrap_library_texture_tracks(lib: AnimationLibrary) -> void:
 					var wrapped := wrap_texture(value as Texture2D)
 					if wrapped != value:
 						anim.track_set_key_value(track_idx, key_idx, wrapped)
+
+
+static func release_shared_resources() -> void:
+	_canvas_texture_cache.clear()
+	_missing_normal_paths.clear()

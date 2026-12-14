@@ -89,7 +89,7 @@ enum AttackPhase {
 @export_range(0.5, 10.0, 0.1, "suffix:s") var puff_cooldown_seconds: float = 2.5
 @export_range(1, 12, 1) var puff_projectile_count: int = 3
 @export_range(0.0, 60.0, 1.0, "suffix:deg") var puff_fan_degrees: float = 30.0
-@export var puff_projectile_scene: PackedScene = preload("res://scenes/monsters/spore_projectile.tscn")
+@export var puff_projectile_scene: PackedScene
 @export_range(80.0, 900.0, 10.0, "suffix:px/s") var puff_projectile_speed: float = 380.0
 @export_range(0.0, 900.0, 10.0, "suffix:px/s") var puff_minimum_upward_speed: float = 280.0
 @export_range(100.0, 1800.0, 25.0, "suffix:px/s²") var puff_projectile_gravity: float = 900.0
@@ -1121,8 +1121,14 @@ func _get_state_color() -> Color:
 			return idle_color
 
 
+func _init() -> void:
+	if puff_projectile_scene == null:
+		puff_projectile_scene = load("res://scenes/monsters/spore_projectile.tscn") as PackedScene
+
+
 func _exit_tree() -> void:
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+	puff_projectile_scene = null
 
 
 func _on_clean_mode_changed(_clean_enabled: bool) -> void:

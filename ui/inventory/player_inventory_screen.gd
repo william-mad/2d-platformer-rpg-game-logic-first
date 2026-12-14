@@ -4,7 +4,7 @@ extends Control
 signal close_requested
 
 const SLOT_SCENE: PackedScene = preload("res://ui/inventory/inventory_item_slot.tscn")
-const LOOT_SCENE: PackedScene = preload("res://scenes/items/world_loot_container.tscn")
+const LOOT_SCENE_PATH := "res://scenes/items/world_loot_container.tscn"
 
 @export var dump_spawn_offset: Vector2 = Vector2(76.0, -24.0)
 @export var dump_source_exclusion_seconds: float = 0.75
@@ -375,7 +375,8 @@ func _on_dump_pressed() -> void:
 	if world_parent == null:
 		feedback_label.text = "No world scene is available."
 		return
-	var loot := LOOT_SCENE.instantiate() as WorldLootContainer
+	var loot_scene := load(LOOT_SCENE_PATH) as PackedScene
+	var loot := loot_scene.instantiate() as WorldLootContainer if loot_scene != null else null
 	if loot == null:
 		feedback_label.text = "Could not create world loot."
 		return

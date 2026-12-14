@@ -5,7 +5,18 @@ extends Node2D
 ## day at the yard edges. Attempts are deduped per game hour so save/load and
 ## fast-forwarded clocks cannot double-spawn.
 
-@export var puffshroom_scene: PackedScene = preload("res://scenes/monsters/puffshroom.tscn")
+const DEFAULT_PUFFSHROOM_SCENE_PATH := "res://scenes/monsters/puffshroom.tscn"
+
+@export var puffshroom_scene: PackedScene
+
+
+func _init() -> void:
+	if puffshroom_scene == null:
+		puffshroom_scene = load(DEFAULT_PUFFSHROOM_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	puffshroom_scene = null
 @export_range(0.0, 1.0, 0.01) var spawn_chance_per_hour: float = 0.12
 @export_range(1, 24, 1, "suffix:h") var spawn_attempt_interval_hours: int = 1
 @export_range(0, 50, 1) var max_live_puffshrooms: int = 2

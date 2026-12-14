@@ -120,7 +120,8 @@ func _run() -> void:
 
 	# 5. Verify Mom enters couch Rest, renders behind the walking player (above sofa), aligns to the sofa for all 3 poses, and triggers 8-11 sometimes on pose 2.
 	var initial_mom_z := mom.z_index
-	_expect(initial_mom_z == 0 and player.z_index == 0, "Mom and Player start at z_index 0 (got mom=%d, player=%d)" % [initial_mom_z, player.z_index])
+	var initial_player_z := player.z_index
+	_expect(initial_mom_z == 0 and initial_player_z >= 1, "Mom starts at z_index 0 and Player starts above Mom (got mom=%d, player=%d)" % [initial_mom_z, player.z_index])
 	machine.set_value(&"tired", 85.0)
 	mom.global_position = Vector2(couch_spot.global_position.x + 5.0, 373.0)
 	mom.velocity = Vector2.ZERO
@@ -250,8 +251,10 @@ func _animation_has_bound_normal_map(animation: Animation) -> bool:
 
 
 func _finish(home: Node) -> void:
+	if current_scene == home:
+		current_scene = null
 	if is_instance_valid(home):
-		home.queue_free()
+		home.free()
 	await process_frame
 	if failures.is_empty():
 		print("MOM_COUCH_REST_RUNTIME_OK")

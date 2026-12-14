@@ -41,6 +41,12 @@ var _migrated_relationship_aliases: Dictionary = {}
 var _change_history := ChangeHistory.new()
 
 
+func _exit_tree() -> void:
+	relationships.clear()
+	_migrated_actor_aliases.clear()
+	_migrated_relationship_aliases.clear()
+
+
 func meet(
 	relationship_owner: Node,
 	other: Node,

@@ -16,7 +16,7 @@ extends Node2D
 ##      - World-locked edge-on puddle rings() and solid pixel splash crowns() with
 ##        arcing micro-droplets.
 
-const RAIN_MIST_SHADER := preload("res://scripts/visual/weather_modules/rain_1to1_mist.gdshader")
+const RAIN_MIST_SHADER_PATH := "res://scripts/visual/weather_modules/rain_1to1_mist.gdshader"
 const DEFAULT_VIEW_SIZE := Vector2(754.0, 496.0)
 const LOOP_DURATION := 8.0
 const SLANT := -0.20
@@ -176,7 +176,7 @@ func _build_layers() -> void:
 	_deep_sky_rect.size = _view_size
 
 	_deep_sky_mat = ShaderMaterial.new()
-	_deep_sky_mat.shader = RAIN_MIST_SHADER
+	_deep_sky_mat.shader = load(RAIN_MIST_SHADER_PATH) as Shader
 	_deep_sky_mat.set_shader_parameter("view_size", _view_size)
 	_deep_sky_mat.set_shader_parameter("pass_role", 0.0)
 	_deep_sky_mat.set_shader_parameter("intensity", a_scale)
@@ -199,7 +199,7 @@ func _build_layers() -> void:
 	_sky_rect.size = _view_size
 
 	_sky_mat = ShaderMaterial.new()
-	_sky_mat.shader = RAIN_MIST_SHADER
+	_sky_mat.shader = load(RAIN_MIST_SHADER_PATH) as Shader
 	_sky_mat.set_shader_parameter("view_size", _view_size)
 	_sky_mat.set_shader_parameter("pass_role", 1.0)
 	_sky_mat.set_shader_parameter("intensity", a_scale)

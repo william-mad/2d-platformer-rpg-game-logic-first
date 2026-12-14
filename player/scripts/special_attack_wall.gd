@@ -1,7 +1,7 @@
 class_name PlayerSpecialAttackWall extends Area2D
 
-const WALL_SHEET := preload("res://images/sprites/effects/earth/wall.png")
-const DUST_SHEET := preload("res://images/sprites/effects/earth/dust.png")
+const WALL_SHEET_PATH := "res://images/sprites/effects/earth/wall.png"
+const DUST_SHEET_PATH := "res://images/sprites/effects/earth/dust.png"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 
 const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
@@ -26,9 +26,13 @@ var stopped: bool = false
 var hit_stop_requested: bool = false
 var visual_frame: int = 0
 var world_sweep: ShapeCast2D
+var _wall_sheet: Texture2D
+var _dust_sheet: Texture2D
 
 
 func _ready() -> void:
+	_wall_sheet = load(WALL_SHEET_PATH) as Texture2D
+	_dust_sheet = load(DUST_SHEET_PATH) as Texture2D
 	set_meta("progression_tags", PROGRESSION_TAGS)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 10
@@ -158,13 +162,24 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _wall_sheet == null:
+		_wall_sheet = load(WALL_SHEET_PATH) as Texture2D
+	if _dust_sheet == null:
+		_dust_sheet = load(DUST_SHEET_PATH) as Texture2D
 	# Reveal the stone from the ground instead of stretching its pixels as it grows.
 	var revealed := Vector2(68, 140) * (current_size / final_size)
 	revealed = revealed.clamp(Vector2.ONE, Vector2(68, 140)).round()
 	var region := Rect2(Vector2(visual_frame * 80 + 6 + (68 - revealed.x) * 0.5, 0).round(), revealed)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(direction.x, 1.0))
-	draw_texture_rect_region(WALL_SHEET, Rect2(Vector2(0, -current_size.y).round(), current_size.round()), region)
-	draw_texture_rect_region(DUST_SHEET, Rect2(-28, -24, 80, 32), Rect2(visual_frame * 80, 0, 80, 32))
+	if _wall_sheet != null:
+		draw_texture_rect_region(_wall_sheet, Rect2(Vector2(0, -current_size.y).round(), current_size.round()), region)
+	if _dust_sheet != null:
+		draw_texture_rect_region(_dust_sheet, Rect2(-28, -24, 80, 32), Rect2(visual_frame * 80, 0, 80, 32))
+
+
+func _exit_tree() -> void:
+	_wall_sheet = null
+	_dust_sheet = null
 
 
 func _on_body_entered(body: Node2D) -> void:

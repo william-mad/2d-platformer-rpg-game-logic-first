@@ -28,7 +28,9 @@ const MEAL_OWNER_FOOD := "food"
 const MEAL_OWNER_CLEANUP := "cleanup"
 const MEAL_CYCLE_EPSILON := 0.001
 const INVITE_PLAYER_STATE := &"InvitePlayer"
-const MagicLessonRemoteInvitationScene := preload("res://scripts/instances/magic_lesson_remote_invitation.gd")
+const PENDING_ACCEPTED_LESSON_RETRY_TIMEOUT_SECONDS := 2.0
+const PENDING_ACCEPTED_LESSON_MAX_ATTEMPTS := 120
+const CrossSceneRemoteInvitationScene := preload("res://scripts/instances/cross_scene_remote_invitation.gd")
 const NpcActionSessionModel = preload("res://scripts/systems/npc_action_session.gd")
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
@@ -82,6 +84,7 @@ var spot_claim_counts: Dictionary = {}
 var spot_runtime_states: Dictionary = {}
 var _pending_live_meal_food_by_controller: Dictionary = {}
 var _live_meal_food_batch_timer: float = 0.0
+var _pending_accepted_lesson_starts: Dictionary = {}
 var simulation_timer: float = 0.0
 var simulation_queued: bool = false
 var _decision_queue := DecisionQueue.new()
@@ -133,6 +136,27 @@ var _validated_social_world_profile_signatures: Dictionary = {}
 var _social_world_profile_validation_issues_by_npc: Dictionary = {}
 var _simulated_location_diagnostics: Array[Dictionary] = []
 var _logged_simulated_location_warning_keys: Dictionary = {}
+
+
+func _exit_tree() -> void:
+	live_spots.clear()
+	spot_definitions.clear()
+	_public_activity_definitions.clear()
+	_owned_activity_definitions.clear()
+	simulated_location_definitions.clear()
+	spot_reservations.clear()
+	spot_claim_counts.clear()
+	spot_runtime_states.clear()
+	_pending_live_meal_food_by_controller.clear()
+	_pending_accepted_lesson_starts.clear()
+	_decision_cycle_used_participants.clear()
+	_social_selection_debug_by_npc.clear()
+	_schedule_decision_debug_by_npc.clear()
+	_goal_utility_debug_by_npc.clear()
+	_schedule_overtime_last_observed_by_session.clear()
+	_schedule_overtime_last_observed_live_by_session.clear()
+	_schedule_overtime_sessions_emitted.clear()
+	_simulated_location_diagnostics.clear()
 
 
 func _ready() -> void:
@@ -187,6 +211,7 @@ func apply_save_data(data: Dictionary) -> void:
 	# Loaded data is authoritative; never carry a live-scene batch across a load.
 	_pending_live_meal_food_by_controller.clear()
 	_live_meal_food_batch_timer = 0.0
+	_clear_all_pending_accepted_lesson_starts()
 	spot_runtime_states.clear()
 	spot_reservations.clear()
 	var saved_states = data.get("spot_runtime_states", {})
@@ -1549,7 +1574,7 @@ func _get_live_activity_spot(
 		return live_spot
 	if definition == null or definition.state_name != INVITE_PLAYER_STATE:
 		return null
-	if String(activity.get("lesson_phase", "inviting")) != "inviting":
+	if _get_activity_interaction_phase(activity) != "inviting":
 		return null
 
 	return _get_or_create_remote_invitation_spot(spot_id, definition, activity)
@@ -1564,8 +1589,8 @@ func _get_or_create_remote_invitation_spot(
 	if scene_root == null:
 		return null
 
-	for node in get_tree().get_nodes_in_group("magic_lesson_remote_invitation"):
-		var existing_remote := node as MagicLessonRemoteInvitation
+	for node in get_tree().get_nodes_in_group("cross_scene_remote_invitation"):
+		var existing_remote := node as CrossSceneRemoteInvitation
 		if existing_remote == null or not is_instance_valid(existing_remote):
 			continue
 		if String(existing_remote.spot_id) != String(spot_id):
@@ -1573,14 +1598,24 @@ func _get_or_create_remote_invitation_spot(
 		existing_remote.configure(definition, activity)
 		return existing_remote
 
-	var remote := MagicLessonRemoteInvitationScene.new() as MagicLessonRemoteInvitation
+	var remote := CrossSceneRemoteInvitationScene.new() as CrossSceneRemoteInvitation
 	if remote == null:
 		return null
-	remote.name = "RemoteMagicLessonInvitation_%s" % String(spot_id)
-	remote.add_to_group("magic_lesson_remote_invitation")
+	remote.name = "CrossSceneRemoteInvitation_%s" % String(spot_id)
+	remote.add_to_group("cross_scene_remote_invitation")
 	remote.configure(definition, activity)
 	scene_root.add_child(remote)
 	return remote
+
+
+func resume_live_activity_deferred(npc_id: StringName, npc_reference: WeakRef) -> void:
+	if npc_reference == null:
+		return
+	var npc = npc_reference.get_ref() as Node
+	if npc == null or not is_instance_valid(npc) or npc.is_queued_for_deletion():
+		_breadcrumb("npc_world:resume_live_stale_body", String(npc_id))
+		return
+	resume_live_activity(npc_id, npc)
 
 
 func resume_live_activity(npc_id: StringName, npc: Node) -> void:
@@ -1688,8 +1723,28 @@ func resume_live_activity(npc_id: StringName, npc: Node) -> void:
 		activity
 	)
 	var lesson_controller_started := false
+	var lesson_start_deferred := false
 	if bool(lesson_resume_result.get("handled", false)):
-		if not bool(lesson_resume_result.get("accepted", false)):
+		if bool(lesson_resume_result.get("deferred", false)):
+			lesson_start_deferred = true
+			_queue_pending_accepted_lesson_start(
+				npc_id,
+				npc,
+				NpcActionSessionModel._descriptor_session_id(activity)
+			)
+			if spot.has_method("stage_pending_participants"):
+				var player_node := get_tree().get_first_node_in_group("player") as Node2D
+				spot.call("stage_pending_participants", npc as Node2D, player_node)
+			_breadcrumb(
+				"npc_world:resume_live_deferred_accepted_lesson",
+				"%s %s %s" % [
+					String(npc_id),
+					String(spot_id),
+					String(lesson_resume_result.get("reason", "deferred")),
+				]
+			)
+		elif not bool(lesson_resume_result.get("accepted", false)):
+			_clear_pending_accepted_lesson_start(npc_id)
 			_rollback_committed_live_activity(
 				npc_id,
 				activity,
@@ -1698,8 +1753,15 @@ func resume_live_activity(npc_id: StringName, npc: Node) -> void:
 				String(lesson_resume_result.get("reason", "lesson_start_rejected"))
 			)
 			return
-		lesson_controller_started = true
-		_breadcrumb("npc_world:resume_live_started_accepted_lesson", "%s %s" % [String(npc_id), String(spot_id)])
+		else:
+			_clear_pending_accepted_lesson_start(npc_id)
+			lesson_controller_started = true
+			if locations.has_method("get_record_snapshot"):
+				var refreshed_record: Dictionary = locations.call("get_record_snapshot", String(npc_id))
+				var refreshed_activity = refreshed_record.get("activity", {})
+				if refreshed_activity is Dictionary and not refreshed_activity.is_empty():
+					activity = refreshed_activity
+			_breadcrumb("npc_world:resume_live_started_accepted_lesson", "%s %s" % [String(npc_id), String(spot_id)])
 	if _npc_is_following_activity(machine, definition, spot, activity):
 		_breadcrumb("npc_world:resume_live_already_following", "%s %s" % [String(npc_id), String(spot_id)])
 		return
@@ -1714,6 +1776,8 @@ func resume_live_activity(npc_id: StringName, npc: Node) -> void:
 		_breadcrumb("npc_world:resume_live_assigned", "%s %s" % [String(npc_id), String(spot_id)])
 		return
 	var assignment_reason := String(assignment_result.get("reason", "assignment_rejected"))
+	if lesson_start_deferred:
+		_clear_pending_accepted_lesson_start(npc_id)
 	if lesson_controller_started:
 		_cancel_started_lesson_after_assignment_failure(spot, activity)
 	_rollback_committed_live_activity(
@@ -1734,7 +1798,9 @@ func _cancel_started_lesson_after_assignment_failure(
 	var session_id := NpcActionSessionModel._descriptor_session_id(activity)
 	if session_id.is_empty():
 		return
-	if _method_accepts_argument_count(spot, &"cancel_lesson", 2):
+	if _method_accepts_argument_count(spot, &"cancel_interaction", 2):
+		spot.call("cancel_interaction", &"live_assignment_failed", session_id)
+	elif _method_accepts_argument_count(spot, &"cancel_lesson", 2):
 		spot.call("cancel_lesson", &"live_assignment_failed", session_id)
 
 
@@ -1792,16 +1858,24 @@ func _live_activity_can_continue(
 	if definition.state_name == INVITE_PLAYER_STATE:
 		if spot == null or not is_instance_valid(spot):
 			return false
-		if spot.has_method("is_lesson_spot_enabled"):
+		if spot.has_method("is_interaction_spot_enabled"):
+			if not bool(spot.call("is_interaction_spot_enabled")):
+				return false
+		elif spot.has_method("is_lesson_spot_enabled"):
 			if not bool(spot.call("is_lesson_spot_enabled")):
 				return false
-		if not spot.has_method("can_start_lesson"):
+		var start_check_method := (
+			&"can_start_interaction"
+			if spot.has_method("can_start_interaction")
+			else (&"can_start_lesson" if spot.has_method("can_start_lesson") else &"")
+		)
+		if start_check_method == &"":
 			return true
 		var inviter_2d := npc as Node2D
 		var player := get_tree().get_first_node_in_group("player") as Node2D
 		if inviter_2d == null or player == null:
 			return false
-		return bool(spot.call("can_start_lesson", inviter_2d, player))
+		return bool(spot.call(start_check_method, inviter_2d, player))
 
 	if spot == null or not is_instance_valid(spot):
 		return false
@@ -1834,49 +1908,218 @@ func _resume_accepted_invitation_activity(
 ) -> Dictionary:
 	if definition == null or definition.state_name != INVITE_PLAYER_STATE:
 		return {"handled": false}
-	var lesson_phase := String(activity.get("lesson_phase", "inviting"))
-	if lesson_phase not in ["handoff", "accepted", "running"]:
+	var interaction_phase := _get_activity_interaction_phase(activity)
+	if interaction_phase not in ["handoff", "accepted", "running"]:
 		return {"handled": false}
 	if spot == null or not is_instance_valid(spot):
-		return {"handled": true, "accepted": false, "reason": "lesson_spot_missing"}
-	if not spot.has_method("start_lesson"):
-		return {"handled": true, "accepted": false, "reason": "lesson_start_method_missing"}
+		return {"handled": true, "accepted": false, "reason": "interaction_spot_missing"}
+	var start_method := (
+		&"start_interaction"
+		if spot.has_method("start_interaction")
+		else (&"start_lesson" if spot.has_method("start_lesson") else &"")
+	)
+	if start_method == &"":
+		return {"handled": true, "accepted": false, "reason": "interaction_start_method_missing"}
 
 	var npc_2d := npc as Node2D
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if npc_2d == null or player == null:
-		return {"handled": true, "accepted": false, "reason": "lesson_participant_missing"}
+		return {"handled": true, "accepted": false, "reason": "interaction_participant_missing"}
 	var session_id := NpcActionSessionModel._descriptor_session_id(activity)
 	if session_id.is_empty():
-		return {"handled": true, "accepted": false, "reason": "lesson_session_missing"}
-	if spot.has_method("is_lesson_active_for"):
-		if bool(spot.call("is_lesson_active_for", npc_2d, player)):
-			var owned_session := (
-				String(spot.call("get_active_lesson_session_id"))
-				if spot.has_method("get_active_lesson_session_id")
-				else ""
-			)
-			if owned_session == session_id:
-				return {"handled": true, "accepted": true, "reason": "already_running"}
-			return {"handled": true, "accepted": false, "reason": "local_session_mismatch"}
+		return {"handled": true, "accepted": false, "reason": "interaction_session_missing"}
+	var active_check_method := (
+		&"is_interaction_active_for"
+		if spot.has_method("is_interaction_active_for")
+		else (&"is_lesson_active_for" if spot.has_method("is_lesson_active_for") else &"")
+	)
+	if active_check_method != &"" and bool(spot.call(active_check_method, npc_2d, player)):
+		var session_getter := (
+			&"get_active_interaction_session_id"
+			if spot.has_method("get_active_interaction_session_id")
+			else (&"get_active_lesson_session_id" if spot.has_method("get_active_lesson_session_id") else &"")
+		)
+		var owned_session := (
+			String(spot.call(session_getter))
+			if session_getter != &""
+			else ""
+		)
+		if owned_session == session_id:
+			return {"handled": true, "accepted": true, "reason": "already_running"}
+		return {"handled": true, "accepted": false, "reason": "local_session_mismatch"}
 
-	if lesson_phase == "running" and OS.is_debug_build():
-		push_warning("Magic lesson phase is running without a local controller; attempting resumable startup: npc=%s session=%s" % [
+	var defer_method := (
+		&"can_defer_interaction_start_for_player"
+		if spot.has_method("can_defer_interaction_start_for_player")
+		else (&"can_defer_lesson_start_for_player" if spot.has_method("can_defer_lesson_start_for_player") else &"")
+	)
+	if defer_method != &"" and _can_defer_pending_accepted_lesson_start(npc_id, session_id):
+		var defer_result = spot.call(defer_method, player)
+		if defer_result is Dictionary and bool(defer_result.get("deferred", false)):
+			return {
+				"handled": true,
+				"accepted": false,
+				"deferred": true,
+				"reason": String(defer_result.get("reason", "player_not_ready")),
+			}
+
+	if interaction_phase == "running" and OS.is_debug_build():
+		push_warning("Cross-scene interaction phase is running without a local controller; attempting resumable startup: npc=%s session=%s" % [
 			String(npc_id), session_id
 		])
-	var start_result = spot.call("start_lesson", npc_2d, player, session_id)
+	var start_result = spot.call(start_method, npc_2d, player, session_id)
 	if start_result is Dictionary:
 		return {
 			"handled": true,
 			"accepted": bool(start_result.get("accepted", false)),
-			"reason": String(start_result.get("reason", "lesson_start_rejected")),
+			"reason": String(start_result.get("reason", "interaction_start_rejected")),
 		}
 	return {
 		"handled": true,
 		"accepted": bool(start_result),
-		"reason": "legacy_lesson_start_result",
+		"reason": "legacy_interaction_start_result",
 		"npc_id": String(npc_id),
 	}
+
+
+func _queue_pending_accepted_lesson_start(
+	npc_id: StringName,
+	npc: Node,
+	session_id: String
+) -> void:
+	var key := String(npc_id)
+	if key.is_empty() or session_id.is_empty():
+		return
+	var request_key := _accepted_lesson_ready_request_key(npc_id)
+	_pending_accepted_lesson_starts[key] = {
+		"session_id": session_id,
+		"npc": weakref(npc),
+		"request_key": request_key,
+		"defer_blocked": false,
+	}
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	var player_node := get_tree().get_first_node_in_group("player") if is_inside_tree() else null
+	if (
+		gameplay_flow != null
+		and gameplay_flow.has_method("run_when_player_ready")
+		and player_node != null
+	):
+		gameplay_flow.call(
+			"run_when_player_ready",
+			request_key,
+			self,
+			player_node,
+			Callable(self, "_on_pending_accepted_lesson_player_ready").bind(npc_id, weakref(npc), session_id),
+			Callable(self, "_on_pending_accepted_lesson_player_failed").bind(npc_id, weakref(npc), session_id),
+			&"ui_only",
+			PENDING_ACCEPTED_LESSON_RETRY_TIMEOUT_SECONDS,
+			PENDING_ACCEPTED_LESSON_MAX_ATTEMPTS
+		)
+
+
+func _clear_pending_accepted_lesson_start(npc_id: StringName) -> void:
+	_pending_accepted_lesson_starts.erase(String(npc_id))
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	if gameplay_flow != null and gameplay_flow.has_method("cancel_player_ready_request"):
+		gameplay_flow.call("cancel_player_ready_request", _accepted_lesson_ready_request_key(npc_id))
+
+
+func _clear_all_pending_accepted_lesson_starts() -> void:
+	for npc_key_value in _pending_accepted_lesson_starts.keys():
+		var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+		if gameplay_flow != null and gameplay_flow.has_method("cancel_player_ready_request"):
+			gameplay_flow.call(
+				"cancel_player_ready_request",
+				_accepted_lesson_ready_request_key(StringName(String(npc_key_value)))
+			)
+	_pending_accepted_lesson_starts.clear()
+
+
+func _accepted_lesson_ready_request_key(npc_id: StringName) -> StringName:
+	return StringName("accepted_lesson:%s" % String(npc_id))
+
+
+func _can_defer_pending_accepted_lesson_start(
+	npc_id: StringName,
+	session_id: String
+) -> bool:
+	var key := String(npc_id)
+	if not _pending_accepted_lesson_starts.has(key):
+		return true
+	var entry: Dictionary = _pending_accepted_lesson_starts[key]
+	if String(entry.get("session_id", "")) != session_id:
+		return true
+	if bool(entry.get("defer_blocked", false)):
+		return false
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	if gameplay_flow != null and gameplay_flow.has_method("has_pending_player_ready_request"):
+		return bool(gameplay_flow.call("has_pending_player_ready_request", _accepted_lesson_ready_request_key(npc_id)))
+	return true
+
+
+func _on_pending_accepted_lesson_player_ready(
+	npc_id: StringName,
+	npc_ref: WeakRef,
+	expected_session_id: String
+) -> void:
+	if not _pending_accepted_lesson_is_current(npc_id, npc_ref, expected_session_id):
+		_clear_pending_accepted_lesson_start(npc_id)
+		return
+	var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
+	resume_live_activity(npc_id, npc)
+
+
+func _on_pending_accepted_lesson_player_failed(
+	_reason: String,
+	npc_id: StringName,
+	npc_ref: WeakRef,
+	expected_session_id: String
+) -> void:
+	if not _pending_accepted_lesson_is_current(npc_id, npc_ref, expected_session_id):
+		_clear_pending_accepted_lesson_start(npc_id)
+		return
+	var key := String(npc_id)
+	var entry: Dictionary = _pending_accepted_lesson_starts.get(key, {})
+	entry["defer_blocked"] = true
+	_pending_accepted_lesson_starts[key] = entry
+	var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
+	resume_live_activity(npc_id, npc)
+
+
+func _pending_accepted_lesson_is_current(
+	npc_id: StringName,
+	npc_ref: WeakRef,
+	expected_session_id: String
+) -> bool:
+	var key := String(npc_id)
+	var entry: Dictionary = _pending_accepted_lesson_starts.get(key, {})
+	if entry.is_empty() or String(entry.get("session_id", "")) != expected_session_id:
+		return false
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null or not locations.has_method("get_live_npc"):
+		return false
+	var npc: Node = npc_ref.get_ref() as Node if npc_ref != null else null
+	if (
+		npc == null
+		or not is_instance_valid(npc)
+		or npc.is_queued_for_deletion()
+		or locations.call("get_live_npc", key) != npc
+	):
+		return false
+	var record: Dictionary = locations.call("get_record_snapshot", key)
+	var activity = record.get("activity", {})
+	return (
+		activity is Dictionary
+		and not activity.is_empty()
+		and NpcActionSessionModel._descriptor_session_id(activity) == expected_session_id
+		and _get_activity_interaction_phase(activity) in ["handoff", "accepted", "running"]
+	)
+
+
+func _process_pending_accepted_lesson_starts(delta: float) -> void:
+	var gameplay_flow := get_node_or_null("/root/GameplayFlow")
+	if gameplay_flow != null and gameplay_flow.has_method("process_pending_player_ready_requests"):
+		gameplay_flow.call("process_pending_player_ready_requests", delta)
 
 
 func _npc_is_following_activity(
@@ -4372,6 +4615,9 @@ func _start_planned_scheduled_activity(
 			activity_metadata.merge(social_metadata, true)
 			activity["metadata"] = activity_metadata
 	if definition.state_name == INVITE_PLAYER_STATE:
+		activity["interaction_phase"] = "inviting"
+		activity["destination_scene_path"] = definition.scene_path
+		activity["destination_position"] = definition.position
 		activity["lesson_phase"] = "inviting"
 		activity["lesson_scene_path"] = definition.scene_path
 		activity["lesson_position"] = definition.position
@@ -5250,6 +5496,19 @@ func _activity_should_apply_spot_runtime_progress(
 	return true
 
 
+func _get_activity_interaction_phase(
+	activity: Dictionary,
+	default_phase: String = "inviting"
+) -> String:
+	if activity.has("lesson_phase") and activity.has("interaction_phase"):
+		var lesson_phase := String(activity.get("lesson_phase", default_phase))
+		var interaction_phase := String(activity.get("interaction_phase", default_phase))
+		if lesson_phase != interaction_phase:
+			return lesson_phase
+		return interaction_phase
+	return String(activity.get("interaction_phase", activity.get("lesson_phase", default_phase)))
+
+
 func _get_activity_simulated_position(
 	activity: Dictionary,
 	definition: NpcSpotDefinition
@@ -5259,10 +5518,12 @@ func _get_activity_simulated_position(
 	if definition.state_name != INVITE_PLAYER_STATE:
 		return definition.position
 
-	var position_key := "target_position"
-	if String(activity.get("lesson_phase", "inviting")) == "running":
-		position_key = "lesson_position"
-	var position_value = activity.get(position_key, definition.position)
+	var position_value = activity.get("target_position", definition.position)
+	if _get_activity_interaction_phase(activity) == "running":
+		position_value = activity.get(
+			"destination_position",
+			activity.get("lesson_position", definition.position)
+		)
 	if position_value is Vector2:
 		return position_value
 
@@ -6572,10 +6833,7 @@ func _debug_definition_disabled(definition: NpcSpotDefinition) -> bool:
 	var definition_spot_id := definition.spot_id
 	if (
 		DebugToolsConfig.DEBUG_DISABLE_MAGIC_LESSON_ACTIVITY
-		and (
-			definition_spot_id == &"mom_magic_lesson"
-			or definition.state_name == INVITE_PLAYER_STATE
-		)
+		and definition_spot_id == &"mom_magic_lesson"
 	):
 		return true
 	if DebugToolsConfig.DEBUG_DISABLE_MOM_WORK_SPOT and definition_spot_id == &"mom_work":

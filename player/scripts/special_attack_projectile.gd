@@ -1,6 +1,6 @@
 class_name PlayerSpecialAttackProjectile extends Area2D
 
-const ROCK_SHEET := preload("res://images/sprites/effects/earth/rock.png")
+const ROCK_SHEET_PATH := "res://images/sprites/effects/earth/rock.png"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 
 const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
@@ -19,9 +19,11 @@ var launched: bool = false
 var has_hit: bool = false
 var visual_frame: int = 0
 var sweep: ShapeCast2D
+var _rock_sheet: Texture2D
 
 
 func _ready() -> void:
+	_rock_sheet = load(ROCK_SHEET_PATH) as Texture2D
 	set_meta("progression_tags", PROGRESSION_TAGS)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 10
@@ -132,13 +134,20 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _rock_sheet == null:
+		_rock_sheet = load(ROCK_SHEET_PATH) as Texture2D
 	var visual_scale := Vector2.ONE * collision_radius / 17.0
 	if is_zero_approx(direction.y):
 		visual_scale.x *= signf(direction.x)
 		draw_set_transform(Vector2.ZERO, 0.0, visual_scale)
 	else:
 		draw_set_transform(Vector2.ZERO, direction.angle(), visual_scale)
-	draw_texture_rect_region(ROCK_SHEET, Rect2(-40, -24, 64, 48), Rect2(visual_frame * 64, 0, 64, 48))
+	if _rock_sheet != null:
+		draw_texture_rect_region(_rock_sheet, Rect2(-40, -24, 64, 48), Rect2(visual_frame * 64, 0, 64, 48))
+
+
+func _exit_tree() -> void:
+	_rock_sheet = null
 
 
 func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:

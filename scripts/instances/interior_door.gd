@@ -74,8 +74,7 @@ func _configure_request_area() -> void:
 	request_shape_node.shape = local_rectangle
 
 
-func _physics_process(_delta: float) -> void:
-	var now_msec := Time.get_ticks_msec()
+func _physics_process(delta: float) -> void:
 	for actor_id_variant in _grants.keys():
 		var actor_id := int(actor_id_variant)
 		var grant: Dictionary = _grants.get(actor_id, {})
@@ -84,7 +83,9 @@ func _physics_process(_delta: float) -> void:
 			_cancel_grant(actor_id, &"actor_freed")
 			continue
 
-		var elapsed_seconds := float(now_msec - int(grant.get("start_time_msec", now_msec))) / 1000.0
+		var elapsed_seconds := float(grant.get("elapsed_seconds", 0.0)) + maxf(delta, 0.0)
+		grant["elapsed_seconds"] = elapsed_seconds
+		_grants[actor_id] = grant
 		if elapsed_seconds >= passage_timeout_seconds:
 			_cancel_grant(actor_id, &"timeout")
 			continue
@@ -198,7 +199,7 @@ func request_passage(actor: Node) -> Dictionary:
 	_grants[actor_id] = {
 		"actor": weakref(actor),
 		"entry_side": _entry_side_for(actor_body),
-		"start_time_msec": Time.get_ticks_msec(),
+		"elapsed_seconds": 0.0,
 		"crossed": false,
 		"serial": grant_serial,
 		"tree_exiting_callback": exit_callback,

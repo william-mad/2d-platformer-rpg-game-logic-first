@@ -245,7 +245,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_clear_active_module()
 	_clear_aux_layers()
+	if _canvas != null and is_instance_valid(_canvas):
+		_canvas.owner_overlay = null
 
 
 func configure(weather_id: StringName, weather_intensity: float = 1.0) -> void:
@@ -461,6 +464,11 @@ func _clear_aux_layers() -> void:
 	_snow_back_canvas = null
 
 
+func get_soft_fog_textures() -> Array:
+	_ensure_soft_fog_textures()
+	return [_soft_fog_tex, _soft_vgrad_tex]
+
+
 static func _ensure_soft_fog_textures() -> void:
 	if _unshaded_mix_mat == null:
 		_unshaded_mix_mat = CanvasItemMaterial.new()
@@ -665,29 +673,31 @@ static func _find_canvas_layer_by_name(root_node: Node, target_name: StringName)
 
 
 class _FogBackCanvas extends Node2D:
-	var owner_canvas: _WeatherDrawCanvas
+	var owner_canvas: Node2D
 
 	func _draw() -> void:
 		if owner_canvas == null or owner_canvas.weather_id != &"weather/fog":
 			return
-		var v := owner_canvas._get_view_size()
-		var cam := owner_canvas._get_cam_offset()
-		owner_canvas.draw_fog_pass(self, v, cam, true)
+		var v := owner_canvas.call("_get_view_size") as Vector2
+		var cam := owner_canvas.call("_get_cam_offset") as Vector2
+		owner_canvas.call("draw_fog_pass", self, v, cam, true)
 
 
 class _SnowBackCanvas extends Node2D:
-	var owner_canvas: _WeatherDrawCanvas
+	var owner_canvas: Node2D
 
 	func _draw() -> void:
 		if owner_canvas == null or owner_canvas.weather_id != &"weather/snow":
 			return
-		var v := owner_canvas._get_view_size()
-		var cam := owner_canvas._get_cam_offset()
-		owner_canvas.draw_snow_back(self, v, cam)
+		var v := owner_canvas.call("_get_view_size") as Vector2
+		var cam := owner_canvas.call("_get_cam_offset") as Vector2
+		owner_canvas.call("draw_snow_back", self, v, cam)
 
 
 class _WeatherDrawCanvas extends Node2D:
-	var owner_overlay: SceneWeatherOverlay
+	const _SNOW_COL_W := 4.0
+
+	var owner_overlay: Node
 	var weather_id: StringName = &""
 	var weather_intensity: float = 1.0
 	var time_elapsed: float = 0.0
@@ -827,7 +837,8 @@ class _WeatherDrawCanvas extends Node2D:
 						"depth": _rng.randi_range(0, 2),
 					})
 			&"weather/fog":
-				SceneWeatherOverlay._ensure_soft_fog_textures()
+				if owner_overlay != null:
+					owner_overlay.call("get_soft_fog_textures")
 				# World-anchored soft rounded fog banks across 3 depth tiers
 				for i in range(34):
 					var depth := 0 if i < 11 else (1 if i < 23 else 2)
@@ -969,7 +980,7 @@ class _WeatherDrawCanvas extends Node2D:
 	func _get_snow_surfaces(col_idx: int) -> PackedFloat32Array:
 		if _snow_surface_cache.has(col_idx):
 			return _snow_surface_cache[col_idx] as PackedFloat32Array
-		var wx := (float(col_idx) + 0.5) * SceneWeatherOverlay.SNOW_COL_W
+		var wx := (float(col_idx) + 0.5) * _SNOW_COL_W
 		var surfs: PackedFloat32Array
 		if owner_overlay != null:
 			surfs = owner_overlay.sample_landing_surfaces_at(wx)
@@ -997,7 +1008,7 @@ class _WeatherDrawCanvas extends Node2D:
 		else:
 			if _snow_piles.size() < 700:
 				_snow_piles[key] = {
-					"wx": float(col_idx) * SceneWeatherOverlay.SNOW_COL_W,
+					"wx": float(col_idx) * _SNOW_COL_W,
 					"wy": sy,
 					"col": col_idx,
 					"sy_bucket": sy_bucket,
@@ -1036,12 +1047,12 @@ class _WeatherDrawCanvas extends Node2D:
 			_snow_refresh_accum += dt
 			if _snow_refresh_accum >= 0.10:
 				_snow_refresh_accum -= 0.10
-				var col_min := int(floor((cam.x - 40.0) / SceneWeatherOverlay.SNOW_COL_W))
-				var col_max := int(floor((cam.x + v.x + 40.0) / SceneWeatherOverlay.SNOW_COL_W))
+				var col_min := int(floor((cam.x - 40.0) / _SNOW_COL_W))
+				var col_max := int(floor((cam.x + v.x + 40.0) / _SNOW_COL_W))
 				var col_span := maxi(1, col_max - col_min + 1)
 				var cidx := col_min + posmod(_snow_refresh_cursor, col_span)
 				_snow_refresh_cursor += 1
-				var fresh_surfs := owner_overlay.sample_landing_surfaces_at((float(cidx) + 0.5) * SceneWeatherOverlay.SNOW_COL_W)
+				var fresh_surfs: PackedFloat32Array = owner_overlay.sample_landing_surfaces_at((float(cidx) + 0.5) * _SNOW_COL_W)
 				_snow_surface_cache[cidx] = fresh_surfs
 				if _snow_piles_by_col.has(cidx):
 					for key in (_snow_piles_by_col[cidx] as Array):
@@ -1107,7 +1118,7 @@ class _WeatherDrawCanvas extends Node2D:
 			if wx < left_b or wx > right_b:
 				wx = left_b + fposmod(wx - left_b, span_x)
 
-			var col_idx := int(floor(wx / SceneWeatherOverlay.SNOW_COL_W))
+			var col_idx := int(floor(wx / _SNOW_COL_W))
 			var surfs := _get_snow_surfaces(col_idx)
 			var landed := false
 			var start_idx := 1 if (surfs.size() > 1 and bool(fl["pass_roof"])) else 0
@@ -1159,7 +1170,7 @@ class _WeatherDrawCanvas extends Node2D:
 			for _i in range(spawns):
 				if _splashes.size() < 48:
 					var wx := cam.x + _rng.randf_range(8.0, v.x - 8.0)
-					var wy := owner_overlay.sample_ground_world_y(wx) if owner_overlay != null else 385.0
+					var wy: float = owner_overlay.sample_ground_world_y(wx) if owner_overlay != null else 385.0
 					_splashes.append({
 						"wx": wx,
 						"wy": wy + _rng.randf_range(-1.5, 6.0),
@@ -1208,7 +1219,7 @@ class _WeatherDrawCanvas extends Node2D:
 		var cam := _get_cam_offset()
 		var pts := PackedVector2Array()
 		var wx := cam.x + _rng.randf_range(v.x * 0.14, v.x * 0.86)
-		var ground_wy := owner_overlay.sample_ground_world_y(wx) if owner_overlay != null else 385.0
+		var ground_wy: float = owner_overlay.sample_ground_world_y(wx) if owner_overlay != null else 385.0
 		var wy := minf(cam.y, ground_wy - 220.0)
 		pts.append(Vector2(wx, wy))
 		var branches: Array[PackedVector2Array] = []
@@ -1383,12 +1394,12 @@ class _WeatherDrawCanvas extends Node2D:
 			return
 
 		# Surface-landing snow (weather/snow)
-		var has_back := owner_overlay != null and owner_overlay.has_snow_world_back()
+		var has_back: bool = owner_overlay != null and bool(owner_overlay.has_snow_world_back())
 		if not has_back:
 			draw_snow_back(self, v, cam)
 
 		var xform := _get_canvas_xform()
-		var col_w := SceneWeatherOverlay.SNOW_COL_W
+		var col_w := _SNOW_COL_W
 
 		# 1. Accumulating world-locked snow dusting / caps along real surfaces (ground, Stand roof, Lamp bars, crates)
 		for key in _snow_piles.keys():
@@ -1534,15 +1545,17 @@ class _WeatherDrawCanvas extends Node2D:
 				draw_rect(Rect2(pt, Vector2(2.0 if d > 0 else 1.0, 1.0 if absf(shimmer) < 0.4 else 2.0)), col)
 
 	func _draw_fog(v: Vector2, cam: Vector2) -> void:
-		var has_back := owner_overlay != null and owner_overlay.has_fog_world_back()
+		var has_back: bool = owner_overlay != null and bool(owner_overlay.has_fog_world_back())
 		if not has_back:
 			draw_fog_pass(self, v, cam, true)
 		draw_fog_pass(self, v, cam, false)
 
 	func draw_fog_pass(target: CanvasItem, v: Vector2, cam: Vector2, back_pass: bool) -> void:
-		SceneWeatherOverlay._ensure_soft_fog_textures()
-		var puff_tex := SceneWeatherOverlay._soft_fog_tex
-		var vgrad_tex := SceneWeatherOverlay._soft_vgrad_tex
+		if owner_overlay == null:
+			return
+		var fog_textures: Array = owner_overlay.call("get_soft_fog_textures")
+		var puff_tex := fog_textures[0] as Texture2D
+		var vgrad_tex := fog_textures[1] as Texture2D
 		var ground_y := _get_ground_screen_y(v)
 		var a_scale := clampf(weather_intensity, 0.25, 1.15)
 

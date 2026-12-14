@@ -126,6 +126,12 @@ func _test_machine_same_state_identity_and_retarget() -> void:
 	var spot_b := TestSpot.new(&"work_b")
 	npc.add_child(spot_a)
 	npc.add_child(spot_b)
+	var sim := root.get_node_or_null("NpcWorldSimulation")
+	var prev_spot_a = sim.live_spots.get(&"work_a", null) if sim != null else null
+	var prev_spot_b = sim.live_spots.get(&"work_b", null) if sim != null else null
+	if sim != null:
+		sim.live_spots[&"work_a"] = spot_a
+		sim.live_spots[&"work_b"] = spot_b
 	machine.work_target = spot_a
 
 	_expect(
@@ -145,7 +151,20 @@ func _test_machine_same_state_identity_and_retarget() -> void:
 		"same-state request without target identity is rejected"
 	)
 	_expect(machine.work_target == spot_b, "ambiguous rejection leaves the active target unchanged")
-	npc.queue_free()
+	if sim != null:
+		for reservation_id in sim.spot_reservations.keys():
+			var reservation: Dictionary = sim.spot_reservations[reservation_id]
+			if String(reservation.get("npc_id", "")) == "worker":
+				sim.call("release_spot_reservation", String(reservation_id))
+		if prev_spot_a != null:
+			sim.live_spots[&"work_a"] = prev_spot_a
+		else:
+			sim.live_spots.erase(&"work_a")
+		if prev_spot_b != null:
+			sim.live_spots[&"work_b"] = prev_spot_b
+		else:
+			sim.live_spots.erase(&"work_b")
+	npc.free()
 
 
 func _test_locations_require_identity_for_same_state() -> void:

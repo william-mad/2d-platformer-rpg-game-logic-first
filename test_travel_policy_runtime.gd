@@ -66,8 +66,10 @@ func _test_live_policy_is_primary_state_independent(policy: TravelPolicy) -> voi
 			0.0,
 			"live %s keeps the travel talk multiplier" % String(state_name)
 		)
+		machine.state_history.clear()
+		state.free()
 	runtime.travel_session = original_session
-	npc.queue_free()
+	npc.free()
 	await process_frame
 
 

@@ -134,6 +134,7 @@ func display_node(
 		choice_container.add_child(button)
 
 	_reveal_choices_if_text_finished()
+	_sync_layout_to_viewport()
 	return true
 
 
@@ -382,6 +383,7 @@ func hide_and_clear() -> void:
 	_revealed_characters = 0.0
 	_text_character_count = 0
 	_clear_choices()
+	_sync_layout_to_viewport()
 
 
 func _input(event: InputEvent) -> void:
@@ -571,7 +573,15 @@ func _reveal_choices_if_text_finished() -> void:
 		button.focus_neighbor_left = button.get_path_to(button)
 		button.focus_neighbor_right = button.get_path_to(button)
 	var first_button: Button = enabled_buttons[0] if not enabled_buttons.is_empty() else _get_first_choice_button()
+	if first_button != null and speech_row != null and speech_row.size.x > 0.0:
+		choice_container.size.x = speech_row.size.x
+		for child in choice_container.get_children():
+			var button := child as Button
+			if button != null:
+				button.size.x = speech_row.size.x
+		choice_container.get_combined_minimum_size()
 	choice_container.visible = first_button != null
+	_sync_layout_to_viewport()
 	if first_button != null and input_enabled:
 		call_deferred(
 			"_focus_first_choice", active_session_id, weakref(first_button)
@@ -608,6 +618,24 @@ func _get_dialogue_layout() -> MarginContainer:
 
 func _get_bottom_alignment() -> VBoxContainer:
 	return get_node_or_null("DialogueLayout/BottomAlignment") as VBoxContainer
+
+
+func _sync_layout_to_viewport() -> void:
+	if not is_node_ready():
+		return
+	var layout := _get_dialogue_layout()
+	if layout == null:
+		return
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var viewport_size := viewport.get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layout.size = viewport_size
+	if panel != null:
+		panel.reset_size()
 
 
 func _apply_presentation_style(

@@ -8,6 +8,11 @@ func _initialize() -> void:
 	var dialogue_controller := root.get_node_or_null("DialogueController")
 	if dialogue_controller != null and bool(dialogue_controller.call("is_dialogue_active")):
 		dialogue_controller.call("cancel_dialogue", "monster_bell_test_setup")
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	var original_variability_enabled := true
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		original_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 	var world := Node2D.new()
 	world.name = "MonsterBellRuntimeWorld"
@@ -23,6 +28,8 @@ func _initialize() -> void:
 
 	world.queue_free()
 	await process_frame
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = original_variability_enabled
 	_finish()
 
 

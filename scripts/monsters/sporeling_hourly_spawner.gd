@@ -5,7 +5,18 @@ extends Node2D
 ## after dusk and despawn the way all monsters do (by being defeated). Attempts
 ## are deduped per game hour, so the window policies stay stable across saves.
 
-@export var sporeling_scene: PackedScene = preload("res://scenes/monsters/sporeling.tscn")
+const DEFAULT_SPORELING_SCENE_PATH := "res://scenes/monsters/sporeling.tscn"
+
+@export var sporeling_scene: PackedScene
+
+
+func _init() -> void:
+	if sporeling_scene == null:
+		sporeling_scene = load(DEFAULT_SPORELING_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	sporeling_scene = null
 @export_range(0.0, 1.0, 0.01) var spawn_chance_per_hour: float = 0.2
 @export_range(1, 24, 1, "suffix:h") var spawn_attempt_interval_hours: int = 1
 @export_range(0, 50, 1) var max_live_sporelings: int = 3

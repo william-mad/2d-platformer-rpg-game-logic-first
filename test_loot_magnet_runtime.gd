@@ -1,4 +1,4 @@
-extends Node
+extends SceneTree
 
 class PlayerReceiverStub extends CharacterBody2D:
 	var dead: bool = false
@@ -17,11 +17,17 @@ class PlayerReceiverStub extends CharacterBody2D:
 		return "magnet_test"
 
 
-func _ready() -> void:
-	await get_tree().process_frame
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	await process_frame
 	var failures: PackedStringArray = []
 	var world := Node2D.new()
-	add_child(world)
+	world.name = "LootMagnetTestWorld"
+	root.add_child(world)
+	current_scene = world
 	var near_player := PlayerReceiverStub.new()
 	near_player.name = "NearPlayer"
 	near_player.global_position = Vector2(55, 0)
@@ -40,11 +46,14 @@ func _ready() -> void:
 	loot.call("_on_body_entered", near_player)
 	_expect(loot.get_current_receiver_id() == &"player:magnet_test", "nearest eligible receiver is selected", failures)
 	for index in 40:
-		await get_tree().physics_frame
-		if loot.is_queued_for_deletion():
+		await physics_frame
+		if not is_instance_valid(loot) or loot.is_queued_for_deletion():
 			break
 	_expect(near_player.get_inventory().get_quantity(&"slime_gel") == 3, "nearest receiver gets the complete loot stack", failures)
 	_expect(far_player.get_inventory().get_quantity(&"slime_gel") == 0, "farther receiver does not receive nearest-target loot", failures)
+	current_scene = null
+	world.free()
+	await process_frame
 	_finish(failures, "LOOT_MAGNET_RUNTIME_OK")
 
 
@@ -56,8 +65,8 @@ func _expect(condition: bool, message: String, failures: PackedStringArray) -> v
 func _finish(failures: PackedStringArray, success_text: String) -> void:
 	if failures.is_empty():
 		print(success_text)
-		get_tree().quit(0)
+		quit(0)
 		return
 	for failure in failures:
 		push_error(failure)
-	get_tree().quit(1)
+	quit(1)

@@ -1,7 +1,18 @@
 class_name ManualSlimeSpawner
 extends Area2D
 
-@export var slime_scene: PackedScene = preload("res://scenes/monsters/slime.tscn")
+const DEFAULT_SLIME_SCENE_PATH := "res://scenes/monsters/slime.tscn"
+
+@export var slime_scene: PackedScene
+
+
+func _init() -> void:
+	if slime_scene == null:
+		slime_scene = load(DEFAULT_SLIME_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	slime_scene = null
 @export var spawn_action: StringName = &"charm"
 @export var ready_text: String = "C: SLIME"
 @export var spawned_text: String = "SLIME!"

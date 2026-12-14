@@ -42,9 +42,9 @@ class TestPlayer:
 	var end_count: int = 0
 	var external_prepare_count: int = 0
 	var external_prepare_accepted: bool = true
+	var control_claim_reject_reason: String = ""
 	var mutate_phase_during_prepare: String = ""
 	var phase_seen_during_prepare: String = ""
-	var last_prompt_id: StringName = &""
 
 	func begin_spot_action(_owner: Node, _action: StringName) -> void:
 		begin_count += 1
@@ -55,6 +55,8 @@ class TestPlayer:
 	func can_accept_player_control_claim(control_mode: StringName) -> Dictionary:
 		if control_mode != &"ui_only":
 			return {"accepted": false, "reason": "unknown_control_mode"}
+		if not control_claim_reject_reason.is_empty():
+			return {"accepted": false, "reason": control_claim_reject_reason}
 		return {"accepted": true, "reason": ""}
 
 	func prepare_for_external_activity(_reason: StringName) -> Dictionary:
@@ -75,20 +77,6 @@ class TestPlayer:
 			"accepted": external_prepare_accepted,
 			"reason": "" if external_prepare_accepted else "test_player_prepare_rejected",
 		}
-
-	func show_npc_prompt(
-		_mom: Node2D,
-		prompt_id: StringName,
-		_title: String,
-		_options: PackedStringArray,
-		_callback_owner: Object,
-		_accept_method: StringName,
-		_decline_method: StringName,
-		_timeout_seconds: float
-	) -> bool:
-		last_prompt_id = prompt_id
-		return true
-
 
 class TestRemoteInvitation:
 	extends MagicLessonRemoteInvitation
@@ -870,6 +858,188 @@ func _initialize() -> void:
 		and decline_spot.get_interactive_activity_runner() == null,
 		"decline creates neither a handoff nor a destination activity menu"
 	)
+
+	var real_definition := load("res://data/npc_spots/mom_magic_lesson.tres") as NpcSpotDefinition
+	var real_remote := MagicLessonRemoteInvitation.new()
+	real_remote.name = "RealRemoteConfigProbe"
+	test_scene.add_child(real_remote)
+	real_remote.configure(real_definition, {})
+	_expect(
+		real_remote.has_mom_lesson_position
+		and real_remote.mom_lesson_position.is_equal_approx(Vector2(-397.0, 373.0)),
+		"remote invitation reads real MomLessonPosition from realhometest"
+	)
+	_expect(
+		real_remote.player_arrival_spawn_id == &"mom_magic_lesson",
+		"remote invitation reads real PlayerLessonPosition spawn_id from realhometest"
+	)
+	_expect(
+		real_remote.invitation_dialogue_definition != null
+		and real_remote.invitation_dialogue_definition.dialogue_id == &"mom_magic_lesson_invite",
+		"remote invitation reads mom_magic_lesson_invite DialogueDefinition from realhometest"
+	)
+	real_remote.queue_free()
+
+	var defer_spot_id := &"magic_lesson_defer_test_spot"
+	var defer_mom := TestMom.new()
+	defer_mom.name = "DeferLessonMom"
+	var defer_machine := NpcStateMachine.new()
+	defer_machine.name = "NpcStateMachine"
+	defer_machine.active = true
+	var defer_invite_state := NpcStateInvitePlayer.new()
+	defer_invite_state.name = "InvitePlayer"
+	defer_machine.add_child(defer_invite_state)
+	var defer_idle_state := NpcStateIdle.new()
+	defer_idle_state.name = "Idle"
+	defer_machine.add_child(defer_idle_state)
+	defer_mom.add_child(defer_machine)
+	test_scene.add_child(defer_mom)
+	locations.live_npcs[TEST_NPC_ID] = defer_mom
+	var defer_spot := _make_interactive_lesson_spot(
+		"DeferLessonSpot",
+		defer_spot_id,
+		test_scene,
+		mana_definition
+	)
+	var defer_definition := NpcSpotDefinition.new()
+	defer_definition.spot_id = defer_spot_id
+	defer_definition.scene_path = LESSON_SCENE_PATH
+	defer_definition.position = CLASS_POSITION
+	defer_definition.state_name = &"InvitePlayer"
+	defer_definition.priority = 75
+	defer_definition.target_assignment_method = &"assign_invitation_spot"
+	defer_definition.require_npc_value_threshold = false
+	defer_definition.finish_when_npc_value_sated = false
+	defer_definition.spot_value_name = &"lesson_available"
+	defer_definition.spot_value_initial = 1.0
+	defer_definition.spot_value_minimum = 0.0
+	defer_definition.spot_value_maximum = 1.0
+	defer_definition.spot_value_done_threshold = 0.0
+	defer_definition.called_npc_ids = [StringName(TEST_NPC_ID)]
+	defer_spot.world_definition = defer_definition
+	simulator.spot_definitions[defer_spot_id] = defer_definition
+	simulator.live_spots[defer_spot_id] = defer_spot
+	simulator.spot_runtime_states[String(defer_spot_id)] = {
+		"value": 1.0,
+		"last_day": 0,
+	}
+	var defer_session := "deferred-grounding-session"
+	_install_lesson_session(
+		locations,
+		simulator,
+		defer_machine,
+		defer_spot,
+		activity,
+		defer_session,
+		"handoff",
+		defer_spot_id
+	)
+	player.control_claim_reject_reason = "player_not_grounded"
+	simulator.call("resume_live_activity", StringName(TEST_NPC_ID), defer_mom)
+	var deferred_record: Dictionary = locations.get_record_snapshot(TEST_NPC_ID)
+	_expect(
+		String((deferred_record.get("activity", {}) as Dictionary).get("lesson_phase", "")) == "handoff"
+		and defer_spot.is_accepted_lesson_pending_for(defer_mom, player),
+		"transient player_not_grounded preserves the handoff instead of rolling back"
+	)
+	_expect(
+		not defer_spot.begin_invitation(defer_mom, player),
+		"pending accepted lesson blocks any duplicate invitation prompt"
+	)
+	player.control_claim_reject_reason = ""
+	simulator.call("_process_pending_accepted_lesson_starts", 0.016)
+	var resumed_host := (
+		defer_spot.get_interactive_activity_runner().get_presentation_host()
+		if defer_spot.get_interactive_activity_runner() != null
+		else null
+	)
+	_expect(
+		defer_spot.get_lesson_state() == &"running"
+		and resumed_host != null
+		and resumed_host.is_selecting(),
+		"deferred handoff opens Magic Training selection once player is grounded"
+	)
+	defer_spot.cancel_lesson(&"defer_test_cleanup", defer_session)
+
+	var downed_session := "downed-rejection-session"
+	_install_lesson_session(
+		locations,
+		simulator,
+		defer_machine,
+		defer_spot,
+		activity,
+		downed_session,
+		"handoff",
+		defer_spot_id
+	)
+	player.control_claim_reject_reason = "player_downed"
+	simulator.call("resume_live_activity", StringName(TEST_NPC_ID), defer_mom)
+	var downed_record: Dictionary = locations.get_record_snapshot(TEST_NPC_ID)
+	_expect(
+		(downed_record.get("activity", {}) as Dictionary).is_empty(),
+		"non-transient player_downed still rolls back immediately"
+	)
+	player.control_claim_reject_reason = ""
+	# Transient player_not_grounded during invitation approach makes Mom wait instead of bailing out,
+	# then opens the player-locking modal dialogue as soon as the player lands.
+	var wait_invite_session := "airborne-wait-invite-session"
+	_install_lesson_session(
+		locations,
+		simulator,
+		defer_machine,
+		defer_spot,
+		activity,
+		wait_invite_session,
+		"inviting",
+		defer_spot_id
+	)
+	defer_mom.global_position = player.global_position + Vector2(12.0, 0.0)
+	var dialogue_controller := root.get_node_or_null("DialogueController")
+	player.control_claim_reject_reason = "player_not_grounded"
+	simulator.call("resume_live_activity", StringName(TEST_NPC_ID), defer_mom)
+	for _i in 4:
+		defer_machine._physics_process(0.016)
+	_expect(
+		defer_machine.current_state == defer_invite_state
+		and not defer_invite_state.invitation_started
+		and (dialogue_controller == null or not bool(dialogue_controller.call("is_dialogue_active"))),
+		"InvitePlayer waits while player is transiently ungrounded instead of dropping the invitation"
+	)
+	player.control_claim_reject_reason = ""
+	defer_machine._physics_process(0.016)
+	_expect(
+		defer_spot.is_invitation_modal_dialogue_active()
+		and dialogue_controller != null
+		and bool(dialogue_controller.call("is_dialogue_active"))
+		and gameplay_flow.is_player_control_claimed(player)
+		and gameplay_flow.is_world_progression_locked(),
+		"once grounded, invitation opens a modal dialogue that locks player control and world progression"
+	)
+	# Modal invitation dialogue must not time out while the player is reading.
+	defer_invite_state.prompt_timer = 0.05
+	defer_machine._physics_process(0.5)
+	_expect(
+		defer_spot.is_invitation_modal_dialogue_active()
+		and bool(dialogue_controller.call("is_dialogue_active")),
+		"active modal invitation dialogue does not auto-expire on prompt_timer"
+	)
+	_expect(
+		bool(dialogue_controller.call("choose", &"decline")),
+		"declining the modal invitation dialogue succeeds"
+	)
+	_expect(
+		defer_spot.get_lesson_state() == &"declined"
+		and not bool(dialogue_controller.call("is_dialogue_active"))
+		and not gameplay_flow.is_player_control_claimed(player)
+		and not gameplay_flow.is_world_progression_locked(),
+		"declining modal invitation releases player control and world progression cleanly"
+	)
+	simulator.spot_definitions.erase(defer_spot_id)
+	simulator.live_spots.erase(defer_spot_id)
+	simulator.spot_runtime_states.erase(String(defer_spot_id))
+	defer_spot.queue_free()
+	defer_mom.queue_free()
+
 	locations.npc_records = original_records
 	locations.live_npcs = original_live_npcs
 	locations.active_scene_path = original_active_scene_path
@@ -882,6 +1052,9 @@ func _initialize() -> void:
 	test_scene.queue_free()
 	await process_frame
 
+	await _test_live_cross_scene_magic_lesson_handoff(locations, simulator, gameplay_flow)
+	await _test_live_indoor_magic_lesson_modal_dialogue(locations, simulator, gameplay_flow)
+
 	if _failures.is_empty():
 		print("Magic lesson lifecycle runtime tests passed.")
 		quit(0)
@@ -889,6 +1062,374 @@ func _initialize() -> void:
 	for failure in _failures:
 		push_error(failure)
 	quit(1)
+
+
+func _test_live_cross_scene_magic_lesson_handoff(
+	locations: Node,
+	simulator: Node,
+	gameplay_flow: Node
+) -> void:
+	var world_time := root.get_node_or_null("WorldTime")
+	var scene_loader := root.get_node_or_null("SceneLoader")
+	if world_time == null or scene_loader == null:
+		_failures.append("live cross-scene handoff test requires WorldTime and SceneLoader")
+		return
+
+	var original_records: Dictionary = locations.npc_records.duplicate(true)
+	var original_live_npcs: Dictionary = locations.live_npcs.duplicate()
+	var original_active_scene_path: String = locations.active_scene_path
+	var original_reservations: Dictionary = simulator.spot_reservations.duplicate(true)
+	var original_runtime_states: Dictionary = simulator.spot_runtime_states.duplicate(true)
+	var original_time := float(world_time.call("get_total_hours"))
+	var original_auto_advance := bool(world_time.get("auto_advance"))
+	var original_threaded := bool(scene_loader.get("use_threaded_loading"))
+
+	locations.npc_records.clear()
+	locations.live_npcs.clear()
+	locations.active_scene_path = ""
+	simulator.spot_reservations.clear()
+	simulator.call("_sync_spot_claim_count_cache")
+	simulator.call("_initialize_definition_runtime_states")
+	simulator.set_process(true)
+	world_time.set("auto_advance", false)
+	scene_loader.set("use_threaded_loading", false)
+
+	var load_err := change_scene_to_file("res://scenes/testscenes/realtest1.tscn")
+	_expect(load_err == OK, "live handoff test loads realtest1.tscn")
+	for _i in 12:
+		await physics_frame
+		await process_frame
+
+	var dialogue_controller := root.get_node_or_null("DialogueController")
+	var yard_player := get_first_node_in_group("player") as CharacterBody2D
+	var yard_mom := locations.call("get_live_npc", "mom") as Node2D
+	_expect(
+		yard_player != null and yard_mom != null and dialogue_controller != null,
+		"live handoff test has Player, Mom, and DialogueController in realtest1"
+	)
+	if yard_player != null and yard_mom != null and dialogue_controller != null:
+		yard_mom.global_position = yard_player.global_position + Vector2(20.0, 0.0)
+		world_time.call("set_time", 1, 15.08)
+
+		var yard_interactor := yard_player.get_node_or_null("NpcTalkInteractor")
+		var dialogue_opened := false
+		for _frame in 90:
+			await physics_frame
+			await process_frame
+			if bool(dialogue_controller.call("is_dialogue_active")):
+				dialogue_opened = true
+				break
+		_expect(dialogue_opened, "Mom opens outside magic lesson modal dialogue in realtest1")
+		if dialogue_opened:
+			var dialogue_ui := dialogue_controller.get_node_or_null("ModalDialogueUI") as ModalDialogueUI
+			var report: Dictionary = dialogue_controller.call("dump_active_dialogue")
+			_expect(
+				StringName(report.get("dialogue_id", &"")) == &"mom_magic_lesson_invite",
+				"outside invitation uses mom_magic_lesson_invite dialogue definition"
+			)
+			_expect(
+				yard_interactor == null or not bool(yard_interactor.call("is_world_interaction_ui_open")),
+				"outside invitation uses the modal dialogue path rather than world interaction menu"
+			)
+			_expect(
+				gameplay_flow.is_player_control_claimed(yard_player)
+				and StringName(yard_player.call("get_gameplay_control_mode")) == &"ui_only"
+				and gameplay_flow.is_world_progression_locked(),
+				"outside invitation dialog locks player movement (ui_only) and world progression"
+			)
+			_expect(
+				dialogue_ui != null
+				and dialogue_ui.visible
+				and String(dialogue_ui.speaker_label.text) == "Mom"
+				and dialogue_ui.box_portrait != null
+				and dialogue_ui.box_portrait.visible,
+				"outside invitation shows ModalDialogueUI with Mom's name and portrait"
+			)
+
+			# Trying to walk away while the invitation dialog is open must not move the player or cancel it.
+			var locked_pos := yard_player.global_position
+			Input.action_press(&"right")
+			for _hold in 8:
+				await physics_frame
+				await process_frame
+			Input.action_release(&"right")
+			_expect(
+				absf(yard_player.global_position.x - locked_pos.x) <= 0.5
+				and is_zero_approx(yard_player.velocity.x)
+				and bool(dialogue_controller.call("is_dialogue_active")),
+				"holding movement input cannot walk away from or dismiss Mom's invitation dialog"
+			)
+
+			# Reveal choices and click Accept in ModalDialogueUI.
+			if dialogue_ui != null:
+				dialogue_ui._process(10.0)
+				var accept_button := (
+					dialogue_ui.choice_container.get_child(0) as Button
+					if dialogue_ui.choice_container.get_child_count() > 0
+					else null
+				)
+				_expect(
+					accept_button != null
+					and dialogue_ui.choice_container.visible
+					and not accept_button.disabled
+					and dialogue_ui.choice_container.get_child_count() == 2,
+					"invitation dialog reveals Accept and Decline choices once text finishes"
+				)
+				if accept_button != null:
+					accept_button.pressed.emit()
+			else:
+				dialogue_controller.call("choose", &"accept")
+
+			var entered_home := false
+			var second_prompt_seen := false
+			var selection_opened := false
+			var home_player: CharacterBody2D = null
+			var home_mom: CharacterBody2D = null
+			var home_spot: MagicLessonSpot = null
+			for _frame in 90:
+				await physics_frame
+				await process_frame
+				if current_scene != null and current_scene.scene_file_path == LESSON_SCENE_PATH:
+					entered_home = true
+					home_player = get_first_node_in_group("player") as CharacterBody2D
+					home_mom = locations.call("get_live_npc", "mom") as CharacterBody2D
+					home_spot = current_scene.get_node_or_null("MomMagicLessonSpot") as MagicLessonSpot
+					if bool(dialogue_controller.call("is_dialogue_active")):
+						second_prompt_seen = true
+						break
+					var runner := (
+						home_spot.get_interactive_activity_runner()
+						if home_spot != null
+						else null
+					)
+					var host := runner.get_presentation_host() if runner != null else null
+					if host != null and host.is_selecting():
+						selection_opened = true
+						break
+			_expect(entered_home, "accepting outside magic lesson loads realhometest.tscn")
+			_expect(not second_prompt_seen, "Mom does not ask for magic class a second time inside the house")
+			_expect(selection_opened, "realhometest opens Magic Training selection menu directly after handoff")
+			if selection_opened and home_player != null and home_mom != null and home_spot != null:
+				var mom_marker := home_spot.get_node_or_null("MomLessonPosition") as Node2D
+				var player_marker := home_spot.get_node_or_null("PlayerLessonPosition") as Node2D
+				var classroom_blackout := current_scene.get_node_or_null("RoomBlackouts/ClassroomBlackout") as CanvasItem
+				var player_sprite := home_player.get_node_or_null("Sprite2D") as Sprite2D
+				var host := home_spot.get_interactive_activity_runner().get_presentation_host()
+				_expect(
+					mom_marker != null
+					and home_mom.global_position.distance_to(mom_marker.global_position) <= 4.0,
+					"Mom is staged at MomLessonPosition in realhometest"
+				)
+				_expect(
+					player_marker != null
+					and home_player.global_position.distance_to(player_marker.global_position) <= 4.0,
+					"Player is staged at PlayerLessonPosition in realhometest"
+				)
+				_expect(
+					player_sprite != null and player_sprite.flip_h,
+					"Player faces Mom at the classroom lesson spot"
+				)
+				_expect(
+					classroom_blackout != null and not classroom_blackout.visible,
+					"Classroom room visibility is active immediately upon lesson arrival"
+				)
+				_expect(
+					String(host.title_label.text) == "Magic Training"
+					and String(host.options_label.text).contains("Mana Balance")
+					and String(host.options_label.text).contains("Rune Weaving"),
+					"Magic Training menu offers Mana Balance and Rune Weaving choices"
+				)
+				# Confirm first choice and verify class completes cleanly at 16:00 without re-inviting.
+				var live_input := home_spot.get_interactive_activity_runner().get_input_source()
+				live_input._input(_action_event(&"attack", true))
+				host._process(0.0)
+				live_input._input(_action_event(&"attack", false))
+				_expect(
+					host.get_active_module() is ManaBalanceModule,
+					"Confirming selection launches Mana Balance in the real house scene"
+				)
+				world_time.call("set_time", 1, 16.05)
+				for _i in 10:
+					await physics_frame
+					await process_frame
+				_expect(
+					home_spot.get_lesson_state() == &"completed"
+					and not gameplay_flow.is_player_control_claimed(home_player),
+					"Live indoor magic lesson completes at schedule end and releases player control"
+				)
+
+	if current_scene != null and is_instance_valid(current_scene):
+		current_scene.free()
+		current_scene = null
+	await process_frame
+
+	scene_loader.set("use_threaded_loading", original_threaded)
+	world_time.set("auto_advance", original_auto_advance)
+	world_time.call("set_total_hours", original_time)
+	locations.npc_records = original_records
+	locations.live_npcs = original_live_npcs
+	locations.active_scene_path = original_active_scene_path
+	simulator.spot_reservations = original_reservations
+	simulator.spot_runtime_states = original_runtime_states
+	simulator.call("_sync_spot_claim_count_cache")
+
+
+func _test_live_indoor_magic_lesson_modal_dialogue(
+	locations: Node,
+	simulator: Node,
+	gameplay_flow: Node
+) -> void:
+	var world_time := root.get_node_or_null("WorldTime")
+	var dialogue_controller := root.get_node_or_null("DialogueController")
+	if world_time == null or dialogue_controller == null:
+		_failures.append("live indoor dialogue test requires WorldTime and DialogueController")
+		return
+
+	var original_records: Dictionary = locations.npc_records.duplicate(true)
+	var original_live_npcs: Dictionary = locations.live_npcs.duplicate()
+	var original_active_scene_path: String = locations.active_scene_path
+	var original_reservations: Dictionary = simulator.spot_reservations.duplicate(true)
+	var original_runtime_states: Dictionary = simulator.spot_runtime_states.duplicate(true)
+	var original_time := float(world_time.call("get_total_hours"))
+	var original_auto_advance := bool(world_time.get("auto_advance"))
+
+	locations.npc_records.clear()
+	locations.live_npcs.clear()
+	locations.active_scene_path = ""
+	locations.npc_records["mom"] = {
+		"npc_id": "mom",
+		"npc_scene_path": "res://scenes/creatures/mom_npc.tscn",
+		"scene_path": LESSON_SCENE_PATH,
+		"home_scene_path": LESSON_SCENE_PATH,
+		"home_position": Vector2(610.0, 373.0),
+		"last_position": Vector2(610.0, 373.0),
+		"activity": {},
+		"action": {},
+		"pending_travel": {},
+		"node_state": {},
+		"inventory": {},
+	}
+	simulator.spot_reservations.clear()
+	simulator.call("_sync_spot_claim_count_cache")
+	simulator.call("_initialize_definition_runtime_states")
+	simulator.set_process(true)
+	world_time.set("auto_advance", false)
+	world_time.call("set_time", 2, 15.08)
+
+	var load_err := change_scene_to_file(LESSON_SCENE_PATH)
+	_expect(load_err == OK, "live indoor dialogue test loads realhometest.tscn")
+	for _i in 12:
+		await physics_frame
+		await process_frame
+
+	var home_player := get_first_node_in_group("player") as CharacterBody2D
+	var home_mom := locations.call("get_live_npc", "mom") as CharacterBody2D
+	var home_spot := current_scene.get_node_or_null("MomMagicLessonSpot") as MagicLessonSpot if current_scene != null else null
+	_expect(
+		home_player != null and home_mom != null and home_spot != null,
+		"live indoor dialogue test has Player, Mom, and MomMagicLessonSpot"
+	)
+	if home_player != null and home_mom != null and home_spot != null:
+		# Place Mom near Player in the Hallway and verify locking indoor dialog -> classroom start.
+		home_mom.global_position = home_player.global_position + Vector2(-24.0, 0.0)
+		var indoor_dialogue_opened := false
+		for _frame in 90:
+			await physics_frame
+			await process_frame
+			if bool(dialogue_controller.call("is_dialogue_active")):
+				indoor_dialogue_opened = true
+				break
+		_expect(indoor_dialogue_opened, "Mom opens locking modal invitation dialogue inside realhometest")
+		if indoor_dialogue_opened:
+			var locked_pos := home_player.global_position
+			Input.action_press(&"left")
+			for _hold in 8:
+				await physics_frame
+				await process_frame
+			Input.action_release(&"left")
+			_expect(
+				absf(home_player.global_position.x - locked_pos.x) <= 0.5
+				and gameplay_flow.is_player_control_claimed(home_player)
+				and bool(dialogue_controller.call("is_dialogue_active")),
+				"indoor invitation dialog locks player movement so they cannot accidentally walk away"
+			)
+			var dialogue_ui := dialogue_controller.get_node_or_null("ModalDialogueUI") as ModalDialogueUI
+			if dialogue_ui != null:
+				dialogue_ui._process(10.0)
+				var accept_button := (
+					dialogue_ui.choice_container.get_child(0) as Button
+					if dialogue_ui.choice_container.get_child_count() > 0
+					else null
+				)
+				if accept_button != null:
+					accept_button.pressed.emit()
+			else:
+				dialogue_controller.call("choose", &"accept")
+			await physics_frame
+			await process_frame
+			var runner := home_spot.get_interactive_activity_runner()
+			var host := runner.get_presentation_host() if runner != null else null
+			var classroom_blackout := current_scene.get_node_or_null("RoomBlackouts/ClassroomBlackout") as CanvasItem
+			_expect(
+				not bool(dialogue_controller.call("is_dialogue_active"))
+				and home_spot.get_lesson_state() == &"running"
+				and host != null
+				and host.is_selecting()
+				and classroom_blackout != null
+				and not classroom_blackout.visible,
+				"accepting indoor invitation dialog immediately stages the classroom and opens Magic Training"
+			)
+			home_spot.cancel_lesson(&"indoor_dialog_test_cleanup")
+
+		# On the next day, declining via the dialog releases player control and does not re-open.
+		simulator.call("set_spot_value", &"mom_magic_lesson", 1.0, false)
+		home_mom.global_position = home_player.global_position + Vector2(-24.0, 0.0)
+		world_time.call("set_time", 3, 15.08)
+		var decline_dialogue_opened := false
+		for _frame in 90:
+			await physics_frame
+			await process_frame
+			if bool(dialogue_controller.call("is_dialogue_active")):
+				decline_dialogue_opened = true
+				break
+		_expect(decline_dialogue_opened, "next-day indoor invitation opens locking modal dialogue")
+		if decline_dialogue_opened:
+			var dialogue_ui := dialogue_controller.get_node_or_null("ModalDialogueUI") as ModalDialogueUI
+			if dialogue_ui != null:
+				dialogue_ui._process(10.0)
+				var decline_button := (
+					dialogue_ui.choice_container.get_child(1) as Button
+					if dialogue_ui.choice_container.get_child_count() > 1
+					else null
+				)
+				if decline_button != null:
+					decline_button.pressed.emit()
+			else:
+				dialogue_controller.call("choose", &"decline")
+			for _wait in 12:
+				await physics_frame
+				await process_frame
+			_expect(
+				not bool(dialogue_controller.call("is_dialogue_active"))
+				and not gameplay_flow.is_player_control_claimed(home_player)
+				and not gameplay_flow.is_world_progression_locked()
+				and home_spot.get_lesson_state() == &"declined",
+				"declining indoor dialog unlocks player control and does not re-prompt today"
+			)
+
+	if current_scene != null and is_instance_valid(current_scene):
+		current_scene.free()
+		current_scene = null
+	await process_frame
+
+	world_time.set("auto_advance", original_auto_advance)
+	world_time.call("set_total_hours", original_time)
+	locations.npc_records = original_records
+	locations.live_npcs = original_live_npcs
+	locations.active_scene_path = original_active_scene_path
+	simulator.spot_reservations = original_reservations
+	simulator.spot_runtime_states = original_runtime_states
+	simulator.call("_sync_spot_claim_count_cache")
 
 
 func _expect(condition: bool, message: String) -> void:

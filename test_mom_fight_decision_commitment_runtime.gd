@@ -238,7 +238,7 @@ func test_melee_dash_has_windup_fixed_direction_and_one_end_strike() -> void:
 	)
 	assert_eq(dash_probe.melee_attack_count, 0, "the dash does not strike early")
 
-	dash_probe.call("_update_attack", 0.28)
+	dash_probe.call("_update_attack", 0.28 + dash_probe.melee_windup_seconds)
 	assert_eq(dash_probe.melee_attack_count, 1, "the dash strikes exactly once at its end")
 	assert_eq(
 		dash_probe.active_attack_mode,

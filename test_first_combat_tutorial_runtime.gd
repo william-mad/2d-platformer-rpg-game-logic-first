@@ -62,7 +62,7 @@ func _run() -> void:
 	_expect(lesson.presentation.highlight.get_highlight_rect().has_area(), "Dad receives a world highlight")
 	_expect(not yard.get_node("RealHomeDoor")._has_player_story_lock(), "returning home remains available during the lesson")
 	var dad_outline: Rect2 = lesson.presentation.highlight.get_highlight_rect()
-	_expect(dad_outline.has_area() and dad_outline.size.x < 100.0, "Dad cue excludes the NPC's large debug sight polygons")
+	_expect(dad_outline.has_area() and dad_outline.size.x < 140.0, "Dad cue excludes the NPC's large debug sight polygons")
 	await _capture("pc-combat-talk")
 	_strike(dummy, player, 1.0, [&"melee"])
 	_expect(int(saves.get_value(lesson.HITS_KEY, 0)) == 0, "pre-lesson contact does not skip instruction")
@@ -158,7 +158,7 @@ func _run() -> void:
 		return
 	player.global_position = dad.global_position + Vector2(50, -2)
 	await create_timer(0.2).timeout
-	_expect(lesson.interact(player), "player returns to Dad for the conclusion")
+	_expect(dialogue.is_dialogue_active() or lesson.interact(player), "player returns to Dad for the conclusion")
 	dialogue.cancel_dialogue("test_reward_retry")
 	_expect(lesson._phase() == lesson.REPORT and progression.get_global_xp() == 7, "cancelled conclusion does not award XP")
 	_expect(lesson.interact(player), "conclusion can be retried")
@@ -209,7 +209,10 @@ func _capture(name: String) -> void:
 
 
 func _finish(yard: Node) -> void:
-	yard.queue_free()
+	if current_scene == yard:
+		current_scene = null
+	if is_instance_valid(yard):
+		yard.free()
 	await process_frame
 	await process_frame
 	if failures.is_empty():

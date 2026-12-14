@@ -29,6 +29,26 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_cleanup_player_scene_transition(true, &"scene_loader_exit")
+	for scene_path_key in pending_preload_paths.keys():
+		var scene_path := String(scene_path_key)
+		var status := ResourceLoader.load_threaded_get_status(scene_path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(scene_path)
+	pending_preload_paths.clear()
+	cached_scenes.clear()
+	for shared_script_path in [
+		"res://scripts/visual/sprite_normal_map_binder.gd",
+		"res://scripts/visual/night_point_light.gd",
+		"res://scripts/visual/lantern_torch_flame.gd",
+		"res://scripts/visual/pixelfx_player.gd",
+		"res://scripts/instances/npc_shower_spot.gd",
+		"res://scripts/resources/npc_character_profile.gd",
+		"res://scripts/visual/scene_weather_overlay.gd",
+	]:
+		if ResourceLoader.has_cached(shared_script_path):
+			var shared_script := ResourceLoader.load(shared_script_path) as Script
+			if shared_script != null and shared_script.has_method("release_shared_resources"):
+				shared_script.call("release_shared_resources")
 
 
 func preload_scene(scene_path: String) -> bool:
@@ -97,6 +117,8 @@ func change_scene(scene_path: String) -> bool:
 
 func _should_use_threaded_loading() -> bool:
 	if not use_threaded_loading:
+		return false
+	if DisplayServer.get_name() == "headless":
 		return false
 	# Single-threaded Web exports have no background loader threads; use blocking loads directly.
 	if OS.has_feature("web") and not OS.has_feature("threads"):
@@ -300,6 +322,9 @@ func _report_preload_progress(scene_path: String, progress: float) -> void:
 
 
 func _change_scene_blocking(scene_path: String) -> void:
+	if cached_scenes.has(scene_path):
+		_change_scene_to_cached(scene_path)
+		return
 	_breadcrumb("scene_loader:change_file_before", scene_path)
 	var error := get_tree().change_scene_to_file(scene_path)
 	_breadcrumb("scene_loader:change_file_after", "%s error=%d" % [scene_path, error])

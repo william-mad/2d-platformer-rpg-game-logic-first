@@ -4,7 +4,18 @@ extends Area2D
 ## Debug twin of the manual slime spawner: stand inside the zone and press the
 ## charm action to pop a puffshroom at the linked spawn point.
 
-@export var puffshroom_scene: PackedScene = preload("res://scenes/monsters/puffshroom.tscn")
+const DEFAULT_PUFFSHROOM_SCENE_PATH := "res://scenes/monsters/puffshroom.tscn"
+
+@export var puffshroom_scene: PackedScene
+
+
+func _init() -> void:
+	if puffshroom_scene == null:
+		puffshroom_scene = load(DEFAULT_PUFFSHROOM_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	puffshroom_scene = null
 @export var spawn_action: StringName = &"charm"
 @export var ready_text: String = "C: PUFF"
 @export var spawned_text: String = "PUFF!"

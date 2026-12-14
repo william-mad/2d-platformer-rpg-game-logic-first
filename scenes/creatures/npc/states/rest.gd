@@ -294,7 +294,7 @@ func _breadcrumb(source: String, detail: String = "") -> void:
 func _get_rest_pose_mode(rest_target: Node2D) -> StringName:
 	if rest_target == null or not is_instance_valid(rest_target):
 		return &""
-	if rest_target is NpcBenchRestSeat:
+	if rest_target.has_method("get_bench_sprite_center_y"):
 		if bench_sit_animation_name != &"" and _resolve_npc_animation_name(bench_sit_animation_name) != &"":
 			return &"bench"
 		return &""
@@ -470,8 +470,8 @@ func _sync_custom_rest_alignment(rest_target: Node2D) -> void:
 		_aligned_sprite = sprite
 
 	var anchor := Vector2(seat_x, rest_target.global_position.y)
-	if _active_rest_pose_mode == &"bench" and rest_target is NpcBenchRestSeat:
-		anchor = Vector2(seat_x, (rest_target as NpcBenchRestSeat).get_bench_sprite_center_y())
+	if _active_rest_pose_mode == &"bench" and rest_target.has_method("get_bench_sprite_center_y"):
+		anchor = Vector2(seat_x, float(rest_target.call("get_bench_sprite_center_y")))
 	elif rest_target.has_method("get_rest_sprite_center_global_position"):
 		anchor = rest_target.call("get_rest_sprite_center_global_position") as Vector2
 

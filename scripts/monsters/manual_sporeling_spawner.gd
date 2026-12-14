@@ -4,7 +4,18 @@ extends Area2D
 ## Debug twin of the manual slime spawner: stand inside the zone and press the
 ## charm action to pop a sporeling at the linked spawn point.
 
-@export var sporeling_scene: PackedScene = preload("res://scenes/monsters/sporeling.tscn")
+const DEFAULT_SPORELING_SCENE_PATH := "res://scenes/monsters/sporeling.tscn"
+
+@export var sporeling_scene: PackedScene
+
+
+func _init() -> void:
+	if sporeling_scene == null:
+		sporeling_scene = load(DEFAULT_SPORELING_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	sporeling_scene = null
 @export var spawn_action: StringName = &"charm"
 @export var ready_text: String = "C: SPORE"
 @export var spawned_text: String = "SPORE!"

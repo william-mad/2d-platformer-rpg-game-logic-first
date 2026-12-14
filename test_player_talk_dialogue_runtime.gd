@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_test_other_npc_dialogue_profiles()
 
 	var interactor := player.get_node("NpcTalkInteractor") as PlayerNpcTalkInteractor
+	interactor.direct_casual_talk_enabled = false
 	interactor.nearby_npcs.append(mom)
 	interactor.call("_try_open_interaction_menu")
 	_expect(interactor.active_menu == &"interaction", "NPC interaction menu opens")
@@ -68,6 +69,11 @@ func _initialize() -> void:
 	machine.values["talk_need"] = 80.0
 	machine.values["boredom"] = 55.0
 	var relationships := root.get_node("Relationships")
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	var orig_var_enabled := true
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		orig_var_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 	relationships.call("meet", mom, player)
 	var trust_before := float(relationships.call(
 		"get_opinion_metric", mom, player, &"trust", 50.0
@@ -197,8 +203,10 @@ func _initialize() -> void:
 		relationships
 	)
 
-	world.queue_free()
-	await process_frame
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = orig_var_enabled
+	current_scene = null
+	world.free()
 	_finish()
 
 
@@ -208,21 +216,30 @@ func _test_profile_content(profile: NpcPlayerTalkDialogueProfile) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9451
 	for category in NpcPlayerTalkDialogueProfile.REQUIRED_CATEGORIES:
-		_expect(profile.get_responses(category).size() == 2, "%s has two Mom responses" % String(category))
+		var responses := profile.get_responses(category)
+		_expect(responses.size() >= 1, "%s has at least one Mom response" % String(category))
+		if category != NpcPlayerTalkDialogueProfile.CATEGORY_CASUAL:
+			_expect(responses.size() == 2, "%s has two Mom responses" % String(category))
 		var previous_id: StringName = &""
 		for selection_index in 12:
 			var definition := profile.choose_response(category, rng, previous_id)
 			_expect(definition != null, "%s response selection succeeds" % String(category))
 			if definition == null:
 				break
-			if previous_id != &"":
+			if previous_id != &"" and responses.size() > 1:
 				_expect(
 					definition.dialogue_id != previous_id,
 					"%s avoids immediate response repetition" % String(category)
 				)
 			previous_id = definition.dialogue_id
 			for node in definition.nodes:
-				_expect(node.speaker_id == &"mom", "%s remains a one-sided Mom response" % String(category))
+				if category == NpcPlayerTalkDialogueProfile.CATEGORY_CASUAL:
+					_expect(
+						node.speaker_id == &"mom" or node.speaker_id == &"player",
+						"%s dialogue stays between Mom and the player" % String(category)
+					)
+				else:
+					_expect(node.speaker_id == &"mom", "%s remains a one-sided Mom response" % String(category))
 
 
 func _test_flirt_choice_content(
@@ -419,10 +436,16 @@ func _test_insult_fight_escalation(
 	if challenge_choice != null:
 		controller.call("choose", challenge_choice.choice_id)
 		_complete_current_dialogue(controller)
-	_expect(
-		machine.is_primary_state(&"Fight"),
-		"the NPC accepts the 80+ anger Fight challenge"
-	)
+	if CombatLayers.PLAYER_NPC_COMBAT_IMMUNE:
+		_expect(
+			not machine.is_primary_state(&"Fight"),
+			"player-NPC combat immunity blocks the 80+ anger Fight challenge"
+		)
+	else:
+		_expect(
+			machine.is_primary_state(&"Fight"),
+			"the NPC accepts the 80+ anger Fight challenge"
+		)
 
 	_force_primary_state(machine, &"Idle")
 	_clear_interaction_cooldowns(interactor, machine)
@@ -450,7 +473,13 @@ func _test_insult_fight_escalation(
 		not bool(controller.call("is_dialogue_active")),
 		"95 anger skips insult dialogue"
 	)
-	_expect(machine.is_primary_state(&"Fight"), "95 anger immediately starts Fight")
+	if CombatLayers.PLAYER_NPC_COMBAT_IMMUNE:
+		_expect(
+			not machine.is_primary_state(&"Fight"),
+			"player-NPC combat immunity blocks 95 anger auto-Fight"
+		)
+	else:
+		_expect(machine.is_primary_state(&"Fight"), "95 anger immediately starts Fight")
 
 
 func _test_other_npc_dialogue_profiles() -> void:

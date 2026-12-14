@@ -75,6 +75,7 @@ func _initialize() -> void:
 	menu_npc.add_to_group(&"npc")
 	world.add_child(menu_npc)
 	var interactor = player.get_node("NpcTalkInteractor")
+	interactor.direct_casual_talk_enabled = false
 	interactor.nearby_npcs.append(menu_npc)
 	interactor.interaction_applied.connect(_on_interaction_applied)
 	interactor.call("_try_open_interaction_menu")
@@ -201,10 +202,108 @@ func _initialize() -> void:
 	_expect(not player.is_gameplay_control_claimed(), "orphan cleanup restores player control")
 	_expect(player.current_state == idle_state, "orphan cleanup leaves grounded player Idle")
 
+	await _test_player_ready_coordinator(gameplay_flow, scene_loader, player, owner, world)
+
 	Input.action_release(&"attack")
 	Input.action_release(&"jump")
 	Input.action_release(&"right")
 	_finish()
+
+
+func _test_player_ready_coordinator(
+	gameplay_flow: Node,
+	scene_loader: Node,
+	player,
+	owner: Node,
+	world: Node2D
+) -> void:
+	gameplay_flow.call("clear_player_ready_requests")
+	var ready_count := [0]
+	var fail_reasons: Array[String] = []
+	var imm_result: Dictionary = gameplay_flow.call(
+		"run_when_player_ready",
+		&"ready_immediate",
+		owner,
+		player,
+		func() -> void: ready_count[0] += 1,
+		func(reason: String) -> void: fail_reasons.append(reason)
+	)
+	_expect(String(imm_result.get("status", "")) == "ready" and ready_count[0] == 1, "run_when_player_ready executes immediately when ready")
+
+	# Transient block (airborne) defers then fires on retry when grounded again.
+	player.position.y -= 40.0
+	player.velocity.y = 0.0
+	player.move_and_slide()
+	var defer_ready := [0]
+	var defer_fail := []
+	var def_result: Dictionary = gameplay_flow.call(
+		"run_when_player_ready",
+		&"ready_deferred",
+		owner,
+		player,
+		func() -> void: defer_ready[0] += 1,
+		func(reason: String) -> void: defer_fail.append(reason),
+		&"ui_only",
+		2.0,
+		120
+	)
+	_expect(String(def_result.get("status", "")) == "deferred" and bool(gameplay_flow.call("has_pending_player_ready_request", &"ready_deferred")), "airborne player defers ready request")
+	player.position.y = -8.0
+	player.velocity = Vector2.ZERO
+	await _settle_player(player)
+	gameplay_flow.call("process_pending_player_ready_requests", 0.016)
+	_expect(defer_ready[0] == 1 and defer_fail.is_empty() and not bool(gameplay_flow.call("has_pending_player_ready_request", &"ready_deferred")), "deferred request fires once grounded")
+
+	# Non-transient block (active movement lock) rejects immediately and calls on_failed.
+	var lock_owner := Node.new()
+	world.add_child(lock_owner)
+	player.begin_movement_lock(lock_owner, &"work")
+	var non_trans_fail: Array[String] = []
+	var rej_result: Dictionary = gameplay_flow.call(
+		"run_when_player_ready",
+		&"ready_rejected",
+		owner,
+		player,
+		func() -> void: pass,
+		func(reason: String) -> void: non_trans_fail.append(reason)
+	)
+	_expect(String(rej_result.get("status", "")) == "rejected" and non_trans_fail == ["player_movement_locked"], "non-transient block rejects immediately")
+	player.end_movement_lock(lock_owner, &"work", false)
+	lock_owner.free()
+
+	# Timeout expiration invokes on_failed cleanly.
+	var prev_loading := bool(scene_loader.get("loading_in_progress"))
+	scene_loader.set("loading_in_progress", true)
+	var timeout_reasons: Array[String] = []
+	gameplay_flow.call(
+		"run_when_player_ready",
+		&"ready_timeout",
+		owner,
+		player,
+		func() -> void: pass,
+		func(reason: String) -> void: timeout_reasons.append(reason),
+		&"ui_only",
+		0.05,
+		10
+	)
+	gameplay_flow.call("process_pending_player_ready_requests", 0.06)
+	_expect(timeout_reasons == ["scene_transition_in_progress"], "transient block times out cleanly")
+
+	# Explicit cancel removes pending request without firing callbacks.
+	var cancelled_callbacks := [0]
+	gameplay_flow.call(
+		"run_when_player_ready",
+		&"ready_cancel",
+		owner,
+		player,
+		func() -> void: cancelled_callbacks[0] += 1,
+		func(_r: String) -> void: cancelled_callbacks[0] += 1
+	)
+	_expect(bool(gameplay_flow.call("has_pending_player_ready_request", &"ready_cancel")), "pending request registered before cancel")
+	gameplay_flow.call("cancel_player_ready_request", &"ready_cancel")
+	_expect(not bool(gameplay_flow.call("has_pending_player_ready_request", &"ready_cancel")) and cancelled_callbacks[0] == 0, "cancel clears pending request without callbacks")
+	scene_loader.set("loading_in_progress", prev_loading)
+	gameplay_flow.call("clear_player_ready_requests")
 
 
 func _test_ineligible_states(

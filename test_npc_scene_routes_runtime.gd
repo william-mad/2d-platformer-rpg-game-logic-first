@@ -89,7 +89,7 @@ func _test_mom_routes(routes: Node) -> void:
 	# The authored household graph is deliberately bidirectional. An unreachable but
 	# valid scene therefore exercises visited-set termination on a real cyclic graph.
 	var cyclic_miss := routes.call(
-		"plan_route", YARD_SCENE, "res://scenes/levels/main.tscn", &"mom"
+		"plan_route", YARD_SCENE, "res://scenes/levels/title_screen.tscn", &"mom"
 	) as Dictionary
 	_expect(not bool(cyclic_miss.get("accepted", false)), "cyclic graph search terminates for an unreachable scene")
 	_expect(String(cyclic_miss.get("reason", "")) == "route_not_found", "cyclic miss reports route_not_found")

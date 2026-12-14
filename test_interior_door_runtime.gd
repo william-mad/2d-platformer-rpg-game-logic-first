@@ -290,7 +290,7 @@ func _validate_turnaround_disappearance_and_timeout() -> void:
 	door.passage_timeout_seconds = 0.01
 	door.request_passage(timeout_npc)
 	await create_timer(0.02).timeout
-	door.call("_physics_process", 0.0)
+	door.call("_physics_process", 0.02)
 	_expect(not door.is_actor_granted(timeout_npc) and not _has_exception(door, timeout_npc), "timeout removes the actor exception")
 	_expect(cancellation_reasons.has(&"timeout"), "timeout reports its cleanup reason")
 	await create_timer(0.25).timeout

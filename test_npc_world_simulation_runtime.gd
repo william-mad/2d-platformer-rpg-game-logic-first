@@ -190,8 +190,10 @@ func _run_tests() -> void:
 		return
 	var original_infinite_storage := prep_definition.meal_cycle_infinite_ingredient_storage
 	var original_storage_batches := prep_definition.meal_cycle_storage_batches_per_prep
+	var original_next_spot_value := prep_definition.next_spot_value_when_done
 	_test_infinite_storage_supplies_and_spends(simulator, world_time)
 	prep_definition.meal_cycle_infinite_ingredient_storage = false
+	prep_definition.next_spot_value_when_done = 0.0
 	_test_no_ingredients_create_no_food(simulator, world_time)
 	_test_breakfast_stage_order(simulator, world_time)
 	_test_meal_specific_prep_owners(simulator, world_time)
@@ -213,6 +215,7 @@ func _run_tests() -> void:
 	_test_live_eat_resume_revalidates_spot_and_hunger(simulator)
 	prep_definition.meal_cycle_infinite_ingredient_storage = original_infinite_storage
 	prep_definition.meal_cycle_storage_batches_per_prep = original_storage_batches
+	prep_definition.next_spot_value_when_done = original_next_spot_value
 	_test_activity_selector_delegate_matches_helper(simulator)
 	_test_sleep_wake_delegate_routes_home(simulator)
 	_test_sleep_window_skip_routes_to_bed(simulator)
@@ -304,7 +307,7 @@ func _test_infinite_storage_supplies_and_spends(
 	simulator.call("set_spot_value", PREP_SPOT_ID, 0.0)
 	state = simulator.call("get_meal_cycle_state", PREP_SPOT_ID)
 	_expect_equal(state.get("stage", ""), STAGE_FOOD, "storage-backed prep completes normally")
-	_expect_approx(float(state.get("food_value", 0.0)), 120.0, 0.001, "four storage batches create 120 meal points")
+	_expect_approx(float(state.get("food_value", 0.0)), 2000.0, 0.001, "four storage batches create 2000 meal points")
 	pantry = InventoryModel.new()
 	pantry_load = pantry.apply_save_data(state.get("ingredient_inventory", {}))
 	_expect_true(pantry_load.success, "spent storage remains valid persistent inventory data")
@@ -314,7 +317,7 @@ func _test_infinite_storage_supplies_and_spends(
 	saved = simulator.call("get_save_data")
 	simulator.call("apply_save_data", saved)
 	state = simulator.call("get_meal_cycle_state", PREP_SPOT_ID)
-	_expect_approx(float(state.get("food_value", 0.0)), 120.0, 0.001, "larger storage-backed meal survives save/load")
+	_expect_approx(float(state.get("food_value", 0.0)), 2000.0, 0.001, "larger storage-backed meal survives save/load")
 
 
 func _test_no_ingredients_create_no_food(simulator: Node, world_time: Node) -> void:

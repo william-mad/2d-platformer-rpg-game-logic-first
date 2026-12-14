@@ -1,7 +1,18 @@
 class_name SlimeHourlySpawner
 extends Node2D
 
-@export var slime_scene: PackedScene = preload("res://scenes/monsters/slime.tscn")
+const DEFAULT_SLIME_SCENE_PATH := "res://scenes/monsters/slime.tscn"
+
+@export var slime_scene: PackedScene
+
+
+func _init() -> void:
+	if slime_scene == null:
+		slime_scene = load(DEFAULT_SLIME_SCENE_PATH) as PackedScene
+
+
+func _exit_tree() -> void:
+	slime_scene = null
 @export_range(0.0, 1.0, 0.01) var spawn_chance_per_hour: float = 0.15
 @export_range(1, 24, 1, "suffix:h") var spawn_attempt_interval_hours: int = 1
 @export_range(0, 50, 1) var max_live_slimes: int = 5

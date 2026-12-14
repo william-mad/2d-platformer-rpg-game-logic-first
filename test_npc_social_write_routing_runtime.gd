@@ -65,6 +65,7 @@ class LessonRoutingMachine:
 
 
 var _saved_relationships: Dictionary = {}
+var _saved_variability_enabled: bool = true
 
 
 func before_each() -> void:
@@ -74,12 +75,19 @@ func before_each() -> void:
 		return
 	_saved_relationships = relationships.get_save_data()
 	relationships.clear_relationships()
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		_saved_variability_enabled = bool(favor_variability.configuration.enabled)
+		favor_variability.configuration.enabled = false
 
 
 func after_each() -> void:
 	var relationships := _relationships()
 	if relationships != null:
 		relationships.apply_save_data(_saved_relationships)
+	var favor_variability := root.get_node_or_null("FavorVariabilitySystem")
+	if favor_variability != null and favor_variability.get("configuration") != null:
+		favor_variability.configuration.enabled = _saved_variability_enabled
 
 
 func test_player_talk_writes_trust_toward_player_and_marks_met() -> void:
@@ -401,59 +409,98 @@ func test_player_damage_routes_attacker_opinions_without_global_favor_leak() -> 
 	var legacy_favor := npc.get_favor()
 	var legacy_anger := float(npc.social_stats.get("anger", 0.0))
 	npc.take_damage(10.0, player.global_position, player)
-	var relationship: Dictionary = _relationships().get_relationship(npc, player)
-	assert_eq(float(relationship.get("favor", -1.0)), 40.0, "damage lowers favor toward attacker once")
-	assert_true(float(relationship.get("anger", 0.0)) > 0.0, "damage adds anger toward Player")
-	assert_true(float(relationship.get("fear", 0.0)) > 0.0, "low-health damage adds fear toward Player")
-	assert_eq(npc.get_favor(), legacy_favor, "player damage does not spend global favor")
-	assert_eq(
-		float(npc.social_stats.get("anger", -1.0)),
-		legacy_anger,
-		"player-targeted anger does not leak into broad anger"
-	)
+	if CombatLayers.PLAYER_NPC_COMBAT_IMMUNE:
+		assert_eq(npc.get_hp(), 100.0, "combat immunity ignores player damage to NPC")
+		assert_eq(npc.get_favor(), legacy_favor, "combat immunity preserves NPC global favor")
+		assert_true(
+			_relationships().get_relationship(npc, player).is_empty(),
+			"combat immunity creates no Player opinion row"
+		)
 
-	npc.take_damage(5.0, Vector2.ZERO, null)
-	assert_eq(npc.get_favor(), legacy_favor, "environment damage does not spend global favor")
-	assert_eq(
-		float(_relationships().get_relationship(npc, player).get("favor", -1.0)),
-		40.0,
-		"environment damage does not guess the Player as its subject"
-	)
+		npc.take_damage(5.0, Vector2.ZERO, null)
+		assert_eq(npc.get_favor(), legacy_favor, "environment damage does not spend global favor")
+		assert_true(
+			_relationships().get_relationship(npc, player).is_empty(),
+			"environment damage does not guess the Player as its subject"
+		)
 
-	var npc_attacker := StableNpcAttacker.new(&"routing_npc_attacker")
-	add_child_autofree(npc_attacker)
-	npc.take_damage(5.0, npc_attacker.global_position, npc_attacker)
-	var npc_relationship: Dictionary = _relationships().get_relationship(
-		npc, npc_attacker
-	)
-	assert_eq(
-		float(npc_relationship.get("favor", -1.0)),
-		45.0,
-		"NPC damage lowers favor toward that NPC only"
-	)
-	assert_true(
-		float(npc_relationship.get("anger", 0.0)) > 0.0,
-		"NPC damage adds anger toward that NPC"
-	)
-	assert_true(
-		float(npc_relationship.get("fear", 0.0)) > 0.0,
-		"NPC damage adds fear toward that NPC"
-	)
-	assert_eq(
-		float(_relationships().get_relationship(npc, player).get("favor", -1.0)),
-		40.0,
-		"one attacker's damage never changes another actor's opinion row"
-	)
+		var npc_attacker := StableNpcAttacker.new(&"routing_npc_attacker")
+		add_child_autofree(npc_attacker)
+		npc.take_damage(5.0, npc_attacker.global_position, npc_attacker)
+		var npc_relationship: Dictionary = _relationships().get_relationship(
+			npc, npc_attacker
+		)
+		assert_eq(
+			float(npc_relationship.get("favor", -1.0)),
+			45.0,
+			"NPC damage lowers favor toward that NPC only"
+		)
+		assert_true(
+			float(npc_relationship.get("anger", 0.0)) > 0.0,
+			"NPC damage adds anger toward that NPC"
+		)
+		assert_true(
+			float(npc_relationship.get("fear", 0.0)) > 0.0,
+			"NPC damage adds fear toward that NPC"
+		)
+		assert_true(
+			_relationships().get_relationship(npc, player).is_empty(),
+			"one attacker's damage never creates or changes Player opinion row"
+		)
+	else:
+		var relationship: Dictionary = _relationships().get_relationship(npc, player)
+		assert_eq(float(relationship.get("favor", -1.0)), 40.0, "damage lowers favor toward attacker once")
+		assert_true(float(relationship.get("anger", 0.0)) > 0.0, "damage adds anger toward Player")
+		assert_true(float(relationship.get("fear", 0.0)) > 0.0, "low-health damage adds fear toward Player")
+		assert_eq(npc.get_favor(), legacy_favor, "player damage does not spend global favor")
+		assert_eq(
+			float(npc.social_stats.get("anger", -1.0)),
+			legacy_anger,
+			"player-targeted anger does not leak into broad anger"
+		)
+
+		npc.take_damage(5.0, Vector2.ZERO, null)
+		assert_eq(npc.get_favor(), legacy_favor, "environment damage does not spend global favor")
+		assert_eq(
+			float(_relationships().get_relationship(npc, player).get("favor", -1.0)),
+			40.0,
+			"environment damage does not guess the Player as its subject"
+		)
+
+		var npc_attacker := StableNpcAttacker.new(&"routing_npc_attacker")
+		add_child_autofree(npc_attacker)
+		npc.take_damage(5.0, npc_attacker.global_position, npc_attacker)
+		var npc_relationship: Dictionary = _relationships().get_relationship(
+			npc, npc_attacker
+		)
+		assert_eq(
+			float(npc_relationship.get("favor", -1.0)),
+			45.0,
+			"NPC damage lowers favor toward that NPC only"
+		)
+		assert_true(
+			float(npc_relationship.get("anger", 0.0)) > 0.0,
+			"NPC damage adds anger toward that NPC"
+		)
+		assert_true(
+			float(npc_relationship.get("fear", 0.0)) > 0.0,
+			"NPC damage adds fear toward that NPC"
+		)
+		assert_eq(
+			float(_relationships().get_relationship(npc, player).get("favor", -1.0)),
+			40.0,
+			"one attacker's damage never changes another actor's opinion row"
+		)
 
 
 func test_one_damage_event_commits_all_attacker_opinions_once() -> void:
-	var player := _player()
+	var attacker := StableNpcAttacker.new(&"routing_damage_attacker")
 	var npc := _npc(&"routing_damage_transaction_npc")
 	npc.damage_favor_penalty = 1.0
 	npc.damage_anger_multiplier = 1.0
 	npc.damage_fear_multiplier = 1.0
 	npc.damage_fear_health_threshold_percent = 100.0
-	add_child_autofree(player)
+	add_child_autofree(attacker)
 	add_child_autofree(npc)
 	npc.npc_state_machine.value_reactions_enabled = false
 
@@ -464,11 +511,11 @@ func test_one_damage_event_commits_all_attacker_opinions_once() -> void:
 		emitted_changed_values: Dictionary,
 		_relationship: Dictionary
 	) -> void:
-		if relationship_owner == npc and other == player:
+		if relationship_owner == npc and other == attacker:
 			emitted_changes.append(emitted_changed_values.duplicate(true))
 	_relationships().relationship_changed.connect(changed_callback)
 
-	npc.take_damage(10.0, player.global_position, player)
+	npc.take_damage(10.0, attacker.global_position, attacker)
 
 	_relationships().relationship_changed.disconnect(changed_callback)
 	assert_eq(
