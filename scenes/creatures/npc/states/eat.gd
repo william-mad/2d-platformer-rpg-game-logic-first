@@ -223,6 +223,11 @@ func resume_presentation_after_talk_overlay() -> void:
 func is_table_eat_aligned() -> bool:
 	return _table_eat_aligned
 
+
+func sync_visual_alignment() -> void:
+	if _table_eat_aligned:
+		_sync_table_eat_alignment()
+
 func _resolve_eat_target() -> Node2D:
 	# Target priority: exported path, assigned spot, then closest matching Eat spot.
 	if machine == null:

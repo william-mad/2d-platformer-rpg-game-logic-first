@@ -136,11 +136,33 @@ func _run() -> void:
 	for protected in ["sit", "eat", "rest_sit", "rest_couch_1"]:
 		_expect(anim_ctrl.force_unflipped_animation_names.has(protected), "%s is unflipped-protected" % protected)
 
-	# Verify dining chair alignment (-47 -> (169, 300)) during NpcStateEat.
+	# Verify clock-held scene load alignment (e.g. FirstCombatTutorial holding WorldTime while NPCs spawn at y=347 and fall to floor y=373).
+	if world_time != null and world_time.has_method("acquire_clock_hold"):
+		var hold_token_clock: int = int(world_time.call("acquire_clock_hold", home))
+		machine.set_value(&"hunger", 80.0, null, false)
+		maid.global_position = Vector2(169.0, 347.0)
+		maid.velocity = Vector2.ZERO
+		_expect(machine.assign_eat_target(maid_seat, 60), "Maid accepts Eat assignment at elevated seat spawn while clock is held")
+		for _step in range(25):
+			await physics_frame
+			await process_frame
+		layers.refresh_oc1_now()
+		var held_chair_center := _sprite_visual_center(sprite)
+		_expect(
+			maid.global_position.y >= 372.0 and held_chair_center.distance_to(Vector2(169.0, 300.0)) <= 0.5,
+			"Clock-held Maid stays aligned at (169, 300) after falling from y=347 to floor (pos=%s center=%s off=%s)" % [maid.global_position, held_chair_center, sprite.offset]
+		)
+		_expect(maid.z_index == -7, "Clock-held eating Maid layers behind table oc1 at z=-7")
+		world_time.call("release_clock_hold", hold_token_clock, home)
+		await physics_frame
+		await process_frame
+
+	# Verify dining chair alignment (-47 -> (169, 300)) during normal advancing-clock NpcStateEat.
 	machine.set_value(&"hunger", 80.0, null, false)
 	maid.global_position = Vector2(169.0, 373.0)
 	maid.velocity = Vector2.ZERO
-	_expect(machine.assign_eat_target(maid_seat, 60), "Maid accepts Eat assignment on MaidMealSeat")
+	if machine.current_state == null or machine.current_state.name != &"Eat":
+		_expect(machine.assign_eat_target(maid_seat, 60), "Maid accepts Eat assignment on MaidMealSeat")
 	for _step in range(4):
 		await physics_frame
 		await process_frame
@@ -211,6 +233,27 @@ func _run() -> void:
 		await physics_frame
 		await process_frame
 	_expect(not rest_state.is_couch_resting() and sprite.offset == Vector2.ZERO and maid.z_index == 0, "Maid cleans up offset and z_index when leaving sofa")
+
+	# Also verify sofa Rest alignment when spawning elevated while clock is held.
+	if world_time != null and world_time.has_method("acquire_clock_hold"):
+		var hold_token_sofa: int = int(world_time.call("acquire_clock_hold", home))
+		machine.set_value(&"tired", 85.0, null, false)
+		maid.global_position = Vector2(-383.0, 347.0)
+		maid.velocity = Vector2.ZERO
+		_expect(machine.assign_rest_target(couch_spot, 60), "Maid accepts couch Rest at elevated spawn while clock is held")
+		for _step in range(25):
+			await physics_frame
+			await process_frame
+		var held_sofa_center := _sprite_visual_center(sprite)
+		_expect(
+			maid.global_position.y >= 372.0 and held_sofa_center.distance_to(Vector2(-383.0, 302.0)) <= 0.5,
+			"Clock-held Maid stays aligned at (-383, 302) on sofa after falling to floor (pos=%s center=%s off=%s)" % [maid.global_position, held_sofa_center, sprite.offset]
+		)
+		machine.set_value(&"tired", 10.0, null, false)
+		world_time.call("release_clock_hold", hold_token_sofa, home)
+		for _step in range(3):
+			await physics_frame
+			await process_frame
 
 	home.queue_free()
 	await process_frame
