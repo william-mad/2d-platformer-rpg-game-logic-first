@@ -445,6 +445,11 @@ func _schedule_next_occasional_animation() -> void:
 	_occasional_timer = choice_rng.randf_range(min_interval, max_interval)
 
 
+func sync_visual_alignment() -> void:
+	if _active_rest_pose_mode != &"" and active_rest_target != null and is_instance_valid(active_rest_target):
+		_sync_custom_rest_alignment(active_rest_target)
+
+
 func _sync_custom_rest_alignment(rest_target: Node2D) -> void:
 	if npc == null or not is_instance_valid(npc) or rest_target == null or not is_instance_valid(rest_target):
 		return

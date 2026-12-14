@@ -88,6 +88,12 @@ func physics_process(_delta: float) -> NpcState:
 	return next_state
 
 
+func sync_visual_alignment() -> void:
+	# Keeps seated/anchored sprite offsets aligned with the post-movement body position,
+	# even on frames when activity timers are paused by a world-clock hold.
+	pass
+
+
 func can_continue_during_talk() -> bool:
 	# Talk is an explicit overlay, not a primary state. Stationary activities opt in:
 	# Eat, Work, Rest, and passive Recreation may keep their reservations and timers alive.

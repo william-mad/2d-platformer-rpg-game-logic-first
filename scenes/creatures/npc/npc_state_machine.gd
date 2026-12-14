@@ -693,6 +693,8 @@ func _physics_process(delta: float) -> void:
 		_update_passive_needs(delta)
 		if auto_move_and_slide:
 			_move_npc_with_rope(delta, velocity_after_gravity)
+		else:
+			_sync_current_state_visual_alignment()
 		return
 
 	# Only the primary state runs per-frame behavior; value-rule decisions stay event-driven.
@@ -703,6 +705,8 @@ func _physics_process(delta: float) -> void:
 		npc.velocity.x = 0.0
 		if auto_move_and_slide:
 			_move_npc_with_rope(delta, velocity_after_gravity)
+		else:
+			_sync_current_state_visual_alignment()
 		return
 	var state_at_start := current_state
 	var requested_state := state_at_start.physics_process(delta)
@@ -732,6 +736,13 @@ func _move_npc_with_rope(
 		delta
 	)
 	npc.move_and_slide()
+	if not _damage_hop_was_active:
+		_sync_current_state_visual_alignment()
+
+
+func _sync_current_state_visual_alignment() -> void:
+	if current_state != null and is_instance_valid(current_state):
+		current_state.sync_visual_alignment()
 
 
 func _process_interaction_overlay(delta: float) -> void:
