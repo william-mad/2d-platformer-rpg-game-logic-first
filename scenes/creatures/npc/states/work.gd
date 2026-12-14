@@ -422,7 +422,26 @@ func _clear_work_presentation() -> void:
 	_active_presentation_clip = &""
 
 
+func _has_custom_work_spot_animation(work_target: Node2D) -> bool:
+	if work_target == null or not is_instance_valid(work_target):
+		return false
+	if not work_target.has_method("get_routine_task_animation_name"):
+		return false
+	var configured_animation := StringName(String(
+		work_target.call("get_routine_task_animation_name")
+	))
+	if configured_animation == &"":
+		return false
+	var resolved_custom := _resolve_npc_animation_name(configured_animation)
+	if resolved_custom == &"":
+		return false
+	var resolved_stand := _resolve_npc_animation_name(work_stand_animation_name)
+	return resolved_custom != resolved_stand
+
+
 func _supports_phased_work_presentation() -> bool:
+	if _has_custom_work_spot_animation(active_work_target):
+		return false
 	return (
 		_resolve_npc_animation_name(work_stand_animation_name) != &""
 		and _resolve_npc_animation_name(work_kneel_down_animation_name) != &""
