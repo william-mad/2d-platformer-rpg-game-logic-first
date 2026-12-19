@@ -363,6 +363,17 @@ func step_simulation(
 			if not is_searching:
 				request_mom_search(scene_path)
 
+	if allow_auto_interrupts and bedtime_reminder_pending:
+		if (
+			bedtime_reminder_spoken_day != night_key
+			and not _is_dialogue_active()
+			and not _is_player_sleeping()
+			and (effective_zone == MotherCareConfigScript.ZONE_HOME or near_mom)
+		):
+			if is_searching:
+				resolve_mom_search(&"curfew_bedtime_reminder", true, false)
+			trigger_bedtime_reminder_dialogue(player)
+
 	if is_searching:
 		if live_mom != null and player != null and _is_player_near_mom(player, live_mom, cfg.search_reunion_distance):
 			if not _is_player_sleeping() and not _is_dialogue_active():
@@ -375,15 +386,6 @@ func step_simulation(
 			and (effective_zone != MotherCareConfigScript.ZONE_HOME or (past_first_warning_hour and not in_bedroom))
 		):
 			request_mom_search(scene_path)
-
-	if allow_auto_interrupts and bedtime_reminder_pending:
-		if (
-			bedtime_reminder_spoken_day != night_key
-			and not _is_dialogue_active()
-			and not _is_player_sleeping()
-			and (effective_zone == MotherCareConfigScript.ZONE_HOME or near_mom)
-		):
-			trigger_bedtime_reminder_dialogue(player)
 
 	_evaluate_drowsiness(safe_delta, day, hour, player, allow_auto_interrupts)
 	return get_snapshot()
@@ -476,6 +478,14 @@ func handle_mom_search_reunion(
 
 	if curfew_active and cfg.is_curfew_first_warning_hour(hour) and curfew_catch_count == 0:
 		return trigger_curfew_first_warning(resolved_player)
+
+	if curfew_active:
+		if bedtime_reminder_spoken_day != night_key or bedtime_reminder_pending:
+			var bedtime_result := trigger_bedtime_reminder_dialogue(resolved_player)
+			resolve_mom_search(&"curfew_bedtime_reminder", true, false)
+			return bedtime_result
+		if curfew_catch_count == 0:
+			return trigger_curfew_first_warning(resolved_player)
 
 	var dialogue_result: Dictionary = {"accepted": false, "reason": "no_dialogue"}
 	var checkin_def := cfg.search_checkin_dialogue as DialogueDefinition
