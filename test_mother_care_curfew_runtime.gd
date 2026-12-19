@@ -585,9 +585,16 @@ func _test_curfew_bedroom_door_and_drowsiness(
 	_expect(mother_care.bedtime_notice_shown_day == 0, "bedtime notice day recorded at 22:00")
 	_expect(bedroom_door.allow_player, "bedroom door stays openable from outside so player can enter bedroom during curfew")
 
-	# Verify Mom's bedtime reminder dialogue opens and closes cleanly.
-	var reminder_res: Dictionary = mother_care.trigger_bedtime_reminder_dialogue(player)
-	_expect(bool(reminder_res.get("accepted", false)), "Mom bedtime reminder dialogue opens cleanly")
+	# Regression: max-anxiety reunion during curfew (22:15) must prioritize bedtime reminder over daytime search_checkin.
+	mother_care.set_anxiety(100.0, &"village_safe", REALHOMETEST_SCENE, 22.25)
+	mother_care.request_mom_search(REALHOMETEST_SCENE)
+	var reminder_res: Dictionary = mother_care.handle_mom_search_reunion(player, null, 22.25)
+	_expect(bool(reminder_res.get("accepted", false)), "22:15 max-anxiety reunion opens bedtime reminder dialogue cleanly")
+	var bedtime_def := dialogue.get("current_definition") as DialogueDefinition
+	_expect(
+		bedtime_def != null and bedtime_def.dialogue_id == &"mother_care_bedtime_reminder",
+		"22:15 max-anxiety reunion prioritizes mother_care_bedtime_reminder over mother_care_search_checkin"
+	)
 	dialogue.call("advance")
 	await _step_frames(2)
 	_expect(not bool(dialogue.call("is_dialogue_active")), "bedtime reminder dialogue closes cleanly")
