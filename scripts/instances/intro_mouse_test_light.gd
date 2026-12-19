@@ -100,7 +100,7 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	_instances.erase(self)
-	texture = null
+	enabled = false
 	if _pointer_sprite != null and is_instance_valid(_pointer_sprite):
 		_pointer_sprite.texture = null
 	if _pointer_gem != null and is_instance_valid(_pointer_gem):
