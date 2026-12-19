@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://ui/inventory/player_inventory_screen.gd" id="1_screen"]
 [ext_resource type="PackedScene" path="res://ui/inventory/inventory_equipment_slot.tscn" id="2_equipment_slot"]
@@ -14,6 +14,22 @@ corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StatsBar"]
+bg_color = Color(0.84, 0.78, 0.61, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.54, 0.46, 0.34, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
 
 [node name="PlayerInventoryScreen" type="Control"]
 process_mode = 3
@@ -52,39 +68,81 @@ theme_override_styles/panel = SubResource("Panel")
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
 
 [node name="Root" type="VBoxContainer" parent="Center/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Header" type="Label" parent="Center/Panel/Margin/Root"]
 layout_mode = 2
 theme_type_variation = &"MenuTitle"
-text = "INVENTORY"
+text = "INVENTORY & EQUIPMENT"
 horizontal_alignment = 1
 
 [node name="Content" type="HBoxContainer" parent="Center/Panel/Margin/Root"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="InventoryColumn" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content"]
 custom_minimum_size = Vector2(470, 330)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
-[node name="EquipmentTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+[node name="EquipmentHeader" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
 layout_mode = 2
-text = "EQUIPMENT"
 
-[node name="WeaponSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn" instance=ExtResource("2_equipment_slot")]
+[node name="EquipmentTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/EquipmentHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "EQUIPMENT LOADOUT"
+
+[node name="EquipmentGrid" type="GridContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
 unique_name_in_owner = true
 layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="WeaponSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/EquipmentGrid" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"weapon"
+slot_label = "WEAPON"
+
+[node name="HeadSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/EquipmentGrid" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"head"
+slot_label = "HEAD"
+
+[node name="BodySlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/EquipmentGrid" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"body"
+slot_label = "BODY"
+
+[node name="AccessorySlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/EquipmentGrid" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"accessory"
+slot_label = "ACCESSORY"
+
+[node name="LoadoutStatsPanel" type="PanelContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StatsBar")
+
+[node name="LoadoutStatsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutStatsPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ATK x1.00 | DEF +0 | HP +0 | MP +0 | SPD +0"
+text_overrun_behavior = 3
 
 [node name="ItemsTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
 layout_mode = 2
@@ -115,18 +173,18 @@ theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 
 [node name="Details" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content"]
-custom_minimum_size = Vector2(205, 0)
+custom_minimum_size = Vector2(214, 0)
 layout_mode = 2
 
 [node name="DetailsScroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/Details"]
-custom_minimum_size = Vector2(205, 165)
+custom_minimum_size = Vector2(214, 165)
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
 [node name="DetailsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/Details/DetailsScroll"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(189, 165)
+custom_minimum_size = Vector2(198, 165)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Select an item to view details."
