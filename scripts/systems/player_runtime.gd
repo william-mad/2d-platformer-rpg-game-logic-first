@@ -52,6 +52,7 @@ func capture_player(
 
 	pending_player_data = data.duplicate(true)
 	pending_player_data.erase("global_position")
+	pending_player_data["mana_amount"] = 0.0
 	if is_travel_active() and not destination_scene_path.is_empty():
 		_capture_companion_for_scene(destination_scene_path)
 		travel_session["destination_scene_path"] = destination_scene_path
