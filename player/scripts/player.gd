@@ -181,6 +181,7 @@ var gameplay_control_claim_reason: StringName = &""
 var gameplay_control_mode: StringName = &""
 var _gameplay_input_resume_frame: int = 0
 var _claim_suppressed_actions: Dictionary = {}
+var _mana_charge_input_active: bool = false
 var _damage_flash := DamageFlash.new()
 var _defer_collider_changes: bool = false
 var _camera_smooth_initialized: bool = false
@@ -595,6 +596,8 @@ func _process(_delta: float) -> void:
 	damage_invulnerability_timer = maxf(damage_invulnerability_timer - _delta, 0.0)
 	_update_damage_blink(_delta)
 	if is_gameplay_control_claimed() or _gameplay_input_release_is_pending():
+		if _mana_charge_input_active:
+			clear_mana_charge()
 		direction = Vector2.ZERO
 		velocity.x = 0.0
 		update_knockout(_delta)
@@ -606,6 +609,8 @@ func _process(_delta: float) -> void:
 
 	_refresh_claim_suppressed_actions()
 	if is_movement_locked():
+		if _mana_charge_input_active:
+			clear_mana_charge()
 		direction = Vector2.ZERO
 		velocity.x = 0.0
 		update_knockout(_delta)
@@ -1856,6 +1861,7 @@ func _apply_gameplay_control_claim(claim: Dictionary) -> void:
 	gameplay_control_mode = control_mode
 	_gameplay_input_resume_frame = 0
 	_claim_suppressed_actions.clear()
+	clear_mana_charge()
 	direction = Vector2.ZERO
 	velocity.x = 0.0
 	_enter_idle_for_gameplay_control_claim()
@@ -1867,6 +1873,7 @@ func _apply_gameplay_control_claim(claim: Dictionary) -> void:
 func _release_gameplay_control_claim(token_id: int) -> void:
 	if token_id == 0 or token_id != gameplay_control_claim_token:
 		return
+	clear_mana_charge()
 	_capture_claim_suppressed_actions()
 	gameplay_control_claim_token = 0
 	gameplay_control_claim_owner = null
@@ -1972,15 +1979,42 @@ func _is_world_progression_locked() -> bool:
 	)
 
 
+func _notification(what: int) -> void:
+	if (
+		what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
+		or what == NOTIFICATION_APPLICATION_FOCUS_OUT
+	):
+		clear_mana_charge()
+
+
+func reset_transient_input_state() -> void:
+	clear_mana_charge()
+	_capture_claim_suppressed_actions()
+
+
+func _is_dialogue_active() -> bool:
+	var dialogue_controller := get_node_or_null("/root/DialogueController")
+	return (
+		dialogue_controller != null
+		and dialogue_controller.has_method("is_dialogue_active")
+		and bool(dialogue_controller.call("is_dialogue_active"))
+	)
+
+
 func update_mana_charge(delta: float) -> void:
-	if is_downed:
+	if is_downed or _is_dialogue_active() or _is_scene_transition_in_progress():
+		if _mana_charge_input_active:
+			clear_mana_charge()
 		return
 
 	if current_state is PlayerComboAttackState or current_state is PlayerSpecialAttack:
 		return
 
 	if Input.is_action_pressed("attack"):
+		_mana_charge_input_active = true
 		charge_mana(get_effective_mana_charge_rate() * delta)
+	elif _mana_charge_input_active:
+		clear_mana_charge()
 
 
 func charge_mana(amount: float) -> void:
@@ -2023,6 +2057,7 @@ func spend_mana_2(amount: float) -> void:
 
 
 func clear_mana_charge() -> void:
+	_mana_charge_input_active = false
 	mana_amount = 0.0
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
