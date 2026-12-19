@@ -82,7 +82,7 @@ func configure_equipment_drag(inventory: InventoryModel, is_equipped: bool) -> v
 	_equipment_drag_inventory = inventory
 	equipped = is_equipped
 	if definition != null and definition.equipment_profile != null:
-		tooltip_text += "\nEquipped" if equipped else "\nDrag to the weapon slot, or select Equip."
+		tooltip_text += "\nEquipped" if equipped else "\nDrag to its equipment slot, or select Equip."
 	_refresh_visuals()
 
 
