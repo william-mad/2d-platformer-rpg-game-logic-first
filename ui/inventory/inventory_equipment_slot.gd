@@ -4,10 +4,12 @@ extends Button
 signal equipment_activated(slot_id: StringName)
 signal equipment_dropped(slot_id: StringName, payload: Dictionary)
 
-# The scene is reusable for future supported slots. Slot compatibility and
-# ownership stay in the screen/component, never in a texture or drag preview.
+# The scene is reusable for all supported equipment slots. Slot compatibility
+# and ownership stay in the screen/component, never in a texture or drag preview.
 @export var slot_id: StringName = &"weapon"
 @export var slot_label: String = "WEAPON"
+@export var empty_style: StyleBox
+@export var occupied_style: StyleBox
 
 @onready var icon_rect: TextureRect = %EquipmentIcon
 @onready var title_label: Label = %SlotTitle
@@ -28,8 +30,14 @@ func configure(item_id: StringName, definition: ItemDefinition, available: bool)
 	title_label.text = slot_label
 	icon_rect.texture = definition.icon if definition != null else null
 	icon_rect.visible = icon_rect.texture != null
-	item_label.text = definition.display_name if definition != null else "Unarmed"
-	action_label.text = "Click to unequip" if item_id != &"" else "Drop weapon / click to equip selected"
+	var empty_name := "Unarmed" if slot_id == PlayerEquipmentComponent.WEAPON_SLOT else "Empty"
+	item_label.text = definition.display_name if definition != null else empty_name
+	var is_occupied := item_id != &""
+	action_label.text = "Click to unequip" if is_occupied else "Drop or click to equip"
+	if is_occupied and occupied_style != null:
+		add_theme_stylebox_override("normal", occupied_style)
+	elif empty_style != null:
+		add_theme_stylebox_override("normal", empty_style)
 	tooltip_text = "%s: %s\n%s" % [slot_label.capitalize(), item_label.text, action_label.text]
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
 
