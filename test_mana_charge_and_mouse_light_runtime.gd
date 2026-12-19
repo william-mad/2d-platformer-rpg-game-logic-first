@@ -10,6 +10,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var errors: Array[String] = []
+	var progression := root.get_node_or_null("ProgressionSystem") as GameProgressionSystem
+	if progression != null:
+		progression.unlock_magic_for_testing(true)
 	await _test_mouse_light_exit_tree(errors)
 	await _test_scene_transition_clears_transient_mana_charge(errors)
 	await _test_stuck_attack_charge_clears_on_claim_and_focus_out(errors)

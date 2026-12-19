@@ -2431,6 +2431,8 @@ func _request_live_activity_assignment(
 			definition.priority
 		))
 		action_descriptor["status"] = "proposed"
+		if definition.state_name != &"MoveToTarget":
+			action_descriptor["phase"] = "executing"
 		action_descriptor["scene_path"] = String(activity.get(
 			"target_scene_path", definition.scene_path
 		))
@@ -5710,6 +5712,10 @@ func _finish_activity(
 		_schedule_overtime_last_observed_live_by_session.erase(session_id)
 		_schedule_overtime_sessions_emitted.erase(session_id)
 		_detach_live_npc_from_finished_activity(live_npc, spot_id)
+		if live_npc != null and is_instance_valid(live_npc):
+			var live_machine := live_npc.get_node_or_null("NpcStateMachine")
+			if live_machine != null and live_machine.has_method("resume_ordinary_planning_if_idle"):
+				live_machine.call("resume_ordinary_planning_if_idle")
 		activity_finished.emit(npc_id, spot_id)
 
 
@@ -6481,6 +6487,15 @@ func score_activity_spot_social_affinity(
 		evaluated_at,
 		get_npc_memory_policy_snapshot(String(npc_id), evaluated_at) if memory == null else []
 	)
+
+
+func has_available_spot_capacity(spot_id: StringName) -> bool:
+	if spot_id == &"" or not _spot_exists_for_reservation(spot_id):
+		return true
+	var capacity := _get_spot_reservation_capacity(spot_id)
+	if capacity <= 0:
+		return true
+	return get_spot_reservations(spot_id).size() < capacity
 
 
 func get_spot_reservation_diagnostics(spot_id: StringName) -> Dictionary:

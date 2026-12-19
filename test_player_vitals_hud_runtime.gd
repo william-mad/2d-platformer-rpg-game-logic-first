@@ -32,6 +32,8 @@ func _run() -> void:
 	_expect(hp.value == 80.0 and hp.get_fill_ratio() == 1.0, "overheal clamps full")
 	hud.setup_hp(0.0, 0.0)
 	_expect(hp.get_fill_ratio() == 0.0 and hp.value_label.text == "0 / 0", "zero maximum is safe")
+	_expect(hud.is_mana_locked() and mana.value_label.text == "SEALED", "mana bar starts sealed before Magic Class unlock")
+	root.get_node("ProgressionSystem").unlock_magic_for_testing(true)
 	hud.setup_mana(600.0, 0.0, 450.0)
 	_expect(mana.value_label.text == "0 / 600" and mana.reserve_label.text == "RES 450", "charge and reserve have independent values")
 	_expect(mana.get_fill_ratio() == 0.0 and is_equal_approx(mana.get_reserve_ratio(), 0.75), "empty charge does not hide stored mana")

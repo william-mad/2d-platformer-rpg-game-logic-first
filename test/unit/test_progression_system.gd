@@ -118,17 +118,25 @@ func test_ability_auto_unlocks_when_skill_requirement_is_met() -> void:
 
 
 func test_manual_ability_unlock_respects_prerequisites() -> void:
-	assert_true(progression.is_ability_unlocked(ProgressionIds.ABILITY_BASIC_MAGIC), "basic magic is available from the start")
-	assert_false(progression.unlock_ability(ProgressionIds.ABILITY_MANA_FOCUS), "mana focus needs mana XP")
+	assert_false(progression.is_ability_unlocked(ProgressionIds.ABILITY_BASIC_MAGIC), "basic magic starts sealed until Magic Class")
+	assert_false(progression.unlock_ability(ProgressionIds.ABILITY_MANA_FOCUS), "mana focus needs awakening, mana XP, and AP")
+
+	progression.add_time_xp(ProgressionIds.REWARD_MAGIC_CLASS_TIME, 60.0, {"tags": ["class"]})
+	assert_true(progression.is_ability_unlocked(ProgressionIds.ABILITY_BASIC_MAGIC), "Magic Class XP unlocks Mana Awakening")
+	assert_eq(progression.get_ability_points(), 1, "Mana Awakening awards 1 Ability Point")
+	assert_false(progression.unlock_ability(ProgressionIds.ABILITY_MANA_FOCUS), "mana focus still needs mana XP")
 
 	progression.add_skill_xp(ProgressionIds.DOMAIN_MANA, 75, &"test.mana")
 	assert_true(progression.unlock_ability(ProgressionIds.ABILITY_MANA_FOCUS), "manual unlock succeeds once all requirements are met")
 	assert_true(progression.is_ability_unlocked(ProgressionIds.ABILITY_MANA_FOCUS), "manual unlock is stored")
+	assert_eq(progression.get_ability_points(), 0, "manual unlock spends its Ability Point cost")
 
 
 func test_save_snapshot_and_restore_preserves_progression() -> void:
 	progression.add_global_xp(160, &"test.save")
 	progression.add_skill_xp(ProgressionIds.DOMAIN_MAGIC, 100, &"test.save")
+	progression.add_skill_xp(ProgressionIds.DOMAIN_CLASS, 2, &"test.save")
+	progression.discover_book(ProgressionIds.BOOK_EARTH_PROJECTILE)
 	progression.add_time_xp(ProgressionIds.REWARD_MAGIC_CLASS_TIME, 25.0, {"tags": ["class"]})
 	var snapshot := progression.get_save_data()
 	var summary: Dictionary = snapshot["summary"]
@@ -147,6 +155,8 @@ func test_save_snapshot_and_restore_preserves_progression() -> void:
 	assert_eq(restored.get_global_level(), 3, "level restores by recalculating from XP")
 	assert_eq(restored.get_skill_xp(ProgressionIds.DOMAIN_MAGIC), 100, "skill XP restores")
 	assert_true(restored.is_ability_unlocked(ProgressionIds.ABILITY_BASIC_MAGIC), "unlocked abilities restore")
+	assert_true(restored.has_discovered_book(ProgressionIds.BOOK_EARTH_PROJECTILE), "discovered books restore")
+	assert_eq(restored.get_ability_points(), progression.get_ability_points(), "ability points restore")
 	assert_eq(float(restored.get_save_data()["time_reward_pending_seconds"][String(ProgressionIds.REWARD_MAGIC_CLASS_TIME)]), 25.0, "time reward remainder restores")
 
 

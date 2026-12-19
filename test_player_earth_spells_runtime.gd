@@ -168,7 +168,10 @@ func _initialize() -> void:
 	_expect(camera.get_child_count() == 1 and camera.offset == Vector2(9, -2), "repeated shake keeps one owner and restores the camera without drift")
 	camera.queue_free()
 
-	# The original one-third/two-thirds/full charge choices still reach each spell.
+	# The original one-third/two-thirds/full charge choices still reach each spell once awakened and learned.
+	var progression := root.get_node_or_null("ProgressionSystem") as GameProgressionSystem
+	if progression != null:
+		progression.unlock_magic_for_testing(true)
 	var idle := player.get_node("States/Idle") as PlayerState
 	for tier in range(1, 4):
 		player.mana_2_amount = player.max_mana

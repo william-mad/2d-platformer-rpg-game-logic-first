@@ -324,6 +324,8 @@ func _finalize_destination_result(
 		npc.set_meta("last_magic_lesson_score", lesson_progress)
 		_set_activity_lesson_score(lesson_progress)
 
+	_award_lesson_completion_progression(destination_result)
+
 	var result_text := JSON.stringify(last_interaction_result)
 	print("magic_lesson_result: %s" % result_text)
 	_breadcrumb("magic_lesson:score", result_text)
@@ -406,6 +408,31 @@ func _award_lesson_time_xp(delta: float) -> void:
 		"lesson_id": String(lesson_id),
 		"spot_id": String(spot_id),
 	})
+
+
+func _award_lesson_completion_progression(destination_result: Dictionary) -> void:
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression == null:
+		return
+
+	var context := {
+		"lesson_id": String(lesson_id),
+		"spot_id": String(spot_id),
+		"score": lesson_progress,
+		"activity_id": String(destination_result.get("activity_id", "")),
+	}
+	if progression.has_method("award_reward"):
+		progression.call("award_reward", ProgressionIds.REWARD_MAGIC_CLASS_COMPLETION, context)
+
+	# Reward extra mana practice when the student stabilizes mana during Mana Balance.
+	if (
+		String(destination_result.get("activity_id", "")) == "mana_balance"
+		and progression.has_method("add_skill_xp")
+	):
+		var successes := maxi(int(destination_result.get("successes", 0)), 0)
+		var bonus_mana_xp := mini(successes * 5, 25)
+		if bonus_mana_xp > 0:
+			progression.call("add_skill_xp", ProgressionIds.DOMAIN_MANA, bonus_mana_xp, &"class.mana_balance", context)
 
 
 func _get_valid_interactive_activity_definitions() -> Array[InteractiveActivityDefinition]:

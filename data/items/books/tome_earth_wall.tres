@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/gpticons/book.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"tome_earth_wall"
+display_name = "Bulwark Codex"
+description = "An iron-clasped treatise on raising moving ridges of stone to shatter enemy charges."
+category = &"book"
+tags = Array[StringName]([&"book", &"spell_book", &"earth"])
+maximum_stack = 1
+base_value = 95
+unit_weight = 0.6
+icon = ExtResource("2_icon")
+tradable = false
+trade_group = &"book"
+spell_book_id = &"tome_earth_wall"
+book_excerpt = "Draw mana past the second threshold until it burns amber, then drive both palms forward to summon Earth Wall."

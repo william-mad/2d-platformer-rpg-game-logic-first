@@ -23,6 +23,9 @@ const MANA_ATTACK_NORMAL_COLOR := Color(0.28, 0.62, 1.0, 1.0)
 const MANA_ATTACK_SPECIAL_1_COLOR := Color(0.14, 0.92, 0.72, 1.0)
 const MANA_ATTACK_SPECIAL_2_COLOR := Color(1.0, 0.72, 0.18, 1.0)
 const MANA_ATTACK_SPECIAL_3_COLOR := Color(1.0, 0.22, 0.58, 1.0)
+const NOTICE_AWAKENING_ACCENT := Color(0.28, 0.92, 0.80, 1.0)
+const NOTICE_BOOK_ACCENT := Color(0.95, 0.78, 0.36, 1.0)
+const MOTHER_CARE_WIDGET_SCRIPT := preload("res://scripts/ui/mother_care_hud_widget.gd")
 
 var hunger_bar: TextureProgressBar
 var sleep_need_bar: TextureProgressBar
@@ -30,6 +33,12 @@ var knockout_bar: TextureProgressBar
 var level_label: Label
 var level_xp_back: ColorRect
 var level_xp_fill: ColorRect
+var progression_notice_panel: PanelContainer
+var progression_notice_heading: Label
+var progression_notice_detail: Label
+var mother_care_widget: Control
+var _progression_notice_remaining: float = 0.0
+var _last_progression_notice: Dictionary = {}
 var current_mana_attack_tier := -1
 var inventory_previous_pause_state: bool = false
 var bound_player_inventory: InventoryModel
@@ -38,12 +47,31 @@ var bound_player_inventory: InventoryModel
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process_unhandled_input(true)
+	set_process(false)
 	_ensure_progression_widgets()
+	_ensure_progression_notice_widget()
+	_ensure_mother_care_widget()
 	_connect_progression_system()
 	_refresh_progression_widgets()
+	_sync_mana_lock_from_progression(false)
 	_update_mana_attack_color(mana_bar.value)
 	inventory_screen.close_requested.connect(close_inventory)
 	trade_screen.close_requested.connect(close_trade_screen)
+
+
+func _process(delta: float) -> void:
+	if progression_notice_panel == null or not is_instance_valid(progression_notice_panel):
+		set_process(false)
+		return
+	if _progression_notice_remaining <= 0.0:
+		progression_notice_panel.visible = false
+		set_process(false)
+		return
+	if not get_tree().paused:
+		_progression_notice_remaining = maxf(0.0, _progression_notice_remaining - delta)
+	progression_notice_panel.visible = _progression_notice_remaining > 0.0
+	if not progression_notice_panel.visible:
+		set_process(false)
 
 
 func _exit_tree() -> void:
@@ -168,15 +196,122 @@ func set_knockout(current_knockout: float, active: bool = true, downed: bool = f
 	knockout_icon.visible = downed
 
 
-func setup_mana(max_mana: float, current_mana: float, current_mana_2: float) -> void:
+func is_mana_locked() -> bool:
+	return mana_bar != null and mana_bar.is_fully_locked()
+
+
+func get_mana_unlocked_ratio() -> float:
+	return mana_bar.unlocked_ratio if mana_bar != null else 0.0
+
+
+func set_mana_locked(is_locked: bool, play_feedback: bool = false) -> void:
+	if mana_bar == null:
+		return
+	var was_locked := mana_bar.locked
+	mana_bar.locked = is_locked
+	if is_locked:
+		mana_bar.set_unlocked_ratio(0.0, false)
+		mana_bar.value = 0.0
+		mana_2_bar.value = 0.0
+		current_mana_attack_tier = -1
+		_update_mana_attack_color(0.0)
+		return
+	var target_ratio := _compute_progression_mana_unlocked_ratio()
+	if target_ratio <= 0.0:
+		target_ratio = 1.0
+	mana_bar.set_unlocked_ratio(target_ratio, play_feedback)
+	if play_feedback and was_locked:
+		mana_bar.play_unseal_flash()
+		show_progression_notice(
+			"MANA AWAKENED",
+			"Mana channels unsealed! Open Pause -> Abilities.",
+			NOTICE_AWAKENING_ACCENT,
+			4.0
+		)
+	_update_mana_attack_color(mana_bar.value)
+
+
+func show_progression_notice(
+	heading_text: String,
+	detail_text: String,
+	accent_color: Color = NOTICE_AWAKENING_ACCENT,
+	duration_seconds: float = 3.8
+) -> void:
+	_ensure_progression_notice_widget()
+	var style := progression_notice_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if style != null:
+		style.border_color = accent_color
+	progression_notice_heading.add_theme_color_override("font_color", accent_color.lightened(0.2))
+	progression_notice_heading.text = heading_text
+	progression_notice_detail.text = detail_text
+	_progression_notice_remaining = maxf(duration_seconds, 0.5)
+	_last_progression_notice = {
+		"heading": heading_text,
+		"detail": detail_text,
+	}
+	progression_notice_panel.visible = true
+	set_process(true)
+
+
+func clear_progression_notice() -> void:
+	_progression_notice_remaining = 0.0
+	if progression_notice_panel != null and is_instance_valid(progression_notice_panel):
+		progression_notice_panel.visible = false
+	set_process(false)
+
+
+func get_last_progression_notice() -> Dictionary:
+	return _last_progression_notice.duplicate(true)
+
+
+func get_mother_care_widget() -> Control:
+	_ensure_mother_care_widget()
+	return mother_care_widget
+
+
+func get_mother_care_hud_state() -> Dictionary:
+	_ensure_mother_care_widget()
+	if mother_care_widget != null and is_instance_valid(mother_care_widget) and mother_care_widget.has_method("get_hud_state"):
+		return mother_care_widget.call("get_hud_state")
+	return {}
+
+
+func _ensure_mother_care_widget() -> void:
+	if mother_care_widget != null and is_instance_valid(mother_care_widget):
+		return
+	if control_root == null:
+		return
+	var existing := control_root.get_node_or_null("MotherCareHudWidget") as Control
+	if existing != null:
+		mother_care_widget = existing
+		return
+	mother_care_widget = MOTHER_CARE_WIDGET_SCRIPT.new() as Control
+	control_root.add_child(mother_care_widget)
+
+
+func setup_mana(
+	max_mana: float,
+	current_mana: float,
+	current_mana_2: float,
+	max_reserve: float = -1.0
+) -> void:
 	mana_bar.max_value = max_mana
-	mana_2_bar.max_value = max_mana
+	mana_2_bar.max_value = max_reserve if max_reserve >= 0.0 else max_mana
+	if is_mana_locked():
+		mana_bar.value = 0.0
+		mana_2_bar.value = 0.0
+		_update_mana_attack_color(0.0)
+		return
 	set_mana(current_mana)
 	set_mana_2(current_mana_2)
 	_update_mana_attack_color(mana_bar.value)
 
 
 func set_mana(current_mana: float) -> void:
+	if is_mana_locked():
+		mana_bar.value = 0.0
+		_update_mana_attack_color(0.0)
+		return
 	var next_value := clampf(current_mana, 0.0, mana_bar.max_value)
 	if is_equal_approx(mana_bar.value, next_value):
 		_update_mana_attack_color(next_value)
@@ -187,6 +322,9 @@ func set_mana(current_mana: float) -> void:
 
 
 func set_mana_2(current_mana_2: float) -> void:
+	if is_mana_locked():
+		mana_2_bar.value = 0.0
+		return
 	var next_value := clampf(current_mana_2, 0.0, mana_2_bar.max_value)
 	if is_equal_approx(mana_2_bar.value, next_value):
 		return
@@ -377,6 +515,61 @@ func _ensure_progression_widgets() -> void:
 	level_xp_back.add_child(level_xp_fill)
 
 
+func _ensure_progression_notice_widget() -> void:
+	if progression_notice_panel != null and is_instance_valid(progression_notice_panel):
+		return
+
+	progression_notice_panel = PanelContainer.new()
+	progression_notice_panel.name = "ProgressionNotice"
+	progression_notice_panel.visible = false
+	progression_notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progression_notice_panel.anchor_left = 1.0
+	progression_notice_panel.anchor_top = 0.0
+	progression_notice_panel.anchor_right = 1.0
+	progression_notice_panel.anchor_bottom = 0.0
+	progression_notice_panel.offset_left = -286.0
+	progression_notice_panel.offset_top = 18.0
+	progression_notice_panel.offset_right = -24.0
+	progression_notice_panel.offset_bottom = 66.0
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.10, 0.115, 0.92)
+	style.border_width_left = 3
+	style.border_width_top = 1
+	style.border_width_right = 1
+	style.border_width_bottom = 1
+	style.border_color = NOTICE_AWAKENING_ACCENT
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
+	progression_notice_panel.add_theme_stylebox_override("panel", style)
+
+	var rows := VBoxContainer.new()
+	rows.name = "Rows"
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("separation", 2)
+	progression_notice_panel.add_child(rows)
+
+	progression_notice_heading = Label.new()
+	progression_notice_heading.name = "Heading"
+	progression_notice_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progression_notice_heading.add_theme_font_size_override("font_size", 12)
+	progression_notice_heading.add_theme_color_override("font_color", NOTICE_AWAKENING_ACCENT.lightened(0.2))
+	rows.add_child(progression_notice_heading)
+
+	progression_notice_detail = Label.new()
+	progression_notice_detail.name = "Detail"
+	progression_notice_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progression_notice_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	progression_notice_detail.add_theme_font_size_override("font_size", 11)
+	progression_notice_detail.add_theme_color_override("font_color", Color(0.90, 0.90, 0.86, 1.0))
+	rows.add_child(progression_notice_detail)
+
+	control_root.add_child(progression_notice_panel)
+
+
 func _connect_progression_system() -> void:
 	var progression := get_node_or_null("/root/ProgressionSystem")
 	if progression == null:
@@ -390,6 +583,18 @@ func _connect_progression_system() -> void:
 	if progression.has_signal(&"global_level_changed") and not progression.is_connected(&"global_level_changed", level_callback):
 		progression.connect(&"global_level_changed", level_callback)
 
+	var ability_callback := Callable(self, "_on_progression_ability_unlocked")
+	if progression.has_signal(&"ability_unlocked") and not progression.is_connected(&"ability_unlocked", ability_callback):
+		progression.connect(&"ability_unlocked", ability_callback)
+
+	var book_callback := Callable(self, "_on_progression_book_discovered")
+	if progression.has_signal(&"book_discovered") and not progression.is_connected(&"book_discovered", book_callback):
+		progression.connect(&"book_discovered", book_callback)
+
+	var restored_callback := Callable(self, "_on_progression_restored")
+	if progression.has_signal(&"progression_restored") and not progression.is_connected(&"progression_restored", restored_callback):
+		progression.connect(&"progression_restored", restored_callback)
+
 
 func _on_progression_xp_changed(
 	_current_xp: int,
@@ -402,6 +607,57 @@ func _on_progression_xp_changed(
 
 func _on_progression_level_changed(_current_level: int, _previous_level: int) -> void:
 	_refresh_progression_widgets()
+
+
+func _on_progression_ability_unlocked(ability_id: StringName, definition: Resource) -> void:
+	if ability_id == ProgressionIds.ABILITY_BASIC_MAGIC:
+		set_mana_locked(false, true)
+		return
+	var ability_def := definition as AbilityDefinition
+	if ability_def != null and ability_def.spell_tier > 0 and mana_bar != null:
+		var target_ratio := _compute_progression_mana_unlocked_ratio()
+		mana_bar.set_unlocked_ratio(target_ratio, true)
+
+
+func _on_progression_book_discovered(book_id: StringName) -> void:
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	var book_title := String(book_id)
+	if progression != null and progression.has_method("get_book_display_name"):
+		book_title = String(progression.call("get_book_display_name", book_id))
+	show_progression_notice(
+		"SPELL TOME DISCOVERED",
+		"%s — Spell node unsealed in Abilities!" % book_title,
+		NOTICE_BOOK_ACCENT,
+		4.0
+	)
+
+
+func _on_progression_restored() -> void:
+	clear_progression_notice()
+	_refresh_progression_widgets()
+	_sync_mana_lock_from_progression(false)
+
+
+func _sync_mana_lock_from_progression(play_feedback: bool = false) -> void:
+	var ratio := _compute_progression_mana_unlocked_ratio()
+	var locked_state := ratio <= 0.0
+	set_mana_locked(locked_state, play_feedback)
+	if not locked_state and mana_bar != null:
+		mana_bar.set_unlocked_ratio(ratio, play_feedback)
+
+
+func _compute_progression_mana_unlocked_ratio() -> float:
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression == null or not progression.has_method("is_mana_awakened"):
+		return 0.0
+	if not bool(progression.call("is_mana_awakened")):
+		return 0.0
+	var max_tier := 0
+	if progression.has_method("get_max_unlocked_spell_tier"):
+		max_tier = int(progression.call("get_max_unlocked_spell_tier"))
+	if max_tier <= 0:
+		return 0.28
+	return clampf(float(max_tier) / 3.0, 0.0, 1.0)
 
 
 func _refresh_progression_widgets() -> void:

@@ -37,6 +37,7 @@ FavorVariabilitySystem="*res://scripts/systems/favor_variability/favor_variabili
 NpcSceneRoutes="*res://scripts/systems/npc_scene_route_manager.gd"
 NpcLocations="*res://scripts/systems/npc_locations.gd"
 NpcWorldSimulation="*res://scripts/systems/npc_world_simulation.gd"
+MotherCareSystem="*res://scripts/systems/mother_care_system.gd"
 PlayerHud="*uid://dicudb0t1rd0j"
 DebugClockHud="*res://scripts/systems/debug_clock_hud.gd"
 PerformanceWatchdog="*res://scripts/systems/performance_watchdog.gd"

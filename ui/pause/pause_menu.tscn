@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_script"]
 [ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/village_map_canvas.gd" id="3_map_canvas"]
+[ext_resource type="Script" path="res://scripts/ui/ability_tree_canvas.gd" id="4_ability_tree_canvas"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
@@ -103,14 +104,22 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 focus_neighbor_top = NodePath("../TitleButton")
-focus_neighbor_bottom = NodePath("../CharactersButton")
+focus_neighbor_bottom = NodePath("../AbilitiesButton")
 text = "RESUME"
+
+[node name="AbilitiesButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_bottom = NodePath("../CharactersButton")
+text = "ABILITIES"
 
 [node name="CharactersButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_top = NodePath("../AbilitiesButton")
 focus_neighbor_bottom = NodePath("../MapButton")
 text = "CHARACTERS"
 
@@ -192,7 +201,7 @@ horizontal_alignment = 1
 
 [node name="LandingCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LandingView"]
 layout_mode = 2
-text = "Review known characters, inspect the village map, manage save files, or change options.\nRelationship pages always show who holds an opinion and who it is about."
+text = "Unlock abilities & spells, review known characters, inspect the village map, manage save files, or change options.\nRelationship pages always show who holds an opinion and who it is about."
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -201,6 +210,145 @@ layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "↑ / ↓ navigate  •  Z select  •  M map  •  Esc resume"
 horizontal_alignment = 1
+
+[node name="AbilitiesView" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="AbilityHeaderRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AbilityClassStatusLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionTitle"
+theme_override_font_sizes/font_size = 13
+text = "MANA SEALED — Attend Magic Class"
+clip_text = true
+
+[node name="AbilityPointsLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DirectionLabel"
+theme_override_font_sizes/font_size = 13
+text = "AP: 0"
+horizontal_alignment = 2
+
+[node name="AbilityBooksLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 11
+text = "Tomes: 0 / 3"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="AbilityBody" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="AbilityTreeCanvas" type="Control" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(316, 300)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("4_ability_tree_canvas")
+
+[node name="AbilityInspectorPanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody"]
+custom_minimum_size = Vector2(204, 0)
+layout_mode = 2
+
+[node name="InspectorMargin" type="MarginContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="InspectorColumn" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="InspectorScroll" type="ScrollContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InspectorDetails" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="AbilityInspectorTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+theme_override_font_sizes/font_size = 14
+text = "MANA AWAKENING"
+autowrap_mode = 3
+
+[node name="AbilityInspectorStatus" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+text = "CORE • LOCKED"
+autowrap_mode = 3
+
+[node name="InspectorSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+layout_mode = 2
+
+[node name="AbilityInspectorDescription" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Select a node to inspect."
+autowrap_mode = 3
+
+[node name="AbilityInspectorBookStatus" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+
+[node name="AbilityInspectorEffects" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+
+[node name="AbilityInspectorRequirements" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+
+[node name="AbilityInspectorFeedback" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+
+[node name="AbilityUnlockButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "UNLOCK"
 
 [node name="CharactersView" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
 unique_name_in_owner = true

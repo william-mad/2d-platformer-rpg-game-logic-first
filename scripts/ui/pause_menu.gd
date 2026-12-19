@@ -11,6 +11,7 @@ const METRIC_BAR_SCENE: PackedScene = preload(
 )
 
 const PAGE_LANDING := &"landing"
+const PAGE_ABILITIES := &"abilities"
 const PAGE_CHARACTERS := &"characters"
 const PAGE_MAP := &"map"
 const PAGE_SAVE := &"save"
@@ -27,6 +28,7 @@ const NEED_METRIC_COLOR := Color(0.93, 0.66, 0.24, 1.0)
 const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 
 @onready var resume_button: Button = %ResumeButton
+@onready var abilities_button: Button = get_node_or_null("%AbilitiesButton") as Button
 @onready var characters_button: Button = %CharactersButton
 @onready var map_button: Button = %MapButton
 @onready var save_button: Button = %SaveButton
@@ -36,11 +38,25 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var page_title: Label = %PageTitle
 
 @onready var landing_view: Control = %LandingView
+@onready var abilities_view: Control = get_node_or_null("%AbilitiesView") as Control
 @onready var characters_view: Control = %CharactersView
 @onready var map_view: Control = %MapView
 @onready var save_view: Control = %SaveView
 @onready var load_view: Control = %LoadView
 @onready var options_view: Control = %OptionsView
+
+@onready var ability_class_status_label: Label = get_node_or_null("%AbilityClassStatusLabel") as Label
+@onready var ability_points_label: Label = get_node_or_null("%AbilityPointsLabel") as Label
+@onready var ability_books_label: Label = get_node_or_null("%AbilityBooksLabel") as Label
+@onready var ability_tree_canvas: AbilityTreeCanvas = get_node_or_null("%AbilityTreeCanvas") as AbilityTreeCanvas
+@onready var ability_inspector_title: Label = get_node_or_null("%AbilityInspectorTitle") as Label
+@onready var ability_inspector_status: Label = get_node_or_null("%AbilityInspectorStatus") as Label
+@onready var ability_inspector_description: Label = get_node_or_null("%AbilityInspectorDescription") as Label
+@onready var ability_inspector_book_status: Label = get_node_or_null("%AbilityInspectorBookStatus") as Label
+@onready var ability_inspector_effects: Label = get_node_or_null("%AbilityInspectorEffects") as Label
+@onready var ability_inspector_requirements: Label = get_node_or_null("%AbilityInspectorRequirements") as Label
+@onready var ability_inspector_feedback: Label = get_node_or_null("%AbilityInspectorFeedback") as Label
+@onready var ability_unlock_button: Button = get_node_or_null("%AbilityUnlockButton") as Button
 
 @onready var owner_list: VBoxContainer = %OwnerList
 @onready var no_known_characters: Label = %NoKnownCharacters
@@ -94,12 +110,14 @@ var subject_ids: Array[String] = []
 var subject_index: int = 0
 var selected_map_node_id := ""
 var selected_map_actor_id := ""
+var selected_ability_id: StringName = &""
 var owner_buttons: Array[Button] = []
 var save_slot_buttons: Array[Button] = []
 var load_slot_buttons: Array[Button] = []
 var _owner_button_group := ButtonGroup.new()
 var _save_system: Object
 var _game_settings: Object
+var _progression_system: Object
 var _syncing_options := false
 var _services_overridden := false
 var _profile_text_scroll: ScrollContainer
@@ -232,6 +250,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _move_map_focus(focused, event):
 			get_viewport().set_input_as_handled()
 			return
+	if current_page == PAGE_ABILITIES and ability_tree_canvas != null:
+		if _move_ability_focus(focused, event):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed(&"ui_right") and _is_navigation_control(focused):
 		if _focus_page_content():
 			get_viewport().set_input_as_handled()
@@ -337,6 +359,15 @@ func is_open() -> bool:
 	return visible
 
 
+func show_abilities_page() -> void:
+	_show_page(PAGE_ABILITIES, false)
+	if ability_inspector_feedback != null:
+		ability_inspector_feedback.text = ""
+	_refresh_abilities()
+	if not _focus_page_content():
+		_defer_focus(abilities_button)
+
+
 func show_characters_page() -> void:
 	_show_page(PAGE_CHARACTERS)
 	_refresh_characters()
@@ -374,7 +405,8 @@ func set_services_for_testing(
 	game_settings: Object = null,
 	world_simulation: Object = null,
 	player_runtime: Object = null,
-	world_time: Object = null
+	world_time: Object = null,
+	progression_system: Object = null
 ) -> void:
 	_services_overridden = true
 	social_view_model.configure(relationships, locations)
@@ -387,6 +419,7 @@ func set_services_for_testing(
 	)
 	_save_system = save_system
 	_game_settings = game_settings
+	_progression_system = progression_system if progression_system != null else get_node_or_null("/root/ProgressionSystem")
 
 
 func get_known_owner_ids() -> Array[String]:
@@ -425,6 +458,69 @@ func get_load_slot_button_count() -> int:
 
 func get_current_page() -> StringName:
 	return current_page
+
+
+func get_selected_ability_id() -> StringName:
+	return selected_ability_id
+
+
+func get_ability_node_button(ability_id: StringName) -> Button:
+	return ability_tree_canvas.get_node_button(ability_id) if ability_tree_canvas != null else null
+
+
+func select_ability_node(ability_id: StringName) -> void:
+	if ability_id == &"":
+		return
+	selected_ability_id = ability_id
+	if ability_tree_canvas != null:
+		ability_tree_canvas.set_selected_ability(selected_ability_id)
+	if ability_inspector_feedback != null:
+		ability_inspector_feedback.text = ""
+	_refresh_ability_inspector()
+
+
+func unlock_selected_ability() -> bool:
+	var progression := _get_progression_system()
+	if progression == null or selected_ability_id == &"":
+		return false
+	var ability_id := selected_ability_id
+	if progression.is_ability_unlocked(ability_id):
+		if ability_inspector_feedback != null:
+			ability_inspector_feedback.text = "Already learned."
+		return false
+	if not progression.can_unlock_ability(ability_id):
+		if ability_inspector_feedback != null:
+			ability_inspector_feedback.text = progression.get_locked_reason(ability_id)
+		return false
+	var ok := progression.unlock_ability(ability_id)
+	if ok:
+		var definition := progression.get_ability_definition(ability_id)
+		var label := definition.display_name if definition != null else String(ability_id)
+		_refresh_abilities()
+		if ability_inspector_feedback != null:
+			ability_inspector_feedback.text = "Unlocked %s!" % label
+		var selected_btn := get_ability_node_button(ability_id)
+		if selected_btn != null:
+			_defer_focus(selected_btn)
+	return ok
+
+
+func get_ability_inspector_snapshot() -> Dictionary:
+	return {
+		"selected_ability_id": selected_ability_id,
+		"class_status": ability_class_status_label.text if ability_class_status_label != null else "",
+		"points_text": ability_points_label.text if ability_points_label != null else "",
+		"books_text": ability_books_label.text if ability_books_label != null else "",
+		"title": ability_inspector_title.text if ability_inspector_title != null else "",
+		"status": ability_inspector_status.text if ability_inspector_status != null else "",
+		"description": ability_inspector_description.text if ability_inspector_description != null else "",
+		"book_status": ability_inspector_book_status.text if ability_inspector_book_status != null else "",
+		"effects": ability_inspector_effects.text if ability_inspector_effects != null else "",
+		"requirements": ability_inspector_requirements.text if ability_inspector_requirements != null else "",
+		"feedback": ability_inspector_feedback.text if ability_inspector_feedback != null else "",
+		"unlock_text": ability_unlock_button.text if ability_unlock_button != null else "",
+		"unlock_disabled": ability_unlock_button.disabled if ability_unlock_button != null else true,
+	}
 
 
 func get_selected_map_node_id() -> String:
@@ -576,10 +672,19 @@ func _bind_default_services() -> void:
 	)
 	_save_system = get_node_or_null("/root/SaveSystem")
 	_game_settings = get_node_or_null("/root/GameSettings")
+	_progression_system = get_node_or_null("/root/ProgressionSystem")
+
+
+func _get_progression_system() -> GameProgressionSystem:
+	if _progression_system != null and is_instance_valid(_progression_system):
+		return _progression_system as GameProgressionSystem
+	return get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
 
 
 func _connect_controls() -> void:
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())
+	if abilities_button != null:
+		abilities_button.pressed.connect(show_abilities_page)
 	characters_button.pressed.connect(show_characters_page)
 	map_button.pressed.connect(show_map_page)
 	save_button.pressed.connect(show_save_page)
@@ -599,6 +704,11 @@ func _connect_controls() -> void:
 		clean_mode_toggle.toggled.connect(_on_clean_mode_toggled)
 	_bind_content_mode_signals()
 	_bind_clean_mode_signals()
+	if ability_tree_canvas != null:
+		ability_tree_canvas.ability_selected.connect(select_ability_node)
+		ability_tree_canvas.ability_activated.connect(_on_ability_node_activated)
+	if ability_unlock_button != null:
+		ability_unlock_button.pressed.connect(unlock_selected_ability)
 	if map_canvas != null:
 		map_canvas.set_external_left_navigation_target(map_button)
 		map_canvas.scene_node_selected.connect(select_map_node)
@@ -618,12 +728,16 @@ func _connect_controls() -> void:
 func _show_page(page: StringName, focus_navigation: bool = true) -> void:
 	current_page = page
 	landing_view.visible = page == PAGE_LANDING
+	if abilities_view != null:
+		abilities_view.visible = page == PAGE_ABILITIES
 	characters_view.visible = page == PAGE_CHARACTERS
 	map_view.visible = page == PAGE_MAP
 	save_view.visible = page == PAGE_SAVE
 	load_view.visible = page == PAGE_LOAD
 	options_view.visible = page == PAGE_OPTIONS
 	match page:
+		PAGE_ABILITIES:
+			page_title.text = "Ability Tree"
 		PAGE_CHARACTERS:
 			page_title.text = "Characters"
 		PAGE_MAP:
@@ -658,6 +772,8 @@ func _confirm_return_to_title() -> void:
 
 func _focus_page_navigation(page: StringName) -> void:
 	match page:
+		PAGE_ABILITIES:
+			_defer_focus(abilities_button if abilities_button != null else resume_button)
 		PAGE_CHARACTERS:
 			_defer_focus(characters_button)
 		PAGE_MAP:
@@ -670,6 +786,289 @@ func _focus_page_navigation(page: StringName) -> void:
 			_defer_focus(options_button)
 		_:
 			_defer_focus(resume_button)
+
+
+func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
+	if ability_tree_canvas == null:
+		return false
+	if focused == ability_unlock_button:
+		if event.is_action_pressed(&"ui_left"):
+			var back_node := get_ability_node_button(selected_ability_id)
+			if back_node == null:
+				back_node = ability_tree_canvas.get_first_focusable_button()
+			if back_node != null:
+				back_node.grab_focus()
+				return true
+		return false
+	if focused == null or not ability_tree_canvas.has_control(focused):
+		return false
+
+	var dir := Vector2.ZERO
+	if event.is_action_pressed(&"ui_left"):
+		dir = Vector2.LEFT
+	elif event.is_action_pressed(&"ui_right"):
+		dir = Vector2.RIGHT
+	elif event.is_action_pressed(&"ui_up"):
+		dir = Vector2.UP
+	elif event.is_action_pressed(&"ui_down"):
+		dir = Vector2.DOWN
+	else:
+		return false
+
+	var next_control := ability_tree_canvas.find_next_focus_control(focused, dir)
+	if next_control != null:
+		next_control.grab_focus()
+		return true
+	if dir == Vector2.LEFT and abilities_button != null:
+		abilities_button.grab_focus()
+		return true
+	if (
+		dir == Vector2.RIGHT
+		and ability_unlock_button != null
+		and ability_unlock_button.visible
+		and not ability_unlock_button.disabled
+	):
+		ability_unlock_button.grab_focus()
+		return true
+	return true
+
+
+func _on_ability_node_activated(ability_id: StringName) -> void:
+	select_ability_node(ability_id)
+	if ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled:
+		_defer_focus(ability_unlock_button)
+
+
+func _refresh_abilities() -> void:
+	var progression := _get_progression_system()
+	if progression == null:
+		if ability_class_status_label != null:
+			ability_class_status_label.text = "Progression unavailable"
+		if ability_points_label != null:
+			ability_points_label.text = "AP: 0"
+		if ability_books_label != null:
+			ability_books_label.text = "Tomes: 0 / 0"
+		return
+
+	var awakened := progression.is_mana_awakened()
+	if ability_class_status_label != null:
+		ability_class_status_label.text = (
+			"✦ MANA AWAKENED (Lv %d)" % progression.get_global_level()
+			if awakened
+			else "MANA SEALED — Attend Magic Class"
+		)
+	if ability_points_label != null:
+		ability_points_label.text = "AP: %d" % progression.get_ability_points()
+	if ability_books_label != null:
+		ability_books_label.text = "Tomes: %d / %d" % [
+			progression.get_discovered_book_ids().size(),
+			progression.get_total_known_book_count(),
+		]
+
+	var definitions := progression.get_ability_tree_definitions()
+	var states: Dictionary = {}
+	var has_selected := false
+	for definition: AbilityDefinition in definitions:
+		states[String(definition.id)] = progression.get_ability_node_state(definition.id)
+		if definition.id == selected_ability_id:
+			has_selected = true
+	if not has_selected:
+		selected_ability_id = (
+			ProgressionIds.ABILITY_BASIC_MAGIC
+			if states.has(String(ProgressionIds.ABILITY_BASIC_MAGIC))
+			else (definitions[0].id if not definitions.is_empty() else &"")
+		)
+
+	if ability_tree_canvas != null:
+		ability_tree_canvas.render_tree(definitions, states, selected_ability_id)
+
+	_refresh_ability_inspector()
+	_configure_ability_focus_navigation()
+
+
+func _refresh_ability_inspector() -> void:
+	var progression := _get_progression_system()
+	if progression == null or selected_ability_id == &"":
+		if ability_inspector_title != null:
+			ability_inspector_title.text = "ABILITY TREE"
+		if ability_inspector_status != null:
+			ability_inspector_status.text = ""
+		if ability_inspector_description != null:
+			ability_inspector_description.text = "Select a node on the tree to inspect."
+		if ability_inspector_book_status != null:
+			ability_inspector_book_status.visible = false
+		if ability_inspector_effects != null:
+			ability_inspector_effects.text = ""
+		if ability_inspector_requirements != null:
+			ability_inspector_requirements.text = ""
+		if ability_unlock_button != null:
+			ability_unlock_button.text = "LOCKED"
+			ability_unlock_button.disabled = true
+		return
+
+	var definition := progression.get_ability_definition(selected_ability_id)
+	if definition == null:
+		return
+	var state := progression.get_ability_node_state(selected_ability_id)
+	var branch_label := _format_ability_branch_label(definition.branch_id)
+	var state_label := String(state).to_upper()
+
+	if state == &"shrouded":
+		if ability_inspector_title != null:
+			ability_inspector_title.text = "???"
+		if ability_inspector_status != null:
+			ability_inspector_status.text = "%s • SHROUDED" % branch_label
+		if ability_inspector_description != null:
+			var hint := definition.required_book_hint.strip_edges()
+			ability_inspector_description.text = (
+				"??? — Find the tome to reveal.\n%s" % hint
+				if not hint.is_empty()
+				else "??? — Find the tome to reveal this spell."
+			)
+		if ability_inspector_book_status != null:
+			ability_inspector_book_status.visible = true
+			ability_inspector_book_status.text = "Tome: Undiscovered (%s)" % progression.get_book_display_name(definition.required_book_id)
+		if ability_inspector_effects != null:
+			ability_inspector_effects.text = "Effects:\n• ???"
+		if ability_inspector_requirements != null:
+			ability_inspector_requirements.text = "Requirements:\n• [✗] Find the spell tome to reveal"
+		if ability_unlock_button != null:
+			ability_unlock_button.text = "NEEDS TOME"
+			ability_unlock_button.disabled = true
+		_configure_ability_focus_navigation()
+		return
+
+	if ability_inspector_title != null:
+		ability_inspector_title.text = definition.display_name.to_upper()
+	if ability_inspector_status != null:
+		ability_inspector_status.text = "%s • %s" % [branch_label, state_label]
+	if ability_inspector_description != null:
+		ability_inspector_description.text = definition.description
+
+	if ability_inspector_book_status != null:
+		if definition.requires_book():
+			ability_inspector_book_status.visible = true
+			ability_inspector_book_status.text = "Tome: Discovered — %s" % progression.get_book_display_name(definition.required_book_id)
+		else:
+			ability_inspector_book_status.visible = false
+			ability_inspector_book_status.text = ""
+
+	if ability_inspector_effects != null:
+		var effect_lines := definition.get_passive_bonus_summary_lines()
+		if definition.id == ProgressionIds.ABILITY_BASIC_MAGIC:
+			effect_lines.append("Unseals HUD Mana Bar & charging")
+			effect_lines.append("Awards +1 Ability Point on awakening")
+		if effect_lines.is_empty():
+			ability_inspector_effects.text = ""
+		else:
+			var formatted_effects: Array[String] = ["Effects:"]
+			for line: String in effect_lines:
+				formatted_effects.append("• %s" % line)
+			ability_inspector_effects.text = "\n".join(formatted_effects)
+
+	if ability_inspector_requirements != null:
+		ability_inspector_requirements.text = _format_ability_requirements(progression, definition, state)
+
+	if ability_unlock_button != null:
+		match state:
+			&"unlocked":
+				ability_unlock_button.text = "UNLOCKED"
+				ability_unlock_button.disabled = true
+			&"available":
+				if definition.ability_point_cost > 0:
+					ability_unlock_button.text = "UNLOCK (%d AP)" % definition.ability_point_cost
+				else:
+					ability_unlock_button.text = "UNLOCK"
+				ability_unlock_button.disabled = false
+			_:
+				if definition.id == ProgressionIds.ABILITY_BASIC_MAGIC:
+					ability_unlock_button.text = "ATTEND CLASS"
+				elif definition.ability_point_cost > 0:
+					ability_unlock_button.text = "LOCKED (%d AP)" % definition.ability_point_cost
+				else:
+					ability_unlock_button.text = "LOCKED"
+				ability_unlock_button.disabled = true
+
+	_configure_ability_focus_navigation()
+
+
+func _format_ability_branch_label(branch_id: StringName) -> String:
+	match branch_id:
+		ProgressionIds.BRANCH_MANA_CORE:
+			return "CORE"
+		ProgressionIds.BRANCH_MANA_CONTROL:
+			return "MANA CONTROL"
+		ProgressionIds.BRANCH_EARTH_MAGIC:
+			return "EARTH SPELLS"
+		_:
+			return String(branch_id).replace("_", " ").to_upper()
+
+
+func _format_ability_requirements(
+	progression: GameProgressionSystem,
+	definition: AbilityDefinition,
+	state: StringName
+) -> String:
+	if state == &"unlocked":
+		return "Status: Learned"
+	var lines: Array[String] = ["Requirements:"]
+	for prereq_id: StringName in definition.prerequisite_ability_ids:
+		var prereq_met := progression.is_ability_unlocked(prereq_id)
+		var prereq_def := progression.get_ability_definition(prereq_id)
+		var prereq_name := prereq_def.display_name if prereq_def != null else String(prereq_id)
+		lines.append("• [%s] %s" % ["✓" if prereq_met else "✗", prereq_name])
+	if definition.required_global_level > 1:
+		var lvl_met := progression.get_global_level() >= definition.required_global_level
+		lines.append("• [%s] Level %d (%d)" % [
+			"✓" if lvl_met else "✗",
+			definition.required_global_level,
+			progression.get_global_level(),
+		])
+	for raw_domain in definition.required_skill_xp.keys():
+		var domain_id := StringName(String(raw_domain))
+		var req_xp := maxi(int(definition.required_skill_xp[raw_domain]), 0)
+		var cur_xp := progression.get_skill_xp(domain_id)
+		lines.append("• [%s] %s XP %d/%d" % [
+			"✓" if cur_xp >= req_xp else "✗",
+			String(domain_id).capitalize(),
+			cur_xp,
+			req_xp,
+		])
+	if definition.requires_book():
+		var book_met := progression.has_discovered_book(definition.required_book_id)
+		lines.append("• [%s] Tome: %s" % [
+			"✓" if book_met else "✗",
+			progression.get_book_display_name(definition.required_book_id),
+		])
+	if definition.ability_point_cost > 0:
+		var ap_met := progression.get_ability_points() >= definition.ability_point_cost
+		lines.append("• [%s] %d AP (%d available)" % [
+			"✓" if ap_met else "✗",
+			definition.ability_point_cost,
+			progression.get_ability_points(),
+		])
+	return "\n".join(lines)
+
+
+func _configure_ability_focus_navigation() -> void:
+	if ability_tree_canvas != null:
+		var right_target: Control = (
+			ability_unlock_button
+			if (ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled)
+			else null
+		)
+		ability_tree_canvas.set_external_navigation_targets(abilities_button, right_target)
+	if ability_unlock_button != null:
+		var back_node := get_ability_node_button(selected_ability_id)
+		if back_node == null and ability_tree_canvas != null:
+			back_node = ability_tree_canvas.get_first_focusable_button()
+		var left_target: Control = back_node if back_node != null else abilities_button
+		if left_target != null:
+			ability_unlock_button.focus_neighbor_left = ability_unlock_button.get_path_to(left_target)
+		ability_unlock_button.focus_neighbor_right = ability_unlock_button.get_path_to(ability_unlock_button)
+		ability_unlock_button.focus_neighbor_top = ability_unlock_button.get_path_to(ability_unlock_button)
+		ability_unlock_button.focus_neighbor_bottom = ability_unlock_button.get_path_to(ability_unlock_button)
+	_configure_nav_focus_navigation()
 
 
 func _refresh_map() -> void:
@@ -1279,6 +1678,7 @@ func _configure_options_focus_navigation() -> void:
 func _configure_focus_cues() -> void:
 	for button in [
 		resume_button,
+		abilities_button,
 		characters_button,
 		map_button,
 		save_button,
@@ -1290,6 +1690,7 @@ func _configure_focus_cues() -> void:
 		clean_mode_toggle,
 		recent_changes_toggle,
 		map_open_profile_button,
+		ability_unlock_button,
 		cancel_title_button,
 		confirm_title_button,
 	]:
@@ -1480,6 +1881,7 @@ func _configure_nav_focus_navigation() -> void:
 	var content_target := _get_page_content_focus_target()
 	for nav_btn: Button in [
 		resume_button,
+		abilities_button,
 		characters_button,
 		map_button,
 		save_button,
@@ -1495,6 +1897,8 @@ func _configure_nav_focus_navigation() -> void:
 
 func _get_page_content_focus_target() -> Control:
 	match current_page:
+		PAGE_ABILITIES:
+			return ability_tree_canvas.get_first_focusable_button() if ability_tree_canvas != null else null
 		PAGE_CHARACTERS:
 			return _get_selected_owner_button()
 		PAGE_MAP:
@@ -1534,6 +1938,12 @@ func _configure_vertical_button_navigation(buttons: Array[Button], nav_button: B
 
 func _focus_page_content() -> bool:
 	match current_page:
+		PAGE_ABILITIES:
+			if ability_tree_canvas != null:
+				var target := ability_tree_canvas.get_first_focusable_button()
+				if target != null:
+					_defer_focus(target)
+					return true
 		PAGE_CHARACTERS:
 			if not owner_buttons.is_empty():
 				_defer_focus(owner_buttons[0])
@@ -1561,6 +1971,8 @@ func _focus_page_content() -> bool:
 
 func _get_page_navigation_button() -> Button:
 	match current_page:
+		PAGE_ABILITIES:
+			return abilities_button if abilities_button != null else resume_button
 		PAGE_CHARACTERS:
 			return characters_button
 		PAGE_MAP:
@@ -1578,6 +1990,7 @@ func _get_page_navigation_button() -> Button:
 func _is_navigation_control(control: Control) -> bool:
 	return control in [
 		resume_button,
+		abilities_button,
 		characters_button,
 		map_button,
 		save_button,

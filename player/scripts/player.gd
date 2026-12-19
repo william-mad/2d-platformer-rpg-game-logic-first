@@ -211,8 +211,9 @@ func _ready() -> void:
 	knockout_amount = 0.0
 	knockout_active = false
 	is_downed = false
+	_connect_progression_signals()
 	mana_amount = 0.0
-	mana_2_amount = max_mana if mana_2_starts_full else 0.0
+	mana_2_amount = get_effective_max_mana() if (mana_2_starts_full and is_mana_awakened()) else 0.0
 	sync_stats_to_hud()
 	#initialize states
 	initialize_states()
@@ -254,6 +255,7 @@ func _register_relationship_identity() -> void:
 
 
 func _exit_tree() -> void:
+	_disconnect_progression_signals()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if not states.is_empty() and sit_state != null and current_state == sit_state:
 		sit_state.exit()
@@ -342,8 +344,12 @@ func apply_save_data(data: Dictionary) -> void:
 			push_warning("Player equipment restore failed: %s" % String(equipment_result.get("message", "Unknown error.")))
 
 	hp = clampf(saved_hp, 0.0, get_effective_max_hp())
-	mana_amount = clampf(saved_mana_amount, 0.0, get_effective_max_mana())
-	mana_2_amount = clampf(saved_mana_2_amount, 0.0, get_effective_max_mana())
+	if is_mana_awakened():
+		mana_amount = clampf(saved_mana_amount, 0.0, get_mana_charge_max())
+		mana_2_amount = clampf(saved_mana_2_amount, 0.0, get_effective_max_mana())
+	else:
+		mana_amount = 0.0
+		mana_2_amount = 0.0
 
 	var extra_values = data.get("extra_values", {})
 	if extra_values is Dictionary:
@@ -409,19 +415,129 @@ func get_equipment_stat_bonuses() -> Dictionary:
 	return player_equipment.get_total_stat_bonuses()
 
 
+func get_ability_passive_bonuses() -> Dictionary:
+	var progression := _get_progression_system()
+	if progression == null:
+		return {
+			"max_mana_bonus": 0.0,
+			"mana_charge_rate_mult": 1.0,
+			"mana_regen_mult": 1.0,
+			"spell_cost_reduction": 0.0,
+		}
+	return progression.get_ability_passive_bonuses()
+
+
+func get_mana_charge_max() -> float:
+	return maxf(max_mana, 1.0)
+
+
 func get_effective_max_hp() -> float:
 	var bonus := float(get_equipment_stat_bonuses().get("max_hp_bonus", 0.0))
 	return maxf(max_hp + bonus, 1.0)
 
 
 func get_effective_max_mana() -> float:
-	var bonus := float(get_equipment_stat_bonuses().get("max_mana_bonus", 0.0))
-	return maxf(max_mana + bonus, 1.0)
+	var equipment_bonus := float(get_equipment_stat_bonuses().get("max_mana_bonus", 0.0))
+	var progression := _get_progression_system()
+	var level_bonus := float(progression.get_max_mana_bonus()) if progression != null else 0.0
+	var ability_bonus := float(get_ability_passive_bonuses().get("max_mana_bonus", 0.0))
+	return maxf(max_mana + equipment_bonus + level_bonus + ability_bonus, 1.0)
 
 
 func get_effective_mana_charge_rate() -> float:
-	var bonus := float(get_equipment_stat_bonuses().get("mana_charge_bonus", 0.0))
-	return maxf(mana_charge_rate + bonus, 0.0)
+	var equipment_bonus := float(get_equipment_stat_bonuses().get("mana_charge_bonus", 0.0))
+	var ability_mult := float(get_ability_passive_bonuses().get("mana_charge_rate_mult", 1.0))
+	return maxf((mana_charge_rate + equipment_bonus) * ability_mult, 0.0)
+
+
+func get_effective_mana_regen_rate() -> float:
+	var ability_mult := float(get_ability_passive_bonuses().get("mana_regen_mult", 1.0))
+	return maxf(mana_2_charge_rate * ability_mult, 0.0)
+
+
+func get_spell_cost_multiplier() -> float:
+	var reduction := clampf(float(get_ability_passive_bonuses().get("spell_cost_reduction", 0.0)), 0.0, 0.75)
+	return maxf(1.0 - reduction, 0.25)
+
+
+func is_mana_awakened() -> bool:
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	return progression.is_mana_awakened()
+
+
+func is_spell_tier_unlocked(tier: int) -> bool:
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	return progression.is_spell_tier_unlocked(tier)
+
+
+func get_max_unlocked_spell_tier() -> int:
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	return progression.get_max_unlocked_spell_tier()
+
+
+func get_max_chargeable_mana() -> float:
+	if not is_mana_awakened():
+		return 0.0
+	var base_max := get_mana_charge_max()
+	var max_tier := get_max_unlocked_spell_tier()
+	if max_tier <= 0:
+		# Awakened mana can be felt when holding Z, while staying capped below Tier 1 until a spell is unlocked.
+		return base_max * 0.28
+	return base_max * clampf(float(max_tier) / 3.0, 0.0, 1.0)
+
+
+func _get_progression_system() -> GameProgressionSystem:
+	if progression_system == null or not is_instance_valid(progression_system):
+		progression_system = get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+	return progression_system
+
+
+func _connect_progression_signals() -> void:
+	var progression := _get_progression_system()
+	if progression == null:
+		return
+	if not progression.ability_unlocked.is_connected(_on_progression_ability_unlocked):
+		progression.ability_unlocked.connect(_on_progression_ability_unlocked)
+	if not progression.global_level_changed.is_connected(_on_progression_level_changed):
+		progression.global_level_changed.connect(_on_progression_level_changed)
+	if not progression.progression_restored.is_connected(_on_progression_restored):
+		progression.progression_restored.connect(_on_progression_restored)
+
+
+func _disconnect_progression_signals() -> void:
+	if progression_system == null or not is_instance_valid(progression_system):
+		return
+	if progression_system.ability_unlocked.is_connected(_on_progression_ability_unlocked):
+		progression_system.ability_unlocked.disconnect(_on_progression_ability_unlocked)
+	if progression_system.global_level_changed.is_connected(_on_progression_level_changed):
+		progression_system.global_level_changed.disconnect(_on_progression_level_changed)
+	if progression_system.progression_restored.is_connected(_on_progression_restored):
+		progression_system.progression_restored.disconnect(_on_progression_restored)
+
+
+func _on_progression_ability_unlocked(ability_id: StringName, _definition: AbilityDefinition) -> void:
+	if ability_id == ProgressionIds.ABILITY_BASIC_MAGIC:
+		# Player starts with no mana; awakening opens the bar so reserve fills naturally from 0.
+		if player_hud != null and player_hud.has_method("set_mana_locked"):
+			player_hud.call("set_mana_locked", false, true)
+	sync_stats_to_hud()
+
+
+func _on_progression_level_changed(_current_level: int, _previous_level: int) -> void:
+	sync_stats_to_hud()
+
+
+func _on_progression_restored() -> void:
+	if not is_mana_awakened():
+		mana_amount = 0.0
+		mana_2_amount = 0.0
+	sync_stats_to_hud()
 
 
 func get_equipment_defense() -> float:
@@ -524,16 +640,24 @@ func _apply_pending_runtime_state() -> void:
 func sync_stats_to_hud() -> void:
 	var effective_max_hp := get_effective_max_hp()
 	var effective_max_mana := get_effective_max_mana()
+	var charge_max_mana := get_mana_charge_max()
+	var awakened := is_mana_awakened()
 	hp = clampf(hp, 0.0, effective_max_hp)
-	mana_amount = clampf(mana_amount, 0.0, effective_max_mana)
-	mana_2_amount = clampf(mana_2_amount, 0.0, effective_max_mana)
+	if awakened:
+		mana_amount = clampf(mana_amount, 0.0, charge_max_mana)
+		mana_2_amount = clampf(mana_2_amount, 0.0, effective_max_mana)
+	else:
+		mana_amount = 0.0
+		mana_2_amount = 0.0
 	hunger = clampf(hunger, 0.0, 100.0)
 	sleep_need = clampf(sleep_need, 0.0, 100.0)
 
 	if player_hud == null:
 		return
 	player_hud.setup_hp(effective_max_hp, hp)
-	player_hud.setup_mana(effective_max_mana, mana_amount, mana_2_amount)
+	if player_hud.has_method("set_mana_locked"):
+		player_hud.call("set_mana_locked", not awakened, false)
+	player_hud.setup_mana(charge_max_mana, mana_amount, mana_2_amount, effective_max_mana)
 	if player_hud.has_method("setup_knockout"):
 		player_hud.call(
 			"setup_knockout",
@@ -2002,6 +2126,11 @@ func _is_dialogue_active() -> bool:
 
 
 func update_mana_charge(delta: float) -> void:
+	if not is_mana_awakened():
+		if _mana_charge_input_active:
+			clear_mana_charge()
+		return
+
 	if is_downed or _is_dialogue_active() or _is_scene_transition_in_progress():
 		if _mana_charge_input_active:
 			clear_mana_charge()
@@ -2018,12 +2147,17 @@ func update_mana_charge(delta: float) -> void:
 
 
 func charge_mana(amount: float) -> void:
-	mana_amount = minf(mana_amount + amount, mana_2_amount)
+	if not is_mana_awakened():
+		return
+	var charge_cap := minf(get_max_chargeable_mana(), mana_2_amount)
+	mana_amount = minf(mana_amount + maxf(amount, 0.0), charge_cap)
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
 
 
 func update_mana_2_charge(delta: float) -> void:
+	if not is_mana_awakened():
+		return
 	var effective_max_mana := get_effective_max_mana()
 	if mana_2_amount > effective_max_mana:
 		mana_2_amount = effective_max_mana
@@ -2036,7 +2170,7 @@ func update_mana_2_charge(delta: float) -> void:
 			sync_mana_2_bar()
 		return
 
-	mana_2_amount = move_toward(mana_2_amount, effective_max_mana, mana_2_charge_rate * delta)
+	mana_2_amount = move_toward(mana_2_amount, effective_max_mana, get_effective_mana_regen_rate() * delta)
 	sync_mana_2_bar()
 
 

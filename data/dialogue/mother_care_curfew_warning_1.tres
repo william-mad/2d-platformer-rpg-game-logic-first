@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://bsmeen4ahl14e" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://csithy7k1fddw" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" uid="uid://cytm50bmpbyao" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="Node_warning_line_1"]
+script = ExtResource("2_node")
+node_id = &"curfew_warning_1_go_to_sleep"
+speaker_id = &"mom"
+portrait_expression = &"stern"
+speaker_text = "Go to sleep!"
+next_node_id = &"curfew_warning_1_wont_tell_again"
+
+[sub_resource type="Resource" id="Node_warning_line_2"]
+script = ExtResource("2_node")
+node_id = &"curfew_warning_1_wont_tell_again"
+speaker_id = &"mom"
+portrait_expression = &"scolding"
+speaker_text = "And I won't tell you again."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"mother_care_curfew_warning_1"
+entry_node_id = &"curfew_warning_1_go_to_sleep"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_warning_line_1"), SubResource("Node_warning_line_2")])

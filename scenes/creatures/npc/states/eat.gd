@@ -56,40 +56,47 @@ func enter() -> void:
 	active_eat_target = _resolve_eat_target()
 	if active_eat_target == null:
 		_breadcrumb("npc_eat:missing_target", _npc_label())
+		machine.set_action_target(&"Eat", null, action_session_id)
 		eat_timer = 0.0
+		total_eat_seconds = 0.0
 		inventory_food_retry_until_msec = Time.get_ticks_msec() + 10000
+		next_state = get_state(&"Idle")
+		stop_horizontal()
 		machine.call_deferred("request_state", &"Idle", null, "missing_eat_spot", 20)
 		return
 	if not _prepare_inventory_food_if_needed():
 		_breadcrumb("npc_eat:no_inventory_food", _npc_label())
+		active_eat_target = null
+		machine.set_action_target(&"Eat", null, action_session_id)
 		eat_timer = 0.0
+		total_eat_seconds = 0.0
 		inventory_food_retry_until_msec = Time.get_ticks_msec() + 10000
+		next_state = get_state(&"Idle")
+		stop_horizontal()
 		machine.call_deferred("request_state", &"Idle", null, "no_available_food", 20)
 		return
 	if active_eat_target != null and not is_close_to(active_eat_target.global_position, machine.stop_distance):
+		if not _ensure_active_action_tracks_target(active_eat_target):
+			_breadcrumb("npc_eat:approach_target_unbound", "%s -> %s" % [_npc_label(), active_eat_target.name])
+			active_eat_target = null
+			eat_timer = 0.0
+			total_eat_seconds = 0.0
+			next_state = get_state(&"Idle")
+			stop_horizontal()
+			machine.call_deferred("request_state", &"Idle", null, "missing_eat_spot", 20)
+			return
+		eat_timer = 0.0
+		total_eat_seconds = 0.0
 		_breadcrumb("npc_eat:walk_to_target", "%s -> %s" % [_npc_label(), active_eat_target.name])
 		machine.call_deferred(
 			"request_active_action_approach",
 			action_session_id,
 			"walk_to_eat",
-			20
+			-1
 		)
 		return
 
-	eat_timer = eat_duration
-	if eat_timer < 0.0:
-		eat_timer = _get_full_eat_seconds(active_eat_target)
-
-	total_eat_seconds = maxf(eat_timer, 0.001)
-	_breadcrumb(
-		"npc_eat:start_timer",
-		"%s target=%s seconds=%.2f" % [_npc_label(), active_eat_target.name, total_eat_seconds]
-	)
-	stop_horizontal()
-	if animation_name != &"":
-		play_animation(animation_name)
-		_advance_animation_player_zero()
-	_sync_table_eat_alignment()
+	_start_eating_at_active_target()
 
 
 func exit() -> void:
@@ -108,6 +115,8 @@ func physics_process(delta: float) -> NpcState:
 		return reconcile_invalid_action_session()
 	# Hunger drains gradually while the NPC stays at the eat spot.
 	stop_horizontal()
+	if next_state != null:
+		return next_state
 	if _hunger_is_sated():
 		_mark_meal_sated_if_needed()
 		return get_state(&"Idle")
@@ -123,14 +132,26 @@ func physics_process(delta: float) -> NpcState:
 		active_eat_target = _resolve_eat_target()
 		if active_eat_target == null:
 			return get_state(&"Idle")
+		if not _prepare_inventory_food_if_needed():
+			active_eat_target = null
+			machine.set_action_target(&"Eat", null, action_session_id)
+			inventory_food_retry_until_msec = Time.get_ticks_msec() + 10000
+			return get_state(&"Idle")
 
 	if active_eat_target != null and not is_close_to(active_eat_target.global_position, machine.stop_distance):
 		_clear_table_eat_alignment()
-		machine.begin_active_action_approach(action_session_id)
+		if (
+			not _ensure_active_action_tracks_target(active_eat_target)
+			or not machine.begin_active_action_approach(action_session_id)
+		):
+			return get_state(&"Idle")
 		return get_state(&"MoveToTarget")
 
 	if eat_timer <= 0.0:
-		return get_state(&"Idle")
+		if total_eat_seconds <= 0.0:
+			_start_eating_at_active_target()
+		else:
+			return get_state(&"Idle")
 
 	_sync_table_eat_alignment()
 	eat_timer -= delta
@@ -185,7 +206,11 @@ func process_talk_overlay(delta: float) -> StringName:
 
 	if active_eat_target != null and not is_close_to(active_eat_target.global_position, machine.stop_distance):
 		_clear_table_eat_alignment()
-		machine.begin_active_action_approach(action_session_id)
+		if (
+			not _ensure_active_action_tracks_target(active_eat_target)
+			or not machine.begin_active_action_approach(action_session_id)
+		):
+			return &"Idle"
 		return &"MoveToTarget"
 
 	if _hunger_is_sated():
@@ -228,32 +253,61 @@ func sync_visual_alignment() -> void:
 	if _table_eat_aligned:
 		_sync_table_eat_alignment()
 
+func is_inventory_food_retry_blocked() -> bool:
+	return Time.get_ticks_msec() < inventory_food_retry_until_msec
+
+
+func _start_eating_at_active_target() -> void:
+	eat_timer = eat_duration
+	if eat_timer < 0.0:
+		eat_timer = _get_full_eat_seconds(active_eat_target)
+
+	total_eat_seconds = maxf(eat_timer, 0.001)
+	_breadcrumb(
+		"npc_eat:start_timer",
+		"%s target=%s seconds=%.2f" % [_npc_label(), active_eat_target.name, total_eat_seconds]
+	)
+	stop_horizontal()
+	if animation_name != &"":
+		play_animation(animation_name)
+		_advance_animation_player_zero()
+	_sync_table_eat_alignment()
+
+
+func _ensure_active_action_tracks_target(eat_target: Node2D) -> bool:
+	if machine == null or eat_target == null or not is_instance_valid(eat_target):
+		return false
+	if machine.active_action == null:
+		return true
+	if machine.get_active_action_target() == eat_target:
+		return true
+	return machine.set_action_target(&"Eat", eat_target, action_session_id)
+
+
 func _resolve_eat_target() -> Node2D:
-	# Target priority: exported path, assigned spot, then closest matching Eat spot.
+	# Target priority: assigned spot, exported path, closest claimable Eat spot, then inventory food.
 	if machine == null:
 		return null
 
 	var assigned_target := machine.get_eat_target()
-	if _target_can_be_eaten_at(assigned_target):
+	if _target_can_be_eaten_at(assigned_target) and _ensure_active_action_tracks_target(assigned_target):
 		_breadcrumb("npc_eat:target_assigned", "%s -> %s" % [_npc_label(), assigned_target.name])
 		return assigned_target
 
 	if String(eat_target_path) != "" and machine.npc != null:
 		var configured_target := machine.npc.get_node_or_null(eat_target_path) as Node2D
-		if _target_can_be_eaten_at(configured_target):
-			machine.set_action_target(&"Eat", configured_target, action_session_id)
+		if _target_can_be_eaten_at(configured_target) and machine.set_action_target(&"Eat", configured_target, action_session_id):
 			_breadcrumb("npc_eat:target_configured", "%s -> %s" % [_npc_label(), configured_target.name])
 			return configured_target
 
 	machine.set_action_target(&"Eat", null, action_session_id)
 	var closest_spot := find_closest_need_spot(&"Eat", eat_value_name)
-	if closest_spot != null:
-		machine.set_action_target(&"Eat", closest_spot, action_session_id)
+	if closest_spot != null and machine.set_action_target(&"Eat", closest_spot, action_session_id):
 		_breadcrumb("npc_eat:target_closest", "%s -> %s" % [_npc_label(), closest_spot.name])
 		return closest_spot
-	if Time.get_ticks_msec() >= inventory_food_retry_until_msec and _has_available_inventory_food():
-		machine.set_action_target(&"Eat", npc, action_session_id)
-		return npc
+	if not is_inventory_food_retry_blocked() and _has_available_inventory_food():
+		if machine.set_action_target(&"Eat", npc, action_session_id):
+			return npc
 
 	return null
 
@@ -264,7 +318,9 @@ func _target_can_be_eaten_at(eat_target: Node2D) -> bool:
 	# The NPC itself is the deliberate inventory-food target. Every other target
 	# must be an authored need spot; people must never become moving Eat spots.
 	if eat_target == npc:
-		return true
+		return _inventory_food_reservation_is_valid() or (
+			not is_inventory_food_retry_blocked() and _has_available_inventory_food()
+		)
 	if not eat_target.has_method("can_serve_npc_need"):
 		_breadcrumb("npc_eat:spot_reject", "%s %s" % [_npc_label(), eat_target.name])
 		return false

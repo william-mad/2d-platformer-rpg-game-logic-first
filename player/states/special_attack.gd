@@ -65,6 +65,27 @@ func init() -> void:
 	pass
 
 
+func get_spell_ability_id() -> StringName:
+	match attack_tier:
+		1:
+			return ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE
+		2:
+			return ProgressionIds.ABILITY_SPELL_EARTH_WALL
+		3:
+			return ProgressionIds.ABILITY_SPELL_EARTH_BURST
+		_:
+			return &""
+
+
+func is_spell_unlocked() -> bool:
+	if player == null or not player.is_mana_awakened():
+		return false
+	var ability_id := get_spell_ability_id()
+	if ability_id != &"" and player.is_player_ability_unlocked(ability_id):
+		return true
+	return player.is_spell_tier_unlocked(attack_tier)
+
+
 func enter() -> void:
 	# Spells share melee's combat-ready locomotion without interrupting their cast.
 	run.enable_running()

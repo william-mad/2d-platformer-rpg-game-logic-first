@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://bsmeen4ahl14e" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://csithy7k1fddw" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" uid="uid://cytm50bmpbyao" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="Choice_im_okay"]
+script = ExtResource("3_choice")
+choice_id = &"reassure_mom"
+text = "I'm okay, Mom. Sorry to make you worry."
+next_node_id = &"mom_relieved"
+
+[sub_resource type="Resource" id="Choice_head_back_soon"]
+script = ExtResource("3_choice")
+choice_id = &"heading_home_soon"
+text = "I'll head home soon, I promise."
+next_node_id = &"mom_gentle_reminder"
+
+[sub_resource type="Resource" id="Node_mom_found"]
+script = ExtResource("2_node")
+node_id = &"mom_found_player"
+speaker_id = &"mom"
+portrait_expression = &"scolding"
+speaker_text = "Don't you dare disappear like that!"
+choices = Array[ExtResource("3_choice")]([SubResource("Choice_im_okay"), SubResource("Choice_head_back_soon")])
+
+[sub_resource type="Resource" id="Node_mom_relieved"]
+script = ExtResource("2_node")
+node_id = &"mom_relieved"
+speaker_id = &"mom"
+portrait_expression = &"warm"
+speaker_text = "Thank goodness... Just check in with me once in a while so my heart can rest, all right?"
+terminal = true
+
+[sub_resource type="Resource" id="Node_mom_gentle_reminder"]
+script = ExtResource("2_node")
+node_id = &"mom_gentle_reminder"
+speaker_id = &"mom"
+portrait_expression = &"fond"
+speaker_text = "Good. Don't push yourself too far out here—come home whenever you need to catch your breath."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"mother_care_search_checkin"
+entry_node_id = &"mom_found_player"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_mom_found"), SubResource("Node_mom_relieved"), SubResource("Node_mom_gentle_reminder")])

@@ -65,6 +65,7 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_door_zaxis_n.png" id="67_house_door_zaxis_n"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_magic_lesson_invite.tres" id="68_mom_magic_lesson_invite_dialogue"]
 [ext_resource type="Resource" path="res://data/npc_spots/maid_sweep.tres" id="69_maid_sweep_definition"]
+[ext_resource type="Script" path="res://scripts/instances/bedroom_curfew_door_controller.gd" id="70_bedroom_curfew_door"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -1334,6 +1335,10 @@ position = Vector2(-561.5, 374)
 door_id = &"bedroom_classroom"
 allowed_npc_ids = Array[StringName]([&"mom", &"dad"])
 
+[node name="BedroomCurfewDoorController" type="Node" parent="."]
+script = ExtResource("70_bedroom_curfew_door")
+bedroom_door_path = NodePath("../BedroomClassroomInteriorDoor")
+
 [node name="NpcLocationScene" type="Node" parent="." unique_id=738533555]
 script = ExtResource("2_location_scene")
 scene_path = "res://scenes/testscenes/realhometest.tscn"
@@ -1417,6 +1422,11 @@ spawn_id = &"from_mom_bedroom"
 position = Vector2(-916, 375)
 script = ExtResource("9_player_spawn")
 spawn_id = &"intro_bed"
+
+[node name="PlayerSpawnCurfewBed" type="Marker2D" parent="."]
+position = Vector2(-916, 375)
+script = ExtResource("9_player_spawn")
+spawn_id = &"curfew_bed"
 
 [node name="MomShowerRoutineSpot" parent="." unique_id=613272069 instance=ExtResource("11_shower_spot")]
 position = Vector2(856, 343)

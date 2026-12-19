@@ -87,6 +87,53 @@ class_name PlayerStatBar extends Range
 	set(next):
 		reserve_color = next
 		_refresh()
+@export var ambient_reserve_color := Color("255a9a"):
+	set(next):
+		ambient_reserve_color = next
+		queue_redraw()
+@export_group("Locked State")
+@export var locked := false:
+	set(next):
+		if locked == next:
+			return
+		locked = next
+		_refresh()
+@export_range(0.0, 1.0, 0.01) var unlocked_ratio := 1.0:
+	set(next):
+		var clamped := clampf(next, 0.0, 1.0)
+		if is_equal_approx(unlocked_ratio, clamped) and is_equal_approx(_display_unlocked_ratio, clamped):
+			return
+		unlocked_ratio = clamped
+		_display_unlocked_ratio = clamped
+		_refresh()
+@export var locked_status_text := "SEALED":
+	set(next):
+		locked_status_text = next
+		_refresh()
+@export var locked_panel_color := Color("191f21"):
+	set(next):
+		locked_panel_color = next
+		queue_redraw()
+@export var locked_border_color := Color("555d5b"):
+	set(next):
+		locked_border_color = next
+		queue_redraw()
+@export var locked_track_color := Color("0e1417"):
+	set(next):
+		locked_track_color = next
+		queue_redraw()
+@export var locked_hatch_color := Color("283338"):
+	set(next):
+		locked_hatch_color = next
+		queue_redraw()
+@export var locked_text_color := Color("8d9793"):
+	set(next):
+		locked_text_color = next
+		_refresh()
+@export var lock_barrier_color := Color("a58d64"):
+	set(next):
+		lock_barrier_color = next
+		queue_redraw()
 
 @onready var reserve: Range = $Reserve
 @onready var title_label: Label = $Title
@@ -94,6 +141,10 @@ class_name PlayerStatBar extends Range
 @onready var reserve_label: Label = $ReserveValue
 var _trail_ratio := 0.0
 var _trail_tween: Tween
+var _unseal_flash_alpha := 0.0
+var _unseal_tween: Tween
+var _display_unlocked_ratio := 1.0
+var _unlock_expand_tween: Tween
 var _panel := _panel_style(panel_color, border_color)
 var _shadow := _panel_style(Color(0.04, 0.07, 0.07, 0.45), Color.TRANSPARENT)
 
@@ -115,11 +166,78 @@ func _get_minimum_size() -> Vector2:
 
 
 func get_fill_ratio() -> float:
+	if is_fully_locked():
+		return 0.0
 	return _range_ratio(self)
 
 
 func get_reserve_ratio() -> float:
+	if is_fully_locked():
+		return 0.0
 	return _range_ratio(reserve) if is_instance_valid(reserve) else 0.0
+
+
+func is_fully_locked() -> bool:
+	return locked or unlocked_ratio <= 0.001
+
+
+func has_locked_portion() -> bool:
+	return locked or unlocked_ratio < 0.999
+
+
+func set_unlocked_ratio(next_ratio: float, animate_expansion: bool = false) -> void:
+	var target := clampf(next_ratio, 0.0, 1.0)
+	if is_equal_approx(unlocked_ratio, target):
+		if not animate_expansion and (_unlock_expand_tween == null or not _unlock_expand_tween.is_running()):
+			_display_unlocked_ratio = target
+		return
+	var previous := _display_unlocked_ratio
+	unlocked_ratio = target
+	if _unlock_expand_tween != null:
+		_unlock_expand_tween.kill()
+		_unlock_expand_tween = null
+	if animate_expansion and target > previous + 0.005 and is_inside_tree() and not Engine.is_editor_hint():
+		_display_unlocked_ratio = previous
+		_unlock_expand_tween = create_tween()
+		_unlock_expand_tween.tween_method(_set_display_unlocked_ratio, previous, target, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		play_unseal_flash()
+	else:
+		_display_unlocked_ratio = target
+	_refresh()
+
+
+func _set_display_unlocked_ratio(next_ratio: float) -> void:
+	_display_unlocked_ratio = clampf(next_ratio, 0.0, 1.0)
+	queue_redraw()
+
+
+func get_unlocked_track_rect() -> Rect2:
+	var track := get_track_rect()
+	var ratio := 0.0 if locked else clampf(unlocked_ratio, 0.0, 1.0)
+	return Rect2(track.position, Vector2(floorf(track.size.x * ratio), track.size.y))
+
+
+func get_locked_track_rect() -> Rect2:
+	var track := get_track_rect()
+	var open_rect := get_unlocked_track_rect()
+	var locked_x := open_rect.end.x
+	return Rect2(Vector2(locked_x, track.position.y), Vector2(maxf(0.0, track.end.x - locked_x), track.size.y))
+
+
+func play_unseal_flash() -> void:
+	if _unseal_tween != null:
+		_unseal_tween.kill()
+	_unseal_flash_alpha = 1.0
+	queue_redraw()
+	if not is_inside_tree() or Engine.is_editor_hint():
+		return
+	_unseal_tween = create_tween()
+	_unseal_tween.tween_method(_set_unseal_flash, 1.0, 0.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _set_unseal_flash(alpha: float) -> void:
+	_unseal_flash_alpha = clampf(alpha, 0.0, 1.0)
+	queue_redraw()
 
 
 func get_track_rect() -> Rect2:
@@ -165,25 +283,38 @@ func _format_number(number: float) -> String:
 func _refresh() -> void:
 	if not is_node_ready():
 		return
+	var fully_locked := is_fully_locked()
 	title_label.text = title
-	value_label.text = "%s / %s" % [_format_number(value), _format_number(max_value)]
-	value_label.visible = show_values
-	reserve_label.visible = reserve_enabled and show_values
-	reserve_label.text = "RES %s" % _format_number(reserve.value)
+	if fully_locked:
+		value_label.text = locked_status_text
+		value_label.visible = show_values
+		reserve_label.visible = false
+	else:
+		value_label.text = "%s / %s" % [_format_number(value), _format_number(max_value)]
+		value_label.visible = show_values
+		reserve_label.visible = reserve_enabled and show_values
+		reserve_label.text = "RES %s" % _format_number(reserve.value)
+	var label_color := locked_text_color if fully_locked else text_color
 	for label: Label in [title_label, value_label, reserve_label]:
-		label.add_theme_color_override("font_color", text_color)
+		label.add_theme_color_override("font_color", label_color)
 		label.position.y = 1.0
 		label.size.y = track_top - 1.0
-	reserve_label.add_theme_color_override("font_color", reserve_color)
+	if not fully_locked:
+		reserve_label.add_theme_color_override("font_color", reserve_color)
 	title_label.position.x = inset + 9.0
 	title_label.size.x = maxf(0.0, size.x * 0.4 - title_label.position.x)
 	value_label.position.x = size.x * 0.62
 	value_label.size.x = maxf(0.0, size.x - inset - value_label.position.x)
 	reserve_label.position.x = size.x * 0.4
 	reserve_label.size.x = size.x * 0.21
-	tooltip_text = "%s: %s / %s" % [title, _format_number(value), _format_number(max_value)]
-	if reserve_enabled:
-		tooltip_text += " charged; reserve: %s / %s" % [_format_number(reserve.value), _format_number(reserve.max_value)]
+	if fully_locked:
+		tooltip_text = "%s: %s (0 mana) — Attend Magic Class to awaken mana." % [title, locked_status_text]
+	else:
+		tooltip_text = "%s: %s / %s" % [title, _format_number(value), _format_number(max_value)]
+		if reserve_enabled:
+			tooltip_text += " charged; reserve: %s / %s" % [_format_number(reserve.value), _format_number(reserve.max_value)]
+		if has_locked_portion():
+			tooltip_text += " (bar unlocked to %d%% — unlock higher spells in Abilities to expand)" % roundi(unlocked_ratio * 100.0)
 	queue_redraw()
 
 
@@ -191,31 +322,128 @@ func _draw() -> void:
 	# Small chamfered corners and one-pixel bevels fit the PC's pixel art without
 	# a baked frame image. Every dimension is derived from the Control's size.
 	var bounds := Rect2(Vector2.ZERO, size)
-	_panel.bg_color = panel_color
-	_panel.border_color = border_color
+	var fully_locked := is_fully_locked()
+	var effective_unlocked := 0.0 if locked else clampf(_display_unlocked_ratio, 0.0, 1.0)
+	_panel.bg_color = locked_panel_color if fully_locked else panel_color
+	_panel.border_color = locked_border_color if fully_locked else border_color
 	draw_style_box(_shadow, Rect2(Vector2(0, 2), size))
 	draw_style_box(_panel, bounds)
 	var track := get_track_rect()
 	draw_rect(track.grow(1.0), Color("0c1519"))
-	draw_rect(track, empty_color)
+	draw_rect(track, locked_track_color if fully_locked else empty_color)
+
+	var open_width := floorf(track.size.x * effective_unlocked)
+	var open_track := Rect2(track.position, Vector2(open_width, track.size.y))
+	var locked_track := Rect2(
+		Vector2(track.position.x + open_width, track.position.y),
+		Vector2(maxf(0.0, track.size.x - open_width), track.size.y)
+	)
+	var rail := Rect2(inset, track.end.y + 3.0, track.size.x, 3.0)
+
+	if fully_locked or open_width < 1.0:
+		_draw_locked_track(track)
+		_draw_lock_icon(Vector2(inset + 2.0, 8.0), locked_text_color)
+		if reserve_enabled:
+			draw_rect(rail, locked_track_color)
+			_draw_locked_padlock_badge(Rect2(track.position, Vector2(track.size.x, rail.end.y - track.position.y)))
+		else:
+			_draw_locked_padlock_badge(track)
+		return
+
 	var amount := get_fill_ratio()
 	var active_color := low_value_color if low_value_warning_enabled and amount <= low_value_ratio else fill_color
 	if show_loss_trail and not Engine.is_editor_hint() and _trail_ratio > amount:
-		draw_rect(Rect2(track.position, Vector2(track.size.x * _trail_ratio, track.size.y)), Color("d0ad76"))
-	_draw_fill(track, amount, active_color)
+		var trail_w := minf(floorf(track.size.x * _trail_ratio), open_width)
+		if trail_w >= 1.0:
+			draw_rect(Rect2(track.position, Vector2(trail_w, track.size.y)), Color("d0ad76"))
+
+	# When reserve_enabled (ManaBar), render the player's available stored mana pool
+	# right inside the unlocked portion so current mana is immediately legible at a glance.
+	if reserve_enabled:
+		var reserve_ratio := get_reserve_ratio()
+		_draw_fill(open_track, reserve_ratio, ambient_reserve_color)
+
+	# Draw active fill (HP or live Z-charge), clamped cleanly to the unlocked boundary.
+	var charge_width := minf(floorf(track.size.x * amount), open_width)
+	if charge_width >= 1.0:
+		var charge_ratio_in_open := clampf(charge_width / maxf(open_width, 1.0), 0.0, 1.0)
+		_draw_fill(open_track, charge_ratio_in_open, active_color)
+
 	for marker: float in marker_ratios:
 		if marker <= 0.0 or marker >= 1.0:
 			continue
 		var x := floorf(track.position.x + track.size.x * marker)
+		if x >= open_track.end.x - 1.0:
+			continue
 		draw_rect(Rect2(x, track.position.y, 1, track.size.y), Color(0.04, 0.08, 0.09, 0.55))
 		draw_rect(Rect2(x, track.position.y, 1, 2), text_color.darkened(0.25))
-	# Tiny diamond is a separate accent, not an imported icon/sprite resize.
+
+	# Tiny diamond accent on the left header once awakened.
 	var center := Vector2(inset + 2.0, 8.0)
 	draw_colored_polygon(PackedVector2Array([center + Vector2(0, -3), center + Vector2(3, 0), center + Vector2(0, 3), center + Vector2(-3, 0)]), active_color)
+
 	if reserve_enabled:
-		var rail := Rect2(inset, track.end.y + 3.0, track.size.x, 3.0)
 		draw_rect(rail, empty_color)
-		_draw_fill(rail, get_reserve_ratio(), reserve_color)
+		var open_rail := Rect2(rail.position, Vector2(open_width, rail.size.y))
+		_draw_fill(open_rail, get_reserve_ratio(), reserve_color)
+		if locked_track.size.x >= 1.0:
+			var locked_rail := Rect2(Vector2(open_rail.end.x, rail.position.y), Vector2(maxf(0.0, rail.end.x - open_rail.end.x), rail.size.y))
+			draw_rect(locked_rail, locked_track_color)
+
+	# Draw the locked remainder to the right of the unlocked expansion boundary with a padlock emblem.
+	if locked_track.size.x >= 1.0:
+		draw_rect(locked_track, locked_track_color)
+		_draw_locked_track(locked_track)
+		var barrier_h := (rail.end.y - track.position.y) if reserve_enabled else track.size.y
+		draw_rect(Rect2(open_track.end.x - 1.0, track.position.y - 1.0, 2.0, barrier_h + 2.0), lock_barrier_color)
+		draw_rect(Rect2(open_track.end.x - 1.0, track.position.y - 1.0, 1.0, barrier_h + 2.0), lock_barrier_color.lightened(0.25))
+		var badge_region := Rect2(
+			locked_track.position,
+			Vector2(locked_track.size.x, (rail.end.y - track.position.y) if reserve_enabled else locked_track.size.y)
+		)
+		_draw_locked_padlock_badge(badge_region)
+
+	if _unseal_flash_alpha > 0.01:
+		var flash_color := Color(0.42, 0.96, 0.88, _unseal_flash_alpha * 0.55)
+		draw_rect(open_track, flash_color)
+		draw_rect(bounds.grow(-1.0), Color(0.95, 0.88, 0.56, _unseal_flash_alpha * 0.85), false, 2.0)
+
+
+func _draw_locked_track(track: Rect2) -> void:
+	if track.size.x <= 2.0 or track.size.y <= 1.0:
+		return
+	var step := 10.0
+	var x := track.position.x - track.size.y
+	while x < track.end.x:
+		var p1 := Vector2(maxf(x, track.position.x), track.end.y)
+		var p2 := Vector2(minf(x + track.size.y, track.end.x), track.position.y)
+		if p2.x > p1.x:
+			draw_line(p1, p2, locked_hatch_color, 1.0)
+		x += step
+	# Subtle horizontal seal bar through the center of the locked track.
+	var mid_y := floorf(track.position.y + track.size.y * 0.5)
+	draw_rect(Rect2(track.position.x, mid_y, track.size.x, 1.0), locked_border_color.darkened(0.2))
+
+
+func _draw_locked_padlock_badge(region: Rect2) -> void:
+	if region.size.x < 12.0:
+		return
+	var badge_center := Vector2(floorf(region.get_center().x), floorf(region.get_center().y))
+	var plate := Rect2(badge_center - Vector2(6.0, 6.0), Vector2(12.0, 12.0))
+	draw_rect(plate, Color("141b1e"))
+	draw_rect(plate, lock_barrier_color.darkened(0.15), false, 1.0)
+	_draw_lock_icon(badge_center + Vector2(0.0, 1.0), lock_barrier_color.lightened(0.22))
+
+
+func _draw_lock_icon(center: Vector2, color: Color) -> void:
+	# Crisp 6x7 pixel padlock icon.
+	var body := Rect2(floorf(center.x - 3.0), floorf(center.y - 1.0), 6.0, 5.0)
+	draw_rect(body, color)
+	draw_rect(Rect2(body.position.x + 2.0, body.position.y + 1.0, 2.0, 2.0), locked_panel_color)
+	# Shackle arch.
+	draw_rect(Rect2(body.position.x + 1.0, body.position.y - 3.0, 4.0, 1.0), color)
+	draw_rect(Rect2(body.position.x + 1.0, body.position.y - 2.0, 1.0, 2.0), color)
+	draw_rect(Rect2(body.position.x + 4.0, body.position.y - 2.0, 1.0, 2.0), color)
 
 
 func _draw_fill(track: Rect2, amount: float, color: Color) -> void:

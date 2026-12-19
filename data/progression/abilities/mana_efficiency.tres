@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"mana_efficiency"
+display_name = "Aether Efficiency"
+description = "Eliminates wasted mana when shaping earth spells, lowering spell reserve cost and boosting recovery."
+category = &"mana"
+tags = Array[StringName]([&"mana", &"passive"])
+branch_id = &"mana_control"
+tree_position = Vector2i(3, 0)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {
+"mana": 180
+}
+prerequisite_ability_ids = Array[StringName]([&"mana_reservoir"])
+auto_unlock = false
+action_id = &""
+player_state_name = &""
+passive_bonuses = {
+"mana_regen_mult": 0.2,
+"spell_cost_reduction": 0.2
+}
+spell_id = &""
+spell_tier = 0

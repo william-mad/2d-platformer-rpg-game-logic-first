@@ -585,6 +585,8 @@ func consume_eat_amount(requested_hunger_amount: float) -> float:
 			_start_local_meal_cycle_cleanup_if_food_depleted()
 
 	if is_equal_approx(actual_food_delta, 0.0):
+		if meal_cycle_enabled:
+			_sync_meal_cycle_state_from_world()
 		return 0.0
 
 	_breadcrumb(

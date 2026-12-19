@@ -9,6 +9,7 @@ const SAVEABLE_GROUP: StringName = &"saveable"
 const SAVE_DIR: String = "user://saves"
 const WORLD_TIME_PATH: String = "/root/WorldTime"
 const WEATHER_SYSTEM_PATH: String = "/root/WeatherSystem"
+const MOTHER_CARE_PATH: String = "/root/MotherCareSystem"
 const NPC_MEMORY_PATH: String = "/root/NpcMemoryRuntimeRepository"
 const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
 const NPC_WORLD_SIMULATION_PATH: String = "/root/NpcWorldSimulation"
@@ -72,6 +73,7 @@ func load_game(slot: String = "") -> bool:
 	global_values = loaded_global_values if loaded_global_values is Dictionary else {}
 	_apply_system_save_data(WORLD_TIME_PATH, save_data.get("world_time", {}))
 	_apply_system_save_data(WEATHER_SYSTEM_PATH, save_data.get("weather_system", {}))
+	_apply_system_save_data(MOTHER_CARE_PATH, save_data.get("mother_care", {}))
 	_apply_system_save_data(NPC_MEMORY_PATH, save_data.get("npc_memory", {}))
 	_apply_system_save_data(RELATIONSHIPS_PATH, save_data.get("relationships", {}))
 	_apply_system_save_data(FAVOR_VARIABILITY_PATH, save_data.get("favor_variability", {}))
@@ -261,6 +263,7 @@ func clear_runtime_values() -> void:
 	pending_save_data.clear()
 	_apply_system_save_data(WORLD_TIME_PATH, {})
 	_apply_system_save_data(WEATHER_SYSTEM_PATH, {})
+	_apply_system_save_data(MOTHER_CARE_PATH, {})
 	_apply_system_save_data(NPC_MEMORY_PATH, {})
 	_apply_system_save_data(RELATIONSHIPS_PATH, {})
 	_apply_system_save_data(FAVOR_VARIABILITY_PATH, {})
@@ -283,6 +286,7 @@ func _build_save_data() -> Dictionary:
 		"global_values": _encode_value(global_values),
 		"world_time": _encode_value(_get_system_save_data(WORLD_TIME_PATH)),
 		"weather_system": _encode_value(_get_system_save_data(WEATHER_SYSTEM_PATH)),
+		"mother_care": _encode_value(_get_system_save_data(MOTHER_CARE_PATH)),
 		"npc_locations": _encode_value(_get_system_save_data(NPC_LOCATIONS_PATH)),
 		"npc_memory": _encode_value(_get_system_save_data(NPC_MEMORY_PATH)),
 		"npc_world_simulation": _encode_value(_get_system_save_data(NPC_WORLD_SIMULATION_PATH)),

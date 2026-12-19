@@ -6,9 +6,17 @@ signal skill_xp_changed(domain_id: StringName, current_xp: int, delta: int, sour
 signal skill_rank_changed(domain_id: StringName, current_rank: int, previous_rank: int)
 signal progression_restored()
 signal ability_unlocked(ability_id: StringName, definition: AbilityDefinition)
+signal ability_points_changed(current_points: int, delta: int, source_id: StringName)
+signal book_discovered(book_id: StringName)
+signal mana_awakened()
 signal reward_applied(reward_id: StringName, context: Dictionary)
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
+const BOOK_DISPLAY_NAMES := {
+	"tome_earth_projectile": "Stonecast Primer",
+	"tome_earth_wall": "Bulwark Codex",
+	"tome_earth_burst": "Tectonic Grimoire",
+}
 
 @export_file("*.tres") var level_curve_path: String = "res://data/progression/level_curve_default.tres"
 @export_dir var skill_domains_dir: String = "res://data/progression/skill_domains"
@@ -26,11 +34,17 @@ var ability_definitions: Dictionary = {}
 var xp_reward_definitions: Dictionary = {}
 var unlocked_ability_ids: Dictionary = {}
 var claimed_reward_ids: Dictionary = {}
+var discovered_book_ids: Dictionary = {}
+var ability_points: int = 0
+var spent_ability_points: int = 0
+var awarded_ability_point_milestones: Dictionary = {}
 
 var _time_reward_pending_seconds: Dictionary = {}
 var _reward_cooldown_until_msec: Dictionary = {}
 var _warned_messages: Dictionary = {}
 var _refreshing_auto_unlocks: bool = false
+var _applying_save_data: bool = false
+var _resetting_progression: bool = false
 
 
 func _ready() -> void:
@@ -83,13 +97,19 @@ func load_definitions() -> void:
 
 
 func reset_progression(emit_changes: bool = false) -> void:
+	_resetting_progression = true
 	var previous_xp := global_xp
 	var previous_level := global_level
+	var previous_points := ability_points
 	global_xp = 0
 	global_level = _get_starting_level()
 	skill_xp.clear()
 	unlocked_ability_ids.clear()
 	claimed_reward_ids.clear()
+	discovered_book_ids.clear()
+	ability_points = 0
+	spent_ability_points = 0
+	awarded_ability_point_milestones.clear()
 	_time_reward_pending_seconds.clear()
 	_reward_cooldown_until_msec.clear()
 
@@ -98,8 +118,11 @@ func reset_progression(emit_changes: bool = false) -> void:
 			global_xp_changed.emit(global_xp, global_xp - previous_xp, &"reset", {})
 		if previous_level != global_level:
 			global_level_changed.emit(global_level, previous_level)
+		if previous_points != ability_points:
+			ability_points_changed.emit(ability_points, ability_points - previous_points, &"reset")
 
 	refresh_auto_unlocks()
+	_resetting_progression = false
 	progression_restored.emit()
 
 
@@ -138,6 +161,13 @@ func recalculate_level() -> void:
 		global_level = level_curve.get_level_for_xp(global_xp)
 
 	if previous_level != global_level:
+		if global_level > previous_level and not _applying_save_data and not _resetting_progression:
+			for level_reached in range(previous_level + 1, global_level + 1):
+				award_ability_point_milestone(
+					StringName("level:%d" % level_reached),
+					1,
+					&"level_up"
+				)
 		global_level_changed.emit(global_level, previous_level)
 
 
@@ -267,6 +297,205 @@ func _on_attack_confirmed(amount: float, attacker: Node, target: Node, context: 
 	add_skill_xp(discipline_id, xp, &"combat.confirmed_hit", reward_context)
 
 
+func get_ability_points() -> int:
+	return ability_points
+
+
+func get_spent_ability_points() -> int:
+	return spent_ability_points
+
+
+func add_ability_points(amount: int, source_id: StringName = &"") -> bool:
+	var safe_amount := maxi(amount, 0)
+	if safe_amount <= 0:
+		return false
+	ability_points += safe_amount
+	ability_points_changed.emit(ability_points, safe_amount, source_id)
+	return true
+
+
+func award_ability_point_milestone(
+	milestone_id: StringName,
+	amount: int = 1,
+	source_id: StringName = &"milestone"
+) -> bool:
+	var key := _id_key(milestone_id)
+	if key.is_empty() or awarded_ability_point_milestones.has(key):
+		return false
+	var safe_amount := maxi(amount, 0)
+	if safe_amount <= 0:
+		return false
+	awarded_ability_point_milestones[key] = true
+	return add_ability_points(safe_amount, source_id)
+
+
+func has_ability_point_milestone(milestone_id: StringName) -> bool:
+	return awarded_ability_point_milestones.has(_id_key(milestone_id))
+
+
+func discover_book(book_id: StringName) -> bool:
+	var key := _id_key(book_id)
+	if key.is_empty() or discovered_book_ids.has(key):
+		return false
+	discovered_book_ids[key] = true
+	book_discovered.emit(book_id)
+	refresh_auto_unlocks()
+	return true
+
+
+func has_discovered_book(book_id: StringName) -> bool:
+	var key := _id_key(book_id)
+	return not key.is_empty() and discovered_book_ids.has(key)
+
+
+func get_discovered_book_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for key in _dictionary_keys_as_strings(discovered_book_ids):
+		ids.append(StringName(key))
+	return ids
+
+
+func get_book_display_name(book_id: StringName) -> String:
+	var key := _id_key(book_id)
+	if key.is_empty():
+		return ""
+	if BOOK_DISPLAY_NAMES.has(key):
+		return String(BOOK_DISPLAY_NAMES[key])
+	return key.replace("_", " ").capitalize()
+
+
+func get_total_known_book_count() -> int:
+	var known_books: Dictionary = {}
+	for raw_def in ability_definitions.values():
+		var definition := raw_def as AbilityDefinition
+		if definition != null and definition.required_book_id != &"":
+			known_books[_id_key(definition.required_book_id)] = true
+	return known_books.size()
+
+
+func is_mana_awakened() -> bool:
+	return is_ability_unlocked(ProgressionIds.ABILITY_BASIC_MAGIC)
+
+
+func is_ability_revealed(ability_id: StringName) -> bool:
+	var key := _id_key(ability_id)
+	if unlocked_ability_ids.has(key):
+		return true
+	var definition := ability_definitions.get(key, null) as AbilityDefinition
+	if definition == null:
+		return false
+	return definition.required_book_id == &"" or has_discovered_book(definition.required_book_id)
+
+
+func get_ability_node_state(ability_id: StringName) -> StringName:
+	if is_ability_unlocked(ability_id):
+		return &"unlocked"
+	if not is_ability_revealed(ability_id):
+		return &"shrouded"
+	if can_unlock_ability(ability_id):
+		return &"available"
+	return &"locked"
+
+
+func get_ability_definition(ability_id: StringName) -> AbilityDefinition:
+	return ability_definitions.get(_id_key(ability_id), null) as AbilityDefinition
+
+
+func get_ability_tree_definitions() -> Array[AbilityDefinition]:
+	var nodes: Array[AbilityDefinition] = []
+	for raw_def in ability_definitions.values():
+		var definition := raw_def as AbilityDefinition
+		if definition != null and definition.is_in_ability_tree():
+			nodes.append(definition)
+	nodes.sort_custom(func(a: AbilityDefinition, b: AbilityDefinition) -> bool:
+		if a.tree_position.x != b.tree_position.x:
+			return a.tree_position.x < b.tree_position.x
+		if a.tree_position.y != b.tree_position.y:
+			return a.tree_position.y < b.tree_position.y
+		return String(a.id) < String(b.id)
+	)
+	return nodes
+
+
+func get_ability_passive_bonuses() -> Dictionary:
+	var totals := {
+		"max_mana_bonus": 0.0,
+		"mana_charge_rate_mult": 1.0,
+		"mana_regen_mult": 1.0,
+		"spell_cost_reduction": 0.0,
+	}
+	for key in unlocked_ability_ids.keys():
+		var definition := ability_definitions.get(String(key), null) as AbilityDefinition
+		if definition == null or definition.passive_bonuses.is_empty():
+			continue
+		totals["max_mana_bonus"] = float(totals["max_mana_bonus"]) + float(definition.passive_bonuses.get("max_mana_bonus", 0.0))
+		totals["mana_charge_rate_mult"] = float(totals["mana_charge_rate_mult"]) + float(definition.passive_bonuses.get("mana_charge_rate_mult", 0.0))
+		totals["mana_regen_mult"] = float(totals["mana_regen_mult"]) + float(definition.passive_bonuses.get("mana_regen_mult", 0.0))
+		totals["spell_cost_reduction"] = float(totals["spell_cost_reduction"]) + float(definition.passive_bonuses.get("spell_cost_reduction", 0.0))
+	totals["mana_charge_rate_mult"] = maxf(float(totals["mana_charge_rate_mult"]), 0.1)
+	totals["mana_regen_mult"] = maxf(float(totals["mana_regen_mult"]), 0.1)
+	totals["spell_cost_reduction"] = clampf(float(totals["spell_cost_reduction"]), 0.0, 0.75)
+	return totals
+
+
+func is_spell_tier_unlocked(tier: int) -> bool:
+	if tier <= 0 or not is_mana_awakened():
+		return false
+	for key in unlocked_ability_ids.keys():
+		var definition := ability_definitions.get(String(key), null) as AbilityDefinition
+		if definition != null and definition.spell_tier == tier:
+			return true
+	return false
+
+
+func get_max_unlocked_spell_tier() -> int:
+	if not is_mana_awakened():
+		return 0
+	var highest := 0
+	for key in unlocked_ability_ids.keys():
+		var definition := ability_definitions.get(String(key), null) as AbilityDefinition
+		if definition != null and definition.spell_tier > highest:
+			highest = definition.spell_tier
+	return highest
+
+
+func get_spell_ability_for_tier(tier: int) -> AbilityDefinition:
+	if tier <= 0:
+		return null
+	for raw_def in ability_definitions.values():
+		var definition := raw_def as AbilityDefinition
+		if definition != null and definition.spell_tier == tier:
+			return definition
+	return null
+
+
+func unlock_magic_for_testing(include_spells: bool = true) -> void:
+	# Explicit test helper for isolated combat/HUD fixtures without mutating level or passives.
+	var basic_key := _id_key(ProgressionIds.ABILITY_BASIC_MAGIC)
+	var basic_def := ability_definitions.get(basic_key, null) as AbilityDefinition
+	if not unlocked_ability_ids.has(basic_key):
+		unlocked_ability_ids[basic_key] = true
+		ability_unlocked.emit(ProgressionIds.ABILITY_BASIC_MAGIC, basic_def)
+		mana_awakened.emit()
+	if not include_spells:
+		return
+	for book_id: StringName in [
+		ProgressionIds.BOOK_EARTH_PROJECTILE,
+		ProgressionIds.BOOK_EARTH_WALL,
+		ProgressionIds.BOOK_EARTH_BURST,
+	]:
+		discovered_book_ids[_id_key(book_id)] = true
+	for spell_ability_id: StringName in [
+		ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE,
+		ProgressionIds.ABILITY_SPELL_EARTH_WALL,
+		ProgressionIds.ABILITY_SPELL_EARTH_BURST,
+	]:
+		var spell_key := _id_key(spell_ability_id)
+		if not unlocked_ability_ids.has(spell_key):
+			unlocked_ability_ids[spell_key] = true
+			ability_unlocked.emit(spell_ability_id, ability_definitions.get(spell_key, null))
+
+
 func can_unlock_ability(ability_id: StringName) -> bool:
 	return get_locked_reason(ability_id).is_empty()
 
@@ -278,8 +507,15 @@ func unlock_ability(ability_id: StringName) -> bool:
 	if not can_unlock_ability(ability_id):
 		return false
 
+	var definition := ability_definitions.get(key, null) as AbilityDefinition
+	var cost := maxi(definition.ability_point_cost, 0) if definition != null else 0
+	if cost > 0:
+		ability_points -= cost
+		spent_ability_points += cost
+		ability_points_changed.emit(ability_points, -cost, ability_id)
+
 	unlocked_ability_ids[key] = true
-	ability_unlocked.emit(ability_id, ability_definitions.get(key, null))
+	_on_ability_newly_unlocked(ability_id, definition)
 	if not _refreshing_auto_unlocks:
 		refresh_auto_unlocks()
 	return true
@@ -297,10 +533,16 @@ func get_locked_reason(ability_id: StringName) -> String:
 		return ""
 
 	var definition: AbilityDefinition = ability_definitions[key]
+	if definition.required_book_id != &"" and not has_discovered_book(definition.required_book_id):
+		return "Find the tome to reveal (%s)" % get_book_display_name(definition.required_book_id)
 	if global_level < definition.required_global_level:
 		return "Requires level %d" % definition.required_global_level
 	if global_xp < definition.required_global_xp:
 		return "Requires %d global XP" % definition.required_global_xp
+
+	for prerequisite_id in definition.prerequisite_ability_ids:
+		if not is_ability_unlocked(prerequisite_id):
+			return "Requires ability: %s" % _get_ability_display_name(prerequisite_id)
 
 	for raw_domain_id in definition.required_skill_xp.keys():
 		var domain_id := StringName(String(raw_domain_id))
@@ -314,9 +556,13 @@ func get_locked_reason(ability_id: StringName) -> String:
 				required_amount,
 			]
 
-	for prerequisite_id in definition.prerequisite_ability_ids:
-		if not is_ability_unlocked(prerequisite_id):
-			return "Requires ability: %s" % _get_ability_display_name(prerequisite_id)
+	var point_cost := maxi(definition.ability_point_cost, 0)
+	if ability_points < point_cost:
+		return "Requires %d Ability %s (%d available)" % [
+			point_cost,
+			"Point" if point_cost == 1 else "Points",
+			ability_points,
+		]
 
 	return ""
 
@@ -333,11 +579,20 @@ func refresh_auto_unlocks() -> void:
 			if unlocked_ability_ids.has(key):
 				continue
 			var definition: AbilityDefinition = ability_definitions[key]
-			if definition.auto_unlock and get_locked_reason(definition.id).is_empty():
+			if definition.auto_unlock and definition.ability_point_cost <= 0 and get_locked_reason(definition.id).is_empty():
 				unlocked_ability_ids[key] = true
-				ability_unlocked.emit(definition.id, definition)
+				_on_ability_newly_unlocked(definition.id, definition)
 				changed = true
 	_refreshing_auto_unlocks = false
+
+
+func _on_ability_newly_unlocked(ability_id: StringName, definition: AbilityDefinition) -> void:
+	var awakened_now := ability_id == ProgressionIds.ABILITY_BASIC_MAGIC
+	if awakened_now and not _applying_save_data and not _resetting_progression:
+		award_ability_point_milestone(&"ability:basic_magic", 1, &"magic_class_awakening")
+	ability_unlocked.emit(ability_id, definition)
+	if awakened_now and not _applying_save_data and not _resetting_progression:
+		mana_awakened.emit()
 
 
 func award_reward(reward_id: StringName, context: Dictionary = {}) -> bool:
@@ -386,6 +641,10 @@ func get_save_data() -> Dictionary:
 		"skill_xp": skill_xp.duplicate(true),
 		"unlocked_ability_ids": _dictionary_keys_as_strings(unlocked_ability_ids),
 		"claimed_reward_ids": _dictionary_keys_as_strings(claimed_reward_ids),
+		"discovered_book_ids": _dictionary_keys_as_strings(discovered_book_ids),
+		"ability_points": ability_points,
+		"spent_ability_points": spent_ability_points,
+		"awarded_ability_point_milestones": _dictionary_keys_as_strings(awarded_ability_point_milestones),
 		"time_reward_pending_seconds": _time_reward_pending_seconds.duplicate(true),
 	}
 
@@ -415,11 +674,16 @@ func apply_save_data(data: Dictionary) -> void:
 		reset_progression(false)
 		return
 
+	_applying_save_data = true
 	global_xp = maxi(int(data.get("global_xp", 0)), 0)
 	global_level = maxi(int(data.get("global_level", _get_starting_level())), _get_starting_level())
 	skill_xp.clear()
 	unlocked_ability_ids.clear()
 	claimed_reward_ids.clear()
+	discovered_book_ids.clear()
+	ability_points = maxi(int(data.get("ability_points", 0)), 0)
+	spent_ability_points = maxi(int(data.get("spent_ability_points", 0)), 0)
+	awarded_ability_point_milestones.clear()
 	_time_reward_pending_seconds.clear()
 	_reward_cooldown_until_msec.clear()
 
@@ -438,6 +702,12 @@ func apply_save_data(data: Dictionary) -> void:
 	for reward_id in _variant_to_string_name_array(data.get("claimed_reward_ids", [])):
 		claimed_reward_ids[_id_key(reward_id)] = true
 
+	for book_id in _variant_to_string_name_array(data.get("discovered_book_ids", [])):
+		discovered_book_ids[_id_key(book_id)] = true
+
+	for milestone_id in _variant_to_string_name_array(data.get("awarded_ability_point_milestones", [])):
+		awarded_ability_point_milestones[_id_key(milestone_id)] = true
+
 	var saved_pending = data.get("time_reward_pending_seconds", {})
 	if saved_pending is Dictionary:
 		for raw_reward_id in saved_pending.keys():
@@ -445,6 +715,7 @@ func apply_save_data(data: Dictionary) -> void:
 
 	recalculate_level()
 	refresh_auto_unlocks()
+	_applying_save_data = false
 	# Ranks are derived from saved XP, never separately saved or backfilled from
 	# legacy dummy totals (those include spell hits). Loading pays no rewards.
 	progression_restored.emit()
@@ -457,8 +728,14 @@ func get_debug_snapshot() -> Dictionary:
 		"damage_multiplier": get_damage_multiplier(),
 		"max_hp_bonus": get_max_hp_bonus(),
 		"max_mana_bonus": get_max_mana_bonus(),
+		"ability_points": ability_points,
+		"spent_ability_points": spent_ability_points,
+		"mana_awakened": is_mana_awakened(),
+		"max_unlocked_spell_tier": get_max_unlocked_spell_tier(),
+		"ability_passive_bonuses": get_ability_passive_bonuses(),
 		"skill_xp": skill_xp.duplicate(true),
 		"unlocked_ability_ids": _dictionary_keys_as_strings(unlocked_ability_ids),
+		"discovered_book_ids": _dictionary_keys_as_strings(discovered_book_ids),
 		"known_skill_domains": _dictionary_keys_as_strings(skill_domain_definitions),
 		"known_abilities": _dictionary_keys_as_strings(ability_definitions),
 		"known_rewards": _dictionary_keys_as_strings(xp_reward_definitions),

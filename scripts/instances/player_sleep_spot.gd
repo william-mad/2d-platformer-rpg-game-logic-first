@@ -70,6 +70,9 @@ func can_interact(actor: Node) -> bool:
 	var player := actor as Node2D
 	if player == null or not nearby_players.has(player) or active_player != null:
 		return false
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care != null and mother_care.has_method("is_curfew_active") and bool(mother_care.call("is_curfew_active")):
+		return true
 	return not player.has_method("can_sleep") or bool(player.call("can_sleep"))
 
 
@@ -218,6 +221,9 @@ func _run_sleep_transition(slept_player: Node2D) -> void:
 	_restore_live_character_health_after_sleep(slept_player)
 	_simulate_npc_sleep_skip(sleep_skip)
 	_apply_world_sleep_time(sleep_skip)
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care != null and mother_care.has_method("notify_player_slept"):
+		mother_care.call("notify_player_slept")
 	sleep_waking_up = true
 
 	await get_tree().process_frame

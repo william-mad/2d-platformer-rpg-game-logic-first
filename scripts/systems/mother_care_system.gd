@@ -1,0 +1,1452 @@
+class_name MotherCareManager
+extends Node
+
+## Standalone "Nurturing Mother" Anxiety & Curfew system.
+## Strictly decoupled from the generic social NPC planner; all Mom travel
+## coordination flows outward through signals to MotherCareNpcBridge.
+
+signal anxiety_changed(anxiety: float, previous_anxiety: float, zone_id: StringName)
+signal anxiety_tier_changed(tier: StringName, previous_tier: StringName, anxiety: float)
+signal mom_search_requested(target_scene_path: String, anxiety: float)
+signal mom_search_resolved(reason: StringName, anxiety: float)
+signal curfew_state_changed(active: bool, snapshot: Dictionary)
+signal curfew_warning_triggered(strike_count: int, snapshot: Dictionary)
+signal sleep_required_triggered(reason: StringName, snapshot: Dictionary)
+signal care_notice_requested(notice: Dictionary)
+
+const MotherCareConfigScript = preload("res://scripts/resources/mother_care_config.gd")
+const MotherCareNpcBridgeScript = preload("res://scripts/systems/mother_care_npc_bridge.gd")
+const DEFAULT_CONFIG = preload("res://data/mother_care_config.tres")
+
+const WORLD_TIME_PATH: String = "/root/WorldTime"
+const SCENE_LOADER_PATH: String = "/root/SceneLoader"
+const DIALOGUE_CONTROLLER_PATH: String = "/root/DialogueController"
+const DAMAGE_EVENTS_PATH: String = "/root/DamageEvents"
+
+const DIALOGUE_ID_SEARCH_CHECKIN: StringName = &"mother_care_search_checkin"
+const DIALOGUE_ID_BEDTIME_REMINDER: StringName = &"mother_care_bedtime_reminder"
+const DIALOGUE_ID_CURFEW_DOOR_BLOCKED: StringName = &"mother_care_curfew_door_blocked"
+const DIALOGUE_ID_LATE_NIGHT_SLEEP: StringName = &"mother_care_late_night_sleep"
+const DIALOGUE_ID_CURFEW_WARNING_1: StringName = &"mother_care_curfew_warning_1"
+const DIALOGUE_ID_CURFEW_CATCH_2: StringName = &"mother_care_curfew_catch_2"
+
+const SCENE_SETTLE_SECONDS: float = 0.75
+const SCENE_SETTLE_MIN_FRAMES: int = 18
+const MAX_FRAME_DELTA_SECONDS: float = 0.05
+const SLEEP_FADE_CANVAS_LAYER: int = 142
+
+@export var config: Resource = DEFAULT_CONFIG
+
+var anxiety: float = 0.0
+var current_tier: StringName = MotherCareConfigScript.TIER_CALM
+var current_zone_id: StringName = MotherCareConfigScript.ZONE_HOME
+var is_searching: bool = false
+var search_target_scene: String = ""
+var search_cooldown_until_total_hours: float = -1.0
+
+var curfew_active: bool = false
+var curfew_catch_count: int = 0
+var curfew_catch_night_key: int = -1
+var last_curfew_teleport_completed: bool = false
+var bedtime_notice_shown_day: int = -1
+var bedtime_reminder_pending: bool = false
+var bedtime_reminder_spoken_day: int = -1
+var sleep_required_triggered_night_key: int = -1
+var drowsiness_elapsed_seconds: float = 0.0
+var combat_danger_remaining_seconds: float = 0.0
+var last_scene_path: String = ""
+
+var _npc_bridge: Node
+var _relax_radius_moms: Array[WeakRef] = []
+var _scene_settle_elapsed: float = 0.0
+var _scene_settle_frames: int = 0
+var _is_applying_save_data: bool = false
+var _active_dialogue_involves_mom: bool = false
+var _pending_sleep_transition_after_dialogue: bool = false
+var _pending_teleport_to_room_sleep: bool = false
+var _pending_bedroom_sleep_on_scene_load: bool = false
+var _auto_sleep_in_progress: bool = false
+var _sleep_fade_layer: CanvasLayer
+var _sleep_fade_rect: ColorRect
+
+
+func _ready() -> void:
+	if config == null:
+		config = MotherCareConfigScript.new()
+	_ensure_npc_bridge()
+	_connect_external_systems()
+	_sync_scene_context(false)
+	_sync_curfew_from_world_time(false, false)
+
+
+func _exit_tree() -> void:
+	_disconnect_external_systems()
+	_remove_sleep_fade_overlay()
+
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	var safe_delta := clampf(delta, 0.0, MAX_FRAME_DELTA_SECONDS)
+	var observed_scene := get_current_scene_path()
+	if observed_scene != last_scene_path:
+		_on_active_scene_changed(observed_scene)
+
+	if combat_danger_remaining_seconds > 0.0:
+		combat_danger_remaining_seconds = maxf(0.0, combat_danger_remaining_seconds - safe_delta)
+
+	if _is_excluded_scene(observed_scene):
+		return
+
+	_scene_settle_elapsed += safe_delta
+	_scene_settle_frames += 1
+
+	if not _is_world_clock_advancing():
+		return
+
+	var game_hours := _real_seconds_to_game_hours(safe_delta)
+	var allow_auto_interrupts := (
+		get_tree().current_scene != null
+		and _scene_settle_frames >= SCENE_SETTLE_MIN_FRAMES
+		and _scene_settle_elapsed >= SCENE_SETTLE_SECONDS
+		and not _is_first_breakfast_active()
+	)
+	step_simulation(safe_delta, game_hours, "", -1.0, allow_auto_interrupts)
+
+
+func get_npc_bridge() -> Node:
+	_ensure_npc_bridge()
+	return _npc_bridge
+
+
+func set_npc_bridge(next_bridge: Node) -> void:
+	if _npc_bridge != null and is_instance_valid(_npc_bridge) and _npc_bridge != next_bridge:
+		_npc_bridge.queue_free()
+	_npc_bridge = next_bridge
+	if _npc_bridge != null:
+		if _npc_bridge.get_parent() == null:
+			add_child(_npc_bridge)
+		if _npc_bridge.has_method("bind_to_system"):
+			_npc_bridge.call("bind_to_system", self)
+
+
+func get_config() -> MotherCareConfigScript:
+	if config == null or not (config is MotherCareConfigScript):
+		config = MotherCareConfigScript.new()
+	return config as MotherCareConfigScript
+
+
+func is_curfew_active() -> bool:
+	return curfew_active
+
+
+func is_curfew_hour(hour: float) -> bool:
+	return get_config().is_curfew_hour(hour)
+
+
+func is_late_night_drowsy_hour(hour: float) -> bool:
+	return get_config().is_late_night_drowsy_hour(hour)
+
+
+func is_player_in_bedroom(player: Node2D = null, door_x_override: float = NAN) -> bool:
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	if resolved_player == null:
+		return false
+	var cfg := get_config()
+	var scene_path := get_current_scene_path()
+	if not scene_path.is_empty() and scene_path != cfg.home_scene_path:
+		return false
+	var door_x := cfg.bedroom_door_x if is_nan(door_x_override) else door_x_override
+	if cfg.bedroom_is_negative_x:
+		return resolved_player.global_position.x < door_x
+	return resolved_player.global_position.x > door_x
+
+
+func should_lock_bedroom_door(player_inside_bedroom: bool) -> bool:
+	return curfew_active and player_inside_bedroom
+
+
+func is_sprint_chase_active() -> bool:
+	return is_searching and anxiety >= get_config().chase_run_anxiety_threshold - 0.01
+
+
+func is_player_in_mom_relax_radius() -> bool:
+	var valid_refs: Array[WeakRef] = []
+	var inside := false
+	for ref in _relax_radius_moms:
+		if ref == null:
+			continue
+		var mom := ref.get_ref() as Node2D
+		if mom != null and is_instance_valid(mom) and mom.is_inside_tree() and not mom.is_queued_for_deletion():
+			valid_refs.append(ref)
+			inside = true
+	_relax_radius_moms = valid_refs
+	if inside:
+		return true
+	var live_mom: Node2D = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
+	if live_mom != null:
+		var radius_area := live_mom.get_node_or_null("MomRelaxRadius")
+		if radius_area != null and radius_area.has_method("has_player_inside") and bool(radius_area.call("has_player_inside")):
+			return true
+	return false
+
+
+func notify_player_entered_mom_relax_radius(mom: Node2D, _player: Node2D = null) -> void:
+	if mom != null and is_instance_valid(mom):
+		var already_tracked := false
+		for ref in _relax_radius_moms:
+			if ref != null and ref.get_ref() == mom:
+				already_tracked = true
+				break
+		if not already_tracked:
+			_relax_radius_moms.append(weakref(mom))
+
+	var cfg := get_config()
+	var wt := _get_world_time_snapshot()
+	var hour := float(wt.get("time_of_day_hours", 6.0))
+	var past_first_warning := curfew_active and cfg.is_curfew_first_warning_hour(hour) and not is_player_in_bedroom(_player)
+	if not is_searching and not past_first_warning and anxiety > cfg.min_anxiety:
+		set_anxiety(anxiety - maxf(cfg.relax_radius_enter_calm_amount, 0.0), current_zone_id)
+
+
+func notify_player_exited_mom_relax_radius(mom: Node2D, _player: Node2D = null) -> void:
+	var remaining: Array[WeakRef] = []
+	for ref in _relax_radius_moms:
+		if ref == null:
+			continue
+		var tracked := ref.get_ref() as Node2D
+		if tracked != null and is_instance_valid(tracked) and tracked != mom:
+			remaining.append(ref)
+	_relax_radius_moms = remaining
+
+
+func get_anxiety() -> float:
+	return anxiety
+
+
+func get_anxiety_tier() -> StringName:
+	return current_tier
+
+
+func get_current_zone_id() -> StringName:
+	return current_zone_id
+
+
+func get_current_scene_path() -> String:
+	if not is_inside_tree():
+		return ""
+	var current_scene := get_tree().current_scene
+	if current_scene != null and not current_scene.scene_file_path.is_empty():
+		return current_scene.scene_file_path
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations != null and locations.has_method("get_current_scene_path"):
+		var loc_path := String(locations.call("get_current_scene_path")).strip_edges()
+		if not loc_path.is_empty():
+			return loc_path
+	return ""
+
+
+func get_curfew_night_key(day: int = -1, hour: float = -1.0) -> int:
+	var resolved_day := day
+	var resolved_hour := hour
+	if resolved_day < 0 or resolved_hour < 0.0:
+		var wt_snapshot := _get_world_time_snapshot()
+		if resolved_day < 0:
+			resolved_day = int(wt_snapshot.get("day", 0))
+		if resolved_hour < 0.0:
+			resolved_hour = float(wt_snapshot.get("time_of_day_hours", 6.0))
+	var cfg := get_config()
+	var normalized := fposmod(resolved_hour, 24.0)
+	if cfg.curfew_start_hour > cfg.curfew_end_hour and normalized < fposmod(cfg.curfew_end_hour, 24.0):
+		return maxi(resolved_day - 1, 0)
+	return maxi(resolved_day, 0)
+
+
+func resolve_effective_zone(
+	scene_path: String = "",
+	scene_node: Node = null,
+	player: Node2D = null
+) -> StringName:
+	var cfg := get_config()
+	var resolved_path := scene_path if not scene_path.is_empty() else get_current_scene_path()
+	var resolved_scene := scene_node if scene_node != null else (get_tree().current_scene if is_inside_tree() else null)
+	var base_zone := cfg.resolve_zone_for_scene(resolved_path, resolved_scene)
+	if base_zone == MotherCareConfigScript.ZONE_HOME:
+		return base_zone
+	if combat_danger_remaining_seconds > 0.0:
+		return MotherCareConfigScript.ZONE_DANGER
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	if resolved_player != null and _has_nearby_hostile_enemy(resolved_player):
+		return MotherCareConfigScript.ZONE_DANGER
+	return base_zone
+
+
+func compute_anxiety_rate_per_game_hour(
+	zone_id: StringName,
+	hour: float,
+	near_mom: bool = false
+) -> float:
+	var cfg := get_config()
+	if near_mom:
+		return cfg.near_mom_calm_rate_per_game_hour
+	var base_rate := cfg.get_zone_base_rate(zone_id)
+	if base_rate > 0.0:
+		return base_rate * cfg.get_time_multiplier(hour, zone_id)
+	return base_rate
+
+
+func step_simulation(
+	delta_seconds: float,
+	game_hours_override: float = -1.0,
+	scene_path_override: String = "",
+	hour_override: float = -1.0,
+	allow_auto_interrupts: bool = true
+) -> Dictionary:
+	var cfg := get_config()
+	var safe_delta := maxf(delta_seconds, 0.0)
+	var scene_path := scene_path_override.strip_edges() if not scene_path_override.strip_edges().is_empty() else get_current_scene_path()
+	if _is_excluded_scene(scene_path):
+		return get_snapshot()
+
+	var wt_snapshot := _get_world_time_snapshot()
+	var hour := fposmod(hour_override, 24.0) if hour_override >= 0.0 else float(wt_snapshot.get("time_of_day_hours", 6.0))
+	var day := int(wt_snapshot.get("day", 0))
+	var total_hours := float(wt_snapshot.get("total_hours", float(day) * 24.0 + hour))
+	var game_hours := game_hours_override if game_hours_override >= 0.0 else _real_seconds_to_game_hours(safe_delta)
+
+	_evaluate_curfew_state(day, hour, true, allow_auto_interrupts)
+
+	var night_key := get_curfew_night_key(day, hour)
+	_sync_curfew_catch_night(night_key)
+
+	var player := _find_live_player()
+	var scene_node := get_tree().current_scene if is_inside_tree() and scene_path_override.is_empty() else null
+	var effective_zone := resolve_effective_zone(scene_path, scene_node, player)
+	current_zone_id = effective_zone
+
+	var live_mom: Node2D = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
+	var in_relax_radius := is_player_in_mom_relax_radius()
+	var near_mom := in_relax_radius or _is_player_near_mom(player, live_mom, cfg.near_mom_distance)
+	var in_bedroom := is_player_in_bedroom(player)
+	var past_first_warning_hour := curfew_active and cfg.is_curfew_first_warning_hour(hour)
+	var past_second_catch_hour := curfew_active and cfg.is_late_night_drowsy_hour(hour)
+
+	# During late-night curfew sweeps (23:00+), Mom stays anxious until you're in bed.
+	var rate := compute_anxiety_rate_per_game_hour(effective_zone, hour, near_mom and not past_first_warning_hour)
+	if past_first_warning_hour and not in_bedroom and rate < 0.0:
+		rate = cfg.get_zone_base_rate(MotherCareConfigScript.ZONE_VILLAGE_SAFE) * cfg.get_time_multiplier(hour, MotherCareConfigScript.ZONE_VILLAGE_SAFE)
+
+	var anxiety_delta := rate * game_hours if not is_zero_approx(game_hours) else 0.0
+	if in_relax_radius and not is_searching and not past_first_warning_hour:
+		anxiety_delta -= maxf(cfg.relax_radius_calm_per_real_second, 0.0) * safe_delta
+	if not is_zero_approx(anxiety_delta):
+		set_anxiety(anxiety + anxiety_delta, effective_zone, scene_path, total_hours)
+
+	# Around 23:00 (1st catch) and 23:30 (2nd catch), Mom actively comes looking if player is still out of bed.
+	if (
+		allow_auto_interrupts
+		and curfew_active
+		and not in_bedroom
+		and not _is_player_sleeping()
+		and not _is_dialogue_active()
+		and not _auto_sleep_in_progress
+		and not is_searching
+		and (search_cooldown_until_total_hours < 0.0 or total_hours >= search_cooldown_until_total_hours)
+	):
+		if past_second_catch_hour and curfew_catch_count >= 1 and sleep_required_triggered_night_key != night_key:
+			set_anxiety(cfg.max_anxiety, effective_zone, scene_path, total_hours)
+			if not is_searching:
+				request_mom_search(scene_path)
+		elif past_first_warning_hour and curfew_catch_count == 0:
+			if anxiety < cfg.searching_threshold:
+				set_anxiety(cfg.searching_threshold, effective_zone, scene_path, total_hours)
+			if not is_searching:
+				request_mom_search(scene_path)
+
+	if is_searching:
+		if live_mom != null and player != null and _is_player_near_mom(player, live_mom, cfg.search_reunion_distance):
+			if not _is_player_sleeping() and not _is_dialogue_active():
+				handle_mom_search_reunion(player, live_mom, hour)
+		elif effective_zone == MotherCareConfigScript.ZONE_HOME and (in_bedroom or not past_first_warning_hour) and anxiety < cfg.worried_threshold:
+			resolve_mom_search(&"returned_home", false)
+		elif (
+			not scene_path.is_empty()
+			and scene_path != search_target_scene
+			and (effective_zone != MotherCareConfigScript.ZONE_HOME or (past_first_warning_hour and not in_bedroom))
+		):
+			request_mom_search(scene_path)
+
+	if allow_auto_interrupts and bedtime_reminder_pending:
+		if (
+			bedtime_reminder_spoken_day != night_key
+			and not _is_dialogue_active()
+			and not _is_player_sleeping()
+			and (effective_zone == MotherCareConfigScript.ZONE_HOME or near_mom)
+		):
+			trigger_bedtime_reminder_dialogue(player)
+
+	_evaluate_drowsiness(safe_delta, day, hour, player, allow_auto_interrupts)
+	return get_snapshot()
+
+
+func set_anxiety(
+	next_value: float,
+	zone_id: StringName = &"",
+	target_scene_override: String = "",
+	total_hours_override: float = -1.0
+) -> void:
+	var cfg := get_config()
+	var previous_anxiety := anxiety
+	var clamped := clampf(next_value, cfg.min_anxiety, cfg.max_anxiety)
+	if zone_id != &"":
+		current_zone_id = zone_id
+	anxiety = clamped
+
+	var changed := not is_equal_approx(anxiety, previous_anxiety)
+	if changed:
+		anxiety_changed.emit(anxiety, previous_anxiety, current_zone_id)
+
+	var previous_tier := current_tier
+	var next_tier := cfg.compute_tier(anxiety, previous_tier)
+	if next_tier != previous_tier:
+		current_tier = next_tier
+		anxiety_tier_changed.emit(current_tier, previous_tier, anxiety)
+		if not _is_applying_save_data:
+			_emit_tier_transition_notice(current_tier, previous_tier)
+
+	if not _is_applying_save_data and current_tier == MotherCareConfigScript.TIER_SEARCHING and not is_searching:
+		var total_hours := total_hours_override if total_hours_override >= 0.0 else float(_get_world_time_snapshot().get("total_hours", 0.0))
+		var at_max_chase := anxiety >= cfg.chase_run_anxiety_threshold - 0.01 and current_zone_id != MotherCareConfigScript.ZONE_HOME
+		if at_max_chase or search_cooldown_until_total_hours < 0.0 or total_hours >= search_cooldown_until_total_hours:
+			var target_scene := target_scene_override.strip_edges() if not target_scene_override.strip_edges().is_empty() else get_current_scene_path()
+			request_mom_search(target_scene)
+
+
+func request_mom_search(target_scene_path: String = "") -> bool:
+	var resolved_target := target_scene_path.strip_edges() if not target_scene_path.strip_edges().is_empty() else get_current_scene_path()
+	if _is_excluded_scene(resolved_target):
+		return false
+	is_searching = true
+	search_target_scene = resolved_target
+	mom_search_requested.emit(search_target_scene, anxiety)
+	return true
+
+
+func resolve_mom_search(
+	reason: StringName = &"calmed",
+	apply_calm_target: bool = true,
+	emit_relief_notice: bool = true,
+	cooldown_override_hours: float = -1.0
+) -> bool:
+	var was_searching := is_searching
+	var cfg := get_config()
+	is_searching = false
+	search_target_scene = ""
+	var total_hours := float(_get_world_time_snapshot().get("total_hours", 0.0))
+	var cooldown_hours := cooldown_override_hours if cooldown_override_hours >= 0.0 else cfg.search_cooldown_game_hours
+	search_cooldown_until_total_hours = total_hours + maxf(cooldown_hours, 0.0)
+	if apply_calm_target and anxiety > cfg.search_reunion_target_anxiety:
+		set_anxiety(cfg.search_reunion_target_anxiety, current_zone_id)
+	if was_searching:
+		mom_search_resolved.emit(reason, anxiety)
+		if emit_relief_notice and not _is_applying_save_data:
+			_emit_care_notice(
+				&"search_resolved",
+				"Mom is relieved",
+				"Seeing you safe puts her mind at ease.",
+				Color(0.42, 0.68, 0.44, 1.0)
+			)
+	return was_searching
+
+
+func handle_mom_search_reunion(
+	player: Node2D = null,
+	_mom: Node2D = null,
+	hour_override: float = -1.0
+) -> Dictionary:
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var cfg := get_config()
+	var wt := _get_world_time_snapshot()
+	var hour := fposmod(hour_override, 24.0) if hour_override >= 0.0 else float(wt.get("time_of_day_hours", 6.0))
+	var night_key := get_curfew_night_key(int(wt.get("day", 0)), hour)
+	_sync_curfew_catch_night(night_key)
+
+	if curfew_active and curfew_catch_count >= 1 and (cfg.is_late_night_drowsy_hour(hour) or anxiety >= cfg.max_anxiety - 0.01):
+		return trigger_curfew_second_catch(resolved_player)
+
+	if curfew_active and cfg.is_curfew_first_warning_hour(hour) and curfew_catch_count == 0:
+		return trigger_curfew_first_warning(resolved_player)
+
+	var dialogue_result: Dictionary = {"accepted": false, "reason": "no_dialogue"}
+	var checkin_def := cfg.search_checkin_dialogue as DialogueDefinition
+	if checkin_def != null and not _is_dialogue_active():
+		dialogue_result = _open_modal_dialogue(checkin_def, resolved_player)
+	resolve_mom_search(&"reunion_checkin", true)
+	return dialogue_result
+
+
+func trigger_curfew_first_warning(player: Node2D = null) -> Dictionary:
+	var cfg := get_config()
+	var wt := _get_world_time_snapshot()
+	var hour := float(wt.get("time_of_day_hours", 23.0))
+	var night_key := get_curfew_night_key(int(wt.get("day", 0)), hour)
+	curfew_catch_night_key = night_key
+	curfew_catch_count = 1
+	drowsiness_elapsed_seconds = 0.0
+
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var dialogue_result: Dictionary = {"accepted": false, "reason": "warning_dialogue_missing"}
+	var warning_def := cfg.curfew_first_warning_dialogue as DialogueDefinition
+	if warning_def != null and not _is_dialogue_active():
+		dialogue_result = _open_modal_dialogue(warning_def, resolved_player)
+
+	resolve_mom_search(
+		&"curfew_first_warning",
+		false,
+		false,
+		cfg.curfew_warning_cooldown_game_hours
+	)
+	set_anxiety(cfg.curfew_warning_post_anxiety, current_zone_id)
+	curfew_warning_triggered.emit(curfew_catch_count, get_snapshot())
+	_emit_care_notice(
+		&"curfew_warning_1",
+		"Mom's Final Warning",
+		"Go to sleep! She won't tell you again.",
+		Color(0.92, 0.42, 0.24, 1.0)
+	)
+	return dialogue_result
+
+
+func trigger_curfew_second_catch(player: Node2D = null) -> Dictionary:
+	var cfg := get_config()
+	var wt := _get_world_time_snapshot()
+	var hour := float(wt.get("time_of_day_hours", 23.5))
+	var night_key := get_curfew_night_key(int(wt.get("day", 0)), hour)
+	curfew_catch_night_key = night_key
+	curfew_catch_count = maxi(curfew_catch_count, 1) + 1
+	sleep_required_triggered_night_key = night_key
+	drowsiness_elapsed_seconds = 0.0
+	last_curfew_teleport_completed = false
+
+	resolve_mom_search(&"curfew_second_catch", false, false, cfg.search_cooldown_game_hours)
+	var snapshot := get_snapshot()
+	curfew_warning_triggered.emit(curfew_catch_count, snapshot)
+	sleep_required_triggered.emit(&"curfew_second_catch", snapshot)
+	_emit_care_notice(
+		&"curfew_catch_2",
+		"Caught Past Curfew!",
+		"Mom sends you straight to your room to sleep.",
+		Color(0.86, 0.26, 0.28, 1.0)
+	)
+
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var catch_def := cfg.curfew_second_catch_dialogue as DialogueDefinition
+	if catch_def != null and not _is_dialogue_active():
+		_pending_sleep_transition_after_dialogue = true
+		_pending_teleport_to_room_sleep = true
+		var result := _open_modal_dialogue(catch_def, resolved_player)
+		if not bool(result.get("accepted", false)):
+			_pending_sleep_transition_after_dialogue = false
+			call_deferred("_guide_or_transition_player_to_sleep", true)
+		return result
+
+	_pending_teleport_to_room_sleep = true
+	call_deferred("_guide_or_transition_player_to_sleep", true)
+	return {"accepted": true, "reason": "teleport_sleep_queued"}
+
+
+func notify_talked_with_mom() -> void:
+	var cfg := get_config()
+	if is_searching:
+		resolve_mom_search(&"talked_with_mom", true)
+		return
+	set_anxiety(anxiety - maxf(cfg.talk_with_mom_calm_amount, 0.0), current_zone_id)
+
+
+func notify_player_slept() -> void:
+	var cfg := get_config()
+	drowsiness_elapsed_seconds = 0.0
+	combat_danger_remaining_seconds = 0.0
+	curfew_catch_count = 0
+	bedtime_reminder_pending = false
+	_pending_sleep_transition_after_dialogue = false
+	_pending_teleport_to_room_sleep = false
+	_pending_bedroom_sleep_on_scene_load = false
+	if is_searching:
+		resolve_mom_search(&"player_slept", false)
+	set_anxiety(cfg.sleep_reset_anxiety, MotherCareConfigScript.ZONE_HOME)
+	_sync_curfew_from_world_time(true, false)
+
+
+func notify_combat_danger(duration_override: float = -1.0) -> void:
+	var cfg := get_config()
+	var duration := duration_override if duration_override >= 0.0 else cfg.combat_danger_duration_seconds
+	combat_danger_remaining_seconds = maxf(combat_danger_remaining_seconds, duration)
+
+
+func trigger_bedtime_reminder_dialogue(player: Node2D = null) -> Dictionary:
+	var cfg := get_config()
+	var wt := _get_world_time_snapshot()
+	var night_key := get_curfew_night_key(int(wt.get("day", 0)), float(wt.get("time_of_day_hours", 22.0)))
+	bedtime_reminder_pending = false
+	bedtime_reminder_spoken_day = night_key
+	var reminder_def := cfg.bedtime_reminder_dialogue as DialogueDefinition
+	if reminder_def == null:
+		return {"accepted": false, "reason": "bedtime_dialogue_missing"}
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	return _open_modal_dialogue(reminder_def, resolved_player)
+
+
+func trigger_curfew_door_blocked_dialogue(player: Node2D = null) -> Dictionary:
+	var cfg := get_config()
+	var blocked_def := cfg.curfew_door_blocked_dialogue as DialogueDefinition
+	if blocked_def == null:
+		return {"accepted": false, "reason": "curfew_door_dialogue_missing"}
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	return _open_modal_dialogue(blocked_def, resolved_player)
+
+
+func trigger_sleep_required(reason: StringName = &"late_night_drowsiness", player: Node2D = null) -> Dictionary:
+	var wt := _get_world_time_snapshot()
+	var night_key := get_curfew_night_key(int(wt.get("day", 0)), float(wt.get("time_of_day_hours", 23.5)))
+	sleep_required_triggered_night_key = night_key
+	drowsiness_elapsed_seconds = 0.0
+
+	var snapshot := get_snapshot()
+	sleep_required_triggered.emit(reason, snapshot)
+	_emit_care_notice(
+		&"sleep_required",
+		"Getting drowsy",
+		"It's late—head to bed and sleep until morning.",
+		Color(0.56, 0.64, 0.94, 1.0)
+	)
+
+	var cfg := get_config()
+	var drowsy_def := cfg.late_night_drowsy_dialogue as DialogueDefinition
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	if drowsy_def != null and not _is_dialogue_active():
+		_pending_sleep_transition_after_dialogue = true
+		var result := _open_modal_dialogue(drowsy_def, resolved_player)
+		if not bool(result.get("accepted", false)):
+			_pending_sleep_transition_after_dialogue = false
+			call_deferred("_guide_or_transition_player_to_sleep")
+		return result
+
+	call_deferred("_guide_or_transition_player_to_sleep")
+	return {"accepted": true, "reason": "transition_queued"}
+
+
+func get_snapshot() -> Dictionary:
+	var cfg := get_config()
+	var wt := _get_world_time_snapshot()
+	var hour := float(wt.get("time_of_day_hours", 6.0))
+	return {
+		"anxiety": anxiety,
+		"anxiety_ratio": clampf(
+			(anxiety - cfg.min_anxiety) / maxf(cfg.max_anxiety - cfg.min_anxiety, 0.001),
+			0.0,
+			1.0
+		),
+		"tier": current_tier,
+		"tier_rank": MotherCareConfigScript.get_tier_rank(current_tier),
+		"zone_id": current_zone_id,
+		"zone_label": cfg.get_zone_label(current_zone_id),
+		"is_searching": is_searching,
+		"sprint_chase_active": is_sprint_chase_active(),
+		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
+		"search_target_scene": search_target_scene,
+		"curfew_active": curfew_active,
+		"curfew_catch_count": curfew_catch_count,
+		"curfew_catch_night_key": curfew_catch_night_key,
+		"last_curfew_teleport_completed": last_curfew_teleport_completed,
+		"bedtime_notice_shown_day": bedtime_notice_shown_day,
+		"bedtime_reminder_pending": bedtime_reminder_pending,
+		"bedtime_reminder_spoken_day": bedtime_reminder_spoken_day,
+		"sleep_required_triggered_night_key": sleep_required_triggered_night_key,
+		"drowsiness_elapsed_seconds": drowsiness_elapsed_seconds,
+		"combat_danger_active": combat_danger_remaining_seconds > 0.0,
+		"hour": hour,
+		"day": int(wt.get("day", 0)),
+		"scene_path": get_current_scene_path(),
+		"excluded_scene": _is_excluded_scene(get_current_scene_path()),
+	}
+
+
+func reset_state(emit_signals: bool = true) -> void:
+	var previous_anxiety := anxiety
+	var previous_tier := current_tier
+	var previous_curfew := curfew_active
+
+	anxiety = get_config().sleep_reset_anxiety
+	current_tier = MotherCareConfigScript.TIER_CALM
+	current_zone_id = MotherCareConfigScript.ZONE_HOME
+	is_searching = false
+	search_target_scene = ""
+	search_cooldown_until_total_hours = -1.0
+	curfew_active = false
+	curfew_catch_count = 0
+	curfew_catch_night_key = -1
+	last_curfew_teleport_completed = false
+	bedtime_notice_shown_day = -1
+	bedtime_reminder_pending = false
+	bedtime_reminder_spoken_day = -1
+	sleep_required_triggered_night_key = -1
+	drowsiness_elapsed_seconds = 0.0
+	combat_danger_remaining_seconds = 0.0
+	_active_dialogue_involves_mom = false
+	_relax_radius_moms.clear()
+	_pending_sleep_transition_after_dialogue = false
+	_pending_teleport_to_room_sleep = false
+	_pending_bedroom_sleep_on_scene_load = false
+	_auto_sleep_in_progress = false
+	_remove_sleep_fade_overlay()
+	if _npc_bridge != null and _npc_bridge.has_method("reset_bridge_state"):
+		_npc_bridge.call("reset_bridge_state")
+
+	_sync_scene_context(false)
+	var wt := _get_world_time_snapshot()
+	curfew_active = get_config().is_curfew_hour(float(wt.get("time_of_day_hours", 6.0)))
+
+	if emit_signals:
+		if not is_equal_approx(anxiety, previous_anxiety):
+			anxiety_changed.emit(anxiety, previous_anxiety, current_zone_id)
+		if current_tier != previous_tier:
+			anxiety_tier_changed.emit(current_tier, previous_tier, anxiety)
+		if curfew_active != previous_curfew:
+			curfew_state_changed.emit(curfew_active, get_snapshot())
+
+
+func get_save_data() -> Dictionary:
+	return {
+		"anxiety": anxiety,
+		"current_tier": String(current_tier),
+		"current_zone_id": String(current_zone_id),
+		"is_searching": is_searching,
+		"sprint_chase_active": is_sprint_chase_active(),
+		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
+		"search_target_scene": search_target_scene,
+		"search_cooldown_until_total_hours": search_cooldown_until_total_hours,
+		"curfew_active": curfew_active,
+		"curfew_catch_count": curfew_catch_count,
+		"curfew_catch_night_key": curfew_catch_night_key,
+		"bedtime_notice_shown_day": bedtime_notice_shown_day,
+		"bedtime_reminder_pending": bedtime_reminder_pending,
+		"bedtime_reminder_spoken_day": bedtime_reminder_spoken_day,
+		"sleep_required_triggered_night_key": sleep_required_triggered_night_key,
+		"drowsiness_elapsed_seconds": drowsiness_elapsed_seconds,
+	}
+
+
+func apply_save_data(data: Dictionary) -> void:
+	if data.is_empty():
+		reset_state(true)
+		return
+
+	_is_applying_save_data = true
+	var previous_anxiety := anxiety
+	var previous_tier := current_tier
+	var previous_curfew := curfew_active
+	var cfg := get_config()
+
+	anxiety = clampf(float(data.get("anxiety", 0.0)), cfg.min_anxiety, cfg.max_anxiety)
+	var saved_tier_text := String(data.get("current_tier", "")).strip_edges()
+	var saved_tier := StringName(saved_tier_text)
+	if saved_tier in [
+		MotherCareConfigScript.TIER_CALM,
+		MotherCareConfigScript.TIER_CONCERNED,
+		MotherCareConfigScript.TIER_WORRIED,
+		MotherCareConfigScript.TIER_SEARCHING,
+	]:
+		current_tier = saved_tier
+	else:
+		current_tier = cfg.compute_tier(anxiety)
+
+	var saved_zone := StringName(String(data.get("current_zone_id", "")).strip_edges())
+	if saved_zone != &"":
+		current_zone_id = saved_zone
+	is_searching = bool(data.get("is_searching", false))
+	search_target_scene = String(data.get("search_target_scene", "")).strip_edges()
+	search_cooldown_until_total_hours = float(data.get("search_cooldown_until_total_hours", -1.0))
+
+	if data.has("curfew_active"):
+		curfew_active = bool(data.get("curfew_active", false))
+	else:
+		var wt := _get_world_time_snapshot()
+		curfew_active = cfg.is_curfew_hour(float(wt.get("time_of_day_hours", 6.0)))
+
+	bedtime_notice_shown_day = int(data.get("bedtime_notice_shown_day", -1))
+	curfew_catch_count = maxi(int(data.get("curfew_catch_count", 0)), 0)
+	curfew_catch_night_key = int(data.get("curfew_catch_night_key", -1))
+	bedtime_reminder_pending = bool(data.get("bedtime_reminder_pending", false))
+	bedtime_reminder_spoken_day = int(data.get("bedtime_reminder_spoken_day", -1))
+	sleep_required_triggered_night_key = int(data.get("sleep_required_triggered_night_key", -1))
+	drowsiness_elapsed_seconds = maxf(float(data.get("drowsiness_elapsed_seconds", 0.0)), 0.0)
+	combat_danger_remaining_seconds = 0.0
+	_pending_sleep_transition_after_dialogue = false
+	_pending_teleport_to_room_sleep = false
+	_pending_bedroom_sleep_on_scene_load = false
+	_auto_sleep_in_progress = false
+	_is_applying_save_data = false
+
+	if not is_equal_approx(anxiety, previous_anxiety):
+		anxiety_changed.emit(anxiety, previous_anxiety, current_zone_id)
+	if current_tier != previous_tier:
+		anxiety_tier_changed.emit(current_tier, previous_tier, anxiety)
+	if curfew_active != previous_curfew:
+		curfew_state_changed.emit(curfew_active, get_snapshot())
+
+
+func _ensure_npc_bridge() -> void:
+	if _npc_bridge != null and is_instance_valid(_npc_bridge):
+		return
+	var existing := get_node_or_null("MotherCareNpcBridge")
+	if existing != null:
+		_npc_bridge = existing
+	else:
+		_npc_bridge = MotherCareNpcBridgeScript.new()
+		_npc_bridge.name = "MotherCareNpcBridge"
+		add_child(_npc_bridge)
+	if _npc_bridge.has_method("bind_to_system"):
+		_npc_bridge.call("bind_to_system", self)
+
+
+func _connect_external_systems() -> void:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	if world_time != null:
+		var hour_cb := Callable(self, "_on_world_time_hour_changed")
+		if world_time.has_signal(&"hour_changed") and not world_time.is_connected(&"hour_changed", hour_cb):
+			world_time.connect(&"hour_changed", hour_cb)
+		var time_cb := Callable(self, "_on_world_time_changed")
+		if world_time.has_signal(&"time_changed") and not world_time.is_connected(&"time_changed", time_cb):
+			world_time.connect(&"time_changed", time_cb)
+		var day_cb := Callable(self, "_on_world_time_day_changed")
+		if world_time.has_signal(&"day_changed") and not world_time.is_connected(&"day_changed", day_cb):
+			world_time.connect(&"day_changed", day_cb)
+
+	var scene_loader := get_node_or_null(SCENE_LOADER_PATH)
+	if scene_loader != null:
+		var load_cb := Callable(self, "_on_scene_load_finished")
+		if scene_loader.has_signal(&"scene_load_finished") and not scene_loader.is_connected(&"scene_load_finished", load_cb):
+			scene_loader.connect(&"scene_load_finished", load_cb)
+
+	var dialogue := get_node_or_null(DIALOGUE_CONTROLLER_PATH)
+	if dialogue != null:
+		var start_cb := Callable(self, "_on_dialogue_session_started")
+		if dialogue.has_signal(&"dialogue_session_started") and not dialogue.is_connected(&"dialogue_session_started", start_cb):
+			dialogue.connect(&"dialogue_session_started", start_cb)
+		var node_cb := Callable(self, "_on_dialogue_node_started")
+		if dialogue.has_signal(&"dialogue_node_started") and not dialogue.is_connected(&"dialogue_node_started", node_cb):
+			dialogue.connect(&"dialogue_node_started", node_cb)
+		var finish_cb := Callable(self, "_on_dialogue_session_finished")
+		if dialogue.has_signal(&"dialogue_session_finished") and not dialogue.is_connected(&"dialogue_session_finished", finish_cb):
+			dialogue.connect(&"dialogue_session_finished", finish_cb)
+
+	var damage_events := get_node_or_null(DAMAGE_EVENTS_PATH)
+	if damage_events != null:
+		var dmg_cb := Callable(self, "_on_damage_dealt")
+		if damage_events.has_signal(&"damage_dealt") and not damage_events.is_connected(&"damage_dealt", dmg_cb):
+			damage_events.connect(&"damage_dealt", dmg_cb)
+
+
+func _disconnect_external_systems() -> void:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	if world_time != null:
+		for pair in [
+			[&"hour_changed", "_on_world_time_hour_changed"],
+			[&"time_changed", "_on_world_time_changed"],
+			[&"day_changed", "_on_world_time_day_changed"],
+		]:
+			var cb := Callable(self, pair[1])
+			if world_time.has_signal(pair[0]) and world_time.is_connected(pair[0], cb):
+				world_time.disconnect(pair[0], cb)
+
+	var scene_loader := get_node_or_null(SCENE_LOADER_PATH)
+	if scene_loader != null:
+		var load_cb := Callable(self, "_on_scene_load_finished")
+		if scene_loader.has_signal(&"scene_load_finished") and scene_loader.is_connected(&"scene_load_finished", load_cb):
+			scene_loader.disconnect(&"scene_load_finished", load_cb)
+
+	var dialogue := get_node_or_null(DIALOGUE_CONTROLLER_PATH)
+	if dialogue != null:
+		for pair in [
+			[&"dialogue_session_started", "_on_dialogue_session_started"],
+			[&"dialogue_node_started", "_on_dialogue_node_started"],
+			[&"dialogue_session_finished", "_on_dialogue_session_finished"],
+		]:
+			var cb := Callable(self, pair[1])
+			if dialogue.has_signal(pair[0]) and dialogue.is_connected(pair[0], cb):
+				dialogue.disconnect(pair[0], cb)
+
+	var damage_events := get_node_or_null(DAMAGE_EVENTS_PATH)
+	if damage_events != null:
+		var dmg_cb := Callable(self, "_on_damage_dealt")
+		if damage_events.has_signal(&"damage_dealt") and damage_events.is_connected(&"damage_dealt", dmg_cb):
+			damage_events.disconnect(&"damage_dealt", dmg_cb)
+
+
+func _on_world_time_hour_changed(_hour: int, snapshot: Dictionary) -> void:
+	var day := int(snapshot.get("day", 0))
+	var hour_value := float(snapshot.get("time_of_day_hours", float(_hour)))
+	_evaluate_curfew_state(day, hour_value, true, false)
+
+
+func _on_world_time_changed(snapshot: Dictionary) -> void:
+	var day := int(snapshot.get("day", 0))
+	var hour_value := float(snapshot.get("time_of_day_hours", 6.0))
+	_evaluate_curfew_state(day, hour_value, true, false)
+
+
+func _on_world_time_day_changed(day: int, snapshot: Dictionary) -> void:
+	var hour_value := float(snapshot.get("time_of_day_hours", 6.0))
+	_evaluate_curfew_state(day, hour_value, true, false)
+
+
+func _on_scene_load_finished(success: bool, scene_path: String) -> void:
+	if not success:
+		_pending_bedroom_sleep_on_scene_load = false
+		_pending_teleport_to_room_sleep = false
+		return
+	_on_active_scene_changed(scene_path)
+	if _pending_bedroom_sleep_on_scene_load and scene_path == get_config().home_scene_path:
+		var use_teleport_beat := _pending_teleport_to_room_sleep
+		_pending_bedroom_sleep_on_scene_load = false
+		_pending_teleport_to_room_sleep = false
+		call_deferred("_complete_forced_overnight_sleep", use_teleport_beat)
+
+
+func _on_active_scene_changed(next_scene_path: String) -> void:
+	last_scene_path = next_scene_path
+	_scene_settle_elapsed = 0.0
+	_scene_settle_frames = 0
+	_sync_scene_context(true)
+
+
+func _sync_scene_context(update_search_route: bool) -> void:
+	var scene_path := get_current_scene_path()
+	last_scene_path = scene_path
+	if _is_excluded_scene(scene_path):
+		return
+	current_zone_id = resolve_effective_zone(scene_path)
+	if (
+		update_search_route
+		and is_searching
+		and not scene_path.is_empty()
+		and scene_path != search_target_scene
+		and current_zone_id != MotherCareConfigScript.ZONE_HOME
+	):
+		request_mom_search(scene_path)
+
+
+func _sync_curfew_from_world_time(emit_changes: bool, allow_modal_reminder: bool) -> void:
+	var wt := _get_world_time_snapshot()
+	_evaluate_curfew_state(
+		int(wt.get("day", 0)),
+		float(wt.get("time_of_day_hours", 6.0)),
+		emit_changes,
+		allow_modal_reminder
+	)
+
+
+func _evaluate_curfew_state(
+	day: int,
+	hour: float,
+	emit_changes: bool,
+	allow_modal_reminder: bool
+) -> void:
+	var cfg := get_config()
+	var should_be_active := cfg.is_curfew_hour(hour)
+	var night_key := get_curfew_night_key(day, hour)
+
+	if should_be_active != curfew_active:
+		curfew_active = should_be_active
+		if curfew_active:
+			if bedtime_notice_shown_day != night_key:
+				bedtime_notice_shown_day = night_key
+				bedtime_reminder_pending = true
+				if emit_changes and not _is_applying_save_data and not _is_excluded_scene(get_current_scene_path()):
+					var at_home := current_zone_id == MotherCareConfigScript.ZONE_HOME
+					var detail := (
+						"Mom turned in for the night. Head to your bedroom and sleep until 06:00."
+						if at_home
+						else "It's 22:00—Mom is turning in. Head home to your bedroom before you get too tired."
+					)
+					_emit_care_notice(
+						&"curfew_started",
+						"Bedtime Curfew · 22:00",
+						detail,
+						Color(0.58, 0.66, 0.94, 1.0)
+					)
+		else:
+			bedtime_reminder_pending = false
+			drowsiness_elapsed_seconds = 0.0
+			curfew_catch_count = 0
+		if emit_changes:
+			curfew_state_changed.emit(curfew_active, get_snapshot())
+
+	if (
+		curfew_active
+		and allow_modal_reminder
+		and bedtime_reminder_pending
+		and bedtime_reminder_spoken_day != night_key
+		and not _is_excluded_scene(get_current_scene_path())
+		and not _is_dialogue_active()
+		and not _is_player_sleeping()
+	):
+		var player := _find_live_player()
+		var live_mom: Node2D = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
+		var near_mom := _is_player_near_mom(player, live_mom, cfg.near_mom_distance)
+		if current_zone_id == MotherCareConfigScript.ZONE_HOME or near_mom:
+			trigger_bedtime_reminder_dialogue(player)
+
+
+func _evaluate_drowsiness(
+	delta_seconds: float,
+	day: int,
+	hour: float,
+	player: Node2D,
+	allow_trigger: bool
+) -> void:
+	var cfg := get_config()
+	if not curfew_active or not cfg.is_late_night_drowsy_hour(hour):
+		drowsiness_elapsed_seconds = 0.0
+		return
+	if _auto_sleep_in_progress or _is_player_sleeping() or _is_dialogue_active():
+		return
+
+	var night_key := get_curfew_night_key(day, hour)
+	if sleep_required_triggered_night_key == night_key:
+		return
+
+	if not allow_trigger:
+		return
+
+	drowsiness_elapsed_seconds += maxf(delta_seconds, 0.0)
+	if drowsiness_elapsed_seconds >= maxf(cfg.drowsiness_grace_seconds, 0.0):
+		if curfew_catch_count >= 1:
+			trigger_curfew_second_catch(player)
+		else:
+			trigger_sleep_required(&"late_night_drowsiness", player)
+
+
+func _sync_curfew_catch_night(night_key: int) -> void:
+	if curfew_catch_night_key != night_key:
+		curfew_catch_night_key = night_key
+		curfew_catch_count = 0
+
+
+func _on_dialogue_session_started(_session_id: StringName, dialogue_id: StringName) -> void:
+	_active_dialogue_involves_mom = false
+	if dialogue_id in [
+		DIALOGUE_ID_SEARCH_CHECKIN,
+		DIALOGUE_ID_BEDTIME_REMINDER,
+		DIALOGUE_ID_CURFEW_DOOR_BLOCKED,
+		DIALOGUE_ID_LATE_NIGHT_SLEEP,
+		DIALOGUE_ID_CURFEW_WARNING_1,
+		DIALOGUE_ID_CURFEW_CATCH_2,
+	]:
+		return
+	var dialogue := get_node_or_null(DIALOGUE_CONTROLLER_PATH)
+	if dialogue != null:
+		var npc = dialogue.get("current_npc")
+		if npc != null and _is_mom_node(npc):
+			_active_dialogue_involves_mom = true
+
+
+func _on_dialogue_node_started(
+	_session_id: StringName,
+	dialogue_id: StringName,
+	_node_id: StringName,
+	speaker_id: StringName
+) -> void:
+	if dialogue_id in [
+		DIALOGUE_ID_SEARCH_CHECKIN,
+		DIALOGUE_ID_BEDTIME_REMINDER,
+		DIALOGUE_ID_CURFEW_DOOR_BLOCKED,
+		DIALOGUE_ID_LATE_NIGHT_SLEEP,
+		DIALOGUE_ID_CURFEW_WARNING_1,
+		DIALOGUE_ID_CURFEW_CATCH_2,
+	]:
+		return
+	if speaker_id == get_config().mom_npc_id:
+		_active_dialogue_involves_mom = true
+
+
+func _on_dialogue_session_finished(result: Dictionary) -> void:
+	var dialogue_id := StringName(String(result.get("dialogue_id", "")))
+	var involved_mom := _active_dialogue_involves_mom
+	_active_dialogue_involves_mom = false
+
+	if dialogue_id == DIALOGUE_ID_CURFEW_CATCH_2 and _pending_sleep_transition_after_dialogue:
+		_pending_sleep_transition_after_dialogue = false
+		call_deferred("_guide_or_transition_player_to_sleep", true)
+		return
+
+	if dialogue_id == DIALOGUE_ID_LATE_NIGHT_SLEEP and _pending_sleep_transition_after_dialogue:
+		_pending_sleep_transition_after_dialogue = false
+		call_deferred("_guide_or_transition_player_to_sleep", false)
+		return
+
+	if dialogue_id == DIALOGUE_ID_SEARCH_CHECKIN:
+		if is_searching:
+			resolve_mom_search(&"reunion_checkin", true)
+		return
+
+	if involved_mom and bool(result.get("completed", false)):
+		notify_talked_with_mom()
+
+
+func _on_damage_dealt(_amount: float, attacker: Node, target: Node) -> void:
+	if _is_excluded_scene(get_current_scene_path()):
+		return
+	var involves_player := (
+		(attacker != null and is_instance_valid(attacker) and attacker.is_in_group("player"))
+		or (target != null and is_instance_valid(target) and target.is_in_group("player"))
+	)
+	if involves_player:
+		notify_combat_danger()
+
+
+func _guide_or_transition_player_to_sleep(teleport_before_fade: bool = false) -> void:
+	if _auto_sleep_in_progress:
+		return
+	var cfg := get_config()
+	var current_path := get_current_scene_path()
+	if current_path == cfg.home_scene_path or current_path.is_empty():
+		_pending_teleport_to_room_sleep = false
+		_complete_forced_overnight_sleep(teleport_before_fade)
+		return
+
+	_pending_bedroom_sleep_on_scene_load = true
+	_pending_teleport_to_room_sleep = teleport_before_fade
+	var player := _find_live_player()
+	var scene_loader := get_node_or_null(SCENE_LOADER_PATH)
+	if scene_loader != null:
+		var transition_reason := &"mother_care_curfew_teleport" if teleport_before_fade else &"mother_care_sleep"
+		if player != null and scene_loader.has_method("request_player_scene_transition"):
+			var req = scene_loader.call(
+				"request_player_scene_transition",
+				player,
+				cfg.home_scene_path,
+				cfg.bedroom_spawn_id,
+				transition_reason
+			)
+			if req is Dictionary and bool(req.get("accepted", false)):
+				return
+		if scene_loader.has_method("change_scene") and bool(scene_loader.call("change_scene", cfg.home_scene_path)):
+			return
+
+	_pending_bedroom_sleep_on_scene_load = false
+	_pending_teleport_to_room_sleep = false
+	_complete_forced_overnight_sleep(teleport_before_fade)
+
+
+func _complete_forced_overnight_sleep(teleport_before_fade: bool = false) -> void:
+	if _auto_sleep_in_progress:
+		return
+	_auto_sleep_in_progress = true
+	if is_inside_tree():
+		await get_tree().process_frame
+	var cfg := get_config()
+	var headless := DisplayServer.get_name() == "headless"
+	var fade_out_duration := 0.0 if headless else 0.45
+	var fade_in_duration := 0.0 if headless else 0.55
+
+	# When Mom catches the player a 2nd time around 23:30:
+	# teleport visibly into their bedroom FIRST, hold a brief beat, THEN fade out to sleep.
+	if teleport_before_fade:
+		_teleport_player_to_bedroom_bed()
+		last_curfew_teleport_completed = true
+		var beat := 0.0 if headless else maxf(cfg.teleport_sleep_beat_seconds, 0.0)
+		if beat > 0.0 and is_inside_tree():
+			await get_tree().create_timer(beat).timeout
+
+	if fade_out_duration > 0.0:
+		await _fade_sleep_overlay(1.0, fade_out_duration)
+
+	if not teleport_before_fade:
+		_teleport_player_to_bedroom_bed()
+
+	var player := _find_live_player()
+	if player != null and is_instance_valid(player):
+		if player.has_method("apply_sleep_need_delta"):
+			player.call("apply_sleep_need_delta", -100.0)
+		if player.has_method("restore_full_health"):
+			player.call("restore_full_health")
+
+	_advance_world_time_to_morning_unlock()
+	notify_player_slept()
+
+	if fade_in_duration > 0.0:
+		await get_tree().process_frame
+		await _fade_sleep_overlay(0.0, fade_in_duration)
+	_remove_sleep_fade_overlay()
+	_auto_sleep_in_progress = false
+
+
+func _teleport_player_to_bedroom_bed() -> void:
+	var player := _find_live_player()
+	if player == null or not is_instance_valid(player):
+		return
+	var sleep_spot := _find_player_sleep_spot()
+	if sleep_spot != null:
+		player.global_position = sleep_spot.global_position
+	else:
+		player.global_position = Vector2(-916.0, 368.0)
+	if player is CharacterBody2D:
+		(player as CharacterBody2D).velocity = Vector2.ZERO
+	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.reset_smoothing()
+	var current_scene := get_tree().current_scene if is_inside_tree() else null
+	if current_scene != null:
+		var room_anim := current_scene.get_node_or_null("RoomVisibilityAnimation") as AnimationPlayer
+		if room_anim != null and room_anim.has_animation(&"bedroom"):
+			room_anim.play(&"bedroom")
+
+
+func _advance_world_time_to_morning_unlock() -> void:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	if world_time == null or not world_time.has_method("get_total_hours") or not world_time.has_method("set_total_hours"):
+		return
+	var cfg := get_config()
+	var start_total := float(world_time.call("get_total_hours"))
+	var current_day := int(floor(start_total / 24.0))
+	var wake_hour := fposmod(cfg.curfew_end_hour, 24.0)
+	var candidate_same_day := float(current_day) * 24.0 + wake_hour
+	var target_total := candidate_same_day if candidate_same_day > start_total else float(current_day + 1) * 24.0 + wake_hour
+	world_time.call("set_total_hours", target_total)
+
+
+func _open_modal_dialogue(definition: DialogueDefinition, player: Node2D = null) -> Dictionary:
+	var dialogue := get_node_or_null(DIALOGUE_CONTROLLER_PATH)
+	if dialogue == null or not dialogue.has_method("begin_modal_dialogue"):
+		return {"accepted": false, "reason": "dialogue_controller_missing"}
+	var speaker_names := {
+		"mom": _get_mom_display_name(),
+		"player": "You",
+	}
+	var result: Dictionary = dialogue.call(
+		"begin_modal_dialogue",
+		self,
+		definition,
+		speaker_names,
+		player
+	)
+	if not bool(result.get("accepted", false)) and player != null:
+		# Fallback without player control claim if player is mid-air/locked in a test harness.
+		result = dialogue.call(
+			"begin_modal_dialogue",
+			self,
+			definition,
+			speaker_names,
+			null
+		)
+	return result
+
+
+func _emit_tier_transition_notice(next_tier: StringName, previous_tier: StringName) -> void:
+	var next_rank := MotherCareConfigScript.get_tier_rank(next_tier)
+	var prev_rank := MotherCareConfigScript.get_tier_rank(previous_tier)
+	if next_rank <= prev_rank:
+		return
+	match next_tier:
+		MotherCareConfigScript.TIER_CONCERNED:
+			_emit_care_notice(
+				&"tier_concerned",
+				"Mom is checking the time",
+				"She'll feel better if you stop by home soon.",
+				Color(0.88, 0.68, 0.30, 1.0)
+			)
+		MotherCareConfigScript.TIER_WORRIED:
+			_emit_care_notice(
+				&"tier_worried",
+				"Mom is worried",
+				"You've been away a while—check in with her soon.",
+				Color(0.84, 0.44, 0.26, 1.0)
+			)
+		MotherCareConfigScript.TIER_SEARCHING:
+			_emit_care_notice(
+				&"tier_searching",
+				"Mom is looking for you",
+				"She's set out to make sure you're safe.",
+				Color(0.78, 0.30, 0.28, 1.0)
+			)
+
+
+func _emit_care_notice(kind: StringName, heading: String, detail: String, accent_color: Color) -> void:
+	if _is_applying_save_data or _is_save_load_in_progress():
+		return
+	care_notice_requested.emit({
+		"kind": kind,
+		"heading": heading,
+		"detail": detail,
+		"accent_color": accent_color,
+		"tier": current_tier,
+		"curfew_active": curfew_active,
+	})
+
+
+func _is_save_load_in_progress() -> bool:
+	var save_system := get_node_or_null("/root/SaveSystem")
+	if save_system == null:
+		return false
+	var pending = save_system.get("pending_save_data")
+	return pending is Dictionary and not pending.is_empty()
+
+
+func _is_player_near_mom(player: Node2D, live_mom: Node2D, max_distance: float) -> bool:
+	if player == null or live_mom == null or not is_instance_valid(player) or not is_instance_valid(live_mom):
+		return false
+	return player.global_position.distance_to(live_mom.global_position) <= maxf(max_distance, 0.0)
+
+
+func _has_nearby_hostile_enemy(player: Node2D) -> bool:
+	if not is_inside_tree() or player == null or not is_instance_valid(player):
+		return false
+	var radius := get_config().hostile_enemy_proximity_distance
+	if radius <= 0.0:
+		return false
+	for candidate in get_tree().get_nodes_in_group("attack_target"):
+		if not (candidate is Node2D) or not is_instance_valid(candidate) or candidate.is_queued_for_deletion():
+			continue
+		if candidate == player or candidate.is_in_group("player") or candidate.is_in_group("npc") or candidate.is_in_group("training_dummy"):
+			continue
+		var enemy := candidate as Node2D
+		if not enemy.visible:
+			continue
+		var dead_flag = enemy.get("dead")
+		if dead_flag is bool and dead_flag:
+			continue
+		if player.global_position.distance_to(enemy.global_position) <= radius:
+			return true
+	return false
+
+
+func _is_excluded_scene(scene_path: String) -> bool:
+	return get_config().is_scene_excluded(scene_path)
+
+
+func _is_world_clock_advancing() -> bool:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	if world_time == null or not world_time.has_method("is_clock_advancing"):
+		return true
+	return bool(world_time.call("is_clock_advancing"))
+
+
+func _real_seconds_to_game_hours(real_seconds: float) -> float:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	var seconds_per_day := 1800.0
+	if world_time != null:
+		var value = world_time.get("real_seconds_per_day")
+		if value != null and float(value) > 0.0:
+			seconds_per_day = float(value)
+	return (maxf(real_seconds, 0.0) / seconds_per_day) * 24.0
+
+
+func _get_world_time_snapshot() -> Dictionary:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	if world_time != null and world_time.has_method("get_snapshot"):
+		var snapshot = world_time.call("get_snapshot")
+		if snapshot is Dictionary:
+			return snapshot
+	return {
+		"day": 0,
+		"time_of_day_hours": 6.0,
+		"total_hours": 6.0,
+	}
+
+
+func _find_live_player() -> Node2D:
+	if not is_inside_tree():
+		return null
+	for candidate in get_tree().get_nodes_in_group("player"):
+		if candidate is Node2D and is_instance_valid(candidate) and not candidate.is_queued_for_deletion():
+			return candidate as Node2D
+	return null
+
+
+func _find_player_sleep_spot() -> Node2D:
+	if not is_inside_tree():
+		return null
+	for candidate in get_tree().get_nodes_in_group("player_sleep_spot"):
+		if candidate is Node2D and is_instance_valid(candidate):
+			return candidate as Node2D
+	return null
+
+
+func _is_player_sleeping() -> bool:
+	if not is_inside_tree():
+		return false
+	for spot in get_tree().get_nodes_in_group("player_sleep_spot"):
+		if spot != null and is_instance_valid(spot) and spot.has_method("is_player_sleeping"):
+			if bool(spot.call("is_player_sleeping")):
+				return true
+	return false
+
+
+func _is_dialogue_active() -> bool:
+	var dialogue := get_node_or_null(DIALOGUE_CONTROLLER_PATH)
+	return dialogue != null and dialogue.has_method("is_dialogue_active") and bool(dialogue.call("is_dialogue_active"))
+
+
+func _is_first_breakfast_active() -> bool:
+	if not is_inside_tree():
+		return false
+	var current_scene := get_tree().current_scene
+	if current_scene == null:
+		return false
+	var first_breakfast := current_scene.get_node_or_null("FirstBreakfast")
+	if first_breakfast != null and first_breakfast.has_method("is_quest_active"):
+		return bool(first_breakfast.call("is_quest_active"))
+	return false
+
+
+func _is_mom_node(node: Node) -> bool:
+	if node == null or not is_instance_valid(node):
+		return false
+	var mom_id := String(get_config().mom_npc_id).to_lower()
+	if node.has_method("get_npc_location_id"):
+		if String(node.call("get_npc_location_id")).to_lower() == mom_id:
+			return true
+	return node.name.to_lower().find(mom_id) != -1
+
+
+func _get_mom_display_name() -> String:
+	var profile = get_config().mom_profile
+	if profile != null:
+		var display = profile.get("display_name")
+		if display != null and not String(display).strip_edges().is_empty():
+			return String(display)
+	return "Mom"
+
+
+func _fade_sleep_overlay(target_alpha: float, duration: float) -> void:
+	if not is_inside_tree():
+		return
+	if _sleep_fade_rect == null or not is_instance_valid(_sleep_fade_rect):
+		_sleep_fade_layer = CanvasLayer.new()
+		_sleep_fade_layer.name = "MotherCareSleepFadeLayer"
+		_sleep_fade_layer.layer = SLEEP_FADE_CANVAS_LAYER
+		get_tree().root.add_child(_sleep_fade_layer)
+
+		_sleep_fade_rect = ColorRect.new()
+		_sleep_fade_rect.name = "MotherCareSleepFade"
+		_sleep_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sleep_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_sleep_fade_rect.color = Color(0.0, 0.0, 0.0, 0.0)
+		_sleep_fade_layer.add_child(_sleep_fade_rect)
+
+	var target_color := Color(0.0, 0.0, 0.0, clampf(target_alpha, 0.0, 1.0))
+	if duration <= 0.0:
+		_sleep_fade_rect.color = target_color
+		return
+	var tween := create_tween()
+	tween.tween_property(_sleep_fade_rect, "color", target_color, duration)
+	await tween.finished
+
+
+func _remove_sleep_fade_overlay() -> void:
+	if _sleep_fade_layer != null and is_instance_valid(_sleep_fade_layer):
+		_sleep_fade_layer.queue_free()
+	_sleep_fade_layer = null
+	_sleep_fade_rect = null

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/gpticons/book.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"tome_earth_burst"
+display_name = "Tectonic Grimoire"
+description = "A heavy slate-bound grimoire describing twin seismic pulses unleashed from a full mana channel."
+category = &"book"
+tags = Array[StringName]([&"book", &"spell_book", &"earth"])
+maximum_stack = 1
+base_value = 180
+unit_weight = 0.9
+icon = ExtResource("2_icon")
+tradable = false
+trade_group = &"book"
+spell_book_id = &"tome_earth_burst"
+book_excerpt = "Fill the channel completely until it flares crimson, then strike the ground to detonate Earth Burst."
