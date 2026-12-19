@@ -15,6 +15,10 @@ const LOOT_SCENE_PATH := "res://scenes/items/world_loot_container.tscn"
 @onready var consume_button: Button = %ConsumeButton
 @onready var equipment_button: Button = %EquipmentButton
 @onready var weapon_slot: InventoryEquipmentSlot = %WeaponSlot
+@onready var head_slot: InventoryEquipmentSlot = %HeadSlot
+@onready var body_slot: InventoryEquipmentSlot = %BodySlot
+@onready var accessory_slot: InventoryEquipmentSlot = %AccessorySlot
+@onready var loadout_stats_label: Label = %LoadoutStatsLabel
 @onready var dump_quantity: SpinBox = %DumpQuantity
 @onready var dump_button: Button = %DumpButton
 @onready var feedback_label: Label = %FeedbackLabel
@@ -27,23 +31,33 @@ var _catalog := ItemCatalog.new()
 var _display_dirty: bool = true
 var _selected_item_id: StringName = &""
 var _slots: Array[InventoryItemSlot] = []
+var _equipment_slots: Array[InventoryEquipmentSlot] = []
 var _food_service := FoodConsumptionService.new()
 var _equipment_change_in_progress: bool = false
 
 
 func _ready() -> void:
 	visible = false
+	_equipment_slots = [weapon_slot, head_slot, body_slot, accessory_slot]
 	dump_button.pressed.connect(_on_dump_pressed)
 	close_button.pressed.connect(func() -> void: close_requested.emit())
 	consume_button.pressed.connect(_on_consume_pressed)
 	equipment_button.pressed.connect(_on_equipment_pressed)
-	weapon_slot.equipment_activated.connect(_on_equipment_slot_activated)
-	weapon_slot.equipment_dropped.connect(_on_equipment_dropped)
-	weapon_slot.drop_validator = can_drop_equipment
+	for equip_slot: InventoryEquipmentSlot in _equipment_slots:
+		equip_slot.equipment_activated.connect(_on_equipment_slot_activated)
+		equip_slot.equipment_dropped.connect(_on_equipment_dropped)
+		equip_slot.drop_validator = can_drop_equipment
 	dump_quantity.value_changed.connect(func(_value: float) -> void: _refresh_dump_controls())
 	dump_quantity.get_line_edit().gui_input.connect(_on_quantity_line_edit_gui_input)
 	if not _catalog.load_definitions():
 		push_warning("Player inventory catalog errors: %s" % str(_catalog.get_validation_errors()))
+
+
+func get_equipment_slot_control(slot_id: StringName) -> InventoryEquipmentSlot:
+	for equip_slot: InventoryEquipmentSlot in _equipment_slots:
+		if equip_slot.slot_id == slot_id:
+			return equip_slot
+	return null
 
 
 func bind_inventory(inventory: InventoryModel, player_owner: Node2D = null) -> void:
@@ -163,7 +177,9 @@ func _move_slot_focus(slot: InventoryItemSlot, event: InputEvent) -> bool:
 			_defer_focus(detail_controls[0] if not detail_controls.is_empty() else close_button)
 		return true
 	if event.is_action_pressed(&"ui_up"):
-		_defer_focus(_slots[index - columns] if index >= columns else (weapon_slot if not weapon_slot.disabled else close_button))
+		var upper_equip := body_slot if column < 2 else accessory_slot
+		var equip_target := upper_equip if not upper_equip.disabled else (weapon_slot if not weapon_slot.disabled else close_button)
+		_defer_focus(_slots[index - columns] if index >= columns else equip_target)
 		return true
 	if event.is_action_pressed(&"ui_down"):
 		_defer_focus(_slots[index + columns] if index + columns < _slots.size() else close_button)
@@ -175,6 +191,7 @@ func _refresh_items() -> void:
 	_clear_slots()
 	_display_dirty = false
 	_refresh_equipment_slots()
+	_refresh_loadout_stats()
 	if _inventory == null:
 		empty_label.text = "Inventory is unavailable."
 		empty_label.visible = true
@@ -243,8 +260,16 @@ func _refresh_details(slot: InventoryItemSlot) -> void:
 			profile.damage_multiplier,
 			profile.knockout_multiplier,
 		]
+		var stat_parts := profile.get_stat_summary_parts()
+		if not stat_parts.is_empty():
+			equipment_text += "\nBonuses: %s" % " | ".join(stat_parts)
 		if is_equipped:
 			equipment_text += "\nEquipped: %s" % String(profile.slot_id).capitalize()
+		if _equipment != null:
+			var delta_text := _format_stat_deltas(_equipment.preview_stat_deltas(slot.item_id))
+			if not delta_text.is_empty():
+				var prefix := "If unequipped: " if is_equipped else "If equipped: "
+				equipment_text += "\n%s%s" % [prefix, delta_text]
 	details_label.text = "%s\n%s\nTotal: %d | Available: %d | Reserved: %d\nType: %s | Base value: %d gold%s%s" % [name_text, description, slot.total_quantity, slot.available_quantity, slot.reserved_quantity, category, base_value, food_text, equipment_text]
 	consume_button.visible = is_food
 	consume_button.disabled = not is_food or slot.available_quantity <= 0 or _player_owner == null or float(_player_owner.get("hunger")) <= 0.0
@@ -254,6 +279,58 @@ func _refresh_details(slot: InventoryItemSlot) -> void:
 	dump_quantity.max_value = maxi(1, slot.available_quantity)
 	dump_quantity.value = clampi(int(dump_quantity.value), 1, maxi(1, slot.available_quantity))
 	_refresh_dump_controls()
+
+
+func _format_stat_deltas(deltas: Dictionary) -> String:
+	if deltas.is_empty():
+		return ""
+	var parts: Array[String] = []
+	var dmg_delta := float(deltas.get("damage_multiplier", 0.0))
+	if not is_zero_approx(dmg_delta):
+		parts.append("ATK %+.2fx" % dmg_delta)
+	var ko_delta := float(deltas.get("knockout_multiplier", 0.0))
+	if not is_zero_approx(ko_delta):
+		parts.append("KO %+.2fx" % ko_delta)
+	var def_delta := float(deltas.get("defense", 0.0))
+	if not is_zero_approx(def_delta):
+		parts.append("DEF %+.0f" % def_delta)
+	var hp_delta := float(deltas.get("max_hp_bonus", 0.0))
+	if not is_zero_approx(hp_delta):
+		parts.append("HP %+.0f" % hp_delta)
+	var mp_delta := float(deltas.get("max_mana_bonus", 0.0))
+	if not is_zero_approx(mp_delta):
+		parts.append("MP %+.0f" % mp_delta)
+	var spd_delta := float(deltas.get("move_speed_bonus", 0.0))
+	if not is_zero_approx(spd_delta):
+		parts.append("SPD %+.0f" % spd_delta)
+	var charge_delta := float(deltas.get("mana_charge_bonus", 0.0))
+	if not is_zero_approx(charge_delta):
+		parts.append("Charge %+.0f" % charge_delta)
+	var ko_res_delta := float(deltas.get("knockout_resistance", 0.0))
+	if not is_zero_approx(ko_res_delta):
+		parts.append("KO Res %+.0f%%" % (ko_res_delta * 100.0))
+	return ", ".join(parts)
+
+
+func _refresh_loadout_stats() -> void:
+	if loadout_stats_label == null:
+		return
+	if _equipment == null:
+		loadout_stats_label.text = "Equipment unavailable."
+		return
+	var bonuses := _equipment.get_total_stat_bonuses()
+	var melee_mods := _equipment.get_attack_modifiers([&"melee"])
+	var summary := "ATK ×%.2f | DEF +%.0f | HP +%.0f | MP +%.0f | SPD +%.0f" % [
+		float(melee_mods.get("damage_multiplier", 1.0)),
+		float(bonuses.get("defense", 0.0)),
+		float(bonuses.get("max_hp_bonus", 0.0)),
+		float(bonuses.get("max_mana_bonus", 0.0)),
+		float(bonuses.get("move_speed_bonus", 0.0)),
+	]
+	var ko_res := float(bonuses.get("knockout_resistance", 0.0))
+	if ko_res > 0.0:
+		summary += " | KO Res %.0f%%" % (ko_res * 100.0)
+	loadout_stats_label.text = summary
 
 
 func _on_consume_pressed() -> void:
@@ -289,7 +366,7 @@ func _on_equipment_slot_activated(slot_id: StringName) -> void:
 		return
 	var selected := _get_selected_slot()
 	if selected == null or selected.definition == null or selected.definition.equipment_profile == null:
-		feedback_label.text = "Select a weapon in your backpack, or drag it into this slot."
+		feedback_label.text = "Select a %s item in your backpack, or drag it into this slot." % String(slot_id)
 		return
 	if selected.definition.equipment_profile.slot_id != slot_id:
 		feedback_label.text = "That item does not fit this equipment slot."
@@ -334,8 +411,9 @@ func _change_equipment(item_id: StringName, slot_id: StringName, remove: bool) -
 
 
 func _refresh_equipment_slots() -> void:
-	var item_id := _equipment.get_equipped_item_id(weapon_slot.slot_id) if _equipment != null else &""
-	weapon_slot.configure(item_id, _catalog.get_definition(item_id), _equipment != null)
+	for equip_slot: InventoryEquipmentSlot in _equipment_slots:
+		var item_id := _equipment.get_equipped_item_id(equip_slot.slot_id) if _equipment != null else &""
+		equip_slot.configure(item_id, _catalog.get_definition(item_id), _equipment != null)
 
 
 func _refresh_dump_controls() -> void:
@@ -510,11 +588,28 @@ func _configure_focus_navigation() -> void:
 	var fallback_left: Control = selected if selected != null else (
 		weapon_slot if not weapon_slot.disabled else close_button
 	)
+	var below_equipment: Control = selected if selected != null else close_button
 	if not weapon_slot.disabled:
 		weapon_slot.focus_neighbor_top = weapon_slot.get_path_to(close_button)
-		weapon_slot.focus_neighbor_bottom = weapon_slot.get_path_to(selected if selected != null else close_button)
+		weapon_slot.focus_neighbor_bottom = weapon_slot.get_path_to(body_slot)
 		weapon_slot.focus_neighbor_left = weapon_slot.get_path_to(weapon_slot)
-		weapon_slot.focus_neighbor_right = weapon_slot.get_path_to(first_detail)
+		weapon_slot.focus_neighbor_right = weapon_slot.get_path_to(head_slot)
+
+		head_slot.focus_neighbor_top = head_slot.get_path_to(close_button)
+		head_slot.focus_neighbor_bottom = head_slot.get_path_to(accessory_slot)
+		head_slot.focus_neighbor_left = head_slot.get_path_to(weapon_slot)
+		head_slot.focus_neighbor_right = head_slot.get_path_to(first_detail)
+
+		body_slot.focus_neighbor_top = body_slot.get_path_to(weapon_slot)
+		body_slot.focus_neighbor_bottom = body_slot.get_path_to(below_equipment)
+		body_slot.focus_neighbor_left = body_slot.get_path_to(body_slot)
+		body_slot.focus_neighbor_right = body_slot.get_path_to(accessory_slot)
+
+		accessory_slot.focus_neighbor_top = accessory_slot.get_path_to(head_slot)
+		accessory_slot.focus_neighbor_bottom = accessory_slot.get_path_to(below_equipment)
+		accessory_slot.focus_neighbor_left = accessory_slot.get_path_to(body_slot)
+		accessory_slot.focus_neighbor_right = accessory_slot.get_path_to(first_detail)
+
 	for index in _slots.size():
 		var slot := _slots[index]
 		var column := index % items_grid.columns
@@ -527,7 +622,7 @@ func _configure_focus_navigation() -> void:
 		if index >= items_grid.columns:
 			slot.focus_neighbor_top = slot.get_path_to(_slots[index - items_grid.columns])
 		elif not weapon_slot.disabled:
-			slot.focus_neighbor_top = slot.get_path_to(weapon_slot)
+			slot.focus_neighbor_top = slot.get_path_to(body_slot if column < 2 else accessory_slot)
 		else:
 			slot.focus_neighbor_top = slot.get_path_to(close_button)
 		if index + items_grid.columns < _slots.size():
@@ -548,9 +643,9 @@ func _configure_focus_navigation() -> void:
 		close_button.focus_neighbor_left = close_button.get_path_to(_slots[0])
 		close_button.focus_neighbor_right = close_button.get_path_to(last_detail)
 	else:
-		var top_target: Control = weapon_slot if not weapon_slot.disabled else last_detail
+		var top_target: Control = body_slot if not body_slot.disabled else last_detail
 		close_button.focus_neighbor_top = close_button.get_path_to(top_target)
-		close_button.focus_neighbor_bottom = close_button.get_path_to(top_target)
+		close_button.focus_neighbor_bottom = close_button.get_path_to(weapon_slot if not weapon_slot.disabled else top_target)
 		close_button.focus_neighbor_left = close_button.get_path_to(top_target)
 		close_button.focus_neighbor_right = close_button.get_path_to(first_detail)
 
