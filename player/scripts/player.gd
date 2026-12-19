@@ -297,11 +297,11 @@ func apply_save_data(data: Dictionary) -> void:
 		reset_camera_smoothing()
 
 	max_hp = float(data.get("max_hp", max_hp))
-	hp = clampf(float(data.get("hp", hp)), 0.0, max_hp)
+	var saved_hp := float(data.get("hp", hp))
 
 	max_mana = float(data.get("max_mana", max_mana))
-	mana_amount = clampf(float(data.get("mana_amount", mana_amount)), 0.0, max_mana)
-	mana_2_amount = clampf(float(data.get("mana_2_amount", mana_2_amount)), 0.0, max_mana)
+	var saved_mana_amount := float(data.get("mana_amount", mana_amount))
+	var saved_mana_2_amount := float(data.get("mana_2_amount", mana_2_amount))
 	hunger = clampf(float(data.get("hunger", hunger)), 0.0, 100.0)
 	sleep_need = clampf(float(data.get("sleep_need", sleep_need)), 0.0, 100.0)
 
@@ -339,6 +339,10 @@ func apply_save_data(data: Dictionary) -> void:
 		)
 		if not bool(equipment_result.get("success", false)):
 			push_warning("Player equipment restore failed: %s" % String(equipment_result.get("message", "Unknown error.")))
+
+	hp = clampf(saved_hp, 0.0, get_effective_max_hp())
+	mana_amount = clampf(saved_mana_amount, 0.0, get_effective_max_mana())
+	mana_2_amount = clampf(saved_mana_2_amount, 0.0, get_effective_max_mana())
 
 	var extra_values = data.get("extra_values", {})
 	if extra_values is Dictionary:
@@ -391,6 +395,42 @@ func get_equipped_item_id(slot_id: StringName) -> StringName:
 	return player_equipment.get_equipped_item_id(slot_id) if player_equipment != null else &""
 
 
+func get_equipment_stat_bonuses() -> Dictionary:
+	if player_equipment == null:
+		return {
+			"max_hp_bonus": 0.0,
+			"max_mana_bonus": 0.0,
+			"defense": 0.0,
+			"move_speed_bonus": 0.0,
+			"mana_charge_bonus": 0.0,
+			"knockout_resistance": 0.0,
+		}
+	return player_equipment.get_total_stat_bonuses()
+
+
+func get_effective_max_hp() -> float:
+	var bonus := float(get_equipment_stat_bonuses().get("max_hp_bonus", 0.0))
+	return maxf(max_hp + bonus, 1.0)
+
+
+func get_effective_max_mana() -> float:
+	var bonus := float(get_equipment_stat_bonuses().get("max_mana_bonus", 0.0))
+	return maxf(max_mana + bonus, 1.0)
+
+
+func get_effective_mana_charge_rate() -> float:
+	var bonus := float(get_equipment_stat_bonuses().get("mana_charge_bonus", 0.0))
+	return maxf(mana_charge_rate + bonus, 0.0)
+
+
+func get_equipment_defense() -> float:
+	return maxf(float(get_equipment_stat_bonuses().get("defense", 0.0)), 0.0)
+
+
+func get_equipment_knockout_resistance() -> float:
+	return clampf(float(get_equipment_stat_bonuses().get("knockout_resistance", 0.0)), 0.0, 0.9)
+
+
 func get_player_level() -> int:
 	if progression_system == null:
 		return 1
@@ -404,15 +444,16 @@ func is_player_ability_unlocked(ability_id: StringName) -> bool:
 
 
 func get_run_speed() -> float:
+	var speed_bonus := maxf(float(get_equipment_stat_bonuses().get("move_speed_bonus", 0.0)), 0.0)
 	var maximum_speed := maxf(move_speed, 0.0)
 	var starting_speed := clampf(level_one_run_speed, 0.0, maximum_speed)
 	var maximum_speed_level := maxi(run_speed_max_level, 1)
 	if maximum_speed_level == 1:
-		return maximum_speed
+		return maximum_speed + speed_bonus
 
 	var speed_level := clampi(get_player_level(), 1, maximum_speed_level)
 	var level_progress := float(speed_level - 1) / float(maximum_speed_level - 1)
-	return lerpf(starting_speed, maximum_speed, level_progress)
+	return lerpf(starting_speed, maximum_speed, level_progress) + speed_bonus
 
 
 
@@ -446,15 +487,16 @@ func get_attack_combo(fallback: ComboDefinition, slot: StringName = &"standing")
 	return fallback
 
 
-func _on_equipment_moveset_changed(_slot: StringName, _previous: StringName, _next: StringName) -> void:
-	# Inventory can be opened during recovery. End only the old melee strike so
-	# switching/unequipping cannot leave a sword hitbox or buffered combo behind.
-	# Mana charge, spells, rope and ordinary locomotion are deliberately untouched.
-	if not states.is_empty() and current_state is PlayerComboAttackState:
+func _on_equipment_moveset_changed(slot: StringName, _previous: StringName, _next: StringName) -> void:
+	# Inventory can be opened during recovery. End only the old melee strike when
+	# the weapon slot changes so switching/unequipping cannot leave a sword hitbox
+	# or buffered combo behind. Non-weapon slots only refresh stat ceilings.
+	if slot == PlayerEquipmentComponent.WEAPON_SLOT and not states.is_empty() and current_state is PlayerComboAttackState:
 		var recovery: PlayerState = current_state.fall
 		if is_on_floor():
 			recovery = current_state.idle
 		change_state(recovery)
+	sync_stats_to_hud()
 
 
 func get_attack_equipment_modifiers(attack_definition: AttackDefinition) -> Dictionary:
@@ -464,15 +506,11 @@ func get_attack_equipment_modifiers(attack_definition: AttackDefinition) -> Dict
 	}
 	if attack_definition == null or player_equipment == null:
 		return modifiers
-	var profile := player_equipment.get_equipped_profile(&"weapon")
-	if profile == null or not profile.is_valid_profile():
-		return modifiers
-	if not profile.applies_to_attack(attack_definition.tags):
-		return modifiers
+	var equipment_modifiers := player_equipment.get_attack_modifiers(attack_definition.tags)
 	modifiers["damage_multiplier"] = (
-		float(modifiers["damage_multiplier"]) * profile.damage_multiplier
+		float(modifiers["damage_multiplier"]) * float(equipment_modifiers.get("damage_multiplier", 1.0))
 	)
-	modifiers["knockout_multiplier"] = profile.knockout_multiplier
+	modifiers["knockout_multiplier"] = float(equipment_modifiers.get("knockout_multiplier", 1.0))
 	return modifiers
 
 
@@ -483,16 +521,18 @@ func _apply_pending_runtime_state() -> void:
 
 
 func sync_stats_to_hud() -> void:
-	hp = clampf(hp, 0.0, max_hp)
-	mana_amount = clampf(mana_amount, 0.0, max_mana)
-	mana_2_amount = clampf(mana_2_amount, 0.0, max_mana)
+	var effective_max_hp := get_effective_max_hp()
+	var effective_max_mana := get_effective_max_mana()
+	hp = clampf(hp, 0.0, effective_max_hp)
+	mana_amount = clampf(mana_amount, 0.0, effective_max_mana)
+	mana_2_amount = clampf(mana_2_amount, 0.0, effective_max_mana)
 	hunger = clampf(hunger, 0.0, 100.0)
 	sleep_need = clampf(sleep_need, 0.0, 100.0)
 
 	if player_hud == null:
 		return
-	player_hud.setup_hp(max_hp, hp)
-	player_hud.setup_mana(max_mana, mana_amount, mana_2_amount)
+	player_hud.setup_hp(effective_max_hp, hp)
+	player_hud.setup_mana(effective_max_mana, mana_amount, mana_2_amount)
 	if player_hud.has_method("setup_knockout"):
 		player_hud.call(
 			"setup_knockout",
@@ -1206,8 +1246,12 @@ func take_damage(
 	if dead or damage_invulnerability_timer > 0.0:
 		return
 
+	var effective_amount := amount
+	var defense := get_equipment_defense()
+	if defense > 0.0 and effective_amount > 0.0:
+		effective_amount = maxf(effective_amount - defense, 0.5)
 	var previous_hp := hp
-	hp = maxf(hp - amount, 0.0)
+	hp = maxf(hp - effective_amount, 0.0)
 	var damage_taken := previous_hp - hp
 	var damage_events := get_node_or_null("/root/DamageEvents")
 	if damage_events != null and damage_events.has_method("emit_damage_dealt"):
@@ -1227,7 +1271,8 @@ func take_damage(
 	if damage_taken > 0.0 and apply_charged_mana_damage_penalty():
 		return
 
-	apply_knockout(knockout_damage)
+	var effective_knockout := knockout_damage * (1.0 - get_equipment_knockout_resistance())
+	apply_knockout(effective_knockout)
 	if not is_downed:
 		apply_knockback(damage_source_position)
 
@@ -1344,7 +1389,7 @@ func _start_defeat_transition() -> void:
 func heal(amount: float) -> void:
 	if dead or amount <= 0.0:
 		return
-	hp = minf(hp + amount, max_hp)
+	hp = minf(hp + amount, get_effective_max_hp())
 	if player_hud != null:
 		player_hud.set_hp(hp)
 
@@ -1352,7 +1397,7 @@ func heal(amount: float) -> void:
 func restore_full_health() -> void:
 	if dead:
 		return
-	heal(max_hp - hp)
+	heal(get_effective_max_hp() - hp)
 
 
 func apply_knockout(amount: float) -> void:
@@ -1459,7 +1504,7 @@ func update_player_needs(delta: float) -> void:
 func update_passive_healing(delta: float) -> void:
 	if _is_world_progression_locked():
 		return
-	if passive_healing_per_game_day <= 0.0 or hp <= 0.0 or hp >= max_hp:
+	if passive_healing_per_game_day <= 0.0 or hp <= 0.0 or hp >= get_effective_max_hp():
 		return
 
 	var game_hours := _get_game_hours_for_real_seconds(delta)
@@ -1935,7 +1980,7 @@ func update_mana_charge(delta: float) -> void:
 		return
 
 	if Input.is_action_pressed("attack"):
-		charge_mana(mana_charge_rate * delta)
+		charge_mana(get_effective_mana_charge_rate() * delta)
 
 
 func charge_mana(amount: float) -> void:
@@ -1945,23 +1990,24 @@ func charge_mana(amount: float) -> void:
 
 
 func update_mana_2_charge(delta: float) -> void:
-	if mana_2_amount > max_mana:
-		mana_2_amount = max_mana
+	var effective_max_mana := get_effective_max_mana()
+	if mana_2_amount > effective_max_mana:
+		mana_2_amount = effective_max_mana
 		sync_mana_2_bar()
 		return
 
-	if is_equal_approx(mana_2_amount, max_mana):
-		if mana_2_amount != max_mana:
-			mana_2_amount = max_mana
+	if is_equal_approx(mana_2_amount, effective_max_mana):
+		if mana_2_amount != effective_max_mana:
+			mana_2_amount = effective_max_mana
 			sync_mana_2_bar()
 		return
 
-	mana_2_amount = move_toward(mana_2_amount, max_mana, mana_2_charge_rate * delta)
+	mana_2_amount = move_toward(mana_2_amount, effective_max_mana, mana_2_charge_rate * delta)
 	sync_mana_2_bar()
 
 
 func sync_mana_2_bar() -> void:
-	mana_2_amount = clampf(mana_2_amount, 0.0, max_mana)
+	mana_2_amount = clampf(mana_2_amount, 0.0, get_effective_max_mana())
 
 	if mana_amount > mana_2_amount:
 		mana_amount = mana_2_amount
