@@ -64,7 +64,35 @@ func get_passive_bonus_summary_lines() -> Array[String]:
 	var cost_red := float(passive_bonuses.get("spell_cost_reduction", 0.0))
 	if not is_zero_approx(cost_red):
 		lines.append("-%.0f%% Spell Mana Cost" % (cost_red * 100.0))
+	var max_hp := float(passive_bonuses.get("max_hp_bonus", 0.0))
+	if not is_zero_approx(max_hp):
+		lines.append("%+.0f Max Health" % max_hp)
+	var defense := float(passive_bonuses.get("defense_bonus", 0.0))
+	if not is_zero_approx(defense):
+		lines.append("+%.1f Defense" % defense)
+	var move_speed := float(passive_bonuses.get("move_speed_bonus", 0.0))
+	if not is_zero_approx(move_speed):
+		lines.append("%+.0f Run Speed" % move_speed)
+	var hide_mult := float(passive_bonuses.get("hidden_move_speed_mult", 0.0))
+	if not is_zero_approx(hide_mult):
+		lines.append("%+.0f%% Hidden Sneak Speed" % (hide_mult * 100.0))
+	var rope_throw_mult := float(passive_bonuses.get("rope_throw_speed_mult", 0.0))
+	if not is_zero_approx(rope_throw_mult):
+		lines.append("%+.0f%% Rope Toss Range" % (rope_throw_mult * 100.0))
+	var rope_tension := float(passive_bonuses.get("rope_tension_bonus", 0.0))
+	if not is_zero_approx(rope_tension):
+		lines.append("%+.0f%% Rope Tension Limit" % (rope_tension * 100.0))
+	var buy_discount := float(passive_bonuses.get("trade_buy_discount", 0.0))
+	if not is_zero_approx(buy_discount):
+		lines.append("-%.0f%% Merchant Buy Prices" % (buy_discount * 100.0))
+	var sell_bonus := float(passive_bonuses.get("trade_sell_bonus", 0.0))
+	if not is_zero_approx(sell_bonus):
+		lines.append("+%.0f%% Merchant Sell Value" % (sell_bonus * 100.0))
+	var favor_bonus := float(passive_bonuses.get("trade_favor_bonus", 0.0))
+	if not is_zero_approx(favor_bonus):
+		lines.append("%+.0f Effective Trade Favor" % favor_bonus)
 	if spell_tier > 0:
 		var tier_label := "1/3" if spell_tier == 1 else ("2/3" if spell_tier == 2 else "Full")
-		lines.append("Unlocks Tier %d Spell (%s Charge)" % [spell_tier, tier_label])
+		var elem := "Fire" if String(spell_id).begins_with("fire") or branch_id == &"fire_magic" else "Earth"
+		lines.append("Unlocks Tier %d %s Spell (%s Charge)" % [spell_tier, elem, tier_label])
 	return lines

@@ -134,6 +134,29 @@ class_name PlayerStatBar extends Range
 	set(next):
 		lock_barrier_color = next
 		queue_redraw()
+@export_group("Frame Texture")
+@export var frame_texture: Texture2D:
+	set(next):
+		frame_texture = next
+		update_minimum_size()
+		_refresh()
+@export var frame_region := Rect2(21.0, 34.0, 128.0, 29.0):
+	set(next):
+		frame_region = next
+		update_minimum_size()
+		_refresh()
+@export var frame_slice_left := 55.0:
+	set(next):
+		frame_slice_left = next
+		queue_redraw()
+@export var frame_slice_right := 47.0:
+	set(next):
+		frame_slice_right = next
+		queue_redraw()
+@export var frame_track_margins := Vector4(16.0, 10.0, 11.0, 11.0):
+	set(next):
+		frame_track_margins = next
+		_refresh()
 
 @onready var reserve: Range = $Reserve
 @onready var title_label: Label = $Title
@@ -151,6 +174,7 @@ var _shadow := _panel_style(Color(0.04, 0.07, 0.07, 0.45), Color.TRANSPARENT)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_trail_ratio = get_fill_ratio()
 	value_changed.connect(_on_value_changed)
 	changed.connect(_on_range_changed)
@@ -162,6 +186,9 @@ func _ready() -> void:
 
 
 func _get_minimum_size() -> Vector2:
+	if frame_texture != null:
+		var frame_h := maxf(frame_region.size.y, 24.0)
+		return Vector2(220.0, frame_h + (7.0 if reserve_enabled else 1.0))
 	return Vector2(220.0, track_top + track_height + inset + (6.0 if reserve_enabled else 0.0))
 
 
@@ -244,6 +271,17 @@ func get_track_rect() -> Rect2:
 	return Rect2(inset, track_top, maxf(0.0, size.x - inset * 2.0), track_height)
 
 
+func _get_visual_track_rect() -> Rect2:
+	if frame_texture == null:
+		return get_track_rect()
+	var frame_h := maxf(frame_region.size.y, 24.0)
+	var left := frame_track_margins.x
+	var top := frame_track_margins.y
+	var right := frame_track_margins.z
+	var bottom := frame_track_margins.w
+	return Rect2(left, top, maxf(0.0, size.x - left - right), maxf(4.0, frame_h - top - bottom))
+
+
 func _range_ratio(source: Range) -> float:
 	var span := source.max_value - source.min_value
 	return clampf((source.value - source.min_value) / span, 0.0, 1.0) if span > 0.0 else 0.0
@@ -295,18 +333,41 @@ func _refresh() -> void:
 		reserve_label.visible = reserve_enabled and show_values
 		reserve_label.text = "RES %s" % _format_number(reserve.value)
 	var label_color := locked_text_color if fully_locked else text_color
+	var textured := frame_texture != null
+	var visual_track := _get_visual_track_rect()
 	for label: Label in [title_label, value_label, reserve_label]:
 		label.add_theme_color_override("font_color", label_color)
-		label.position.y = 1.0
-		label.size.y = track_top - 1.0
+		if textured:
+			label.add_theme_font_size_override("font_size", 10)
+			label.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.08, 0.96))
+			label.add_theme_constant_override("outline_size", 3)
+			label.position.y = floorf(visual_track.get_center().y - 7.0)
+			label.size.y = 14.0
+		else:
+			label.remove_theme_font_size_override("font_size")
+			label.remove_theme_color_override("font_outline_color")
+			label.remove_theme_constant_override("outline_size")
+			label.position.y = 1.0
+			label.size.y = track_top - 1.0
 	if not fully_locked:
-		reserve_label.add_theme_color_override("font_color", reserve_color)
-	title_label.position.x = inset + 9.0
-	title_label.size.x = maxf(0.0, size.x * 0.4 - title_label.position.x)
-	value_label.position.x = size.x * 0.62
-	value_label.size.x = maxf(0.0, size.x - inset - value_label.position.x)
-	reserve_label.position.x = size.x * 0.4
-	reserve_label.size.x = size.x * 0.21
+		reserve_label.add_theme_color_override("font_color", reserve_color.lightened(0.18) if textured else reserve_color)
+	if textured:
+		var text_left := visual_track.position.x + (13.0 if fully_locked else 5.0)
+		var text_right := visual_track.end.x - 4.0
+		var usable_w := maxf(0.0, text_right - text_left)
+		title_label.position.x = text_left
+		title_label.size.x = usable_w * 0.36
+		reserve_label.position.x = text_left + usable_w * 0.36
+		reserve_label.size.x = usable_w * 0.28
+		value_label.position.x = text_left + usable_w * 0.62
+		value_label.size.x = maxf(0.0, text_right - value_label.position.x)
+	else:
+		title_label.position.x = inset + 9.0
+		title_label.size.x = maxf(0.0, size.x * 0.4 - title_label.position.x)
+		value_label.position.x = size.x * 0.62
+		value_label.size.x = maxf(0.0, size.x - inset - value_label.position.x)
+		reserve_label.position.x = size.x * 0.4
+		reserve_label.size.x = size.x * 0.21
 	if fully_locked:
 		tooltip_text = "%s: %s (0 mana) — Attend Magic Class to awaken mana." % [title, locked_status_text]
 	else:
@@ -319,18 +380,32 @@ func _refresh() -> void:
 
 
 func _draw() -> void:
-	# Small chamfered corners and one-pixel bevels fit the PC's pixel art without
-	# a baked frame image. Every dimension is derived from the Control's size.
 	var bounds := Rect2(Vector2.ZERO, size)
 	var fully_locked := is_fully_locked()
 	var effective_unlocked := 0.0 if locked else clampf(_display_unlocked_ratio, 0.0, 1.0)
-	_panel.bg_color = locked_panel_color if fully_locked else panel_color
-	_panel.border_color = locked_border_color if fully_locked else border_color
-	draw_style_box(_shadow, Rect2(Vector2(0, 2), size))
-	draw_style_box(_panel, bounds)
-	var track := get_track_rect()
-	draw_rect(track.grow(1.0), Color("0c1519"))
-	draw_rect(track, locked_track_color if fully_locked else empty_color)
+	var textured := frame_texture != null
+	var track := _get_visual_track_rect()
+	var frame_h := maxf(frame_region.size.y, 24.0) if textured else size.y
+	var rail := Rect2(
+		track.position.x if textured else inset,
+		(frame_h + 1.0) if textured else (track.end.y + 3.0),
+		track.size.x,
+		4.0 if textured else 3.0
+	)
+
+	if textured:
+		var frame_tint := Color(0.62, 0.66, 0.70, 1.0) if fully_locked else Color.WHITE
+		_draw_frame_three_slice(frame_h, frame_tint)
+		draw_rect(track, locked_track_color if fully_locked else empty_color)
+	else:
+		# Small chamfered corners and one-pixel bevels fit the PC's pixel art without
+		# a baked frame image. Every dimension is derived from the Control's size.
+		_panel.bg_color = locked_panel_color if fully_locked else panel_color
+		_panel.border_color = locked_border_color if fully_locked else border_color
+		draw_style_box(_shadow, Rect2(Vector2(0, 2), size))
+		draw_style_box(_panel, bounds)
+		draw_rect(track.grow(1.0), Color("0c1519"))
+		draw_rect(track, locked_track_color if fully_locked else empty_color)
 
 	var open_width := floorf(track.size.x * effective_unlocked)
 	var open_track := Rect2(track.position, Vector2(open_width, track.size.y))
@@ -338,14 +413,19 @@ func _draw() -> void:
 		Vector2(track.position.x + open_width, track.position.y),
 		Vector2(maxf(0.0, track.size.x - open_width), track.size.y)
 	)
-	var rail := Rect2(inset, track.end.y + 3.0, track.size.x, 3.0)
 
 	if fully_locked or open_width < 1.0:
 		_draw_locked_track(track)
-		_draw_lock_icon(Vector2(inset + 2.0, 8.0), locked_text_color)
+		var lock_pos := Vector2(track.position.x + 6.0, floorf(track.get_center().y)) if textured else Vector2(inset + 2.0, 8.0)
+		_draw_lock_icon(lock_pos, locked_text_color)
 		if reserve_enabled:
+			if textured:
+				draw_rect(rail.grow(1.0), Color(0.06, 0.08, 0.10, 0.9))
 			draw_rect(rail, locked_track_color)
-			_draw_locked_padlock_badge(Rect2(track.position, Vector2(track.size.x, rail.end.y - track.position.y)))
+			if not textured:
+				_draw_locked_padlock_badge(Rect2(track.position, Vector2(track.size.x, rail.end.y - track.position.y)))
+			else:
+				_draw_locked_padlock_badge(track)
 		else:
 			_draw_locked_padlock_badge(track)
 		return
@@ -355,7 +435,7 @@ func _draw() -> void:
 	if show_loss_trail and not Engine.is_editor_hint() and _trail_ratio > amount:
 		var trail_w := minf(floorf(track.size.x * _trail_ratio), open_width)
 		if trail_w >= 1.0:
-			draw_rect(Rect2(track.position, Vector2(trail_w, track.size.y)), Color("d0ad76"))
+			draw_rect(Rect2(track.position, Vector2(trail_w, track.size.y)), Color("f0c47a"))
 
 	# When reserve_enabled (ManaBar), render the player's available stored mana pool
 	# right inside the unlocked portion so current mana is immediately legible at a glance.
@@ -378,11 +458,15 @@ func _draw() -> void:
 		draw_rect(Rect2(x, track.position.y, 1, track.size.y), Color(0.04, 0.08, 0.09, 0.55))
 		draw_rect(Rect2(x, track.position.y, 1, 2), text_color.darkened(0.25))
 
-	# Tiny diamond accent on the left header once awakened.
-	var center := Vector2(inset + 2.0, 8.0)
-	draw_colored_polygon(PackedVector2Array([center + Vector2(0, -3), center + Vector2(3, 0), center + Vector2(0, 3), center + Vector2(-3, 0)]), active_color)
+	if not textured:
+		# Tiny diamond accent on the left header once awakened.
+		var center := Vector2(inset + 2.0, 8.0)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -3), center + Vector2(3, 0), center + Vector2(0, 3), center + Vector2(-3, 0)]), active_color)
 
 	if reserve_enabled:
+		if textured:
+			draw_rect(rail.grow(1.0), Color(0.08, 0.10, 0.12, 0.94))
+			draw_rect(Rect2(rail.position.x - 1.0, rail.position.y - 1.0, rail.size.x + 2.0, 1.0), Color(0.55, 0.44, 0.24, 0.75))
 		draw_rect(rail, empty_color)
 		var open_rail := Rect2(rail.position, Vector2(open_width, rail.size.y))
 		_draw_fill(open_rail, get_reserve_ratio(), reserve_color)
@@ -394,10 +478,10 @@ func _draw() -> void:
 	if locked_track.size.x >= 1.0:
 		draw_rect(locked_track, locked_track_color)
 		_draw_locked_track(locked_track)
-		var barrier_h := (rail.end.y - track.position.y) if reserve_enabled else track.size.y
+		var barrier_h := track.size.y if textured else ((rail.end.y - track.position.y) if reserve_enabled else track.size.y)
 		draw_rect(Rect2(open_track.end.x - 1.0, track.position.y - 1.0, 2.0, barrier_h + 2.0), lock_barrier_color)
 		draw_rect(Rect2(open_track.end.x - 1.0, track.position.y - 1.0, 1.0, barrier_h + 2.0), lock_barrier_color.lightened(0.25))
-		var badge_region := Rect2(
+		var badge_region := locked_track if textured else Rect2(
 			locked_track.position,
 			Vector2(locked_track.size.x, (rail.end.y - track.position.y) if reserve_enabled else locked_track.size.y)
 		)
@@ -406,7 +490,33 @@ func _draw() -> void:
 	if _unseal_flash_alpha > 0.01:
 		var flash_color := Color(0.42, 0.96, 0.88, _unseal_flash_alpha * 0.55)
 		draw_rect(open_track, flash_color)
-		draw_rect(bounds.grow(-1.0), Color(0.95, 0.88, 0.56, _unseal_flash_alpha * 0.85), false, 2.0)
+		var flash_outline := open_track.grow(1.0) if textured else bounds.grow(-1.0)
+		draw_rect(flash_outline, Color(0.95, 0.88, 0.56, _unseal_flash_alpha * 0.85), false, 1.0 if textured else 2.0)
+
+
+func _draw_frame_three_slice(frame_h: float, modulate_color: Color) -> void:
+	var src := frame_region
+	var left_w := minf(frame_slice_left, floorf(size.x * 0.5))
+	var right_w := minf(frame_slice_right, maxf(0.0, size.x - left_w))
+	var mid_dest_w := maxf(0.0, size.x - left_w - right_w)
+	var mid_src_w := maxf(1.0, src.size.x - frame_slice_left - frame_slice_right)
+
+	if left_w > 0.0:
+		var src_left := Rect2(src.position, Vector2(left_w, src.size.y))
+		draw_texture_rect_region(frame_texture, Rect2(0.0, 0.0, left_w, frame_h), src_left, modulate_color)
+
+	if mid_dest_w > 0.0:
+		var cursor := left_w
+		var end_x := left_w + mid_dest_w
+		while cursor < end_x:
+			var seg_w := minf(mid_src_w, end_x - cursor)
+			var src_mid := Rect2(Vector2(src.position.x + frame_slice_left, src.position.y), Vector2(seg_w, src.size.y))
+			draw_texture_rect_region(frame_texture, Rect2(cursor, 0.0, seg_w, frame_h), src_mid, modulate_color)
+			cursor += seg_w
+
+	if right_w > 0.0:
+		var src_right := Rect2(Vector2(src.end.x - right_w, src.position.y), Vector2(right_w, src.size.y))
+		draw_texture_rect_region(frame_texture, Rect2(left_w + mid_dest_w, 0.0, right_w, frame_h), src_right, modulate_color)
 
 
 func _draw_locked_track(track: Rect2) -> void:

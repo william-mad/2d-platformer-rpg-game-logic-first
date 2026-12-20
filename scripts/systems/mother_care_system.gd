@@ -13,6 +13,9 @@ signal curfew_state_changed(active: bool, snapshot: Dictionary)
 signal curfew_warning_triggered(strike_count: int, snapshot: Dictionary)
 signal sleep_required_triggered(reason: StringName, snapshot: Dictionary)
 signal care_notice_requested(notice: Dictionary)
+signal player_hide_state_changed(hidden_from_mom: bool, spotted: bool, last_seen_position: Vector2)
+signal mom_lost_track_of_player(last_seen_position: Vector2)
+signal overnight_sleep_skip_requested(start_total_hours: float, end_total_hours: float, skipped_game_hours: float)
 
 const MotherCareConfigScript = preload("res://scripts/resources/mother_care_config.gd")
 const MotherCareNpcBridgeScript = preload("res://scripts/systems/mother_care_npc_bridge.gd")
@@ -58,6 +61,13 @@ var last_scene_path: String = ""
 
 var _npc_bridge: Node
 var _relax_radius_moms: Array[WeakRef] = []
+var _player_hiding_raw: bool = false
+var _hide_spotted: bool = false
+var _last_seen_player_position: Vector2 = Vector2.ZERO
+var _has_last_seen_position: bool = false
+var _lost_track_elapsed: float = 0.0
+var _hidden_search_elapsed: float = 0.0
+var _lost_track_cooldown_until_total_hours: float = -1.0
 var _scene_settle_elapsed: float = 0.0
 var _scene_settle_frames: int = 0
 var _is_applying_save_data: bool = false
@@ -167,7 +177,76 @@ func should_lock_bedroom_door(player_inside_bedroom: bool) -> bool:
 
 
 func is_sprint_chase_active() -> bool:
-	return is_searching and anxiety >= get_config().chase_run_anxiety_threshold - 0.01
+	return (
+		is_searching
+		and anxiety >= get_config().chase_run_anxiety_threshold - 0.01
+		and not is_player_hidden_from_mom()
+	)
+
+
+## True while the player is inside a hiding spot (bush, box, canopy) and Mom did not see them dive in.
+func is_player_hidden_from_mom() -> bool:
+	return _player_hiding_raw and not _hide_spotted
+
+
+## True when Mom watched the player dive into the current hiding spot.
+func was_hide_spotted() -> bool:
+	return _player_hiding_raw and _hide_spotted
+
+
+func get_last_seen_player_position() -> Vector2:
+	if _has_last_seen_position:
+		return _last_seen_player_position
+	var player := _find_live_player()
+	return player.global_position if player != null else Vector2.ZERO
+
+
+## Raw check: is the player currently in a hiding spot (regardless of whether Mom saw it)?
+func is_player_hiding(player: Node2D = null) -> bool:
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	if resolved_player == null:
+		return false
+	if resolved_player.has_method("is_hidden_from_monsters"):
+		return bool(resolved_player.call("is_hidden_from_monsters"))
+	return bool(resolved_player.get_meta(&"hidden_from_monsters", false))
+
+
+## Tracks the player diving into / leaving hiding spots and whether Mom saw it.
+func update_hide_tracking(player: Node2D = null, live_mom: Node2D = null) -> void:
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var hiding := is_player_hiding(resolved_player)
+	if hiding and not _player_hiding_raw:
+		_player_hiding_raw = true
+		_lost_track_elapsed = 0.0
+		_hidden_search_elapsed = 0.0
+		_last_seen_player_position = resolved_player.global_position
+		_has_last_seen_position = true
+		_hide_spotted = _did_mom_see_player_hide(resolved_player, live_mom)
+		player_hide_state_changed.emit(is_player_hidden_from_mom(), _hide_spotted, _last_seen_player_position)
+		if is_searching and not _is_applying_save_data:
+			if _hide_spotted:
+				_emit_care_notice(
+					&"hide_spotted",
+					"Mom saw you duck in!",
+					"No use hiding — she's coming over.",
+					Color(0.84, 0.30, 0.30, 1.0)
+				)
+			else:
+				_emit_care_notice(
+					&"hide_unseen",
+					"Out of sight",
+					"Mom lost sight of you. Stay still...",
+					Color(0.45, 0.64, 0.45, 1.0)
+				)
+	elif not hiding and _player_hiding_raw:
+		_player_hiding_raw = false
+		_hide_spotted = false
+		_lost_track_elapsed = 0.0
+		_hidden_search_elapsed = 0.0
+		if resolved_player != null:
+			_last_seen_player_position = resolved_player.global_position
+		_has_last_seen_position = resolved_player != null
+		player_hide_state_changed.emit(false, false, _last_seen_player_position)
 
 
 func is_player_in_mom_relax_radius() -> bool:
@@ -325,8 +404,10 @@ func step_simulation(
 	current_zone_id = effective_zone
 
 	var live_mom: Node2D = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
-	var in_relax_radius := is_player_in_mom_relax_radius()
-	var near_mom := in_relax_radius or _is_player_near_mom(player, live_mom, cfg.near_mom_distance)
+	update_hide_tracking(player, live_mom)
+	var hidden_from_mom := is_player_hidden_from_mom()
+	var in_relax_radius := is_player_in_mom_relax_radius() and not hidden_from_mom
+	var near_mom := in_relax_radius or (not hidden_from_mom and _is_player_near_mom(player, live_mom, cfg.near_mom_distance))
 	var in_bedroom := is_player_in_bedroom(player)
 	var past_first_warning_hour := curfew_active and cfg.is_curfew_first_warning_hour(hour)
 	var past_second_catch_hour := curfew_active and cfg.is_late_night_drowsy_hour(hour)
@@ -374,7 +455,9 @@ func step_simulation(
 				resolve_mom_search(&"curfew_bedtime_reminder", true, false)
 			trigger_bedtime_reminder_dialogue(player)
 
-	if is_searching:
+	if is_searching and hidden_from_mom:
+		_tick_hidden_search(safe_delta, live_mom)
+	elif is_searching:
 		if live_mom != null and player != null and _is_player_near_mom(player, live_mom, cfg.search_reunion_distance):
 			if not _is_player_sleeping() and not _is_dialogue_active():
 				handle_mom_search_reunion(player, live_mom, hour)
@@ -419,7 +502,8 @@ func set_anxiety(
 	if not _is_applying_save_data and current_tier == MotherCareConfigScript.TIER_SEARCHING and not is_searching:
 		var total_hours := total_hours_override if total_hours_override >= 0.0 else float(_get_world_time_snapshot().get("total_hours", 0.0))
 		var at_max_chase := anxiety >= cfg.chase_run_anxiety_threshold - 0.01 and current_zone_id != MotherCareConfigScript.ZONE_HOME
-		if at_max_chase or search_cooldown_until_total_hours < 0.0 or total_hours >= search_cooldown_until_total_hours:
+		var in_lost_track_cooldown := _lost_track_cooldown_until_total_hours >= 0.0 and total_hours < _lost_track_cooldown_until_total_hours
+		if not in_lost_track_cooldown and (at_max_chase or search_cooldown_until_total_hours < 0.0 or total_hours >= search_cooldown_until_total_hours):
 			var target_scene := target_scene_override.strip_edges() if not target_scene_override.strip_edges().is_empty() else get_current_scene_path()
 			request_mom_search(target_scene)
 
@@ -664,6 +748,8 @@ func get_snapshot() -> Dictionary:
 		"is_searching": is_searching,
 		"sprint_chase_active": is_sprint_chase_active(),
 		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
+		"player_hidden_from_mom": is_player_hidden_from_mom(),
+		"hide_spotted": was_hide_spotted(),
 		"search_target_scene": search_target_scene,
 		"curfew_active": curfew_active,
 		"curfew_catch_count": curfew_catch_count,
@@ -705,6 +791,7 @@ func reset_state(emit_signals: bool = true) -> void:
 	combat_danger_remaining_seconds = 0.0
 	_active_dialogue_involves_mom = false
 	_relax_radius_moms.clear()
+	_reset_hide_tracking()
 	_pending_sleep_transition_after_dialogue = false
 	_pending_teleport_to_room_sleep = false
 	_pending_bedroom_sleep_on_scene_load = false
@@ -792,6 +879,7 @@ func apply_save_data(data: Dictionary) -> void:
 	sleep_required_triggered_night_key = int(data.get("sleep_required_triggered_night_key", -1))
 	drowsiness_elapsed_seconds = maxf(float(data.get("drowsiness_elapsed_seconds", 0.0)), 0.0)
 	combat_danger_remaining_seconds = 0.0
+	_reset_hide_tracking()
 	_pending_sleep_transition_after_dialogue = false
 	_pending_teleport_to_room_sleep = false
 	_pending_bedroom_sleep_on_scene_load = false
@@ -1177,13 +1265,28 @@ func _complete_forced_overnight_sleep(teleport_before_fade: bool = false) -> voi
 		_teleport_player_to_bedroom_bed()
 
 	var player := _find_live_player()
-	if player != null and is_instance_valid(player):
-		if player.has_method("apply_sleep_need_delta"):
-			player.call("apply_sleep_need_delta", -100.0)
-		if player.has_method("restore_full_health"):
-			player.call("restore_full_health")
-
-	_advance_world_time_to_morning_unlock()
+	var sleep_skip := _compute_morning_sleep_skip()
+	var sleep_spot := _find_player_sleep_spot()
+	if sleep_spot != null and sleep_spot.has_method("apply_overnight_sleep_skip"):
+		sleep_spot.call("apply_overnight_sleep_skip", player, sleep_skip)
+	else:
+		var skipped_hours := float(sleep_skip.get("skipped_game_hours", 0.0))
+		if player != null and is_instance_valid(player):
+			if skipped_hours > 0.0 and player.has_method("apply_hunger_delta"):
+				var hunger_rate_var = player.get("hunger_growth_per_game_hour")
+				if hunger_rate_var != null:
+					player.call("apply_hunger_delta", float(hunger_rate_var) * skipped_hours)
+			if player.has_method("apply_sleep_need_delta"):
+				player.call("apply_sleep_need_delta", -100.0)
+			if player.has_method("restore_full_health"):
+				player.call("restore_full_health")
+		if skipped_hours > 0.0:
+			overnight_sleep_skip_requested.emit(
+				float(sleep_skip.get("start_total_hours", 0.0)),
+				float(sleep_skip.get("end_total_hours", 0.0)),
+				skipped_hours
+			)
+		_advance_world_time_to_morning_unlock(sleep_skip)
 	notify_player_slept()
 
 	if fade_in_duration > 0.0:
@@ -1214,17 +1317,35 @@ func _teleport_player_to_bedroom_bed() -> void:
 			room_anim.play(&"bedroom")
 
 
-func _advance_world_time_to_morning_unlock() -> void:
+func _compute_morning_sleep_skip() -> Dictionary:
 	var world_time := get_node_or_null(WORLD_TIME_PATH)
-	if world_time == null or not world_time.has_method("get_total_hours") or not world_time.has_method("set_total_hours"):
-		return
+	if world_time == null or not world_time.has_method("get_total_hours"):
+		return {
+			"start_total_hours": 0.0,
+			"end_total_hours": 0.0,
+			"skipped_game_hours": 0.0,
+		}
 	var cfg := get_config()
 	var start_total := float(world_time.call("get_total_hours"))
 	var current_day := int(floor(start_total / 24.0))
 	var wake_hour := fposmod(cfg.curfew_end_hour, 24.0)
 	var candidate_same_day := float(current_day) * 24.0 + wake_hour
 	var target_total := candidate_same_day if candidate_same_day > start_total else float(current_day + 1) * 24.0 + wake_hour
-	world_time.call("set_total_hours", target_total)
+	return {
+		"start_total_hours": start_total,
+		"end_total_hours": target_total,
+		"skipped_game_hours": maxf(target_total - start_total, 0.0),
+	}
+
+
+func _advance_world_time_to_morning_unlock(sleep_skip_override: Dictionary = {}) -> void:
+	var world_time := get_node_or_null(WORLD_TIME_PATH)
+	if world_time == null or not world_time.has_method("set_total_hours"):
+		return
+	var sleep_skip := sleep_skip_override if not sleep_skip_override.is_empty() else _compute_morning_sleep_skip()
+	var target_total := float(sleep_skip.get("end_total_hours", 0.0))
+	if target_total > 0.0:
+		world_time.call("set_total_hours", target_total)
 
 
 func _open_modal_dialogue(definition: DialogueDefinition, player: Node2D = null) -> Dictionary:
@@ -1302,6 +1423,61 @@ func _is_save_load_in_progress() -> bool:
 		return false
 	var pending = save_system.get("pending_save_data")
 	return pending is Dictionary and not pending.is_empty()
+
+
+func _reset_hide_tracking() -> void:
+	_player_hiding_raw = false
+	_hide_spotted = false
+	_has_last_seen_position = false
+	_last_seen_player_position = Vector2.ZERO
+	_lost_track_elapsed = 0.0
+	_hidden_search_elapsed = 0.0
+	_lost_track_cooldown_until_total_hours = -1.0
+
+
+func _did_mom_see_player_hide(player: Node2D, live_mom: Node2D) -> bool:
+	if player == null or live_mom == null or not is_instance_valid(live_mom):
+		return false
+	var to_player := player.global_position - live_mom.global_position
+	if to_player.length() > maxf(get_config().hide_spotted_distance, 0.0):
+		return false
+	var mom_vx := 0.0
+	if live_mom is CharacterBody2D:
+		mom_vx = (live_mom as CharacterBody2D).velocity.x
+	# Standing still she's looking around; moving, she only sees what's in front of her.
+	if absf(mom_vx) < 12.0:
+		return true
+	return signf(mom_vx) == signf(to_player.x) or is_zero_approx(to_player.x)
+
+
+func _tick_hidden_search(delta: float, live_mom: Node2D) -> void:
+	var cfg := get_config()
+	_hidden_search_elapsed += maxf(delta, 0.0)
+	if live_mom != null and is_instance_valid(live_mom):
+		var last_seen := get_last_seen_player_position()
+		if absf(live_mom.global_position.x - last_seen.x) <= maxf(cfg.hide_search_radius, 0.0):
+			_lost_track_elapsed += maxf(delta, 0.0)
+	var lose_after := maxf(cfg.hide_lose_track_seconds, 0.1)
+	# Safety net: if Mom can't reach the spot (blocked, still travelling), she still gives up eventually.
+	if _lost_track_elapsed >= lose_after or _hidden_search_elapsed >= lose_after * 3.0:
+		_handle_mom_lost_track()
+
+
+func _handle_mom_lost_track() -> void:
+	var cfg := get_config()
+	var last_seen := get_last_seen_player_position()
+	_lost_track_elapsed = 0.0
+	_hidden_search_elapsed = 0.0
+	resolve_mom_search(&"lost_track", false, false, cfg.hide_lost_track_cooldown_game_hours)
+	_lost_track_cooldown_until_total_hours = search_cooldown_until_total_hours
+	mom_lost_track_of_player.emit(last_seen)
+	if not _is_applying_save_data:
+		_emit_care_notice(
+			&"lost_track",
+			"Mom lost track of you",
+			"She gave up for now... she'll be back, even more worried.",
+			Color(0.86, 0.44, 0.25, 1.0)
+		)
 
 
 func _is_player_near_mom(player: Node2D, live_mom: Node2D, max_distance: float) -> bool:

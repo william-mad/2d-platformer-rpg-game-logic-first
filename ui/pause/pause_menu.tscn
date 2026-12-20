@@ -248,9 +248,50 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 11
-text = "Tomes: 0 / 3"
+text = "Tomes: 0 / 6"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="AbilityRealmTabs" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AbilityTabAll" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityRealmTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+toggle_mode = true
+button_pressed = true
+text = "ALL"
+
+[node name="AbilityTabMagic" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityRealmTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+toggle_mode = true
+text = "MAGIC"
+
+[node name="AbilityTabField" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityRealmTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+toggle_mode = true
+text = "FIELD"
+
+[node name="AbilityTabSocial" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityRealmTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+toggle_mode = true
+text = "SOCIAL"
 
 [node name="AbilityBody" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView"]
 layout_mode = 2
@@ -259,14 +300,14 @@ theme_override_constants/separation = 8
 
 [node name="AbilityTreeCanvas" type="Control" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(316, 300)
+custom_minimum_size = Vector2(320, 272)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("4_ability_tree_canvas")
 
 [node name="AbilityInspectorPanel" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody"]
-custom_minimum_size = Vector2(204, 0)
+custom_minimum_size = Vector2(202, 0)
 layout_mode = 2
 
 [node name="InspectorMargin" type="MarginContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel"]
@@ -290,20 +331,53 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 5
 
-[node name="AbilityInspectorTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+[node name="InspectorHeaderRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AbilityInspectorIconFrame" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails/InspectorHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="AbilityInspectorIcon" type="TextureRect" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails/InspectorHeaderRow/AbilityInspectorIconFrame"]
+unique_name_in_owner = true
+texture_filter = 1
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AbilityInspectorShroudGlyph" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails/InspectorHeaderRow/AbilityInspectorIconFrame"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "?"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="InspectorHeaderTitles" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails/InspectorHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 1
+
+[node name="AbilityInspectorTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails/InspectorHeaderRow/InspectorHeaderTitles"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SectionTitle"
-theme_override_font_sizes/font_size = 14
-text = "MANA AWAKENING"
+theme_override_font_sizes/font_size = 13
+text = "MANA UNLOCK I"
 autowrap_mode = 3
 
-[node name="AbilityInspectorStatus" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]
+[node name="AbilityInspectorStatus" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails/InspectorHeaderRow/InspectorHeaderTitles"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 10
-text = "CORE • LOCKED"
+text = "MANA VESSEL • LOCKED"
 autowrap_mode = 3
 
 [node name="InspectorSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn/InspectorScroll/InspectorDetails"]

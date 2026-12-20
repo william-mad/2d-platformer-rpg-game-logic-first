@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://bamkt5f56h1bc" path="res://scripts/instances/player_spawn.gd" id="8_player_spawn"]
 [ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="9_scene_boundary"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/path_to_jungle_to_realtest1.tres" id="10_route_to_realtest1"]
+[ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="11_hide_bush"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
 texture = ExtResource("5_tileset")
@@ -82,6 +83,12 @@ is_default_spawn = true
 position = Vector2(-3480, 375)
 script = ExtResource("8_player_spawn")
 spawn_id = &"from_jungle"
+
+[node name="JungleHideBushEast" parent="." instance=ExtResource("11_hide_bush")]
+position = Vector2(1500, 385)
+
+[node name="JungleHideBushWest" parent="." instance=ExtResource("11_hide_bush")]
+position = Vector2(-2600, 385)
 
 [node name="Player" parent="." instance=ExtResource("6_player")]
 z_index = -5

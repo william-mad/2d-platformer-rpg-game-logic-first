@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/mana_flow.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_ability")
@@ -9,8 +10,9 @@ display_name = "Rapid Channeling"
 description = "Refines your inner current to draw mana sharply faster and smooth out reserve recovery."
 category = &"mana"
 tags = Array[StringName]([&"mana", &"passive"])
+icon = ExtResource("2_icon")
 branch_id = &"mana_control"
-tree_position = Vector2i(2, 1)
+tree_position = Vector2i(2, 0)
 required_book_id = &""
 required_book_hint = ""
 ability_point_cost = 1

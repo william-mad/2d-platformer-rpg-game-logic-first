@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/trade.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"trade"
+display_name = "Trade"
+description = "Sharpen your eye for village wares, lowering merchant buying prices and earning extra gold when selling goods."
+category = &"social"
+tags = Array[StringName]([&"social", &"trade", &"passive"])
+icon = ExtResource("2_icon")
+branch_id = &"social_trade"
+tree_position = Vector2i(0, 7)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {}
+prerequisite_ability_ids = Array[StringName]([])
+auto_unlock = false
+action_id = &""
+player_state_name = &""
+passive_bonuses = {
+"trade_buy_discount": 0.12,
+"trade_sell_bonus": 0.15
+}
+spell_id = &""
+spell_tier = 0

@@ -614,7 +614,12 @@ func _on_progression_ability_unlocked(ability_id: StringName, definition: Resour
 		set_mana_locked(false, true)
 		return
 	var ability_def := definition as AbilityDefinition
-	if ability_def != null and ability_def.spell_tier > 0 and mana_bar != null:
+	var expands_mana := (
+		ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_2
+		or ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_3
+		or (ability_def != null and ability_def.spell_tier > 0)
+	)
+	if expands_mana and mana_bar != null:
 		var target_ratio := _compute_progression_mana_unlocked_ratio()
 		mana_bar.set_unlocked_ratio(target_ratio, true)
 
@@ -652,12 +657,19 @@ func _compute_progression_mana_unlocked_ratio() -> float:
 		return 0.0
 	if not bool(progression.call("is_mana_awakened")):
 		return 0.0
-	var max_tier := 0
+	var vessel_tier := 1
+	if progression.has_method("get_mana_vessel_tier"):
+		vessel_tier = int(progression.call("get_mana_vessel_tier"))
+	var spell_tier := 0
 	if progression.has_method("get_max_unlocked_spell_tier"):
-		max_tier = int(progression.call("get_max_unlocked_spell_tier"))
-	if max_tier <= 0:
-		return 0.28
-	return clampf(float(max_tier) / 3.0, 0.0, 1.0)
+		spell_tier = int(progression.call("get_max_unlocked_spell_tier"))
+	if vessel_tier >= 3 or spell_tier >= 3:
+		return 1.0
+	if vessel_tier >= 2 or spell_tier >= 2:
+		return 2.0 / 3.0
+	if spell_tier >= 1:
+		return 1.0 / 3.0
+	return 0.28
 
 
 func _refresh_progression_widgets() -> void:

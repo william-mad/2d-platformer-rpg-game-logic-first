@@ -1,14 +1,16 @@
-[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/spell_earth_3.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_ability")
 id = &"spell_earth_burst"
-display_name = "Earth Burst"
+display_name = "Earth III: Quake Burst"
 description = "Slams the earth with full mana to unleash twin seismic shockwaves around you on a Tier 3 charge."
 category = &"magic"
 tags = Array[StringName]([&"magic", &"spell", &"earth"])
+icon = ExtResource("2_icon")
 branch_id = &"earth_magic"
 tree_position = Vector2i(3, 2)
 required_book_id = &"tome_earth_burst"

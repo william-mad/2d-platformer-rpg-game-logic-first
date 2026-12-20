@@ -8,6 +8,7 @@ extends Node
 const MotherCareConfigScript = preload("res://scripts/resources/mother_care_config.gd")
 const NPC_SCENE_ROUTES_PATH: String = "/root/NpcSceneRoutes"
 const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
+const NPC_WORLD_SIMULATION_PATH: String = "/root/NpcWorldSimulation"
 const APPROACH_REISSUE_INTERVAL_SECONDS: float = 0.65
 const SPRINT_REISSUE_INTERVAL_SECONDS: float = 0.25
 const DEFAULT_CHASE_RUN_SPEED: float = 235.0
@@ -31,6 +32,10 @@ var _last_resolved_reason: StringName = &""
 var _last_route_plan: Dictionary = {}
 var _approach_timer: float = 0.0
 var _connected_locations_node: Node
+var _search_probe: Node2D
+var _probe_active: bool = false
+var _probe_side: float = 1.0
+const PROBE_ARRIVAL_TOLERANCE_PX: float = 40.0
 
 
 func _ready() -> void:
@@ -60,6 +65,12 @@ func bind_to_system(system: Node) -> void:
 	var anx_cb := Callable(self, "_on_anxiety_changed")
 	if _mother_care_system.has_signal(&"anxiety_changed") and not _mother_care_system.is_connected(&"anxiety_changed", anx_cb):
 		_mother_care_system.connect(&"anxiety_changed", anx_cb)
+	var hide_cb := Callable(self, "_on_player_hide_state_changed")
+	if _mother_care_system.has_signal(&"player_hide_state_changed") and not _mother_care_system.is_connected(&"player_hide_state_changed", hide_cb):
+		_mother_care_system.connect(&"player_hide_state_changed", hide_cb)
+	var sleep_cb := Callable(self, "_on_overnight_sleep_skip_requested")
+	if _mother_care_system.has_signal(&"overnight_sleep_skip_requested") and not _mother_care_system.is_connected(&"overnight_sleep_skip_requested", sleep_cb):
+		_mother_care_system.connect(&"overnight_sleep_skip_requested", sleep_cb)
 
 
 func _disconnect_system() -> void:
@@ -75,6 +86,12 @@ func _disconnect_system() -> void:
 	var anx_cb := Callable(self, "_on_anxiety_changed")
 	if _mother_care_system.has_signal(&"anxiety_changed") and _mother_care_system.is_connected(&"anxiety_changed", anx_cb):
 		_mother_care_system.disconnect(&"anxiety_changed", anx_cb)
+	var hide_cb := Callable(self, "_on_player_hide_state_changed")
+	if _mother_care_system.has_signal(&"player_hide_state_changed") and _mother_care_system.is_connected(&"player_hide_state_changed", hide_cb):
+		_mother_care_system.disconnect(&"player_hide_state_changed", hide_cb)
+	var sleep_cb := Callable(self, "_on_overnight_sleep_skip_requested")
+	if _mother_care_system.has_signal(&"overnight_sleep_skip_requested") and _mother_care_system.is_connected(&"overnight_sleep_skip_requested", sleep_cb):
+		_mother_care_system.disconnect(&"overnight_sleep_skip_requested", sleep_cb)
 	_mother_care_system = null
 
 
@@ -161,11 +178,14 @@ func get_bridge_status() -> Dictionary:
 		"last_route_plan": _last_route_plan.duplicate(true),
 		"mom_scene_path": get_mom_current_scene_path(),
 		"mom_is_live": find_live_mom() != null,
+		"searching_hide_area": _probe_active,
+		"search_probe_position": _search_probe.global_position if _search_probe != null and is_instance_valid(_search_probe) else Vector2.ZERO,
 	}
 
 
 func reset_bridge_state() -> void:
 	_clear_sprint_speed_override()
+	_probe_active = false
 	_search_active = false
 	_active_target_scene_path = ""
 	_last_dispatch_mode = &"idle"
@@ -209,6 +229,7 @@ func _on_mom_search_requested(target_scene_path: String, _anxiety: float) -> voi
 
 func _on_mom_search_resolved(reason: StringName, _anxiety: float) -> void:
 	_clear_sprint_speed_override()
+	_probe_active = false
 	_search_active = false
 	_active_target_scene_path = ""
 	_last_resolved_reason = reason
@@ -226,6 +247,30 @@ func _on_anxiety_changed(_anxiety: float, _previous: float, _zone_id: StringName
 		_sync_sprint_chase_speed(live_mom)
 		if _sprint_chase_active:
 			_direct_live_mom_toward_player(live_mom)
+
+
+func _on_player_hide_state_changed(hidden_from_mom: bool, _spotted: bool, _last_seen_position: Vector2) -> void:
+	if not hidden_from_mom:
+		_probe_active = false
+	if not _search_active:
+		return
+	# React right away instead of waiting for the next approach reissue tick.
+	_approach_timer = 0.0
+	var live_mom := find_live_mom()
+	if live_mom != null:
+		_direct_live_mom_toward_player(live_mom)
+
+
+func _on_overnight_sleep_skip_requested(
+	start_total_hours: float,
+	end_total_hours: float,
+	skipped_game_hours: float
+) -> void:
+	if skipped_game_hours <= 0.0:
+		return
+	var simulator := get_node_or_null(NPC_WORLD_SIMULATION_PATH)
+	if simulator != null and simulator.has_method("simulate_player_sleep_skip"):
+		simulator.call("simulate_player_sleep_skip", start_total_hours, end_total_hours, {})
 
 
 func _on_npc_spawned(npc_id: String, npc: Node, _scene_path: String) -> void:
@@ -358,7 +403,47 @@ func _direct_live_mom_toward_player(explicit_mom: Node2D = null) -> bool:
 		locations.call("cancel_pending_scheduled_travel", _get_mom_id_string(), "mother_care_search", true)
 
 	_sync_sprint_chase_speed(mom)
+	if _is_player_hidden_from_mom():
+		return _direct_live_mom_to_search_probe(mom, machine)
+	_probe_active = false
 	return bool(machine.call("assign_move_target", player, &"Idle"))
+
+
+func _is_player_hidden_from_mom() -> bool:
+	return (
+		_mother_care_system != null
+		and is_instance_valid(_mother_care_system)
+		and _mother_care_system.has_method("is_player_hidden_from_mom")
+		and bool(_mother_care_system.call("is_player_hidden_from_mom"))
+	)
+
+
+## The player slipped out of sight: Mom walks to where she last saw them, then paces
+## left and right around that spot looking for them.
+func _direct_live_mom_to_search_probe(mom: Node2D, machine: Node) -> bool:
+	var last_seen := mom.global_position
+	if _mother_care_system.has_method("get_last_seen_player_position"):
+		last_seen = _mother_care_system.call("get_last_seen_player_position")
+	var cfg := _get_config()
+	var pace := cfg.hide_search_pace_distance if cfg != null else 150.0
+	var probe := _ensure_search_probe()
+	if not _probe_active:
+		_probe_active = true
+		_probe_side = 1.0 if mom.global_position.x <= last_seen.x else -1.0
+		probe.global_position = last_seen
+	elif absf(mom.global_position.x - probe.global_position.x) <= PROBE_ARRIVAL_TOLERANCE_PX:
+		probe.global_position = Vector2(last_seen.x + _probe_side * pace, last_seen.y)
+		_probe_side = -_probe_side
+	return bool(machine.call("assign_move_target", probe, &"Idle"))
+
+
+func _ensure_search_probe() -> Node2D:
+	if _search_probe != null and is_instance_valid(_search_probe):
+		return _search_probe
+	_search_probe = Node2D.new()
+	_search_probe.name = "MotherCareSearchProbe"
+	add_child(_search_probe)
+	return _search_probe
 
 
 func _should_sprint_chase() -> bool:

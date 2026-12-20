@@ -1,7 +1,12 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/ui/player_stat_bar.tscn" id="1_bar"]
+[ext_resource type="Texture2D" path="res://images/system/ui/hp bar.png" id="2_frame"]
 
 [node name="HealthBar" instance=ExtResource("1_bar")]
 tooltip_text = "Health"
 title = "HEALTH"
+empty_color = Color(0.075, 0.085, 0.11, 1)
+fill_color = Color(0.84, 0.24, 0.24, 1)
+low_value_color = Color(1, 0.32, 0.28, 1)
+frame_texture = ExtResource("2_frame")

@@ -48,7 +48,14 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var ability_class_status_label: Label = get_node_or_null("%AbilityClassStatusLabel") as Label
 @onready var ability_points_label: Label = get_node_or_null("%AbilityPointsLabel") as Label
 @onready var ability_books_label: Label = get_node_or_null("%AbilityBooksLabel") as Label
+@onready var ability_tab_all: Button = get_node_or_null("%AbilityTabAll") as Button
+@onready var ability_tab_magic: Button = get_node_or_null("%AbilityTabMagic") as Button
+@onready var ability_tab_field: Button = get_node_or_null("%AbilityTabField") as Button
+@onready var ability_tab_social: Button = get_node_or_null("%AbilityTabSocial") as Button
 @onready var ability_tree_canvas: AbilityTreeCanvas = get_node_or_null("%AbilityTreeCanvas") as AbilityTreeCanvas
+@onready var ability_inspector_icon_frame: PanelContainer = get_node_or_null("%AbilityInspectorIconFrame") as PanelContainer
+@onready var ability_inspector_icon: TextureRect = get_node_or_null("%AbilityInspectorIcon") as TextureRect
+@onready var ability_inspector_shroud_glyph: Label = get_node_or_null("%AbilityInspectorShroudGlyph") as Label
 @onready var ability_inspector_title: Label = get_node_or_null("%AbilityInspectorTitle") as Label
 @onready var ability_inspector_status: Label = get_node_or_null("%AbilityInspectorStatus") as Label
 @onready var ability_inspector_description: Label = get_node_or_null("%AbilityInspectorDescription") as Label
@@ -111,6 +118,7 @@ var subject_index: int = 0
 var selected_map_node_id := ""
 var selected_map_actor_id := ""
 var selected_ability_id: StringName = &""
+var selected_ability_realm: StringName = &"all"
 var owner_buttons: Array[Button] = []
 var save_slot_buttons: Array[Button] = []
 var load_slot_buttons: Array[Button] = []
@@ -464,6 +472,17 @@ func get_selected_ability_id() -> StringName:
 	return selected_ability_id
 
 
+func select_ability_realm(realm: StringName) -> void:
+	var valid_realm := realm if realm in [&"all", &"magic", &"field", &"social"] else &"all"
+	selected_ability_realm = valid_realm
+	_sync_ability_realm_tabs()
+	_refresh_abilities()
+
+
+func get_selected_ability_realm() -> StringName:
+	return selected_ability_realm
+
+
 func get_ability_node_button(ability_id: StringName) -> Button:
 	return ability_tree_canvas.get_node_button(ability_id) if ability_tree_canvas != null else null
 
@@ -472,6 +491,11 @@ func select_ability_node(ability_id: StringName) -> void:
 	if ability_id == &"":
 		return
 	selected_ability_id = ability_id
+	if ability_tree_canvas != null and ability_tree_canvas.get_node_button(ability_id) == null and selected_ability_realm != &"all":
+		selected_ability_realm = &"all"
+		_sync_ability_realm_tabs()
+		_refresh_abilities()
+		return
 	if ability_tree_canvas != null:
 		ability_tree_canvas.set_selected_ability(selected_ability_id)
 	if ability_inspector_feedback != null:
@@ -707,6 +731,14 @@ func _connect_controls() -> void:
 	if ability_tree_canvas != null:
 		ability_tree_canvas.ability_selected.connect(select_ability_node)
 		ability_tree_canvas.ability_activated.connect(_on_ability_node_activated)
+	if ability_tab_all != null:
+		ability_tab_all.pressed.connect(select_ability_realm.bind(&"all"))
+	if ability_tab_magic != null:
+		ability_tab_magic.pressed.connect(select_ability_realm.bind(&"magic"))
+	if ability_tab_field != null:
+		ability_tab_field.pressed.connect(select_ability_realm.bind(&"field"))
+	if ability_tab_social != null:
+		ability_tab_social.pressed.connect(select_ability_realm.bind(&"social"))
 	if ability_unlock_button != null:
 		ability_unlock_button.pressed.connect(unlock_selected_ability)
 	if map_canvas != null:
@@ -791,6 +823,25 @@ func _focus_page_navigation(page: StringName) -> void:
 func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
 	if ability_tree_canvas == null:
 		return false
+	var tab_buttons := _get_ability_realm_tab_buttons()
+	if focused is Button and tab_buttons.has(focused):
+		var tab_idx := tab_buttons.find(focused as Button)
+		if event.is_action_pressed(&"ui_left"):
+			if tab_idx > 0:
+				tab_buttons[tab_idx - 1].grab_focus()
+			elif abilities_button != null:
+				abilities_button.grab_focus()
+			return true
+		if event.is_action_pressed(&"ui_right"):
+			if tab_idx < tab_buttons.size() - 1:
+				tab_buttons[tab_idx + 1].grab_focus()
+			return true
+		if event.is_action_pressed(&"ui_down"):
+			var first_node := ability_tree_canvas.get_first_focusable_button()
+			if first_node != null:
+				first_node.grab_focus()
+				return true
+		return false
 	if focused == ability_unlock_button:
 		if event.is_action_pressed(&"ui_left"):
 			var back_node := get_ability_node_button(selected_ability_id)
@@ -819,6 +870,11 @@ func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
 	if next_control != null:
 		next_control.grab_focus()
 		return true
+	if dir == Vector2.UP:
+		var active_tab := _get_active_ability_realm_tab()
+		if active_tab != null:
+			active_tab.grab_focus()
+			return true
 	if dir == Vector2.LEFT and abilities_button != null:
 		abilities_button.grab_focus()
 		return true
@@ -865,7 +921,13 @@ func _refresh_abilities() -> void:
 			progression.get_total_known_book_count(),
 		]
 
-	var definitions := progression.get_ability_tree_definitions()
+	var all_definitions := progression.get_ability_tree_definitions()
+	var definitions: Array[AbilityDefinition] = []
+	for definition: AbilityDefinition in all_definitions:
+		if selected_ability_realm == &"all" or AbilityTreeCanvas.get_realm_for_branch(definition.branch_id) == selected_ability_realm:
+			definitions.append(definition)
+
+	_sync_ability_realm_tabs()
 	var states: Dictionary = {}
 	var has_selected := false
 	for definition: AbilityDefinition in definitions:
@@ -914,6 +976,7 @@ func _refresh_ability_inspector() -> void:
 	var state_label := String(state).to_upper()
 
 	if state == &"shrouded":
+		_apply_ability_inspector_icon(null, true, state)
 		if ability_inspector_title != null:
 			ability_inspector_title.text = "???"
 		if ability_inspector_status != null:
@@ -938,6 +1001,7 @@ func _refresh_ability_inspector() -> void:
 		_configure_ability_focus_navigation()
 		return
 
+	_apply_ability_inspector_icon(definition.icon, false, state)
 	if ability_inspector_title != null:
 		ability_inspector_title.text = definition.display_name.to_upper()
 	if ability_inspector_status != null:
@@ -955,9 +1019,24 @@ func _refresh_ability_inspector() -> void:
 
 	if ability_inspector_effects != null:
 		var effect_lines := definition.get_passive_bonus_summary_lines()
-		if definition.id == ProgressionIds.ABILITY_BASIC_MAGIC:
-			effect_lines.append("Unseals HUD Mana Bar & charging")
-			effect_lines.append("Awards +1 Ability Point on awakening")
+		match definition.id:
+			ProgressionIds.ABILITY_BASIC_MAGIC:
+				effect_lines.append("Unseals Tier 1 HUD Mana Bar & charging")
+				effect_lines.append("Awards +1 Ability Point on awakening")
+			ProgressionIds.ABILITY_MANA_UNLOCK_2:
+				effect_lines.append("Expands HUD Mana Bar to 2/3 capacity")
+			ProgressionIds.ABILITY_MANA_UNLOCK_3:
+				effect_lines.append("Unseals full HUD Mana Bar (removes padlock)")
+			ProgressionIds.ABILITY_DASH:
+				effect_lines.append("Enables double-tap horizontal Dash")
+			ProgressionIds.ABILITY_WALL_JUMP:
+				effect_lines.append("Enables Wall Jump while wall sliding")
+			ProgressionIds.ABILITY_HIDE_IN_BUSHES:
+				effect_lines.append("Enables hiding in bushes, crates & canopies")
+			ProgressionIds.ABILITY_ROPE_USE:
+				effect_lines.append("Enables rope quick-attach & swinging (X / S)")
+			ProgressionIds.ABILITY_ROPE_TOSS:
+				effect_lines.append("Enables charged spinning Rope Toss (Hold X / S)")
 		if effect_lines.is_empty():
 			ability_inspector_effects.text = ""
 		else:
@@ -995,13 +1074,95 @@ func _refresh_ability_inspector() -> void:
 func _format_ability_branch_label(branch_id: StringName) -> String:
 	match branch_id:
 		ProgressionIds.BRANCH_MANA_CORE:
-			return "CORE"
+			return "MANA VESSEL"
 		ProgressionIds.BRANCH_MANA_CONTROL:
 			return "MANA CONTROL"
 		ProgressionIds.BRANCH_EARTH_MAGIC:
 			return "EARTH SPELLS"
+		ProgressionIds.BRANCH_FIRE_MAGIC:
+			return "FIRE SPELLS"
+		ProgressionIds.BRANCH_AGILITY:
+			return "AGILITY & GUARD"
+		ProgressionIds.BRANCH_STEALTH:
+			return "STEALTH"
+		ProgressionIds.BRANCH_ROPE:
+			return "ROPE CRAFT"
+		ProgressionIds.BRANCH_SOCIAL_TRADE:
+			return "TRADE & SOCIAL"
 		_:
 			return String(branch_id).replace("_", " ").to_upper()
+
+
+func _apply_ability_inspector_icon(
+	icon_texture: Texture2D,
+	shrouded: bool,
+	state: StringName
+) -> void:
+	if ability_inspector_icon != null:
+		ability_inspector_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ability_inspector_icon.texture = null if shrouded else icon_texture
+		ability_inspector_icon.visible = not shrouded and icon_texture != null
+		ability_inspector_icon.modulate = (
+			Color(0.55, 0.53, 0.50, 0.82)
+			if state == &"locked"
+			else Color(1.0, 1.0, 1.0, 1.0)
+		)
+	if ability_inspector_shroud_glyph != null:
+		ability_inspector_shroud_glyph.visible = shrouded or icon_texture == null
+		ability_inspector_shroud_glyph.text = "?" if shrouded else "✦"
+	if ability_inspector_icon_frame != null:
+		var style := StyleBoxFlat.new()
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(4)
+		style.content_margin_left = 3.0
+		style.content_margin_right = 3.0
+		style.content_margin_top = 3.0
+		style.content_margin_bottom = 3.0
+		match state:
+			&"shrouded":
+				style.bg_color = Color(0.20, 0.17, 0.25, 0.96)
+				style.border_color = Color(0.54, 0.45, 0.64, 0.94)
+			&"available":
+				style.bg_color = Color(0.30, 0.24, 0.14, 0.96)
+				style.border_color = Color(0.92, 0.62, 0.18, 1.0)
+			&"unlocked":
+				style.bg_color = Color(0.16, 0.28, 0.26, 0.96)
+				style.border_color = Color(0.36, 0.84, 0.72, 1.0)
+			_:
+				style.bg_color = Color(0.30, 0.28, 0.24, 0.94)
+				style.border_color = Color(0.48, 0.43, 0.36, 0.90)
+		ability_inspector_icon_frame.add_theme_stylebox_override("panel", style)
+
+
+func _get_ability_realm_tab_buttons() -> Array[Button]:
+	var tabs: Array[Button] = []
+	for btn: Button in [ability_tab_all, ability_tab_magic, ability_tab_field, ability_tab_social]:
+		if btn != null and btn.visible:
+			tabs.append(btn)
+	return tabs
+
+
+func _get_active_ability_realm_tab() -> Button:
+	match selected_ability_realm:
+		&"magic":
+			return ability_tab_magic
+		&"field":
+			return ability_tab_field
+		&"social":
+			return ability_tab_social
+		_:
+			return ability_tab_all
+
+
+func _sync_ability_realm_tabs() -> void:
+	if ability_tab_all != null:
+		ability_tab_all.button_pressed = selected_ability_realm == &"all"
+	if ability_tab_magic != null:
+		ability_tab_magic.button_pressed = selected_ability_realm == &"magic"
+	if ability_tab_field != null:
+		ability_tab_field.button_pressed = selected_ability_realm == &"field"
+	if ability_tab_social != null:
+		ability_tab_social.button_pressed = selected_ability_realm == &"social"
 
 
 func _format_ability_requirements(
@@ -1051,13 +1212,25 @@ func _format_ability_requirements(
 
 
 func _configure_ability_focus_navigation() -> void:
+	var active_tab := _get_active_ability_realm_tab()
+	var tab_buttons := _get_ability_realm_tab_buttons()
+	var first_node: Control = ability_tree_canvas.get_first_focusable_button() if ability_tree_canvas != null else null
+	for idx in tab_buttons.size():
+		var tab := tab_buttons[idx]
+		var left_t: Control = abilities_button if idx == 0 else tab_buttons[idx - 1]
+		var right_t: Control = tab if idx == tab_buttons.size() - 1 else tab_buttons[idx + 1]
+		tab.focus_neighbor_left = tab.get_path_to(left_t if left_t != null else tab)
+		tab.focus_neighbor_right = tab.get_path_to(right_t)
+		tab.focus_neighbor_top = tab.get_path_to(tab)
+		tab.focus_neighbor_bottom = tab.get_path_to(first_node if first_node != null else tab)
+
 	if ability_tree_canvas != null:
 		var right_target: Control = (
 			ability_unlock_button
 			if (ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled)
 			else null
 		)
-		ability_tree_canvas.set_external_navigation_targets(abilities_button, right_target)
+		ability_tree_canvas.set_external_navigation_targets(abilities_button, right_target, active_tab)
 	if ability_unlock_button != null:
 		var back_node := get_ability_node_button(selected_ability_id)
 		if back_node == null and ability_tree_canvas != null:

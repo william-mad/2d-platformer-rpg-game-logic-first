@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/gpticons/book.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"tome_fire_3"
+display_name = "Solar Inferno Grimoire"
+description = "A heavy brass-bound pyromancy grimoire sealing the secret of calling down molten meteors."
+category = &"book"
+tags = Array[StringName]([&"book", &"spell_book", &"fire"])
+maximum_stack = 1
+base_value = 130
+unit_weight = 0.7
+icon = ExtResource("2_icon")
+tradable = false
+trade_group = &"book"
+spell_book_id = &"tome_fire_3"
+book_excerpt = "Draw every drop of your mana vessel to summon Fire III: Meteor Storm."

@@ -16,6 +16,9 @@ const BOOK_DISPLAY_NAMES := {
 	"tome_earth_projectile": "Stonecast Primer",
 	"tome_earth_wall": "Bulwark Codex",
 	"tome_earth_burst": "Tectonic Grimoire",
+	"tome_fire_1": "Ember Spark Primer",
+	"tome_fire_2": "Cinder Pillar Codex",
+	"tome_fire_3": "Solar Inferno Grimoire",
 }
 
 @export_file("*.tres") var level_curve_path: String = "res://data/progression/level_curve_default.tres"
@@ -377,6 +380,16 @@ func is_mana_awakened() -> bool:
 	return is_ability_unlocked(ProgressionIds.ABILITY_BASIC_MAGIC)
 
 
+func get_mana_vessel_tier() -> int:
+	if not is_mana_awakened():
+		return 0
+	if is_ability_unlocked(ProgressionIds.ABILITY_MANA_UNLOCK_3):
+		return 3
+	if is_ability_unlocked(ProgressionIds.ABILITY_MANA_UNLOCK_2):
+		return 2
+	return 1
+
+
 func is_ability_revealed(ability_id: StringName) -> bool:
 	var key := _id_key(ability_id)
 	if unlocked_ability_ids.has(key):
@@ -423,6 +436,15 @@ func get_ability_passive_bonuses() -> Dictionary:
 		"mana_charge_rate_mult": 1.0,
 		"mana_regen_mult": 1.0,
 		"spell_cost_reduction": 0.0,
+		"max_hp_bonus": 0.0,
+		"defense_bonus": 0.0,
+		"move_speed_bonus": 0.0,
+		"hidden_move_speed_mult": 1.0,
+		"rope_throw_speed_mult": 1.0,
+		"rope_tension_bonus": 0.0,
+		"trade_buy_discount": 0.0,
+		"trade_sell_bonus": 0.0,
+		"trade_favor_bonus": 0.0,
 	}
 	for key in unlocked_ability_ids.keys():
 		var definition := ability_definitions.get(String(key), null) as AbilityDefinition
@@ -432,9 +454,22 @@ func get_ability_passive_bonuses() -> Dictionary:
 		totals["mana_charge_rate_mult"] = float(totals["mana_charge_rate_mult"]) + float(definition.passive_bonuses.get("mana_charge_rate_mult", 0.0))
 		totals["mana_regen_mult"] = float(totals["mana_regen_mult"]) + float(definition.passive_bonuses.get("mana_regen_mult", 0.0))
 		totals["spell_cost_reduction"] = float(totals["spell_cost_reduction"]) + float(definition.passive_bonuses.get("spell_cost_reduction", 0.0))
+		totals["max_hp_bonus"] = float(totals["max_hp_bonus"]) + float(definition.passive_bonuses.get("max_hp_bonus", 0.0))
+		totals["defense_bonus"] = float(totals["defense_bonus"]) + float(definition.passive_bonuses.get("defense_bonus", 0.0))
+		totals["move_speed_bonus"] = float(totals["move_speed_bonus"]) + float(definition.passive_bonuses.get("move_speed_bonus", 0.0))
+		totals["hidden_move_speed_mult"] = float(totals["hidden_move_speed_mult"]) + float(definition.passive_bonuses.get("hidden_move_speed_mult", 0.0))
+		totals["rope_throw_speed_mult"] = float(totals["rope_throw_speed_mult"]) + float(definition.passive_bonuses.get("rope_throw_speed_mult", 0.0))
+		totals["rope_tension_bonus"] = float(totals["rope_tension_bonus"]) + float(definition.passive_bonuses.get("rope_tension_bonus", 0.0))
+		totals["trade_buy_discount"] = float(totals["trade_buy_discount"]) + float(definition.passive_bonuses.get("trade_buy_discount", 0.0))
+		totals["trade_sell_bonus"] = float(totals["trade_sell_bonus"]) + float(definition.passive_bonuses.get("trade_sell_bonus", 0.0))
+		totals["trade_favor_bonus"] = float(totals["trade_favor_bonus"]) + float(definition.passive_bonuses.get("trade_favor_bonus", 0.0))
 	totals["mana_charge_rate_mult"] = maxf(float(totals["mana_charge_rate_mult"]), 0.1)
 	totals["mana_regen_mult"] = maxf(float(totals["mana_regen_mult"]), 0.1)
 	totals["spell_cost_reduction"] = clampf(float(totals["spell_cost_reduction"]), 0.0, 0.75)
+	totals["hidden_move_speed_mult"] = maxf(float(totals["hidden_move_speed_mult"]), 0.25)
+	totals["rope_throw_speed_mult"] = maxf(float(totals["rope_throw_speed_mult"]), 0.5)
+	totals["trade_buy_discount"] = clampf(float(totals["trade_buy_discount"]), 0.0, 0.5)
+	totals["trade_sell_bonus"] = clampf(float(totals["trade_sell_bonus"]), 0.0, 1.0)
 	return totals
 
 
@@ -494,6 +529,19 @@ func unlock_magic_for_testing(include_spells: bool = true) -> void:
 		if not unlocked_ability_ids.has(spell_key):
 			unlocked_ability_ids[spell_key] = true
 			ability_unlocked.emit(spell_ability_id, ability_definitions.get(spell_key, null))
+
+
+func unlock_field_abilities_for_testing() -> void:
+	# Explicit test helper for isolated hide/rope runtime fixtures without mutating level or AP.
+	for field_ability_id: StringName in [
+		ProgressionIds.ABILITY_HIDE_IN_BUSHES,
+		ProgressionIds.ABILITY_ROPE_USE,
+		ProgressionIds.ABILITY_ROPE_TOSS,
+	]:
+		var key := _id_key(field_ability_id)
+		if not unlocked_ability_ids.has(key):
+			unlocked_ability_ids[key] = true
+			ability_unlocked.emit(field_ability_id, ability_definitions.get(key, null))
 
 
 func can_unlock_ability(ability_id: StringName) -> bool:

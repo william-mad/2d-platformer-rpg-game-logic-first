@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/gpticons/book.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"tome_fire_1"
+display_name = "Ember Spark Primer"
+description = "A soot-edged apprentice pamphlet outlining how to ignite condensed mana into a blazing Fireball."
+category = &"book"
+tags = Array[StringName]([&"book", &"spell_book", &"fire"])
+maximum_stack = 1
+base_value = 45
+unit_weight = 0.4
+icon = ExtResource("2_icon")
+tradable = false
+trade_group = &"book"
+spell_book_id = &"tome_fire_1"
+book_excerpt = "Kindle your awakened current until sparks gather at your palm, then release Fire I: Fireball."

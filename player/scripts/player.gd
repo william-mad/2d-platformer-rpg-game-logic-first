@@ -189,6 +189,8 @@ var _camera_smooth_world_pos: Vector2 = Vector2.ZERO
 var _camera_applied_lag_offset: Vector2 = Vector2.ZERO
 var _active_camera_smoothing_speed: float = 6.5
 var _debug_label_hidden_by_clean_mode: bool = false
+var _base_rope_max_throw_speed: float = -1.0
+var _base_rope_max_tension: float = -1.0
 var player_hud
 
 func _ready() -> void:
@@ -204,6 +206,9 @@ func _ready() -> void:
 	# PC integration: keep the original rope detector, charge/tap activation and
 	# payout path. New sprite animations do not select a mobile movement profile.
 	rope.configure(self, rope_origin, rope_detector)
+	if rope != null:
+		_base_rope_max_throw_speed = rope.maximum_throw_speed
+		_base_rope_max_tension = rope.maximum_tension
 	_configure_player_camera(true)
 	if player_hud != null:
 		player_hud.visible = true
@@ -423,6 +428,15 @@ func get_ability_passive_bonuses() -> Dictionary:
 			"mana_charge_rate_mult": 1.0,
 			"mana_regen_mult": 1.0,
 			"spell_cost_reduction": 0.0,
+			"max_hp_bonus": 0.0,
+			"defense_bonus": 0.0,
+			"move_speed_bonus": 0.0,
+			"hidden_move_speed_mult": 1.0,
+			"rope_throw_speed_mult": 1.0,
+			"rope_tension_bonus": 0.0,
+			"trade_buy_discount": 0.0,
+			"trade_sell_bonus": 0.0,
+			"trade_favor_bonus": 0.0,
 		}
 	return progression.get_ability_passive_bonuses()
 
@@ -432,8 +446,9 @@ func get_mana_charge_max() -> float:
 
 
 func get_effective_max_hp() -> float:
-	var bonus := float(get_equipment_stat_bonuses().get("max_hp_bonus", 0.0))
-	return maxf(max_hp + bonus, 1.0)
+	var equip_bonus := float(get_equipment_stat_bonuses().get("max_hp_bonus", 0.0))
+	var ability_bonus := float(get_ability_passive_bonuses().get("max_hp_bonus", 0.0))
+	return maxf(max_hp + equip_bonus + ability_bonus, 1.0)
 
 
 func get_effective_max_mana() -> float:
@@ -541,7 +556,9 @@ func _on_progression_restored() -> void:
 
 
 func get_equipment_defense() -> float:
-	return maxf(float(get_equipment_stat_bonuses().get("defense", 0.0)), 0.0)
+	var equip_defense := maxf(float(get_equipment_stat_bonuses().get("defense", 0.0)), 0.0)
+	var ability_defense := maxf(float(get_ability_passive_bonuses().get("defense_bonus", 0.0)), 0.0)
+	return equip_defense + ability_defense
 
 
 func get_equipment_knockout_resistance() -> float:
@@ -562,6 +579,7 @@ func is_player_ability_unlocked(ability_id: StringName) -> bool:
 
 func get_run_speed() -> float:
 	var speed_bonus := maxf(float(get_equipment_stat_bonuses().get("move_speed_bonus", 0.0)), 0.0)
+	speed_bonus += maxf(float(get_ability_passive_bonuses().get("move_speed_bonus", 0.0)), 0.0)
 	var maximum_speed := maxf(move_speed, 0.0)
 	var starting_speed := clampf(level_one_run_speed, 0.0, maximum_speed)
 	var maximum_speed_level := maxi(run_speed_max_level, 1)
@@ -651,6 +669,7 @@ func sync_stats_to_hud() -> void:
 		mana_2_amount = 0.0
 	hunger = clampf(hunger, 0.0, 100.0)
 	sleep_need = clampf(sleep_need, 0.0, 100.0)
+	_sync_rope_ability_bonuses()
 
 	if player_hud == null:
 		return
@@ -1326,15 +1345,31 @@ func _handle_rope_input(event: InputEvent) -> bool:
 		elif rope.has_pending_throw():
 			rope.cancel_pending_throw()
 		else:
+			if not is_player_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE):
+				return false
+			var allow_toss := is_player_ability_unlocked(ProgressionIds.ABILITY_ROPE_TOSS)
 			rope.begin_endpoint_gesture(
 				end_id,
-				_get_rope_facing_direction()
+				_get_rope_facing_direction(),
+				allow_toss
 			)
 		return true
 
+	if not rope.has_pending_throw() and not is_player_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE):
+		return false
 	rope.set_throw_facing(_get_rope_facing_direction())
 	rope.release_endpoint_gesture(end_id)
 	return true
+
+
+func _sync_rope_ability_bonuses() -> void:
+	if rope == null or _base_rope_max_throw_speed <= 0.0 or _base_rope_max_tension <= 0.0:
+		return
+	var bonuses := get_ability_passive_bonuses()
+	var throw_mult := maxf(float(bonuses.get("rope_throw_speed_mult", 1.0)), 0.5)
+	var tension_bonus := maxf(float(bonuses.get("rope_tension_bonus", 0.0)), 0.0)
+	rope.maximum_throw_speed = _base_rope_max_throw_speed * throw_mult
+	rope.maximum_tension = _base_rope_max_tension * (1.0 + tension_bonus)
 
 
 func _consume_rope_pay_out_input(event: InputEvent) -> bool:

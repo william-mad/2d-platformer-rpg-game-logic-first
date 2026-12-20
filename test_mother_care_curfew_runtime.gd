@@ -521,6 +521,18 @@ func _test_curfew_two_strike_escalation_and_teleport(
 		"23:30 2nd catch line 2 is Player: 'Sorry.'"
 	)
 
+	# Give Mom and another NPC high sleep_need before forced teleport sleep to verify overnight NPC simulation matches bed sleep.
+	if live_mom != null:
+		var mom_machine := live_mom.get_node_or_null("NpcStateMachine")
+		if mom_machine != null and mom_machine.has_method("set_value"):
+			mom_machine.call("set_value", &"sleep_need", 88.0, null, false)
+			mom_machine.call("set_value", &"tired", 72.0, null, false)
+	for live_other in get_nodes_in_group("npc"):
+		if live_other is Node and is_instance_valid(live_other):
+			var other_machine := (live_other as Node).get_node_or_null("NpcStateMachine")
+			if other_machine != null and other_machine.has_method("set_value"):
+				other_machine.call("set_value", &"sleep_need", 86.0, null, false)
+
 	# Advance "Sorry." -> teleports to bedroom in realhometest, then fades out to morning sleep.
 	dialogue.call("advance")
 	await _step_frames(8)
@@ -543,6 +555,30 @@ func _test_curfew_two_strike_escalation_and_teleport(
 	_expect(not mother_care.is_curfew_active(), "curfew clears after 23:30 teleport sleep")
 	_expect(mother_care.curfew_catch_count == 0, "curfew_catch_count resets to 0 after sleeping")
 	_expect(is_equal_approx(mother_care.get_anxiety(), 0.0), "anxiety resets to 0.0 after sleeping")
+
+	# Verify NPCs were simulated sleeping overnight (sleep_need refreshed just like bed sleep).
+	var mom_after_record: Dictionary = npc_locations.call("get_record_snapshot", "mom")
+	var mom_after_stats: Dictionary = (mom_after_record.get("node_state", {}) as Dictionary).get("social_stats", {})
+	var mom_sleep_after := float(mom_after_stats.get("sleep_need", 99.0))
+	_expect(
+		mom_sleep_after <= 2.0,
+		"forced curfew teleport sleep simulates Mom sleeping overnight (sleep_need=%.1f, expected <= 2.0)" % mom_sleep_after
+	)
+	var checked_other_npc := false
+	for npc_id in npc_locations.call("get_record_ids_snapshot"):
+		var id_str := String(npc_id)
+		if id_str == "mom":
+			continue
+		var rec: Dictionary = npc_locations.call("get_record_snapshot", id_str)
+		var stats: Dictionary = (rec.get("node_state", {}) as Dictionary).get("social_stats", {})
+		if stats.has("sleep_need"):
+			checked_other_npc = true
+			var other_sleep := float(stats.get("sleep_need", 99.0))
+			_expect(
+				other_sleep <= 2.0,
+				"forced curfew teleport sleep simulates NPC '%s' sleeping overnight (sleep_need=%.1f)" % [id_str, other_sleep]
+			)
+	_expect(checked_other_npc, "at least one other tracked NPC was checked for overnight sleep simulation")
 
 
 func _test_curfew_bedroom_door_and_drowsiness(
@@ -639,6 +675,13 @@ func _test_curfew_bedroom_door_and_drowsiness(
 		"late-night drowsiness dialogue says exactly 'I need some sleep.'"
 	)
 
+	# Elevate live NPC sleep_need before late-night drowsiness forced sleep to verify overnight simulation runs here too.
+	for live_home_npc in get_nodes_in_group("npc"):
+		if live_home_npc is Node and is_instance_valid(live_home_npc):
+			var home_machine := (live_home_npc as Node).get_node_or_null("NpcStateMachine")
+			if home_machine != null and home_machine.has_method("set_value"):
+				home_machine.call("set_value", &"sleep_need", 84.0, null, false)
+
 	# Complete the drowsiness dialogue -> transitions player to sleep until 06:00 morning.
 	dialogue.call("advance")
 	await _step_frames(6)
@@ -648,6 +691,15 @@ func _test_curfew_bedroom_door_and_drowsiness(
 	_expect(not mother_care.is_curfew_active(), "curfew clears after sleeping until 06:00")
 	_expect(bedroom_door.allow_player, "bedroom door unlocks after sleeping until 06:00")
 	_expect(not curfew_ctrl.is_curfew_cue_visible(), "curfew door visual cue hides after morning unlock")
+	for live_home_npc in get_nodes_in_group("npc"):
+		if live_home_npc is Node and is_instance_valid(live_home_npc):
+			var home_machine := (live_home_npc as Node).get_node_or_null("NpcStateMachine")
+			if home_machine != null and home_machine.has_method("get_value"):
+				var home_sleep_after := float(home_machine.call("get_value", &"sleep_need"))
+				_expect(
+					home_sleep_after <= 2.0,
+					"drowsiness forced sleep simulates live NPC '%s' sleeping overnight (sleep_need=%.1f)" % [(live_home_npc as Node).name, home_sleep_after]
+				)
 
 	# Explicit 05:30 -> 06:00 clock unlock check without sleep transition.
 	world_time.call("set_time", 1, 5.5)

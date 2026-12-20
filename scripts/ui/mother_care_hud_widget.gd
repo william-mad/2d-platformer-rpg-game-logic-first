@@ -431,6 +431,8 @@ func _ensure_connected() -> void:
 	_connect_signal(system, &"curfew_warning_triggered", "_on_curfew_warning_triggered")
 	_connect_signal(system, &"sleep_required_triggered", "_on_sleep_required_triggered")
 	_connect_signal(system, &"care_notice_requested", "_on_care_notice_requested")
+	_connect_signal(system, &"player_hide_state_changed", "_on_player_hide_state_changed")
+	_connect_signal(system, &"mom_lost_track_of_player", "_on_mom_lost_track_of_player")
 	_refresh_from_system()
 
 
@@ -447,6 +449,8 @@ func _disconnect_system() -> void:
 		[&"curfew_warning_triggered", "_on_curfew_warning_triggered"],
 		[&"sleep_required_triggered", "_on_sleep_required_triggered"],
 		[&"care_notice_requested", "_on_care_notice_requested"],
+		[&"player_hide_state_changed", "_on_player_hide_state_changed"],
+		[&"mom_lost_track_of_player", "_on_mom_lost_track_of_player"],
 	]:
 		var sig: StringName = pair[0]
 		var cb := Callable(self, pair[1])
@@ -486,6 +490,14 @@ func _on_curfew_warning_triggered(_strike_count: int, _snapshot: Dictionary) -> 
 
 
 func _on_sleep_required_triggered(_reason: StringName, _snapshot: Dictionary) -> void:
+	_refresh_from_system()
+
+
+func _on_player_hide_state_changed(_hidden_from_mom: bool, _spotted: bool, _last_seen_position: Vector2) -> void:
+	_refresh_from_system()
+
+
+func _on_mom_lost_track_of_player(_last_seen_position: Vector2) -> void:
 	_refresh_from_system()
 
 
@@ -566,6 +578,14 @@ func _refresh_from_system() -> void:
 		sub_text = "Go to sleep right now!"
 		accent = COLOR_SEARCHING
 		expression = &"stern"
+		card_width = WIDGET_WIDTH_EXPANDED
+		card_alpha = 1.0
+
+	if is_searching and bool(snapshot.get("player_hidden_from_mom", false)):
+		status_text = "Mom is searching nearby"
+		sub_text = "She can't see you · stay hidden"
+		accent = COLOR_WORRIED
+		expression = &"anxious"
 		card_width = WIDGET_WIDTH_EXPANDED
 		card_alpha = 1.0
 

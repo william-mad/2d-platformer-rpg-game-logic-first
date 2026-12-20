@@ -28,6 +28,7 @@ func _run() -> void:
 	await _test_magic_class_unlocks_mana_and_unseals_hud(progression, hud)
 	await _test_book_discovery_shrouding_and_ui(progression, hud)
 	await _test_ability_points_prerequisites_passives_and_spell_gating(progression, hud)
+	await _test_expanded_skill_tree_icons_mana_vessels_field_and_trade(progression, hud)
 	await _test_save_and_load_persistence(progression, hud, saves)
 
 	saves.delete_save(TEST_SAVE_SLOT)
@@ -175,11 +176,22 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 	menu.abilities_button.pressed.emit()
 	await process_frame
 	_expect(menu.get_current_page() == PauseMenu.PAGE_ABILITIES, "Abilities nav button switches to Ability Tree page")
-	_expect(menu.ability_tree_canvas.get_node_count() == 8, "Ability Tree renders all 8 starter nodes")
-	_expect(menu.ability_tree_canvas.get_connector_count() >= 7, "Ability Tree builds prerequisite connectors")
+	_expect(menu.ability_tree_canvas.get_node_count() == 27, "Ability Tree renders all 27 compact icon skill nodes (got %d)" % menu.ability_tree_canvas.get_node_count())
+	_expect(menu.ability_tree_canvas.get_connector_count() >= 18, "Ability Tree builds prerequisite connectors across all branches")
+	_expect(menu.ability_tree_canvas.get_max_scroll_y() > 0.0, "Full ALL tree view scrolls vertically inside compact Pause Menu")
 
 	var shell := menu.get_node("PauseRoot/Center/MenuShell") as Control
 	_expect(shell.size.x <= 754.0 and shell.size.y <= 496.0, "Ability Tree pause menu fits within 754x496 viewport")
+
+	# Verify realm filter tabs cleanly partition the icon tree.
+	menu.select_ability_realm(&"magic")
+	_expect(menu.ability_tree_canvas.get_node_count() == 13, "MAGIC realm tab shows 13 arcane/mana/earth/fire icon nodes")
+	menu.select_ability_realm(&"field")
+	_expect(menu.ability_tree_canvas.get_node_count() == 9, "FIELD realm tab shows 9 agility/stealth/rope icon nodes")
+	menu.select_ability_realm(&"social")
+	_expect(menu.ability_tree_canvas.get_node_count() == 5, "SOCIAL realm tab shows 5 trade/social/work icon nodes")
+	menu.select_ability_realm(&"all")
+	_expect(menu.ability_tree_canvas.get_node_count() == 27, "ALL realm tab restores all 27 icon nodes")
 
 	menu.select_ability_node(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
 	var shrouded_snapshot := menu.get_ability_inspector_snapshot()
@@ -187,8 +199,10 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 	_expect("Find the tome to reveal" in String(shrouded_snapshot["description"]), "shrouded node instructs player to find the tome")
 	_expect(bool(shrouded_snapshot["unlock_disabled"]), "Unlock button is disabled for shrouded node")
 	var shrouded_btn := menu.get_ability_node_button(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
-	var shrouded_title := shrouded_btn.get_node("TitleLabel") as Label
-	_expect(shrouded_title.text == "???", "shrouded node button hides spell name")
+	var shrouded_icon := shrouded_btn.get_node("IconRect") as TextureRect
+	var shrouded_glyph := shrouded_btn.get_node("ShroudLabel") as Label
+	_expect(not shrouded_icon.visible and shrouded_glyph.visible and shrouded_glyph.text == "?", "shrouded small-icon socket conceals spell icon with '?' seal")
+	_expect(shrouded_btn.size == Vector2(38.0, 38.0), "ability tree uses compact 38x38 icon sockets")
 
 	# Discover Book 1 through reusable SpellBookPickup world interactable.
 	var discovered_events: Array[StringName] = []
@@ -213,9 +227,13 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 	menu.show_abilities_page()
 	menu.select_ability_node(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
 	var revealed_snapshot := menu.get_ability_inspector_snapshot()
-	_expect(String(revealed_snapshot["title"]) == "EARTH PROJECTILE", "discovered tome reveals spell title")
+	_expect(String(revealed_snapshot["title"]) == "EARTH I: PROJECTILE", "discovered tome reveals spell title")
 	_expect("Discovered" in String(revealed_snapshot["book_status"]), "inspector shows discovered book status")
 	_expect(not bool(revealed_snapshot["unlock_disabled"]), "Unlock button enables once tome is discovered and requirements are met")
+	var revealed_btn := menu.get_ability_node_button(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
+	var revealed_icon := revealed_btn.get_node("IconRect") as TextureRect
+	_expect(revealed_icon.visible and revealed_icon.texture != null, "discovered tome reveals crisp pixel icon in socket")
+	_expect(menu.ability_inspector_icon.visible and menu.ability_inspector_icon.texture != null, "inspector panel displays revealed skill icon")
 
 	# Keyboard navigation on Ability Tree canvas -> Unlock button -> press Unlock.
 	var root_btn := menu.get_ability_node_button(ProgressionIds.ABILITY_BASIC_MAGIC)
@@ -388,6 +406,115 @@ func _test_ability_points_prerequisites_passives_and_spell_gating(progression: G
 	player.player_equipment.equip(&"focus_charm")
 	_expect(is_equal_approx(player.get_effective_max_mana(), base_max_mana + 90.0 + 50.0), "equipment max mana stacks with ability tree and level bonus")
 	_expect(is_equal_approx(player.get_effective_mana_charge_rate(), (100.0 + 15.0) * 1.55), "equipment charge bonus multiplies cleanly with ability tree charge rate")
+
+	world.queue_free()
+	await process_frame
+
+
+func _test_expanded_skill_tree_icons_mana_vessels_field_and_trade(
+	progression: GameProgressionSystem,
+	hud: Node
+) -> void:
+	progression.reset_progression(false)
+	var world := Node2D.new()
+	root.add_child(world)
+	current_scene = world
+	var player := PLAYER_SCENE.instantiate() as Player
+	world.add_child(player)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+	await process_frame
+
+	# 1. Every tree node has a valid crisp 32x32 pixel icon texture.
+	var all_defs := progression.get_ability_tree_definitions()
+	_expect(all_defs.size() == 27, "all 27 tree skills are registered")
+	for def: AbilityDefinition in all_defs:
+		_expect(def.icon != null, "skill '%s' has a valid icon texture" % String(def.id))
+		if def.icon != null:
+			_expect(
+				def.icon.get_width() == 32 and def.icon.get_height() == 32,
+				"skill '%s' icon is crisp 32x32 (got %dx%d)" % [String(def.id), def.icon.get_width(), def.icon.get_height()]
+			)
+
+	# 2. Mana Unlock I -> II -> III expands HUD mana bar and boosts max mana cleanly.
+	progression.add_time_xp(ProgressionIds.REWARD_MAGIC_CLASS_TIME, 60.0) # Mana Unlock I (+1 AP)
+	progression.add_skill_xp(ProgressionIds.DOMAIN_MANA, 160)
+	progression.add_ability_points(3, &"test.mana_vessels")
+	_expect(progression.get_mana_vessel_tier() == 1, "Mana Unlock I sets mana vessel tier 1")
+	_expect(is_equal_approx(hud.get_mana_unlocked_ratio(), 0.28), "Mana Unlock I starts at awakened bar width")
+	var base_mana_after_t1 := player.get_effective_max_mana()
+
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_MANA_UNLOCK_2), "Mana Unlock II unlocks with mana XP + AP")
+	_expect(progression.get_mana_vessel_tier() == 2, "Mana Unlock II sets vessel tier 2")
+	_expect(is_equal_approx(hud.get_mana_unlocked_ratio(), 2.0 / 3.0), "Mana Unlock II expands HUD mana bar to 2/3")
+	_expect(is_equal_approx(player.get_effective_max_mana(), base_mana_after_t1 + 60.0), "Mana Unlock II grants +60 max mana")
+
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_MANA_UNLOCK_3), "Mana Unlock III unlocks after Mana Unlock II")
+	_expect(progression.get_mana_vessel_tier() == 3, "Mana Unlock III sets vessel tier 3")
+	_expect(is_equal_approx(hud.get_mana_unlocked_ratio(), 1.0), "Mana Unlock III opens 100% of HUD mana bar")
+	_expect(not hud.mana_bar.has_locked_portion(), "Mana Unlock III clears the HUD mana padlock")
+	_expect(is_equal_approx(player.get_effective_max_mana(), base_mana_after_t1 + 160.0), "Mana Unlock III stacks +100 max mana")
+
+	# 3. Fire I, II, III spells stay shrouded until their tomes are discovered.
+	_expect(progression.get_ability_node_state(ProgressionIds.ABILITY_SPELL_FIRE_1) == &"shrouded", "Fire I starts shrouded without Ember Spark Primer")
+	_expect(progression.discover_book(ProgressionIds.BOOK_FIRE_1), "discovering Ember Spark Primer registers Fire I tome")
+	_expect(progression.discover_book(ProgressionIds.BOOK_FIRE_2), "discovering Cinder Pillar Codex registers Fire II tome")
+	_expect(progression.discover_book(ProgressionIds.BOOK_FIRE_3), "discovering Solar Inferno Grimoire registers Fire III tome")
+	progression.add_skill_xp(ProgressionIds.DOMAIN_MAGIC, 120)
+	progression.add_ability_points(4, &"test.fire")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_SPELL_FIRE_1), "Fire I unlocks once tome + AP are met")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_SPELL_FIRE_2), "Fire II unlocks after Fire I + magic XP")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_SPELL_FIRE_3), "Fire III unlocks after Fire II + magic XP")
+
+	# 4. Hide in Bushes, Rope Use, and Rope Toss gate player actions until unlocked.
+	var bush := HiddenSpot.new()
+	bush.position = player.position
+	world.add_child(bush)
+	var idle_state := player.get_node("States/Idle") as PlayerState
+	_expect(not idle_state.can_hide(), "Hide in Bushes blocks hiding while locked")
+
+	var rope_press := InputEventAction.new()
+	rope_press.action = &"attach_rope"
+	rope_press.pressed = true
+	_expect(not player._handle_rope_input(rope_press), "Rope Use blocks player rope gesture while locked")
+
+	progression.add_global_xp(350, &"test.field_lv4") # Level 4 -> unlocks Dash + awards AP
+	progression.add_ability_points(10, &"test.field_ap")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_HIDE_IN_BUSHES), "Hide in Bushes unlocks")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_BUSH_STALKER), "Leaf Camouflage unlocks")
+	var speed_before_shadow := player.get_run_speed()
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_SHADOW_STEP), "Shadow Step unlocks")
+	_expect(is_equal_approx(player.get_run_speed(), speed_before_shadow + 25.0), "Shadow Step boosts player run speed by +25")
+
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_ROPE_USE), "Rope Use unlocks")
+	_expect(player._handle_rope_input(rope_press), "Rope Use enables player rope gesture")
+	_expect(player.rope.is_throw_charging() and player.rope._throw_controller.should_quick_attach(), "Without Rope Toss, rope gesture stays quick-attach only")
+	player.rope.cancel_pending_throw()
+
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_ROPE_TOSS), "Rope Toss unlocks after Rope Use")
+	var base_throw_speed := player.rope.maximum_throw_speed
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_ROPE_MASTERY), "Snare Mastery unlocks after Rope Toss")
+	_expect(player.rope.maximum_throw_speed > base_throw_speed, "Snare Mastery boosts rope throw speed")
+
+	# 5. Trade, Gifting, and Trusted Ally apply merchant & HP bonuses cleanly.
+	var npc_root := Node2D.new()
+	var merchant := MerchantComponent.new()
+	npc_root.add_child(merchant)
+	world.add_child(npc_root)
+	merchant.bind_trade_player(player)
+	var buy_before := merchant.get_price_to_player(&"cooked_slime_meat")
+	var favor_before := merchant.get_current_favor()
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_TRADE), "Trade unlocks")
+	var buy_after_trade := merchant.get_price_to_player(&"cooked_slime_meat")
+	_expect(buy_after_trade <= buy_before, "Trade lowers or improves merchant buy prices")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_GIFTING), "Gifting unlocks after Trade")
+	_expect(merchant.get_current_favor() > favor_before, "Gifting raises effective merchant trade favor")
+
+	var hp_before_ally := player.get_effective_max_hp()
+	progression.add_skill_xp(ProgressionIds.DOMAIN_WORK, 200)
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_TRUSTED_ALLY), "Trusted Ally unlocks after Work Efficiency")
+	_expect(is_equal_approx(player.get_effective_max_hp(), hp_before_ally + 10.0), "Trusted Ally adds +10 Max HP")
 
 	world.queue_free()
 	await process_frame

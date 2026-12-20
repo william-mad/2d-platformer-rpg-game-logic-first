@@ -87,7 +87,10 @@ func physics_process(_delta: float) -> PlayerState:
 		return next_state
 
 	if should_move_with_hidden_spot():
-		var move_velocity_x := player.direction.x * hidden_move_speed
+		var sneak_mult := 1.0
+		if player != null and player.has_method("get_ability_passive_bonuses"):
+			sneak_mult = maxf(float(player.get_ability_passive_bonuses().get("hidden_move_speed_mult", 1.0)), 0.25)
+		var move_velocity_x := player.direction.x * hidden_move_speed * sneak_mult
 
 		if hidden_spot != null and is_instance_valid(hidden_spot) and hidden_spot.has_method("set_hidden_move_velocity_x"):
 			player.velocity.x = 0.0

@@ -229,7 +229,8 @@ func has_terrain_anchor() -> bool:
 
 func begin_endpoint_gesture(
 	end_id: StringName,
-	facing_direction: float
+	facing_direction: float,
+	allow_charged_throw_override: bool = true
 ) -> bool:
 	if (
 		not _is_valid_endpoint_id(end_id)
@@ -239,7 +240,7 @@ func begin_endpoint_gesture(
 	):
 		return false
 
-	var charged_throw_allowed := get_attached_endpoint_count() == 0
+	var charged_throw_allowed := allow_charged_throw_override and get_attached_endpoint_count() == 0
 	var began := _throw_controller.begin(
 		end_id,
 		facing_direction,

@@ -101,6 +101,19 @@ const ZONE_DANGER: StringName = &"danger"
 @export_range(0.0, 4.0, 0.05, "suffix:h") var curfew_warning_cooldown_game_hours: float = 0.25
 @export_range(0.0, 100.0, 1.0) var curfew_warning_post_anxiety: float = 58.0
 
+@export_group("Hiding From Mom")
+## If Mom is within this distance (and facing or standing still) when the player dives into a
+## hiding spot, she saw it happen and the hide does not fool her.
+@export_range(0.0, 640.0, 8.0, "suffix:px") var hide_spotted_distance: float = 240.0
+## Real seconds Mom spends searching around the last-seen spot before she loses track.
+@export_range(0.5, 30.0, 0.25, "suffix:s") var hide_lose_track_seconds: float = 5.0
+## Horizontal distance from the last-seen spot that counts as "Mom searching the area".
+@export_range(16.0, 480.0, 8.0, "suffix:px") var hide_search_radius: float = 180.0
+## How far left/right of the last-seen spot Mom paces while looking for a hidden player.
+@export_range(32.0, 480.0, 8.0, "suffix:px") var hide_search_pace_distance: float = 150.0
+## Game hours before Mom sets out searching again after losing track of a hidden player.
+@export_range(0.0, 12.0, 0.05, "suffix:h") var hide_lost_track_cooldown_game_hours: float = 0.5
+
 @export_group("Curfew & Bedtime")
 @export_range(0.0, 24.0, 0.25, "suffix:h") var curfew_start_hour: float = 22.0
 @export_range(0.0, 24.0, 0.25, "suffix:h") var curfew_first_warning_hour: float = 23.0

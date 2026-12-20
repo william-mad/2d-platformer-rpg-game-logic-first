@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/rope_mastery.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"rope_mastery"
+display_name = "Snare Mastery"
+description = "Reinforced knots extend your charged rope toss range and strengthen line tension before snapping."
+category = &"field"
+tags = Array[StringName]([&"rope", &"field", &"passive"])
+icon = ExtResource("2_icon")
+branch_id = &"rope_craft"
+tree_position = Vector2i(2, 6)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 3
+required_global_xp = 0
+required_skill_xp = {}
+prerequisite_ability_ids = Array[StringName]([&"rope_toss"])
+auto_unlock = false
+action_id = &""
+player_state_name = &""
+passive_bonuses = {
+"rope_tension_bonus": 0.25,
+"rope_throw_speed_mult": 0.15
+}
+spell_id = &""
+spell_tier = 0
