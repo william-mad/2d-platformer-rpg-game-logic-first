@@ -1,18 +1,21 @@
 class_name MomRelaxRadius
 extends Area2D
 
-## Player-detecting proximity radius attached to MomNpc.
-## Placed on collision_layer = 0, collision_mask = 2 (Layer 2 = "player"),
-## monitorable = false so it detects the player cleanly without interfering
-## with terrain, combat hitboxes, ropes, or NPC sight cones.
+## Player- and Mana-Clone-detecting proximity radius attached to MomNpc.
+## Placed on collision_layer = 0, collision_mask = 2 | 4096 (Layer 2 = "player",
+## Layer 13 = "player clone"), monitorable = false so it detects the player and
+## live Mana Clone cleanly without interfering with terrain, combat hitboxes,
+## ropes, or NPC sight cones.
 
 signal player_entered_relax_radius(player: Node2D)
 signal player_exited_relax_radius(player: Node2D)
 
 const MOTHER_CARE_PATH: String = "/root/MotherCareSystem"
 const PLAYER_COLLISION_LAYER_MASK: int = 2
+const PLAYER_CLONE_COLLISION_LAYER_MASK: int = 4096
 
 @export var player_group: StringName = &"player"
+@export var clone_group: StringName = &"player_clone"
 @export_range(32.0, 512.0, 4.0, "suffix:px") var relax_radius: float = 220.0
 
 var _overlapping_players: Array[Node2D] = []
@@ -20,7 +23,7 @@ var _overlapping_players: Array[Node2D] = []
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = PLAYER_COLLISION_LAYER_MASK
+	collision_mask = PLAYER_COLLISION_LAYER_MASK | PLAYER_CLONE_COLLISION_LAYER_MASK
 	monitoring = true
 	monitorable = false
 	_sync_shape_radius()
@@ -45,6 +48,22 @@ func has_player_inside() -> bool:
 	return not _overlapping_players.is_empty()
 
 
+func has_real_player_inside() -> bool:
+	_prune_invalid_players()
+	for actor in _overlapping_players:
+		if actor.is_in_group(String(player_group)):
+			return true
+	return false
+
+
+func has_clone_inside() -> bool:
+	_prune_invalid_players()
+	for actor in _overlapping_players:
+		if actor.is_in_group(String(clone_group)):
+			return true
+	return false
+
+
 func get_overlapping_players() -> Array[Node2D]:
 	_prune_invalid_players()
 	return _overlapping_players.duplicate()
@@ -66,8 +85,14 @@ func _sync_initial_overlaps() -> void:
 		_on_body_entered(body)
 
 
+func _is_calming_actor(body: Node2D) -> bool:
+	if body == null or not is_instance_valid(body):
+		return false
+	return body.is_in_group(String(player_group)) or body.is_in_group(String(clone_group))
+
+
 func _on_body_entered(body: Node2D) -> void:
-	if body == null or not is_instance_valid(body) or not body.is_in_group(String(player_group)):
+	if not _is_calming_actor(body):
 		return
 	if _overlapping_players.has(body):
 		return
@@ -83,9 +108,11 @@ func _on_body_exited(body: Node2D) -> void:
 		return
 	_overlapping_players.erase(body)
 	player_exited_relax_radius.emit(body)
-	var mother_care := get_node_or_null(MOTHER_CARE_PATH)
-	if mother_care != null and mother_care.has_method("notify_player_exited_mom_relax_radius"):
-		mother_care.call("notify_player_exited_mom_relax_radius", get_parent() as Node2D, body)
+	_prune_invalid_players()
+	if _overlapping_players.is_empty():
+		var mother_care := get_node_or_null(MOTHER_CARE_PATH)
+		if mother_care != null and mother_care.has_method("notify_player_exited_mom_relax_radius"):
+			mother_care.call("notify_player_exited_mom_relax_radius", get_parent() as Node2D, body)
 
 
 func _prune_invalid_players() -> void:

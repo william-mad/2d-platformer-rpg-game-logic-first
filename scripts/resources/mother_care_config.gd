@@ -130,6 +130,14 @@ const ZONE_DANGER: StringName = &"danger"
 ## Whether the bedroom lies on the negative-X side of the bedroom interior door.
 @export var bedroom_is_negative_x: bool = true
 
+@export_group("Mana Clone Cover")
+## By default, a Mana Clone cannot fool Mom past the 22:00 curfew; toggle to tune or upgrade later.
+@export var clone_fools_mom_past_curfew: bool = false
+## Anxiety change per in-game hour while an active Mana Clone is covering Mom at home.
+@export_range(-200.0, 0.0, 1.0) var clone_cover_calm_rate_per_game_hour: float = -42.0
+## Immediate anxiety bump when the Mana Clone disperses while the player is still outside home.
+@export_range(0.0, 100.0, 1.0) var clone_expired_outside_worry_bump: float = 20.0
+
 @export_group("Narrative & Presentation")
 @export var mom_profile: Resource
 @export var search_checkin_dialogue: Resource

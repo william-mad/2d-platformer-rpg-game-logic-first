@@ -10,6 +10,7 @@ const SAVE_DIR: String = "user://saves"
 const WORLD_TIME_PATH: String = "/root/WorldTime"
 const WEATHER_SYSTEM_PATH: String = "/root/WeatherSystem"
 const MOTHER_CARE_PATH: String = "/root/MotherCareSystem"
+const PLAYER_CLONE_PATH: String = "/root/PlayerCloneSystem"
 const NPC_MEMORY_PATH: String = "/root/NpcMemoryRuntimeRepository"
 const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
 const NPC_WORLD_SIMULATION_PATH: String = "/root/NpcWorldSimulation"
@@ -78,6 +79,7 @@ func load_game(slot: String = "") -> bool:
 	_apply_system_save_data(RELATIONSHIPS_PATH, save_data.get("relationships", {}))
 	_apply_system_save_data(FAVOR_VARIABILITY_PATH, save_data.get("favor_variability", {}))
 	_apply_system_save_data(PROGRESSION_PATH, save_data.get("progression", {}))
+	_apply_system_save_data(PLAYER_CLONE_PATH, save_data.get("player_clone", {}))
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, save_data.get("npc_world_simulation", {}))
 	_apply_system_save_data(NPC_LOCATIONS_PATH, save_data.get("npc_locations", {}))
 	_apply_system_save_data(PLAYER_RUNTIME_PATH, save_data.get("player_runtime", {}))
@@ -287,6 +289,7 @@ func _build_save_data() -> Dictionary:
 		"world_time": _encode_value(_get_system_save_data(WORLD_TIME_PATH)),
 		"weather_system": _encode_value(_get_system_save_data(WEATHER_SYSTEM_PATH)),
 		"mother_care": _encode_value(_get_system_save_data(MOTHER_CARE_PATH)),
+		"player_clone": _encode_value(_get_system_save_data(PLAYER_CLONE_PATH)),
 		"npc_locations": _encode_value(_get_system_save_data(NPC_LOCATIONS_PATH)),
 		"npc_memory": _encode_value(_get_system_save_data(NPC_MEMORY_PATH)),
 		"npc_world_simulation": _encode_value(_get_system_save_data(NPC_WORLD_SIMULATION_PATH)),
@@ -325,6 +328,9 @@ func _apply_pending_save_data() -> void:
 	var save_data := pending_save_data.duplicate(true)
 	pending_save_data.clear()
 	_apply_save_data_to_current_scene(save_data)
+	var clone_sys := get_node_or_null(PLAYER_CLONE_PATH)
+	if clone_sys != null and clone_sys.has_method("sync_live_clone_for_current_scene"):
+		clone_sys.call("sync_live_clone_for_current_scene", false)
 	get_tree().call_group(&"npc_memory_runtime_bindings", &"restore_after_save_load")
 	load_finished.emit(true, get_save_path(active_slot))
 

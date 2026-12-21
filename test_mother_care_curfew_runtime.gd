@@ -370,7 +370,10 @@ func _test_mom_relax_radius(
 		return
 
 	_expect(radius_area.collision_layer == 0, "MomRelaxRadius collision_layer is 0 (non-colliding sensor)")
-	_expect(radius_area.collision_mask == 2, "MomRelaxRadius collision_mask is 2 (Layer 2 player)")
+	_expect(
+		radius_area.collision_mask == (MomRelaxRadius.PLAYER_COLLISION_LAYER_MASK | MomRelaxRadius.PLAYER_CLONE_COLLISION_LAYER_MASK),
+		"MomRelaxRadius collision_mask detects Layer 2 player and Layer 13 player_clone"
+	)
 	_expect(not radius_area.monitorable, "MomRelaxRadius monitorable is false")
 	_expect(radius_area.monitoring, "MomRelaxRadius monitoring is true")
 

@@ -8,6 +8,10 @@ class_name PlayerStatBar extends Range
 	set(next):
 		title = next
 		_refresh()
+@export var show_title := true:
+	set(next):
+		show_title = next
+		_refresh()
 @export_range(0, 2, 1) var number_decimals := 0:
 	set(next):
 		number_decimals = next
@@ -323,6 +327,7 @@ func _refresh() -> void:
 		return
 	var fully_locked := is_fully_locked()
 	title_label.text = title
+	title_label.visible = show_title and not title.is_empty()
 	if fully_locked:
 		value_label.text = locked_status_text
 		value_label.visible = show_values
@@ -357,11 +362,20 @@ func _refresh() -> void:
 		var usable_w := maxf(0.0, text_right - text_left)
 		title_label.position.x = text_left
 		title_label.size.x = usable_w * 0.36
-		reserve_label.position.x = text_left + usable_w * 0.36
-		reserve_label.size.x = usable_w * 0.28
-		value_label.position.x = text_left + usable_w * 0.62
-		value_label.size.x = maxf(0.0, text_right - value_label.position.x)
+		if show_title:
+			reserve_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			reserve_label.position.x = text_left + usable_w * 0.36
+			reserve_label.size.x = usable_w * 0.28
+			value_label.position.x = text_left + usable_w * 0.62
+			value_label.size.x = maxf(0.0, text_right - value_label.position.x)
+		else:
+			reserve_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			reserve_label.position.x = text_left
+			reserve_label.size.x = usable_w * 0.45
+			value_label.position.x = text_left + usable_w * 0.45
+			value_label.size.x = maxf(0.0, text_right - value_label.position.x)
 	else:
+		reserve_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title_label.position.x = inset + 9.0
 		title_label.size.x = maxf(0.0, size.x * 0.4 - title_label.position.x)
 		value_label.position.x = size.x * 0.62
@@ -539,9 +553,6 @@ func _draw_locked_padlock_badge(region: Rect2) -> void:
 	if region.size.x < 12.0:
 		return
 	var badge_center := Vector2(floorf(region.get_center().x), floorf(region.get_center().y))
-	var plate := Rect2(badge_center - Vector2(6.0, 6.0), Vector2(12.0, 12.0))
-	draw_rect(plate, Color("141b1e"))
-	draw_rect(plate, lock_barrier_color.darkened(0.15), false, 1.0)
 	_draw_lock_icon(badge_center + Vector2(0.0, 1.0), lock_barrier_color.lightened(0.22))
 
 

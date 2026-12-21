@@ -14,6 +14,10 @@ extends Resource
 @export var force_increase_per_success: float = 8.0
 @export var maximum_force_strength: float = 220.0
 @export var force_change_interval: float = 2.5
+@export_range(0.0, 3.0, 0.05, "suffix:s") var force_telegraph_seconds: float = 0.85
+@export_range(0.0, 1.5, 0.02, "suffix:s") var force_transition_seconds: float = 0.30
+@export_range(0.0, 0.4, 0.01) var current_surge_amplitude: float = 0.10
+@export_range(0.0, 6.0, 0.1) var sweet_spot_stability_damping: float = 1.25
 
 @export_group("Zones")
 @export var perfect_radius: float = 22.0
@@ -45,6 +49,10 @@ func is_valid_config() -> bool:
 		and force_increase_per_success >= 0.0
 		and maximum_force_strength >= starting_force_strength
 		and force_change_interval > 0.0
+		and force_telegraph_seconds >= 0.0
+		and force_transition_seconds >= 0.0
+		and current_surge_amplitude >= 0.0
+		and sweet_spot_stability_damping >= 0.0
 		and perfect_radius > 0.0
 		and warning_radius > perfect_radius
 		and concentration_fill_rate > 0.0

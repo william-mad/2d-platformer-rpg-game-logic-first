@@ -304,7 +304,7 @@ func _compute_layout() -> void:
 			var rect := Rect2(Vector2(x, roundf(node_y)), Vector2(NODE_SIZE, NODE_SIZE))
 			_node_world_rects[String(definition.id)] = rect
 		var row_label_x := row_min_x if row_min_x < INF else start_x
-		if r == 1 and max_col > min_col:
+		if (r == 1 or r == 2) and max_col > min_col:
 			row_label_x = roundf(start_x + step_x)
 		_row_labels.append({
 			"text": _get_row_lane_label(r, first_def.branch_id),
@@ -331,11 +331,22 @@ func _rebuild_connectors() -> void:
 				continue
 			var parent_rect: Rect2 = _node_world_rects[parent_key]
 			var parent_state := StringName(_node_states.get(parent_key, &"locked"))
+			var is_vertical := is_equal_approx(parent_rect.position.x, child_rect.position.x)
+			var from_pt := Vector2(parent_rect.end.x, parent_rect.get_center().y)
+			var to_pt := Vector2(child_rect.position.x, child_rect.get_center().y)
+			if is_vertical:
+				if child_rect.position.y >= parent_rect.position.y:
+					from_pt = Vector2(parent_rect.get_center().x, parent_rect.end.y)
+					to_pt = Vector2(child_rect.get_center().x, child_rect.position.y)
+				else:
+					from_pt = Vector2(parent_rect.get_center().x, parent_rect.position.y)
+					to_pt = Vector2(child_rect.get_center().x, child_rect.end.y)
 			_connectors.append({
 				"from_id": prereq_id,
 				"to_id": definition.id,
-				"from_point": Vector2(parent_rect.end.x, parent_rect.get_center().y),
-				"to_point": Vector2(child_rect.position.x, child_rect.get_center().y),
+				"from_point": from_pt,
+				"to_point": to_pt,
+				"vertical": is_vertical,
 				"parent_state": parent_state,
 				"child_state": child_state,
 				"branch_id": definition.branch_id,
@@ -723,14 +734,19 @@ func _draw_connector(conn: Dictionary) -> void:
 	var parent_state: StringName = conn["parent_state"]
 	var child_state: StringName = conn["child_state"]
 	var branch_id: StringName = conn["branch_id"]
+	var is_vertical := bool(conn.get("vertical", false))
 
 	var mid_x := roundf((start.x + finish.x) * 0.5)
-	var points := PackedVector2Array([
-		start,
-		Vector2(mid_x, start.y),
-		Vector2(mid_x, finish.y),
-		finish,
-	])
+	var points: PackedVector2Array
+	if is_vertical:
+		points = PackedVector2Array([start, finish])
+	else:
+		points = PackedVector2Array([
+			start,
+			Vector2(mid_x, start.y),
+			Vector2(mid_x, finish.y),
+			finish,
+		])
 
 	var line_color := CONNECTOR_LOCKED
 	var dashed := false

@@ -155,6 +155,8 @@ func _test_title_and_pause_menus(clean_mode: Node) -> void:
 	clean_tgl.button_pressed = true
 	await process_frame
 	_expect(bool(clean_mode.call("is_clean")), "Title Options toggle activates Clean Visuals mode")
+	var title_clock := root.get_node_or_null("DebugClockHud") as CanvasLayer
+	_expect(title_clock != null and not title_clock.visible, "Clean mode hides clock on Title Screen while PlayerHud is hidden")
 	clean_tgl.button_pressed = false
 	await process_frame
 	_expect(not bool(clean_mode.call("is_clean")), "Title Options toggle deactivates Clean Visuals mode")
@@ -260,7 +262,14 @@ func _test_home_scene_clean_visuals(clean_mode: Node) -> void:
 	await process_frame
 
 	_expect(not player_label.visible, "Clean mode hides Player state Label")
-	_expect(not debug_clock.visible, "Clean mode hides DebugClockHud")
+	_expect(debug_clock != null and debug_clock.visible, "Clean mode keeps the gameplay clock visible")
+	var clean_clock_label := debug_clock.get("clock_label") as Label
+	var clean_event_stack := debug_clock.get("event_stack") as Control
+	_expect(
+		clean_clock_label != null and clean_clock_label.text.contains("Day ") and clean_clock_label.text.contains(":") and not clean_clock_label.text.contains("HP "),
+		"Clean mode clock shows day/time/period without debug HP readout (got: %s)" % [clean_clock_label.text if clean_clock_label != null else "null"]
+	)
+	_expect(clean_event_stack != null and not clean_event_stack.visible, "Clean mode hides debug EventBus lines under the clock")
 	_expect(player_hud != null and player_hud.visible, "Clean mode keeps PlayerHud visible")
 	_expect(not rest_zone.visible and not rest_label.visible, "Clean mode hides HomeRestSpot ZoneVisual and Label")
 	_expect(not magic_zone.visible and not magic_label.visible, "Clean mode hides MomMagicLessonSpot ZoneVisual and Label")
@@ -273,6 +282,11 @@ func _test_home_scene_clean_visuals(clean_mode: Node) -> void:
 
 	_expect(player_label.visible, "Turning Clean mode OFF restores Player state Label")
 	_expect(debug_clock.visible, "Turning Clean mode OFF restores DebugClockHud")
+	_expect(
+		clean_clock_label != null and clean_clock_label.text.contains("HP "),
+		"Turning Clean mode OFF restores debug HP readout on DebugClockHud"
+	)
+	_expect(clean_event_stack != null and clean_event_stack.visible, "Turning Clean mode OFF restores debug EventBus stack")
 	_expect(rest_zone.visible and rest_label.visible, "Turning Clean mode OFF restores HomeRestSpot visuals")
 	_expect(magic_zone.visible and magic_label.visible, "Turning Clean mode OFF restores MomMagicLessonSpot visuals")
 	_expect(not shower_zone.visible, "Turning Clean mode OFF preserves authored-hidden MomShowerRoutineSpot")

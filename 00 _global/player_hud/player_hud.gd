@@ -25,7 +25,9 @@ const MANA_ATTACK_SPECIAL_2_COLOR := Color(1.0, 0.72, 0.18, 1.0)
 const MANA_ATTACK_SPECIAL_3_COLOR := Color(1.0, 0.22, 0.58, 1.0)
 const NOTICE_AWAKENING_ACCENT := Color(0.28, 0.92, 0.80, 1.0)
 const NOTICE_BOOK_ACCENT := Color(0.95, 0.78, 0.36, 1.0)
+const NOTICE_CLONE_ACCENT := Color(0.38, 0.86, 0.94, 1.0)
 const MOTHER_CARE_WIDGET_SCRIPT := preload("res://scripts/ui/mother_care_hud_widget.gd")
+const MANA_CLONE_WIDGET_SCRIPT := preload("res://scripts/ui/mana_clone_hud_widget.gd")
 
 var hunger_bar: TextureProgressBar
 var sleep_need_bar: TextureProgressBar
@@ -37,6 +39,7 @@ var progression_notice_panel: PanelContainer
 var progression_notice_heading: Label
 var progression_notice_detail: Label
 var mother_care_widget: Control
+var mana_clone_widget: Control
 var _progression_notice_remaining: float = 0.0
 var _last_progression_notice: Dictionary = {}
 var current_mana_attack_tier := -1
@@ -51,7 +54,9 @@ func _ready() -> void:
 	_ensure_progression_widgets()
 	_ensure_progression_notice_widget()
 	_ensure_mother_care_widget()
+	_ensure_mana_clone_widget()
 	_connect_progression_system()
+	_connect_player_clone_system()
 	_refresh_progression_widgets()
 	_sync_mana_lock_from_progression(false)
 	_update_mana_attack_color(mana_bar.value)
@@ -274,6 +279,31 @@ func get_mother_care_hud_state() -> Dictionary:
 	if mother_care_widget != null and is_instance_valid(mother_care_widget) and mother_care_widget.has_method("get_hud_state"):
 		return mother_care_widget.call("get_hud_state")
 	return {}
+
+
+func get_mana_clone_widget() -> Control:
+	_ensure_mana_clone_widget()
+	return mana_clone_widget
+
+
+func get_mana_clone_hud_state() -> Dictionary:
+	_ensure_mana_clone_widget()
+	if mana_clone_widget != null and is_instance_valid(mana_clone_widget) and mana_clone_widget.has_method("get_hud_state"):
+		return mana_clone_widget.call("get_hud_state")
+	return {}
+
+
+func _ensure_mana_clone_widget() -> void:
+	if mana_clone_widget != null and is_instance_valid(mana_clone_widget):
+		return
+	if control_root == null:
+		return
+	var existing := control_root.get_node_or_null("ManaCloneHudWidget") as Control
+	if existing != null:
+		mana_clone_widget = existing
+		return
+	mana_clone_widget = MANA_CLONE_WIDGET_SCRIPT.new() as Control
+	control_root.add_child(mana_clone_widget)
 
 
 func _ensure_mother_care_widget() -> void:
@@ -594,6 +624,24 @@ func _connect_progression_system() -> void:
 	var restored_callback := Callable(self, "_on_progression_restored")
 	if progression.has_signal(&"progression_restored") and not progression.is_connected(&"progression_restored", restored_callback):
 		progression.connect(&"progression_restored", restored_callback)
+
+
+func _connect_player_clone_system() -> void:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null:
+		return
+	var expired_cb := Callable(self, "_on_player_clone_expired")
+	if clone_sys.has_signal(&"clone_expired") and not clone_sys.is_connected(&"clone_expired", expired_cb):
+		clone_sys.connect(&"clone_expired", expired_cb)
+
+
+func _on_player_clone_expired(_snapshot: Dictionary) -> void:
+	show_progression_notice(
+		"MANA CLONE DISPERSED",
+		"Your clone dispersed! Reserved mana has been restored.",
+		NOTICE_CLONE_ACCENT,
+		4.0
+	)
 
 
 func _on_progression_xp_changed(

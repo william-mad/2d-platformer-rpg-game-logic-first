@@ -9,6 +9,7 @@ offset_bottom = 36.0
 max_value = 300.0
 value = 0.0
 title = "MANA"
+show_title = false
 marker_ratios = PackedFloat32Array(0.33333334, 0.6666667)
 empty_color = Color(0.075, 0.085, 0.11, 1)
 fill_color = Color(0.28, 0.62, 1, 1)

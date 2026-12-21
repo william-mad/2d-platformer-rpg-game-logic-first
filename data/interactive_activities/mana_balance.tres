@@ -10,6 +10,30 @@ script = ExtResource("3_profile")
 
 [sub_resource type="Resource" id="Config_mana_balance"]
 script = ExtResource("4_config")
+orb_acceleration = 740.0
+orb_drag = 4.0
+orb_maximum_speed = 175.0
+orb_turn_acceleration_multiplier = 2.1
+orb_stop_speed_threshold = 0.75
+arena_size = Vector2(300, 210)
+starting_force_strength = 105.0
+force_increase_per_success = 11.0
+maximum_force_strength = 250.0
+force_change_interval = 2.8
+force_telegraph_seconds = 0.9
+force_transition_seconds = 0.32
+current_surge_amplitude = 0.1
+sweet_spot_stability_damping = 1.35
+perfect_radius = 25.0
+warning_radius = 54.0
+concentration_fill_rate = 1.0
+warning_drain_rate = 0.25
+failure_drain_rate = 0.75
+required_concentration = 3.0
+multiplier_seconds_per_step = 1.5
+maximum_multiplier = 3.0
+base_success_score = 100.0
+reset_delay_seconds = 0.55
 
 [resource]
 script = ExtResource("1_definition")

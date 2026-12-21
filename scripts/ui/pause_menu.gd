@@ -1027,6 +1027,10 @@ func _refresh_ability_inspector() -> void:
 				effect_lines.append("Expands HUD Mana Bar to 2/3 capacity")
 			ProgressionIds.ABILITY_MANA_UNLOCK_3:
 				effect_lines.append("Unseals full HUD Mana Bar (removes padlock)")
+			ProgressionIds.ABILITY_MANA_CLONE:
+				effect_lines.append("Press V to summon or dismiss a Mana Clone")
+				effect_lines.append("Reserves 100 Max Mana while active (4h duration)")
+				effect_lines.append("Helps Mom with chores & calms worry while away")
 			ProgressionIds.ABILITY_DASH:
 				effect_lines.append("Enables double-tap horizontal Dash")
 			ProgressionIds.ABILITY_WALL_JUMP:

@@ -451,12 +451,35 @@ func get_effective_max_hp() -> float:
 	return maxf(max_hp + equip_bonus + ability_bonus, 1.0)
 
 
+func get_active_clone_mana_reserve_cost() -> float:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null and clone_sys.has_method("get_active_mana_reserve_cost"):
+		return maxf(float(clone_sys.call("get_active_mana_reserve_cost")), 0.0)
+	return 0.0
+
+
 func get_effective_max_mana() -> float:
 	var equipment_bonus := float(get_equipment_stat_bonuses().get("max_mana_bonus", 0.0))
 	var progression := _get_progression_system()
 	var level_bonus := float(progression.get_max_mana_bonus()) if progression != null else 0.0
 	var ability_bonus := float(get_ability_passive_bonuses().get("max_mana_bonus", 0.0))
-	return maxf(max_mana + equipment_bonus + level_bonus + ability_bonus, 1.0)
+	var clone_reserve := get_active_clone_mana_reserve_cost()
+	return maxf(max_mana + equipment_bonus + level_bonus + ability_bonus - clone_reserve, 1.0)
+
+
+func can_cast_mana_clone() -> bool:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("can_summon_clone"):
+		return false
+	var result: Dictionary = clone_sys.call("can_summon_clone", self)
+	return bool(result.get("allowed", false))
+
+
+func try_cast_or_dismiss_mana_clone(reposition_if_active: bool = false, options: Dictionary = {}) -> bool:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("toggle_or_cast_clone"):
+		return false
+	return bool(clone_sys.call("toggle_or_cast_clone", self, reposition_if_active, options))
 
 
 func get_effective_mana_charge_rate() -> float:
@@ -523,9 +546,27 @@ func _connect_progression_signals() -> void:
 		progression.global_level_changed.connect(_on_progression_level_changed)
 	if not progression.progression_restored.is_connected(_on_progression_restored):
 		progression.progression_restored.connect(_on_progression_restored)
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null:
+		var clone_cb := Callable(self, "_on_player_clone_state_changed")
+		if clone_sys.has_signal(&"clone_summoned") and not clone_sys.is_connected(&"clone_summoned", clone_cb):
+			clone_sys.connect(&"clone_summoned", clone_cb)
+		if clone_sys.has_signal(&"clone_dismissed"):
+			var dismiss_cb := Callable(self, "_on_player_clone_dismissed")
+			if not clone_sys.is_connected(&"clone_dismissed", dismiss_cb):
+				clone_sys.connect(&"clone_dismissed", dismiss_cb)
 
 
 func _disconnect_progression_signals() -> void:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null:
+		var clone_cb := Callable(self, "_on_player_clone_state_changed")
+		if clone_sys.has_signal(&"clone_summoned") and clone_sys.is_connected(&"clone_summoned", clone_cb):
+			clone_sys.disconnect(&"clone_summoned", clone_cb)
+		if clone_sys.has_signal(&"clone_dismissed"):
+			var dismiss_cb := Callable(self, "_on_player_clone_dismissed")
+			if clone_sys.is_connected(&"clone_dismissed", dismiss_cb):
+				clone_sys.disconnect(&"clone_dismissed", dismiss_cb)
 	if progression_system == null or not is_instance_valid(progression_system):
 		return
 	if progression_system.ability_unlocked.is_connected(_on_progression_ability_unlocked):
@@ -534,6 +575,14 @@ func _disconnect_progression_signals() -> void:
 		progression_system.global_level_changed.disconnect(_on_progression_level_changed)
 	if progression_system.progression_restored.is_connected(_on_progression_restored):
 		progression_system.progression_restored.disconnect(_on_progression_restored)
+
+
+func _on_player_clone_state_changed(_snapshot: Dictionary) -> void:
+	sync_stats_to_hud()
+
+
+func _on_player_clone_dismissed(_reason: StringName, _snapshot: Dictionary) -> void:
+	sync_stats_to_hud()
 
 
 func _on_progression_ability_unlocked(ability_id: StringName, _definition: AbilityDefinition) -> void:
@@ -727,6 +776,9 @@ func _unhandled_input( event: InputEvent) -> void:
 	if _consume_rope_pay_out_input(event):
 		return
 	if _handle_rope_input(event):
+		return
+	if _handle_mana_clone_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	change_state(current_state.handle_input( event ))
 
@@ -1360,6 +1412,17 @@ func _handle_rope_input(event: InputEvent) -> bool:
 	rope.set_throw_facing(_get_rope_facing_direction())
 	rope.release_endpoint_gesture(end_id)
 	return true
+
+
+func _handle_mana_clone_input(event: InputEvent) -> bool:
+	if not InputMap.has_action(&"cast_mana_clone") or not event.is_action_pressed(&"cast_mana_clone"):
+		return false
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return false
+	if dead or is_downed:
+		return false
+	var shift_held := event is InputEventKey and (event as InputEventKey).shift_pressed
+	return try_cast_or_dismiss_mana_clone(shift_held)
 
 
 func _sync_rope_ability_bonuses() -> void:

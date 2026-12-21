@@ -6,6 +6,7 @@
 [node name="HealthBar" instance=ExtResource("1_bar")]
 tooltip_text = "Health"
 title = "HEALTH"
+show_title = false
 empty_color = Color(0.075, 0.085, 0.11, 1)
 fill_color = Color(0.84, 0.24, 0.24, 1)
 low_value_color = Color(1, 0.32, 0.28, 1)

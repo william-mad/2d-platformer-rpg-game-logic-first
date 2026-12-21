@@ -176,8 +176,8 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 	menu.abilities_button.pressed.emit()
 	await process_frame
 	_expect(menu.get_current_page() == PauseMenu.PAGE_ABILITIES, "Abilities nav button switches to Ability Tree page")
-	_expect(menu.ability_tree_canvas.get_node_count() == 27, "Ability Tree renders all 27 compact icon skill nodes (got %d)" % menu.ability_tree_canvas.get_node_count())
-	_expect(menu.ability_tree_canvas.get_connector_count() >= 18, "Ability Tree builds prerequisite connectors across all branches")
+	_expect(menu.ability_tree_canvas.get_node_count() == 28, "Ability Tree renders all 28 compact icon skill nodes (got %d)" % menu.ability_tree_canvas.get_node_count())
+	_expect(menu.ability_tree_canvas.get_connector_count() >= 19, "Ability Tree builds prerequisite connectors across all branches")
 	_expect(menu.ability_tree_canvas.get_max_scroll_y() > 0.0, "Full ALL tree view scrolls vertically inside compact Pause Menu")
 
 	var shell := menu.get_node("PauseRoot/Center/MenuShell") as Control
@@ -185,13 +185,13 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 
 	# Verify realm filter tabs cleanly partition the icon tree.
 	menu.select_ability_realm(&"magic")
-	_expect(menu.ability_tree_canvas.get_node_count() == 13, "MAGIC realm tab shows 13 arcane/mana/earth/fire icon nodes")
+	_expect(menu.ability_tree_canvas.get_node_count() == 14, "MAGIC realm tab shows 14 arcane/mana/earth/fire/clone icon nodes")
 	menu.select_ability_realm(&"field")
 	_expect(menu.ability_tree_canvas.get_node_count() == 9, "FIELD realm tab shows 9 agility/stealth/rope icon nodes")
 	menu.select_ability_realm(&"social")
 	_expect(menu.ability_tree_canvas.get_node_count() == 5, "SOCIAL realm tab shows 5 trade/social/work icon nodes")
 	menu.select_ability_realm(&"all")
-	_expect(menu.ability_tree_canvas.get_node_count() == 27, "ALL realm tab restores all 27 icon nodes")
+	_expect(menu.ability_tree_canvas.get_node_count() == 28, "ALL realm tab restores all 28 icon nodes")
 
 	menu.select_ability_node(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
 	var shrouded_snapshot := menu.get_ability_inspector_snapshot()
@@ -235,15 +235,21 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 	_expect(revealed_icon.visible and revealed_icon.texture != null, "discovered tome reveals crisp pixel icon in socket")
 	_expect(menu.ability_inspector_icon.visible and menu.ability_inspector_icon.texture != null, "inspector panel displays revealed skill icon")
 
-	# Keyboard navigation on Ability Tree canvas -> Unlock button -> press Unlock.
+	# Keyboard navigation on Ability Tree canvas -> Mana Clone -> Earth Projectile -> Unlock.
 	var root_btn := menu.get_ability_node_button(ProgressionIds.ABILITY_BASIC_MAGIC)
+	var clone_btn := menu.get_ability_node_button(ProgressionIds.ABILITY_MANA_CLONE)
 	var t1_btn := menu.get_ability_node_button(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
 	root_btn.grab_focus()
-	var down_right := InputEventAction.new()
-	down_right.action = &"ui_down"
-	down_right.pressed = true
-	menu._unhandled_input(down_right)
-	_expect(menu.get_viewport().gui_get_focus_owner() == t1_btn, "down navigation moves focus from root to Earth Projectile branch")
+	var nav_down := InputEventAction.new()
+	nav_down.action = &"ui_down"
+	nav_down.pressed = true
+	menu._unhandled_input(nav_down)
+	_expect(menu.get_viewport().gui_get_focus_owner() == clone_btn, "down navigation moves focus from Mana Unlock I to Mana Clone")
+	var nav_right := InputEventAction.new()
+	nav_right.action = &"ui_right"
+	nav_right.pressed = true
+	menu._unhandled_input(nav_right)
+	_expect(menu.get_viewport().gui_get_focus_owner() == t1_btn, "right navigation moves focus from Mana Clone to Earth Projectile")
 	menu.ability_unlock_button.pressed.emit()
 	_expect(progression.is_ability_unlocked(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE), "Unlock button unlocks Earth Projectile")
 	_expect(progression.get_ability_points() == 0, "Unlocking Earth Projectile spends 1 Ability Point")
@@ -428,7 +434,7 @@ func _test_expanded_skill_tree_icons_mana_vessels_field_and_trade(
 
 	# 1. Every tree node has a valid crisp 32x32 pixel icon texture.
 	var all_defs := progression.get_ability_tree_definitions()
-	_expect(all_defs.size() == 27, "all 27 tree skills are registered")
+	_expect(all_defs.size() == 28, "all 28 tree skills are registered")
 	for def: AbilityDefinition in all_defs:
 		_expect(def.icon != null, "skill '%s' has a valid icon texture" % String(def.id))
 		if def.icon != null:

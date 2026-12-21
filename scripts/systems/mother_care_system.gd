@@ -25,6 +25,7 @@ const WORLD_TIME_PATH: String = "/root/WorldTime"
 const SCENE_LOADER_PATH: String = "/root/SceneLoader"
 const DIALOGUE_CONTROLLER_PATH: String = "/root/DialogueController"
 const DAMAGE_EVENTS_PATH: String = "/root/DamageEvents"
+const PLAYER_CLONE_PATH: String = "/root/PlayerCloneSystem"
 
 const DIALOGUE_ID_SEARCH_CHECKIN: StringName = &"mother_care_search_checkin"
 const DIALOGUE_ID_BEDTIME_REMINDER: StringName = &"mother_care_bedtime_reminder"
@@ -249,7 +250,16 @@ func update_hide_tracking(player: Node2D = null, live_mom: Node2D = null) -> voi
 		player_hide_state_changed.emit(false, false, _last_seen_player_position)
 
 
+func is_clone_covering_home(hour_override: float = -1.0) -> bool:
+	var clone_sys := get_node_or_null(PLAYER_CLONE_PATH)
+	if clone_sys == null or not clone_sys.has_method("is_clone_covering_home"):
+		return false
+	return bool(clone_sys.call("is_clone_covering_home", "", hour_override))
+
+
 func is_player_in_mom_relax_radius() -> bool:
+	var cfg := get_config()
+	var clone_allowed := not curfew_active or cfg.clone_fools_mom_past_curfew
 	var valid_refs: Array[WeakRef] = []
 	var inside := false
 	for ref in _relax_radius_moms:
@@ -258,15 +268,24 @@ func is_player_in_mom_relax_radius() -> bool:
 		var mom := ref.get_ref() as Node2D
 		if mom != null and is_instance_valid(mom) and mom.is_inside_tree() and not mom.is_queued_for_deletion():
 			valid_refs.append(ref)
-			inside = true
+			var area := mom.get_node_or_null("MomRelaxRadius")
+			if area == null:
+				inside = true
+			elif area.has_method("has_real_player_inside") and bool(area.call("has_real_player_inside")):
+				inside = true
+			elif clone_allowed and area.has_method("has_clone_inside") and bool(area.call("has_clone_inside")):
+				inside = true
 	_relax_radius_moms = valid_refs
 	if inside:
 		return true
 	var live_mom: Node2D = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
 	if live_mom != null:
 		var radius_area := live_mom.get_node_or_null("MomRelaxRadius")
-		if radius_area != null and radius_area.has_method("has_player_inside") and bool(radius_area.call("has_player_inside")):
-			return true
+		if radius_area != null:
+			if radius_area.has_method("has_real_player_inside") and bool(radius_area.call("has_real_player_inside")):
+				return true
+			if clone_allowed and radius_area.has_method("has_clone_inside") and bool(radius_area.call("has_clone_inside")):
+				return true
 	return false
 
 
@@ -281,6 +300,9 @@ func notify_player_entered_mom_relax_radius(mom: Node2D, _player: Node2D = null)
 			_relax_radius_moms.append(weakref(mom))
 
 	var cfg := get_config()
+	var is_clone_actor := _player != null and is_instance_valid(_player) and _player.is_in_group("player_clone")
+	if is_clone_actor and curfew_active and not cfg.clone_fools_mom_past_curfew:
+		return
 	var wt := _get_world_time_snapshot()
 	var hour := float(wt.get("time_of_day_hours", 6.0))
 	var past_first_warning := curfew_active and cfg.is_curfew_first_warning_hour(hour) and not is_player_in_bedroom(_player)
@@ -411,9 +433,12 @@ func step_simulation(
 	var in_bedroom := is_player_in_bedroom(player)
 	var past_first_warning_hour := curfew_active and cfg.is_curfew_first_warning_hour(hour)
 	var past_second_catch_hour := curfew_active and cfg.is_late_night_drowsy_hour(hour)
+	var clone_covering_home := is_clone_covering_home(hour)
 
 	# During late-night curfew sweeps (23:00+), Mom stays anxious until you're in bed.
 	var rate := compute_anxiety_rate_per_game_hour(effective_zone, hour, near_mom and not past_first_warning_hour)
+	if clone_covering_home and not past_first_warning_hour:
+		rate = minf(rate, cfg.clone_cover_calm_rate_per_game_hour)
 	if past_first_warning_hour and not in_bedroom and rate < 0.0:
 		rate = cfg.get_zone_base_rate(MotherCareConfigScript.ZONE_VILLAGE_SAFE) * cfg.get_time_multiplier(hour, MotherCareConfigScript.ZONE_VILLAGE_SAFE)
 
@@ -461,8 +486,8 @@ func step_simulation(
 		if live_mom != null and player != null and _is_player_near_mom(player, live_mom, cfg.search_reunion_distance):
 			if not _is_player_sleeping() and not _is_dialogue_active():
 				handle_mom_search_reunion(player, live_mom, hour)
-		elif effective_zone == MotherCareConfigScript.ZONE_HOME and (in_bedroom or not past_first_warning_hour) and anxiety < cfg.worried_threshold:
-			resolve_mom_search(&"returned_home", false)
+		elif (effective_zone == MotherCareConfigScript.ZONE_HOME or clone_covering_home) and (in_bedroom or not past_first_warning_hour) and anxiety < cfg.worried_threshold:
+			resolve_mom_search(&"clone_covered_home" if clone_covering_home and effective_zone != MotherCareConfigScript.ZONE_HOME else &"returned_home", false)
 		elif (
 			not scene_path.is_empty()
 			and scene_path != search_target_scene
@@ -761,6 +786,7 @@ func get_snapshot() -> Dictionary:
 		"sleep_required_triggered_night_key": sleep_required_triggered_night_key,
 		"drowsiness_elapsed_seconds": drowsiness_elapsed_seconds,
 		"combat_danger_active": combat_danger_remaining_seconds > 0.0,
+		"clone_covering_home": is_clone_covering_home(hour),
 		"hour": hour,
 		"day": int(wt.get("day", 0)),
 		"scene_path": get_current_scene_path(),
@@ -945,6 +971,12 @@ func _connect_external_systems() -> void:
 		if damage_events.has_signal(&"damage_dealt") and not damage_events.is_connected(&"damage_dealt", dmg_cb):
 			damage_events.connect(&"damage_dealt", dmg_cb)
 
+	var clone_sys := get_node_or_null(PLAYER_CLONE_PATH)
+	if clone_sys != null:
+		var clone_cb := Callable(self, "_on_clone_dismissed")
+		if clone_sys.has_signal(&"clone_dismissed") and not clone_sys.is_connected(&"clone_dismissed", clone_cb):
+			clone_sys.connect(&"clone_dismissed", clone_cb)
+
 
 func _disconnect_external_systems() -> void:
 	var world_time := get_node_or_null(WORLD_TIME_PATH)
@@ -980,6 +1012,35 @@ func _disconnect_external_systems() -> void:
 		var dmg_cb := Callable(self, "_on_damage_dealt")
 		if damage_events.has_signal(&"damage_dealt") and damage_events.is_connected(&"damage_dealt", dmg_cb):
 			damage_events.disconnect(&"damage_dealt", dmg_cb)
+
+	var clone_sys := get_node_or_null(PLAYER_CLONE_PATH)
+	if clone_sys != null:
+		var clone_cb := Callable(self, "_on_clone_dismissed")
+		if clone_sys.has_signal(&"clone_dismissed") and clone_sys.is_connected(&"clone_dismissed", clone_cb):
+			clone_sys.disconnect(&"clone_dismissed", clone_cb)
+
+
+func _on_clone_dismissed(reason: StringName, _snapshot: Dictionary) -> void:
+	if _is_applying_save_data or reason == &"reset" or reason == &"repositioned":
+		return
+	var scene_path := get_current_scene_path()
+	if _is_excluded_scene(scene_path):
+		return
+	var zone_now := resolve_effective_zone(scene_path)
+	if zone_now == MotherCareConfigScript.ZONE_HOME:
+		return
+	var cfg := get_config()
+	var bump := maxf(cfg.clone_expired_outside_worry_bump, 0.0)
+	if bump > 0.0:
+		set_anxiety(anxiety + bump, zone_now, scene_path)
+	var heading := "Your clone dispersed!" if reason == &"expired" else "Clone dismissed!"
+	var detail := "Mom noticed you're not at home—her worry is rising."
+	_emit_care_notice(
+		&"clone_dispersed",
+		heading,
+		detail,
+		Color(0.90, 0.50, 0.24, 1.0)
+	)
 
 
 func _on_world_time_hour_changed(_hour: int, snapshot: Dictionary) -> void:
