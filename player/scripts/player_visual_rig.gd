@@ -43,6 +43,7 @@ const ARCANE_BASE_TINT := Color(0.76, 0.92, 1.0, 0.86)
 const ARCANE_HIGHLIGHT_TINT := Color(0.86, 0.97, 1.0, 0.93)
 const ARCANE_SPARK_PRIMARY := Color(0.46, 0.92, 1.0, 0.95)
 const ARCANE_SPARK_SECONDARY := Color(0.74, 0.64, 1.0, 0.90)
+const PaletteControllerScript := preload("res://scripts/visual/character_palette_controller.gd")
 
 @export var arcane_shimmer_enabled: bool = false
 @export var sync_from_player_scene_on_ready: bool = true
@@ -66,11 +67,13 @@ var _flourish_elapsed: float = 0.0
 var _flourish_duration: float = 0.0
 var _flourish_callback: Callable = Callable()
 var _motes: Array[Dictionary] = []
+var palette_controller: CharacterPaletteController
 
 
 func _ready() -> void:
 	if sync_from_player_scene_on_ready:
 		sync_sprites_from_player_scene()
+	_ensure_palette_controller()
 	if animation_player != null:
 		var cb := Callable(self, "_on_animation_started")
 		if not animation_player.animation_started.is_connected(cb):
@@ -133,7 +136,39 @@ func sync_sprites_from_player_scene() -> void:
 
 func set_arcane_shimmer(enabled: bool) -> void:
 	arcane_shimmer_enabled = enabled
+	_sync_clone_ghost_fx()
 	_apply_tint(1.0)
+
+
+func get_palette_controller() -> CharacterPaletteController:
+	_ensure_palette_controller()
+	return palette_controller
+
+
+func _ensure_palette_controller() -> void:
+	if palette_controller != null and is_instance_valid(palette_controller):
+		return
+	palette_controller = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
+	if palette_controller == null:
+		palette_controller = PaletteControllerScript.new()
+		palette_controller.name = "CharacterPaletteController"
+		palette_controller.character_id = &"player"
+		add_child(palette_controller)
+	var target_sprites: Array[CanvasItem] = []
+	for sprite: Sprite2D in _all_sprites():
+		if sprite != null and sprite != special1_effect_sprite:
+			target_sprites.append(sprite)
+	palette_controller.set_explicit_sprites(target_sprites)
+	_sync_clone_ghost_fx()
+
+
+func _sync_clone_ghost_fx() -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	if arcane_shimmer_enabled:
+		palette_controller.set_ghost_effect(0.68, Color(0.46, 0.88, 1.0, 1.0))
+	else:
+		palette_controller.set_ghost_effect(0.0)
 
 
 func play_animation(animation_name: StringName, speed_scale: float = 1.0) -> void:

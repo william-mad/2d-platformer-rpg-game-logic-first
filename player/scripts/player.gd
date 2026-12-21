@@ -16,6 +16,7 @@ const MOVEMENT_ANIMATIONS: Array[StringName] = [
 ]
 const GAMEPLAY_CONTROL_UI_ONLY: StringName = &"ui_only"
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
+const PaletteControllerScript := preload("res://scripts/visual/character_palette_controller.gd")
 const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 	&"attack",
 	&"jump",
@@ -60,6 +61,7 @@ var _pose_sprite: Sprite2D
 @onready var player_equipment: PlayerEquipmentComponent = get_node_or_null("PlayerEquipment") as PlayerEquipmentComponent
 @onready var interaction_router: InteractionRouter = get_node_or_null("InteractionRouter") as InteractionRouter
 @onready var progression_system: GameProgressionSystem = get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+@onready var palette_controller: CharacterPaletteController = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
 
 #endregion
 
@@ -197,6 +199,7 @@ func _ready() -> void:
 	add_to_group(&"saveable")
 	_register_relationship_identity()
 	SpriteNormalMapBinder.apply_to_subtree(self)
+	_ensure_palette_controller()
 	player_hud = get_node_or_null("/root/PlayerHud")
 	var animation_callback := Callable(self, "_on_player_animation_started")
 	if not animation_player.animation_started.is_connected(animation_callback):
@@ -479,7 +482,10 @@ func try_cast_or_dismiss_mana_clone(reposition_if_active: bool = false, options:
 	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
 	if clone_sys == null or not clone_sys.has_method("toggle_or_cast_clone"):
 		return false
-	return bool(clone_sys.call("toggle_or_cast_clone", self, reposition_if_active, options))
+	var succeeded := bool(clone_sys.call("toggle_or_cast_clone", self, reposition_if_active, options))
+	if succeeded:
+		trigger_spell_cast_fx(ProgressionIds.MAGIC_ELEMENT_ARCANE, 1, true)
+	return succeeded
 
 
 func get_effective_mana_charge_rate() -> float:
@@ -519,13 +525,75 @@ func get_max_unlocked_spell_tier() -> int:
 	return progression.get_max_unlocked_spell_tier()
 
 
+func get_active_magic_loadout_index() -> int:
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	return progression.get_active_magic_loadout_index()
+
+
+func get_active_magic_loadout() -> Dictionary:
+	var progression := _get_progression_system()
+	if progression == null:
+		return {}
+	return progression.get_active_magic_loadout()
+
+
+func get_equipped_spell_for_tier(tier: int) -> AbilityDefinition:
+	var progression := _get_progression_system()
+	if progression == null:
+		return null
+	return progression.get_equipped_spell_for_tier(tier)
+
+
+func get_active_loadout_max_spell_tier() -> int:
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	return progression.get_active_loadout_max_spell_tier()
+
+
+func select_magic_loadout(slot_index: int, show_cue: bool = true) -> bool:
+	if not is_mana_awakened():
+		return false
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	if slot_index < 0 or slot_index >= progression.get_magic_loadout_count():
+		return false
+	var changed := progression.set_active_magic_loadout(slot_index)
+	var loadout := progression.get_active_magic_loadout()
+	_clamp_active_mana_charge_to_loadout()
+	if show_cue:
+		_spawn_magic_loadout_switch_cue(loadout)
+		if player_hud != null and player_hud.has_method("notify_magic_loadout_switched"):
+			player_hud.call("notify_magic_loadout_switched", slot_index, loadout)
+	return changed or true
+
+
+func cycle_magic_loadout(step: int = 1, show_cue: bool = true) -> int:
+	if not is_mana_awakened():
+		return 0
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	var next_slot := progression.cycle_magic_loadout(step)
+	var loadout := progression.get_active_magic_loadout()
+	_clamp_active_mana_charge_to_loadout()
+	if show_cue:
+		_spawn_magic_loadout_switch_cue(loadout)
+		if player_hud != null and player_hud.has_method("notify_magic_loadout_switched"):
+			player_hud.call("notify_magic_loadout_switched", next_slot, loadout)
+	return next_slot
+
+
 func get_max_chargeable_mana() -> float:
 	if not is_mana_awakened():
 		return 0.0
 	var base_max := get_mana_charge_max()
-	var max_tier := get_max_unlocked_spell_tier()
+	var max_tier := get_active_loadout_max_spell_tier()
 	if max_tier <= 0:
-		# Awakened mana can be felt when holding Z, while staying capped below Tier 1 until a spell is unlocked.
+		# Awakened mana can be felt when holding Z, while staying capped below Tier 1 until a spell is equipped.
 		return base_max * 0.28
 	return base_max * clampf(float(max_tier) / 3.0, 0.0, 1.0)
 
@@ -546,6 +614,8 @@ func _connect_progression_signals() -> void:
 		progression.global_level_changed.connect(_on_progression_level_changed)
 	if not progression.progression_restored.is_connected(_on_progression_restored):
 		progression.progression_restored.connect(_on_progression_restored)
+	if not progression.active_magic_loadout_changed.is_connected(_on_active_magic_loadout_changed):
+		progression.active_magic_loadout_changed.connect(_on_active_magic_loadout_changed)
 	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
 	if clone_sys != null:
 		var clone_cb := Callable(self, "_on_player_clone_state_changed")
@@ -575,6 +645,8 @@ func _disconnect_progression_signals() -> void:
 		progression_system.global_level_changed.disconnect(_on_progression_level_changed)
 	if progression_system.progression_restored.is_connected(_on_progression_restored):
 		progression_system.progression_restored.disconnect(_on_progression_restored)
+	if progression_system.active_magic_loadout_changed.is_connected(_on_active_magic_loadout_changed):
+		progression_system.active_magic_loadout_changed.disconnect(_on_active_magic_loadout_changed)
 
 
 func _on_player_clone_state_changed(_snapshot: Dictionary) -> void:
@@ -590,11 +662,16 @@ func _on_progression_ability_unlocked(ability_id: StringName, _definition: Abili
 		# Player starts with no mana; awakening opens the bar so reserve fills naturally from 0.
 		if player_hud != null and player_hud.has_method("set_mana_locked"):
 			player_hud.call("set_mana_locked", false, true)
+		trigger_celebration_shimmer(Color(0.28, 0.92, 0.80, 1.0), 1.15)
+	elif ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_2 or ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_3:
+		trigger_celebration_shimmer(Color(0.36, 0.84, 1.0, 1.0), 0.95)
 	sync_stats_to_hud()
 
 
-func _on_progression_level_changed(_current_level: int, _previous_level: int) -> void:
+func _on_progression_level_changed(current_level: int, previous_level: int) -> void:
 	sync_stats_to_hud()
+	if current_level > previous_level:
+		trigger_celebration_shimmer(Color(1.0, 0.84, 0.34, 1.0), 1.05)
 
 
 func _on_progression_restored() -> void:
@@ -602,6 +679,20 @@ func _on_progression_restored() -> void:
 		mana_amount = 0.0
 		mana_2_amount = 0.0
 	sync_stats_to_hud()
+
+
+func _on_active_magic_loadout_changed(_slot_index: int, _loadout: Dictionary) -> void:
+	_clamp_active_mana_charge_to_loadout()
+	_sync_mana_charge_shader_fx()
+
+
+func _clamp_active_mana_charge_to_loadout() -> void:
+	var cap := minf(get_max_chargeable_mana(), mana_2_amount)
+	if mana_amount > cap:
+		mana_amount = cap
+		if player_hud != null:
+			player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
 
 
 func get_equipment_defense() -> float:
@@ -736,6 +827,7 @@ func sync_stats_to_hud() -> void:
 		)
 	if player_hud.has_method("setup_needs"):
 		player_hud.call("setup_needs", 100.0, hunger, sleep_need)
+	_sync_mana_charge_shader_fx()
 
 
 func _collect_extra_save_values() -> Dictionary:
@@ -778,6 +870,9 @@ func _unhandled_input( event: InputEvent) -> void:
 	if _handle_rope_input(event):
 		return
 	if _handle_mana_clone_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if _handle_magic_loadout_input(event):
 		get_viewport().set_input_as_handled()
 		return
 	change_state(current_state.handle_input( event ))
@@ -1425,6 +1520,51 @@ func _handle_mana_clone_input(event: InputEvent) -> bool:
 	return try_cast_or_dismiss_mana_clone(shift_held)
 
 
+func _handle_magic_loadout_input(event: InputEvent) -> bool:
+	if dead or is_downed or not is_mana_awakened():
+		return false
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return false
+	if _is_talk_interaction_menu_open():
+		return false
+	for idx in range(MAGIC_LOADOUT_ACTIONS.size()):
+		var action_name := MAGIC_LOADOUT_ACTIONS[idx]
+		if InputMap.has_action(action_name) and event.is_action_pressed(action_name):
+			return select_magic_loadout(idx, true)
+	if InputMap.has_action(&"cycle_magic_loadout") and event.is_action_pressed(&"cycle_magic_loadout"):
+		var step := -1 if (event is InputEventKey and (event as InputEventKey).shift_pressed) else 1
+		cycle_magic_loadout(step, true)
+		return true
+	return false
+
+
+func _is_talk_interaction_menu_open() -> bool:
+	var talk_interactor := get_node_or_null("NpcTalkInteractor")
+	return (
+		talk_interactor != null
+		and talk_interactor.has_method("is_world_interaction_ui_open")
+		and bool(talk_interactor.call("is_world_interaction_ui_open"))
+	)
+
+
+func _spawn_magic_loadout_switch_cue(loadout: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var existing := get_node_or_null("MagicLoadoutSwitchCue")
+	if existing != null and is_instance_valid(existing):
+		existing.queue_free()
+	var primary_icon: Texture2D = null
+	var primary_id := StringName(loadout.get("primary_ability_id", &""))
+	var progression := _get_progression_system()
+	if progression != null and primary_id != &"":
+		var def := progression.get_ability_definition(primary_id)
+		if def != null:
+			primary_icon = def.icon
+	var cue := MAGIC_LOADOUT_SWITCH_CUE_SCRIPT.new()
+	cue.setup(loadout, primary_icon)
+	add_child(cue)
+
+
 func _sync_rope_ability_bonuses() -> void:
 	if rope == null or _base_rope_max_throw_speed <= 0.0 or _base_rope_max_tension <= 0.0:
 		return
@@ -1568,6 +1708,8 @@ func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
 	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, stance_sprite, special1_sprite]
+	if sit_sprite != null:
+		visuals.append(sit_sprite)
 	if player_fall_sprite != null:
 		visuals.append(player_fall_sprite)
 	_damage_flash.play(
@@ -1576,8 +1718,168 @@ func _play_damage_feedback() -> void:
 		damage_flash_peak_color,
 		damage_flash_fade_color,
 		damage_flash_peak_seconds,
-		damage_flash_fade_seconds
+		damage_flash_fade_seconds,
+		palette_controller
 	)
+
+
+func _ensure_palette_controller() -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		palette_controller = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
+	if palette_controller == null:
+		palette_controller = PaletteControllerScript.new()
+		palette_controller.name = "CharacterPaletteController"
+		palette_controller.character_id = &"player"
+		add_child(palette_controller)
+	palette_controller.set_explicit_sprites(_get_palette_sprites())
+
+
+func _get_palette_sprites() -> Array[CanvasItem]:
+	var sprites: Array[CanvasItem] = []
+	for candidate: CanvasItem in [
+		sprite_2d,
+		movement_sprite,
+		idle_sprite,
+		combat_sprite,
+		sword_sprite,
+		cast_sprite,
+		stance_sprite,
+		special1_sprite,
+		sit_sprite,
+		player_fall_sprite,
+	]:
+		if candidate != null and is_instance_valid(candidate):
+			sprites.append(candidate)
+	return sprites
+
+
+func get_palette_controller() -> CharacterPaletteController:
+	_ensure_palette_controller()
+	return palette_controller
+
+
+func trigger_spell_cast_fx(
+	element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH,
+	tier: int = 1,
+	is_release: bool = false
+) -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	var clamped_tier := clampi(tier, 1, 3)
+	var elem_color := _resolve_spell_fx_color(element, clamped_tier)
+	if is_release:
+		var tint_peak := lerpf(0.74, 0.94, float(clamped_tier - 1) * 0.5)
+		palette_controller.pulse_element_tint(elem_color, tint_peak, 0.09, 0.36)
+		var shimmer_peak := lerpf(0.55, 0.92, float(clamped_tier - 1) * 0.5)
+		palette_controller.trigger_shimmer_sweep(shimmer_peak, 0.42 + 0.14 * float(clamped_tier), 4.6 + float(clamped_tier) * 0.8)
+	else:
+		var windup_peak := lerpf(0.46, 0.70, float(clamped_tier - 1) * 0.5)
+		palette_controller.pulse_element_tint(elem_color, windup_peak, 0.14, 0.24)
+
+
+func trigger_celebration_shimmer(
+	accent_color: Color = Color(0.28, 0.92, 0.80, 1.0),
+	duration: float = 1.05
+) -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	palette_controller.pulse_element_tint(accent_color, 0.56, 0.14, 0.46)
+	palette_controller.trigger_shimmer_sweep(0.92, maxf(duration, 0.4), 4.8)
+
+
+func _sync_mana_charge_shader_fx() -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	var charge_max := get_mana_charge_max()
+	if not is_mana_awakened() or mana_amount <= 0.01 or charge_max <= 0.0:
+		palette_controller.clear_mana_aura()
+		return
+	var ratio := clampf(mana_amount / charge_max, 0.0, 1.0)
+	var tier := 0
+	if ratio >= 0.999:
+		tier = 3
+	elif ratio >= (2.0 / 3.0) - 0.0001:
+		tier = 2
+	elif ratio >= (1.0 / 3.0) - 0.0001:
+		tier = 1
+	var element := _get_active_magic_element_for_fx()
+	var aura_color := _resolve_mana_aura_color(tier, element)
+	var aura_amount: float
+	match tier:
+		3:
+			aura_amount = 1.0
+		2:
+			var t2 := clampf((ratio - (2.0 / 3.0)) * 3.0, 0.0, 1.0)
+			aura_amount = lerpf(0.74, 0.92, t2)
+		1:
+			var t1 := clampf((ratio - (1.0 / 3.0)) * 3.0, 0.0, 1.0)
+			aura_amount = lerpf(0.50, 0.70, t1)
+		_:
+			var t0 := clampf(ratio * 3.0, 0.0, 1.0)
+			aura_amount = lerpf(0.16, 0.44, t0)
+	palette_controller.set_mana_aura(aura_amount, aura_color)
+
+
+func _get_active_magic_element_for_fx() -> StringName:
+	var progression := _get_progression_system()
+	if progression == null:
+		return ProgressionIds.MAGIC_ELEMENT_EARTH
+	return StringName(progression.get_active_magic_loadout().get("element_id", ProgressionIds.MAGIC_ELEMENT_EARTH))
+
+
+func _resolve_mana_aura_color(tier: int, element: StringName) -> Color:
+	if player_hud != null and player_hud.has_method("_get_mana_attack_color"):
+		return player_hud.call("_get_mana_attack_color", tier, element) as Color
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		match tier:
+			1:
+				return Color(1.0, 0.76, 0.22, 1.0)
+			2:
+				return Color(1.0, 0.44, 0.14, 1.0)
+			3:
+				return Color(1.0, 0.18, 0.16, 1.0)
+			_:
+				return Color(0.28, 0.62, 1.0, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_HYBRID:
+		match tier:
+			1:
+				return Color(0.24, 0.88, 0.96, 1.0)
+			2:
+				return Color(0.68, 0.46, 0.98, 1.0)
+			3:
+				return Color(0.98, 0.30, 0.82, 1.0)
+			_:
+				return Color(0.28, 0.62, 1.0, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		match tier:
+			1:
+				return Color(0.32, 0.90, 0.94, 1.0)
+			2:
+				return Color(0.38, 0.72, 1.0, 1.0)
+			3:
+				return Color(0.76, 0.56, 1.0, 1.0)
+			_:
+				return Color(0.28, 0.62, 1.0, 1.0)
+	match tier:
+		1:
+			return Color(0.14, 0.92, 0.72, 1.0)
+		2:
+			return Color(1.0, 0.72, 0.18, 1.0)
+		3:
+			return Color(1.0, 0.22, 0.58, 1.0)
+		_:
+			return Color(0.28, 0.62, 1.0, 1.0)
+
+
+func _resolve_spell_fx_color(element: StringName, tier: int) -> Color:
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		return Color(1.0, 0.28, 0.12, 1.0) if tier >= 3 else Color(1.0, 0.48, 0.16, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		return Color(0.36, 0.90, 1.0, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_HYBRID:
+		return Color(0.78, 0.46, 1.0, 1.0)
+	# Earth spells: emerald glow for Tier 1, rich amber-gold for Tier 2/3.
+	return Color(0.20, 0.90, 0.64, 1.0) if tier <= 1 else Color(1.0, 0.72, 0.20, 1.0)
 
 
 func _stop_damage_flash() -> void:
@@ -2251,6 +2553,7 @@ func charge_mana(amount: float) -> void:
 	mana_amount = minf(mana_amount + maxf(amount, 0.0), charge_cap)
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
 
 
 func update_mana_2_charge(delta: float) -> void:
@@ -2281,6 +2584,7 @@ func sync_mana_2_bar() -> void:
 	if player_hud != null:
 		player_hud.set_mana_2(mana_2_amount)
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
 
 
 func spend_mana_2(amount: float) -> void:
@@ -2293,6 +2597,7 @@ func clear_mana_charge() -> void:
 	mana_amount = 0.0
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
 
 
 func _fade_defeat_screen() -> void:
@@ -2387,6 +2692,13 @@ func force_flee_from(threat: Node2D, duration: float = 1.2, speed: float = 700.0
 	velocity.x = flee_direction * maxf(speed, 0.0)
 	knockback_timer = maxf(knockback_timer, maxf(duration, 0.0))
 
+const MAGIC_LOADOUT_SWITCH_CUE_SCRIPT := preload("res://player/scripts/magic_loadout_switch_cue.gd")
+const MAGIC_LOADOUT_ACTIONS: Array[StringName] = [
+	&"magic_loadout_1",
+	&"magic_loadout_2",
+	&"magic_loadout_3",
+	&"magic_loadout_4",
+]
 const DAY1_RUN_UNLOCKED_KEY: StringName = &"day1_run_unlocked"
 var _scene_forced_walk_locomotion: bool = false
 

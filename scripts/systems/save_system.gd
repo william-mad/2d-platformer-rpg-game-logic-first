@@ -18,6 +18,7 @@ const RELATIONSHIPS_PATH: String = "/root/Relationships"
 const FAVOR_VARIABILITY_PATH: String = "/root/FavorVariabilitySystem"
 const PROGRESSION_PATH: String = "/root/ProgressionSystem"
 const PLAYER_RUNTIME_PATH: String = "/root/PlayerRuntime"
+const CHARACTER_PALETTES_PATH: String = "/root/CharacterPaletteSystem"
 
 enum SaveFileReadStatus {
 	VALID,
@@ -83,6 +84,8 @@ func load_game(slot: String = "") -> bool:
 	_apply_system_save_data(NPC_WORLD_SIMULATION_PATH, save_data.get("npc_world_simulation", {}))
 	_apply_system_save_data(NPC_LOCATIONS_PATH, save_data.get("npc_locations", {}))
 	_apply_system_save_data(PLAYER_RUNTIME_PATH, save_data.get("player_runtime", {}))
+	if save_data.has("character_palettes"):
+		_apply_system_save_data(CHARACTER_PALETTES_PATH, save_data.get("character_palettes", {}))
 
 	if scene_path.is_empty():
 		call_deferred("_apply_pending_save_data")
@@ -297,6 +300,7 @@ func _build_save_data() -> Dictionary:
 		"favor_variability": _encode_value(_get_system_save_data(FAVOR_VARIABILITY_PATH)),
 		"progression": _encode_value(_get_system_save_data(PROGRESSION_PATH)),
 		"player_runtime": _encode_value(_get_system_save_data(PLAYER_RUNTIME_PATH)),
+		"character_palettes": _encode_value(_get_system_save_data(CHARACTER_PALETTES_PATH)),
 		"nodes": {},
 	}
 

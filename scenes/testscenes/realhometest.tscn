@@ -66,6 +66,7 @@
 [ext_resource type="Resource" path="res://data/dialogue/mom_magic_lesson_invite.tres" id="68_mom_magic_lesson_invite_dialogue"]
 [ext_resource type="Resource" path="res://data/npc_spots/maid_sweep.tres" id="69_maid_sweep_definition"]
 [ext_resource type="Script" path="res://scripts/instances/bedroom_curfew_door_controller.gd" id="70_bedroom_curfew_door"]
+[ext_resource type="Script" path="res://scripts/instances/wardrobe_mirror_spot.gd" id="71_wardrobe_mirror_spot"]
 
 [sub_resource type="Animation" id="Animation_bathroom_visible"]
 resource_name = "bathroom"
@@ -984,6 +985,9 @@ size = Vector2(27, 112)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_fake_scene_door"]
 size = Vector2(64, 116)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wardrobe_mirror"]
+size = Vector2(72, 88)
+
 [sub_resource type="CircleShape2D" id="CircleShape2D_room_visibility_probe"]
 radius = 0.25
 
@@ -1438,6 +1442,18 @@ called_npc_ids = Array[StringName]([&"mom"])
 
 [node name="PlayerSleepSpot" parent="." unique_id=1428672319 instance=ExtResource("8_player_sleep_spot")]
 position = Vector2(-916, 368)
+
+[node name="WardrobeMirrorSpot" type="Area2D" parent="."]
+z_index = -7
+position = Vector2(-720, 368)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("71_wardrobe_mirror_spot")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WardrobeMirrorSpot"]
+position = Vector2(0, -32)
+shape = SubResource("RectangleShape2D_wardrobe_mirror")
 
 [node name="HomeRestSpot" parent="." unique_id=2057314550 instance=ExtResource("7_rest_spot")]
 visible = false

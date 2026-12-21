@@ -3,6 +3,7 @@ class_name PlayerSpecialAttackWall extends Area2D
 const WALL_SHEET_PATH := "res://images/sprites/effects/earth/wall.png"
 const DUST_SHEET_PATH := "res://images/sprites/effects/earth/dust.png"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 
 const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 
@@ -28,6 +29,18 @@ var visual_frame: int = 0
 var world_sweep: ShapeCast2D
 var _wall_sheet: Texture2D
 var _dust_sheet: Texture2D
+var spell_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
+var spell_id: StringName = &"earth_wall"
+var _flame_fx: PixelFxPlayer
+
+
+func set_element(element: StringName, id_value: StringName = &"") -> void:
+	spell_element = element if element != &"" else ProgressionIds.MAGIC_ELEMENT_EARTH
+	if id_value != &"":
+		spell_id = id_value
+	set_meta("progression_tags", [&"magic", spell_element])
+	set_meta("spell_element", spell_element)
+	set_meta("spell_id", spell_id)
 
 
 func _ready() -> void:
@@ -101,7 +114,33 @@ func launch(
 	_exclude_source_shapes(source_player)
 
 	_update_wall_shape()
+	_sync_elemental_visual()
 	queue_redraw()
+
+
+func is_static_pillar() -> bool:
+	return spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE
+
+
+func _sync_elemental_visual() -> void:
+	if _flame_fx != null and is_instance_valid(_flame_fx):
+		_flame_fx.queue_free()
+		_flame_fx = null
+	if spell_element != ProgressionIds.MAGIC_ELEMENT_FIRE:
+		return
+	if PIXEL_FX_SCRIPT.has_effect(&"fire/flame-pillar"):
+		# fire/flame-pillar pivot [92, 232] is already anchored at the ground baseline;
+		# playing one-shot bottom-up from Vector2(0, 4) keeps the eruption flush with the floor.
+		_flame_fx = PIXEL_FX_SCRIPT.spawn(self, &"fire/flame-pillar", global_position, {
+			"scale": 0.92,
+			"speed_scale": 2.2,
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 11,
+		})
+		if _flame_fx != null:
+			_flame_fx.position = Vector2(0.0, 4.0)
 
 
 func get_damage_source() -> Node:
@@ -126,6 +165,9 @@ func _physics_process(delta: float) -> void:
 		visual_frame = next_frame
 		queue_redraw()
 	_update_growth()
+	if is_static_pillar():
+		_damage_overlapping_victims()
+		return
 	var motion := direction * speed * delta
 	# Sweep solids as well as monitoring hurtboxes. A half-pixel clearance keeps
 	# a grounded cast from treating the floor it rests on as a forward obstacle.
@@ -162,6 +204,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		if _flame_fx == null or not is_instance_valid(_flame_fx):
+			draw_rect(_get_wall_rect(), Color(0.98, 0.42, 0.12, 0.72))
+		return
 	if _wall_sheet == null:
 		_wall_sheet = load(WALL_SHEET_PATH) as Texture2D
 	if _dust_sheet == null:
@@ -201,23 +247,37 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 
 	var victim := _get_hit_victim(hit_node)
 	if victim == null:
-		_stop_on_world_hit(hit_node, contact)
+		if not is_static_pillar():
+			_stop_on_world_hit(hit_node, contact)
 		return
 
-	_push_victim(victim)
+	if push_speed > 0.0:
+		_push_victim(victim)
 	if damaged_victims.has(victim):
 		return
 
 	damaged_victims.append(victim)
-	var point := contact if contact.is_finite() else Impact.contact_point(hit_node, global_position + Vector2(current_size.x * direction.x, -current_size.y * 0.5))
+	var center_offset_x := 0.0 if is_static_pillar() else (current_size.x * direction.x)
+	var point := contact if contact.is_finite() else Impact.contact_point(hit_node, global_position + Vector2(center_offset_x, -current_size.y * 0.5))
 	if hit_node is Damage_Area:
 		hit_node.take_damage(self)
 	elif hit_node.has_method("take_damage"):
 		if hit_node.has_method("set_last_damage_tags"):
-			hit_node.call("set_last_damage_tags", PROGRESSION_TAGS)
+			var damage_tags: Array[StringName] = [&"magic", spell_element]
+			hit_node.call("set_last_damage_tags", damage_tags)
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 	if damaged_victims.size() <= 8:
-		Impact.spawn(get_parent(), point, direction)
+		if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and PIXEL_FX_SCRIPT.has_effect(&"explosions/small-explosion"):
+			PIXEL_FX_SCRIPT.spawn(get_parent(), &"explosions/small-explosion", point, {
+				"scale": 0.45,
+				"speed_scale": 1.6,
+				"loop": false,
+				"auto_free": true,
+				"unshaded": true,
+				"z_index": 12,
+			})
+		else:
+			Impact.spawn(get_parent(), point, direction)
 	if damage > 0.0 and not hit_stop_requested:
 		hit_stop_requested = true
 		Impact.request_stop(self, source_player, 0.04)
@@ -233,6 +293,15 @@ func _get_hit_victim(hit_node: Node) -> Node:
 		return hit_node
 
 	return null
+
+
+func _damage_overlapping_victims() -> void:
+	for area in get_overlapping_areas():
+		if area != null and is_instance_valid(area):
+			_try_hit(area)
+	for body in get_overlapping_bodies():
+		if body != null and is_instance_valid(body):
+			_try_hit(body)
 
 
 func _push_overlapping_victims() -> void:
@@ -285,6 +354,9 @@ func _finish_wall(collided: bool, contact: Vector2 = Vector2.INF) -> void:
 	if stopped:
 		return
 	stopped = true
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		queue_free()
+		return
 	if collided:
 		var point := contact if contact.is_finite() else global_position + Vector2(current_size.x * direction.x, -current_size.y * 0.5)
 		Impact.spawn(get_parent(), point, direction)
@@ -340,7 +412,10 @@ func _update_wall_shape() -> void:
 		collision_shape.shape = rectangle
 
 	rectangle.size = current_size
-	collision_shape.position = Vector2(current_size.x * 0.5 * direction.x, -current_size.y * 0.5)
+	if is_static_pillar():
+		collision_shape.position = Vector2(0.0, -current_size.y * 0.5)
+	else:
+		collision_shape.position = Vector2(current_size.x * 0.5 * direction.x, -current_size.y * 0.5)
 
 
 func _get_collision_shape() -> CollisionShape2D:
@@ -353,6 +428,8 @@ func _get_collision_shape() -> CollisionShape2D:
 
 
 func _get_wall_rect() -> Rect2:
+	if is_static_pillar():
+		return Rect2(Vector2(-current_size.x * 0.5, -current_size.y), current_size)
 	if direction.x < 0.0:
 		return Rect2(Vector2(-current_size.x, -current_size.y), current_size)
 

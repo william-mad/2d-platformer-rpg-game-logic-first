@@ -9,6 +9,7 @@ const PlayerRelationshipPresentation = preload(
 	"res://scripts/systems/npc_player_relationship_presentation.gd"
 )
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
+const PaletteControllerScript := preload("res://scripts/visual/character_palette_controller.gd")
 const ReprimandCoordinator := preload(
 	"res://scripts/creatures/npc_reprimand_coordinator.gd"
 )
@@ -178,6 +179,7 @@ const STAT_KEY_ALIASES := {
 )
 # Optional child component. If present, social values can drive the reusable NPC states.
 @onready var npc_state_machine: NpcStateMachine = get_node_or_null("NpcStateMachine") as NpcStateMachine
+@onready var palette_controller: CharacterPaletteController = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
 
 var home_position: Vector2
 var direction: int = 1
@@ -233,6 +235,7 @@ func _ready() -> void:
 	_update_favor_bar_visibility()
 	_update_visual_mood()
 	_setup_npc_tags()
+	_ensure_palette_controller()
 	_update_name_tag()
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 
@@ -813,6 +816,31 @@ func take_damage(
 		die()
 
 
+func _ensure_palette_controller() -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		palette_controller = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
+	if palette_controller == null:
+		var palette_sys := get_node_or_null("/root/CharacterPaletteSystem")
+		var resolved_id := location_id
+		if resolved_id == &"" and not display_name.is_empty():
+			resolved_id = StringName(display_name.to_lower())
+		var supported := (
+			palette_sys != null
+			and palette_sys.has_method("get_profile")
+			and palette_sys.call("get_profile", resolved_id) != null
+		)
+		if supported:
+			palette_controller = PaletteControllerScript.new()
+			palette_controller.name = "CharacterPaletteController"
+			palette_controller.character_id = resolved_id
+			add_child(palette_controller)
+
+
+func get_palette_controller() -> CharacterPaletteController:
+	_ensure_palette_controller()
+	return palette_controller
+
+
 func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
@@ -822,7 +850,8 @@ func _play_damage_feedback() -> void:
 		damage_flash_peak_color,
 		damage_flash_fade_color,
 		damage_flash_peak_seconds,
-		damage_flash_fade_seconds
+		damage_flash_fade_seconds,
+		palette_controller
 	)
 
 
@@ -841,6 +870,10 @@ func _get_damage_flash_visuals() -> Array[CanvasItem]:
 	var animated_sprite := get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if animated_sprite != null and not visuals.has(animated_sprite):
 		visuals.append(animated_sprite)
+	if palette_controller != null and is_instance_valid(palette_controller):
+		for bound: CanvasItem in palette_controller.get_bound_sprites():
+			if bound != null and is_instance_valid(bound) and not visuals.has(bound):
+				visuals.append(bound)
 	return visuals
 
 

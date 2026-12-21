@@ -27,12 +27,18 @@ var _keycap_frames: Array[Texture2D] = []
 var _cycle_step: int = 0
 var _step_elapsed: float = 0.0
 var _pop_elapsed: float = 0.0
+var _connected_settings: Node
 
 
 func _ready() -> void:
 	top_level = true
 	visible = false
 	set_process(false)
+	_connect_game_settings()
+
+
+func _exit_tree() -> void:
+	_disconnect_game_settings()
 
 
 func show_for_action(
@@ -108,6 +114,50 @@ func get_active_action() -> StringName:
 
 func get_active_glyph_key() -> StringName:
 	return _active_glyph_key
+
+
+func get_active_fallback_text() -> String:
+	return _active_fallback_text
+
+
+func refresh_binding_visual() -> void:
+	if not visible or _active_action == &"":
+		return
+	var spec: Dictionary = PromptCatalog.resolve_action_key_spec(_active_action)
+	_active_glyph_key = StringName(spec.get("glyph_key", &""))
+	_active_fallback_text = String(spec.get("fallback_text", "C"))
+	_active_wide = bool(spec.get("wide", false))
+	_keycap_frames = PromptCatalog.get_keycap_frames(_active_wide)
+	_apply_glyph_visual()
+	_apply_press_pose()
+
+
+func _connect_game_settings() -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings == null or settings == _connected_settings:
+		return
+	_disconnect_game_settings()
+	_connected_settings = settings
+	var cb := Callable(self, "_on_input_bindings_changed")
+	if settings.has_signal(&"input_bindings_changed") and not settings.is_connected(&"input_bindings_changed", cb):
+		settings.connect(&"input_bindings_changed", cb)
+
+
+func _disconnect_game_settings() -> void:
+	if _connected_settings == null or not is_instance_valid(_connected_settings):
+		_connected_settings = null
+		return
+	var cb := Callable(self, "_on_input_bindings_changed")
+	if _connected_settings.has_signal(&"input_bindings_changed") and _connected_settings.is_connected(&"input_bindings_changed", cb):
+		_connected_settings.disconnect(&"input_bindings_changed", cb)
+	_connected_settings = null
+
+
+func _on_input_bindings_changed(action_name: StringName) -> void:
+	if not visible or _active_action == &"":
+		return
+	if action_name == &"" or action_name == _active_action:
+		refresh_binding_visual()
 
 
 func get_press_frame_index() -> int:

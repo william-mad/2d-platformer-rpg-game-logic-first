@@ -49,6 +49,7 @@
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_fall.png" id="58_player_fall"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_fall_n.png" id="59_player_fall_n"]
 [ext_resource type="AnimationLibrary" path="res://player/animations/player_animations.tres" id="60_player_animations"]
+[ext_resource type="Script" path="res://scripts/visual/character_palette_controller.gd" id="61_palette_controller"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_movement"]
 diffuse_texture = ExtResource("22_bjvpn")
@@ -405,3 +406,7 @@ script = ExtResource("56_mood_indicator")
 
 [node name="InteractionKeyPromptController" type="Node" parent="."]
 script = ExtResource("57_interaction_prompt")
+
+[node name="CharacterPaletteController" type="Node" parent="."]
+script = ExtResource("61_palette_controller")
+character_id = &"player"

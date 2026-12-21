@@ -145,7 +145,28 @@ func _unhandled_input(event: InputEvent) -> void:
 					_buffered_combat_inputs.append(event.duplicate() as InputEvent)
 				get_viewport().set_input_as_handled()
 				return
+	if (
+		is_pause_menu_open()
+		and pause_menu != null
+		and pause_menu.has_method("is_listening_for_rebind")
+		and bool(pause_menu.call("is_listening_for_rebind"))
+	):
+		return
+
+	var key_event := event as InputEventKey
+	if key_event != null and key_event.echo:
+		return
+
 	var is_pause_pressed := pause_action != &"" and event.is_action_pressed(pause_action)
+	if (
+		not is_pause_pressed
+		and key_event != null
+		and key_event.pressed
+		and (key_event.keycode == KEY_ESCAPE or key_event.physical_keycode == KEY_ESCAPE)
+	):
+		# Safety fallback: Esc can never be bound to non-pause gameplay actions, so if
+		# the player rebound pause to a gamepad/other key they can never lock themselves out.
+		is_pause_pressed = true
 	var is_map_pressed := (
 		map_action != &""
 		and InputMap.has_action(map_action)
@@ -154,10 +175,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_pause_pressed and not is_map_pressed:
 		return
 	if _is_game_over_active():
-		return
-
-	var key_event := event as InputEventKey
-	if key_event != null and key_event.echo:
 		return
 
 	if is_map_pressed:
@@ -219,6 +236,14 @@ func open_map_menu() -> void:
 	set_paused(true, true)
 	if pause_menu != null:
 		pause_menu.show_map_page()
+
+
+func open_style_menu(character_id: StringName = &"") -> void:
+	if _is_game_over_active() or not _is_gameplay_available():
+		return
+	set_paused(true, true)
+	if pause_menu != null and pause_menu.has_method("show_style_page"):
+		pause_menu.call("show_style_page", character_id)
 
 
 func toggle_map_menu() -> void:

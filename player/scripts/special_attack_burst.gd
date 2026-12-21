@@ -4,6 +4,9 @@ const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 const HEAVY_SLAM_FX_ID := &"impacts/ground-slam"
 const EARTHQUAKE_FX_ID := &"nature/quake"
+const FIRE_METEOR_FX_ID := &"fire/meteor"
+const FIRE_RING_FX_ID := &"fire/fire-ring"
+const FIRE_EXPLOSION_FX_ID := &"explosions/big-explosion"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 const CameraShake := preload("res://player/scripts/earth_spell_camera_shake.gd")
 const GROUND_FRAME_SECONDS := 0.07
@@ -28,6 +31,17 @@ var launched: bool = false
 var hit_stop_requested: bool = false
 var visual_step: int = -1
 var damage_query := PhysicsShapeQueryParameters2D.new()
+var spell_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
+var spell_id: StringName = &"earth_burst"
+
+
+func set_element(element: StringName, id_value: StringName = &"") -> void:
+	spell_element = element if element != &"" else ProgressionIds.MAGIC_ELEMENT_EARTH
+	if id_value != &"":
+		spell_id = id_value
+	set_meta("progression_tags", [&"magic", spell_element])
+	set_meta("spell_element", spell_element)
+	set_meta("spell_id", spell_id)
 
 
 func _ready() -> void:
@@ -118,6 +132,38 @@ func _spawn_pulse_fx(pulse_index: int) -> void:
 	var fx_parent := get_parent()
 	if fx_parent == null:
 		return
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		# All three fire effects have ground-anchored pivots ([112,92], [180,262], [150,208]),
+		# so spawn them right on the floor baseline without negative-Y air lifting.
+		if pulse_index == 1:
+			PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_RING_FX_ID, global_position + Vector2(0.0, 2.0), {
+				"scale": 1.15,
+				"speed_scale": 1.4,
+				"loop": false,
+				"auto_free": true,
+				"unshaded": true,
+				"z_index": 12,
+			})
+			PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_EXPLOSION_FX_ID, global_position + Vector2(0.0, 8.0), {
+				"scale": 0.72,
+				"speed_scale": 1.5,
+				"loop": false,
+				"auto_free": true,
+				"unshaded": true,
+				"z_index": 13,
+			})
+		else:
+			var side_offset := clampf(radius * 0.56, 96.0, 220.0)
+			for x_off in [-side_offset, side_offset]:
+				PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_METEOR_FX_ID, global_position + Vector2(x_off, 4.0), {
+					"scale": 0.85,
+					"speed_scale": 1.45,
+					"loop": false,
+					"auto_free": true,
+					"unshaded": true,
+					"z_index": 12,
+				})
+		return
 	if pulse_index == 1:
 		PIXEL_FX_SCRIPT.spawn(fx_parent, HEAVY_SLAM_FX_ID, global_position, {
 			"scale": 1.1,
@@ -177,10 +223,21 @@ func _damage_radius_once() -> void:
 			collider.take_damage(self)
 		elif collider.has_method("take_damage"):
 			if collider.has_method("set_last_damage_tags"):
-				collider.call("set_last_damage_tags", PROGRESSION_TAGS)
+				var damage_tags: Array[StringName] = [&"magic", spell_element]
+				collider.call("set_last_damage_tags", damage_tags)
 			collider.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
 		if damaged_victims.size() <= 8:
-			Impact.spawn(get_parent(), point, Vector2.UP)
+			if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and PIXEL_FX_SCRIPT.has_effect(&"explosions/small-explosion"):
+				PIXEL_FX_SCRIPT.spawn(get_parent(), &"explosions/small-explosion", point, {
+					"scale": 0.45,
+					"speed_scale": 1.6,
+					"loop": false,
+					"auto_free": true,
+					"unshaded": true,
+					"z_index": 12,
+				})
+			else:
+				Impact.spawn(get_parent(), point, Vector2.UP)
 		if damage > 0.0 and not hit_stop_requested:
 			hit_stop_requested = true
 			Impact.request_stop(self, source_player, 0.045)

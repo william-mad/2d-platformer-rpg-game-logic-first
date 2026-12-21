@@ -13,10 +13,13 @@ const METRIC_BAR_SCENE: PackedScene = preload(
 const PAGE_LANDING := &"landing"
 const PAGE_ABILITIES := &"abilities"
 const PAGE_CHARACTERS := &"characters"
+const PAGE_STYLE := &"style"
 const PAGE_MAP := &"map"
 const PAGE_SAVE := &"save"
 const PAGE_LOAD := &"load"
 const PAGE_OPTIONS := &"options"
+const OPTIONS_TAB_GENERAL := &"general"
+const OPTIONS_TAB_CONTROLS := &"controls"
 
 const FOCUS_COLOR := Color(0.721569, 0.368627, 0.262745, 1.0)
 const OPTION_LABEL_COLOR := Color(0.14902, 0.192157, 0.180392, 1.0)
@@ -30,6 +33,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var resume_button: Button = %ResumeButton
 @onready var abilities_button: Button = get_node_or_null("%AbilitiesButton") as Button
 @onready var characters_button: Button = %CharactersButton
+@onready var style_button: Button = get_node_or_null("%StyleButton") as Button
 @onready var map_button: Button = %MapButton
 @onready var save_button: Button = %SaveButton
 @onready var load_button: Button = %LoadButton
@@ -40,6 +44,7 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var landing_view: Control = %LandingView
 @onready var abilities_view: Control = get_node_or_null("%AbilitiesView") as Control
 @onready var characters_view: Control = %CharactersView
+@onready var style_view: CharacterPalettePanel = get_node_or_null("%StyleView") as CharacterPalettePanel
 @onready var map_view: Control = %MapView
 @onready var save_view: Control = %SaveView
 @onready var load_view: Control = %LoadView
@@ -63,7 +68,17 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var ability_inspector_effects: Label = get_node_or_null("%AbilityInspectorEffects") as Label
 @onready var ability_inspector_requirements: Label = get_node_or_null("%AbilityInspectorRequirements") as Label
 @onready var ability_inspector_feedback: Label = get_node_or_null("%AbilityInspectorFeedback") as Label
+@onready var ability_equip_button: Button = get_node_or_null("%AbilityEquipButton") as Button
 @onready var ability_unlock_button: Button = get_node_or_null("%AbilityUnlockButton") as Button
+@onready var ability_loadout_bar: PanelContainer = get_node_or_null("%AbilityLoadoutBar") as PanelContainer
+@onready var loadout_slot_button_1: Button = get_node_or_null("%LoadoutSlotButton1") as Button
+@onready var loadout_slot_button_2: Button = get_node_or_null("%LoadoutSlotButton2") as Button
+@onready var loadout_slot_button_3: Button = get_node_or_null("%LoadoutSlotButton3") as Button
+@onready var loadout_slot_button_4: Button = get_node_or_null("%LoadoutSlotButton4") as Button
+@onready var loadout_tier_button_1: Button = get_node_or_null("%LoadoutTierButton1") as Button
+@onready var loadout_tier_button_2: Button = get_node_or_null("%LoadoutTierButton2") as Button
+@onready var loadout_tier_button_3: Button = get_node_or_null("%LoadoutTierButton3") as Button
+@onready var loadout_clear_button: Button = get_node_or_null("%LoadoutClearButton") as Button
 
 @onready var owner_list: VBoxContainer = %OwnerList
 @onready var no_known_characters: Label = %NoKnownCharacters
@@ -99,17 +114,24 @@ const MOOD_METRIC_COLOR := Color(0.42, 0.67, 0.94, 1.0)
 @onready var load_slots: VBoxContainer = %LoadSlots
 @onready var load_status: Label = %LoadStatus
 
+@onready var options_tab_general: Button = get_node_or_null("%OptionsTabGeneral") as Button
+@onready var options_tab_controls: Button = get_node_or_null("%OptionsTabControls") as Button
+@onready var options_general_tab: Control = get_node_or_null("%OptionsGeneralTab") as Control
+@onready var options_controls_panel: ControlBindingsPanel = get_node_or_null("%OptionsControlsTab") as ControlBindingsPanel
 @onready var volume_label: Label = %VolumeLabel
 @onready var master_volume_slider: HSlider = %MasterVolumeSlider
 @onready var master_volume_value: Label = %MasterVolumeValue
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
 @onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
 @onready var clean_mode_toggle: CheckButton = get_node_or_null("%CleanModeToggle") as CheckButton
+@onready var landing_hint_label: Label = get_node_or_null("PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/LandingView/LandingHint") as Label
+@onready var footer_hint_label: Label = get_node_or_null("PauseRoot/Center/MenuShell/OuterMargin/Layout/Footer") as Label
 @onready var title_confirmation: Control = %TitleConfirmation
 @onready var cancel_title_button: Button = %CancelTitleButton
 @onready var confirm_title_button: Button = %ConfirmTitleButton
 
 var current_page: StringName = PAGE_LANDING
+var selected_options_tab: StringName = OPTIONS_TAB_GENERAL
 var social_view_model := ViewModel.new()
 var map_view_model := MapViewModel.new()
 var selected_owner_id := ""
@@ -137,9 +159,15 @@ func _ready() -> void:
 	_bind_default_services()
 	_connect_controls()
 	_configure_profile_panel()
+	_configure_options_controls_panel()
 	_configure_static_focus_navigation()
 	_configure_focus_cues()
+	_sync_dynamic_key_hints()
 	_show_page(PAGE_LANDING, false)
+
+
+func _exit_tree() -> void:
+	_unbind_input_binding_signals()
 
 
 func _configure_profile_panel() -> void:
@@ -192,6 +220,8 @@ func _configure_profile_panel() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	if is_listening_for_rebind():
 		return
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
@@ -259,6 +289,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if current_page == PAGE_ABILITIES and ability_tree_canvas != null:
+		if _handle_abilities_loadout_hotkey(event):
+			get_viewport().set_input_as_handled()
+			return
 		if _move_ability_focus(focused, event):
 			get_viewport().set_input_as_handled()
 			return
@@ -359,6 +392,9 @@ func show_menu() -> void:
 
 
 func hide_menu() -> void:
+	_cancel_controls_listening()
+	if style_view != null:
+		style_view.clear_preview_fx()
 	title_confirmation.visible = false
 	visible = false
 
@@ -379,6 +415,22 @@ func show_abilities_page() -> void:
 func show_characters_page() -> void:
 	_show_page(PAGE_CHARACTERS)
 	_refresh_characters()
+
+
+func show_style_page(character_id: StringName = &"") -> void:
+	_show_page(PAGE_STYLE, false)
+	if style_view != null:
+		style_view.configure(get_node_or_null("/root/CharacterPaletteSystem"), style_button)
+		if character_id != &"":
+			style_view.select_character(character_id)
+		else:
+			style_view.refresh_all()
+	if not _focus_page_content():
+		_defer_focus(style_button if style_button != null else resume_button)
+
+
+func get_style_panel() -> CharacterPalettePanel:
+	return style_view
 
 
 func show_map_page() -> void:
@@ -402,8 +454,64 @@ func show_load_page() -> void:
 
 func show_options_page() -> void:
 	_show_page(PAGE_OPTIONS)
+	select_options_tab(OPTIONS_TAB_GENERAL, false)
 	_sync_options_controls()
 	_defer_focus(master_volume_slider)
+
+
+func show_controls_options_tab() -> void:
+	_show_page(PAGE_OPTIONS, false)
+	_sync_options_controls()
+	select_options_tab(OPTIONS_TAB_CONTROLS, true)
+
+
+func select_options_tab(tab: StringName, focus_content: bool = false) -> void:
+	var valid_tab := OPTIONS_TAB_CONTROLS if tab == OPTIONS_TAB_CONTROLS else OPTIONS_TAB_GENERAL
+	_cancel_controls_listening()
+	selected_options_tab = valid_tab
+	if options_general_tab != null:
+		options_general_tab.visible = selected_options_tab == OPTIONS_TAB_GENERAL
+	if options_controls_panel != null:
+		options_controls_panel.visible = selected_options_tab == OPTIONS_TAB_CONTROLS
+		if options_controls_panel.visible:
+			options_controls_panel.reset_status_banner()
+			_configure_options_controls_panel()
+			options_controls_panel.refresh_bindings()
+	if options_tab_general != null:
+		options_tab_general.button_pressed = selected_options_tab == OPTIONS_TAB_GENERAL
+	if options_tab_controls != null:
+		options_tab_controls.button_pressed = selected_options_tab == OPTIONS_TAB_CONTROLS
+	_configure_options_focus_navigation()
+	_configure_nav_focus_navigation()
+	if focus_content:
+		if selected_options_tab == OPTIONS_TAB_CONTROLS and options_controls_panel != null:
+			var first_ctrl := options_controls_panel.get_first_focusable_control()
+			_defer_focus(first_ctrl if first_ctrl != null else options_tab_controls)
+		else:
+			_defer_focus(master_volume_slider)
+
+
+func get_selected_options_tab() -> StringName:
+	return selected_options_tab
+
+
+func is_listening_for_rebind() -> bool:
+	return (
+		visible
+		and current_page == PAGE_OPTIONS
+		and selected_options_tab == OPTIONS_TAB_CONTROLS
+		and options_controls_panel != null
+		and options_controls_panel.is_listening()
+	)
+
+
+func get_control_bindings_panel() -> ControlBindingsPanel:
+	return options_controls_panel
+
+
+func _cancel_controls_listening() -> void:
+	if options_controls_panel != null and options_controls_panel.is_listening():
+		options_controls_panel.cancel_listening("")
 
 
 func set_services_for_testing(
@@ -426,8 +534,12 @@ func set_services_for_testing(
 		world_time
 	)
 	_save_system = save_system
+	_unbind_input_binding_signals()
 	_game_settings = game_settings
+	_bind_input_binding_signals()
 	_progression_system = progression_system if progression_system != null else get_node_or_null("/root/ProgressionSystem")
+	_configure_options_controls_panel()
+	_sync_dynamic_key_hints()
 
 
 func get_known_owner_ids() -> Array[String]:
@@ -542,8 +654,80 @@ func get_ability_inspector_snapshot() -> Dictionary:
 		"effects": ability_inspector_effects.text if ability_inspector_effects != null else "",
 		"requirements": ability_inspector_requirements.text if ability_inspector_requirements != null else "",
 		"feedback": ability_inspector_feedback.text if ability_inspector_feedback != null else "",
+		"equip_visible": ability_equip_button.visible if ability_equip_button != null else false,
+		"equip_text": ability_equip_button.text if ability_equip_button != null else "",
+		"equip_disabled": ability_equip_button.disabled if ability_equip_button != null else true,
 		"unlock_text": ability_unlock_button.text if ability_unlock_button != null else "",
 		"unlock_disabled": ability_unlock_button.disabled if ability_unlock_button != null else true,
+	}
+
+
+func select_ability_loadout_slot(slot_index: int) -> void:
+	var progression := _get_progression_system()
+	if progression == null:
+		return
+	var clamped := clampi(slot_index, 0, progression.get_magic_loadout_count() - 1)
+	progression.set_active_magic_loadout(clamped)
+	if ability_inspector_feedback != null:
+		var loadout := progression.get_active_magic_loadout()
+		ability_inspector_feedback.text = "Active Loadout [%d]: %s" % [clamped + 1, String(loadout.get("display_name", "EMPTY"))]
+	_refresh_abilities()
+
+
+func toggle_equip_selected_ability_in_loadout() -> bool:
+	var progression := _get_progression_system()
+	if progression == null or selected_ability_id == &"":
+		return false
+	var definition := progression.get_ability_definition(selected_ability_id)
+	if definition == null or definition.spell_tier < 1 or definition.spell_tier > 3:
+		return false
+	if not progression.is_ability_unlocked(selected_ability_id):
+		return false
+	var slot_index := progression.get_active_magic_loadout_index()
+	var changed := false
+	if progression.is_spell_equipped_in_loadout(selected_ability_id, slot_index):
+		changed = progression.clear_loadout_tier(slot_index, definition.spell_tier, true)
+		if changed and ability_inspector_feedback != null:
+			ability_inspector_feedback.text = "Removed %s from Loadout [%d]." % [definition.display_name, slot_index + 1]
+	else:
+		changed = progression.equip_spell_in_loadout(slot_index, selected_ability_id, true)
+		if changed and ability_inspector_feedback != null:
+			ability_inspector_feedback.text = "Equipped %s to Loadout [%d] (Tier %s)." % [
+				definition.display_name,
+				slot_index + 1,
+				_tier_to_roman(definition.spell_tier),
+			]
+	if changed:
+		_refresh_abilities()
+	return changed
+
+
+func clear_selected_ability_loadout() -> bool:
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	var slot_index := progression.get_active_magic_loadout_index()
+	var ok := progression.clear_magic_loadout(slot_index, true)
+	if ok:
+		if ability_inspector_feedback != null:
+			ability_inspector_feedback.text = "Cleared Loadout [%d]." % (slot_index + 1)
+		_refresh_abilities()
+	return ok
+
+
+func get_ability_loadout_snapshot() -> Dictionary:
+	var progression := _get_progression_system()
+	if progression == null:
+		return {}
+	var slot_texts: Array[String] = []
+	for btn in _get_loadout_slot_buttons():
+		slot_texts.append(btn.text)
+	return {
+		"bar_visible": ability_loadout_bar.visible if ability_loadout_bar != null else false,
+		"active_slot_index": progression.get_active_magic_loadout_index(),
+		"active_loadout": progression.get_active_magic_loadout(),
+		"all_loadouts": progression.get_all_magic_loadouts(),
+		"slot_button_texts": slot_texts,
 	}
 
 
@@ -710,6 +894,8 @@ func _connect_controls() -> void:
 	if abilities_button != null:
 		abilities_button.pressed.connect(show_abilities_page)
 	characters_button.pressed.connect(show_characters_page)
+	if style_button != null:
+		style_button.pressed.connect(show_style_page)
 	map_button.pressed.connect(show_map_page)
 	save_button.pressed.connect(show_save_page)
 	load_button.pressed.connect(show_load_page)
@@ -726,8 +912,17 @@ func _connect_controls() -> void:
 		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
 	if clean_mode_toggle != null:
 		clean_mode_toggle.toggled.connect(_on_clean_mode_toggled)
+	if options_tab_general != null:
+		options_tab_general.pressed.connect(select_options_tab.bind(OPTIONS_TAB_GENERAL, false))
+	if options_tab_controls != null:
+		options_tab_controls.pressed.connect(select_options_tab.bind(OPTIONS_TAB_CONTROLS, false))
+	if options_controls_panel != null:
+		options_controls_panel.binding_changed.connect(func(_action: StringName) -> void:
+			_configure_options_focus_navigation()
+		)
 	_bind_content_mode_signals()
 	_bind_clean_mode_signals()
+	_bind_input_binding_signals()
 	if ability_tree_canvas != null:
 		ability_tree_canvas.ability_selected.connect(select_ability_node)
 		ability_tree_canvas.ability_activated.connect(_on_ability_node_activated)
@@ -739,8 +934,18 @@ func _connect_controls() -> void:
 		ability_tab_field.pressed.connect(select_ability_realm.bind(&"field"))
 	if ability_tab_social != null:
 		ability_tab_social.pressed.connect(select_ability_realm.bind(&"social"))
+	if ability_equip_button != null:
+		ability_equip_button.pressed.connect(toggle_equip_selected_ability_in_loadout)
 	if ability_unlock_button != null:
 		ability_unlock_button.pressed.connect(unlock_selected_ability)
+	var slot_btns := _get_loadout_slot_buttons()
+	for s_idx in range(slot_btns.size()):
+		slot_btns[s_idx].pressed.connect(select_ability_loadout_slot.bind(s_idx))
+	var tier_btns := _get_loadout_tier_buttons()
+	for t_idx in range(tier_btns.size()):
+		tier_btns[t_idx].pressed.connect(_on_loadout_tier_button_pressed.bind(t_idx + 1))
+	if loadout_clear_button != null:
+		loadout_clear_button.pressed.connect(clear_selected_ability_loadout)
 	if map_canvas != null:
 		map_canvas.set_external_left_navigation_target(map_button)
 		map_canvas.scene_node_selected.connect(select_map_node)
@@ -758,11 +963,16 @@ func _connect_controls() -> void:
 
 
 func _show_page(page: StringName, focus_navigation: bool = true) -> void:
+	_cancel_controls_listening()
 	current_page = page
 	landing_view.visible = page == PAGE_LANDING
 	if abilities_view != null:
 		abilities_view.visible = page == PAGE_ABILITIES
 	characters_view.visible = page == PAGE_CHARACTERS
+	if style_view != null:
+		style_view.visible = page == PAGE_STYLE
+		if page != PAGE_STYLE:
+			style_view.clear_preview_fx()
 	map_view.visible = page == PAGE_MAP
 	save_view.visible = page == PAGE_SAVE
 	load_view.visible = page == PAGE_LOAD
@@ -772,6 +982,8 @@ func _show_page(page: StringName, focus_navigation: bool = true) -> void:
 			page_title.text = "Ability Tree"
 		PAGE_CHARACTERS:
 			page_title.text = "Characters"
+		PAGE_STYLE:
+			page_title.text = "Style & Palette"
 		PAGE_MAP:
 			page_title.text = "Village Map"
 		PAGE_SAVE:
@@ -808,6 +1020,8 @@ func _focus_page_navigation(page: StringName) -> void:
 			_defer_focus(abilities_button if abilities_button != null else resume_button)
 		PAGE_CHARACTERS:
 			_defer_focus(characters_button)
+		PAGE_STYLE:
+			_defer_focus(style_button if style_button != null else resume_button)
 		PAGE_MAP:
 			_defer_focus(map_button)
 		PAGE_SAVE:
@@ -820,10 +1034,50 @@ func _focus_page_navigation(page: StringName) -> void:
 			_defer_focus(resume_button)
 
 
+func _get_focusable_loadout_bar_controls() -> Array[Button]:
+	var controls: Array[Button] = []
+	if ability_loadout_bar == null or not ability_loadout_bar.visible:
+		return controls
+	for btn: Button in _get_loadout_slot_buttons():
+		if btn != null and btn.visible and not btn.disabled:
+			controls.append(btn)
+	for btn: Button in _get_loadout_tier_buttons():
+		if btn != null and btn.visible and not btn.disabled:
+			controls.append(btn)
+	if loadout_clear_button != null and loadout_clear_button.visible and not loadout_clear_button.disabled:
+		controls.append(loadout_clear_button)
+	return controls
+
+
+func _get_preferred_loadout_bar_target() -> Button:
+	var controls := _get_focusable_loadout_bar_controls()
+	if controls.is_empty():
+		return null
+	var progression := _get_progression_system()
+	if progression != null:
+		var slot_btns := _get_loadout_slot_buttons()
+		var active_idx := progression.get_active_magic_loadout_index()
+		if active_idx >= 0 and active_idx < slot_btns.size() and controls.has(slot_btns[active_idx]):
+			return slot_btns[active_idx]
+	return controls[0]
+
+
+func _get_inspector_action_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	if ability_equip_button != null and ability_equip_button.visible and not ability_equip_button.disabled:
+		buttons.append(ability_equip_button)
+	if ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled:
+		buttons.append(ability_unlock_button)
+	return buttons
+
+
 func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
 	if ability_tree_canvas == null:
 		return false
 	var tab_buttons := _get_ability_realm_tab_buttons()
+	var bar_controls := _get_focusable_loadout_bar_controls()
+	var inspector_buttons := _get_inspector_action_buttons()
+
 	if focused is Button and tab_buttons.has(focused):
 		var tab_idx := tab_buttons.find(focused as Button)
 		if event.is_action_pressed(&"ui_left"):
@@ -835,14 +1089,48 @@ func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
 		if event.is_action_pressed(&"ui_right"):
 			if tab_idx < tab_buttons.size() - 1:
 				tab_buttons[tab_idx + 1].grab_focus()
+			elif not inspector_buttons.is_empty():
+				inspector_buttons[0].grab_focus()
 			return true
 		if event.is_action_pressed(&"ui_down"):
-			var first_node := ability_tree_canvas.get_first_focusable_button()
-			if first_node != null:
-				first_node.grab_focus()
+			var top_node := ability_tree_canvas.get_edge_focusable_button(false)
+			if top_node != null:
+				top_node.grab_focus()
+				return true
+			var bar_target := _get_preferred_loadout_bar_target()
+			if bar_target != null:
+				bar_target.grab_focus()
 				return true
 		return false
-	if focused == ability_unlock_button:
+
+	if focused is Button and bar_controls.has(focused):
+		var bar_idx := bar_controls.find(focused as Button)
+		if event.is_action_pressed(&"ui_left"):
+			if bar_idx > 0:
+				bar_controls[bar_idx - 1].grab_focus()
+			elif abilities_button != null:
+				abilities_button.grab_focus()
+			return true
+		if event.is_action_pressed(&"ui_right"):
+			if bar_idx < bar_controls.size() - 1:
+				bar_controls[bar_idx + 1].grab_focus()
+			return true
+		if event.is_action_pressed(&"ui_up"):
+			var is_right_side := bar_idx >= _get_loadout_slot_buttons().size()
+			if is_right_side and not inspector_buttons.is_empty():
+				inspector_buttons[inspector_buttons.size() - 1].grab_focus()
+				return true
+			var bottom_node := ability_tree_canvas.get_edge_focusable_button(true)
+			if bottom_node != null:
+				bottom_node.grab_focus()
+				return true
+			var active_tab := _get_active_ability_realm_tab()
+			if active_tab != null:
+				active_tab.grab_focus()
+				return true
+		return false
+
+	if focused == ability_unlock_button or focused == ability_equip_button:
 		if event.is_action_pressed(&"ui_left"):
 			var back_node := get_ability_node_button(selected_ability_id)
 			if back_node == null:
@@ -850,7 +1138,23 @@ func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
 			if back_node != null:
 				back_node.grab_focus()
 				return true
+		if event.is_action_pressed(&"ui_down"):
+			if focused == ability_equip_button and ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled:
+				ability_unlock_button.grab_focus()
+				return true
+			var tier_target: Button = loadout_tier_button_1 if bar_controls.has(loadout_tier_button_1) else _get_preferred_loadout_bar_target()
+			if tier_target != null:
+				tier_target.grab_focus()
+				return true
+		if event.is_action_pressed(&"ui_up"):
+			if focused == ability_unlock_button and ability_equip_button != null and ability_equip_button.visible and not ability_equip_button.disabled:
+				ability_equip_button.grab_focus()
+				return true
+			if not tab_buttons.is_empty():
+				tab_buttons[tab_buttons.size() - 1].grab_focus()
+				return true
 		return false
+
 	if focused == null or not ability_tree_canvas.has_control(focused):
 		return false
 
@@ -875,22 +1179,56 @@ func _move_ability_focus(focused: Control, event: InputEvent) -> bool:
 		if active_tab != null:
 			active_tab.grab_focus()
 			return true
+	if dir == Vector2.DOWN:
+		var bar_target := _get_preferred_loadout_bar_target()
+		if bar_target != null:
+			bar_target.grab_focus()
+			return true
 	if dir == Vector2.LEFT and abilities_button != null:
 		abilities_button.grab_focus()
 		return true
-	if (
-		dir == Vector2.RIGHT
-		and ability_unlock_button != null
-		and ability_unlock_button.visible
-		and not ability_unlock_button.disabled
-	):
-		ability_unlock_button.grab_focus()
-		return true
+	if dir == Vector2.RIGHT:
+		if not inspector_buttons.is_empty():
+			inspector_buttons[0].grab_focus()
+			return true
+		var right_fallback: Button = loadout_tier_button_1 if bar_controls.has(loadout_tier_button_1) else _get_preferred_loadout_bar_target()
+		if right_fallback != null:
+			right_fallback.grab_focus()
+			return true
 	return true
+
+
+func _handle_abilities_loadout_hotkey(event: InputEvent) -> bool:
+	var actions: Array[StringName] = [
+		&"magic_loadout_1",
+		&"magic_loadout_2",
+		&"magic_loadout_3",
+		&"magic_loadout_4",
+	]
+	for idx in range(actions.size()):
+		if InputMap.has_action(actions[idx]) and event.is_action_pressed(actions[idx]):
+			select_ability_loadout_slot(idx)
+			return true
+	var key_event := event as InputEventKey
+	if key_event != null and key_event.pressed and not key_event.echo:
+		var key_map := {
+			KEY_1: 0, KEY_KP_1: 0,
+			KEY_2: 1, KEY_KP_2: 1,
+			KEY_3: 2, KEY_KP_3: 2,
+			KEY_4: 3, KEY_KP_4: 3,
+		}
+		var code := key_event.physical_keycode if key_event.physical_keycode != KEY_NONE else key_event.keycode
+		if key_map.has(code):
+			select_ability_loadout_slot(int(key_map[code]))
+			return true
+	return false
 
 
 func _on_ability_node_activated(ability_id: StringName) -> void:
 	select_ability_node(ability_id)
+	if ability_equip_button != null and ability_equip_button.visible and not ability_equip_button.disabled:
+		_defer_focus(ability_equip_button)
+		return
 	if ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled:
 		_defer_focus(ability_unlock_button)
 
@@ -942,8 +1280,14 @@ func _refresh_abilities() -> void:
 		)
 
 	if ability_tree_canvas != null:
-		ability_tree_canvas.render_tree(definitions, states, selected_ability_id)
+		ability_tree_canvas.render_tree(
+			definitions,
+			states,
+			selected_ability_id,
+			_build_equipped_slot_badges(progression)
+		)
 
+	_refresh_ability_loadout_bar(progression)
 	_refresh_ability_inspector()
 	_configure_ability_focus_navigation()
 
@@ -998,6 +1342,8 @@ func _refresh_ability_inspector() -> void:
 		if ability_unlock_button != null:
 			ability_unlock_button.text = "NEEDS TOME"
 			ability_unlock_button.disabled = true
+		if ability_equip_button != null:
+			ability_equip_button.visible = false
 		_configure_ability_focus_navigation()
 		return
 
@@ -1028,7 +1374,7 @@ func _refresh_ability_inspector() -> void:
 			ProgressionIds.ABILITY_MANA_UNLOCK_3:
 				effect_lines.append("Unseals full HUD Mana Bar (removes padlock)")
 			ProgressionIds.ABILITY_MANA_CLONE:
-				effect_lines.append("Press V to summon or dismiss a Mana Clone")
+				effect_lines.append("Press V directly, or equip to Loadout [1-4] (Tier I) to cast with Z")
 				effect_lines.append("Reserves 100 Max Mana while active (4h duration)")
 				effect_lines.append("Helps Mom with chores & calms worry while away")
 			ProgressionIds.ABILITY_DASH:
@@ -1072,7 +1418,183 @@ func _refresh_ability_inspector() -> void:
 					ability_unlock_button.text = "LOCKED"
 				ability_unlock_button.disabled = true
 
+	if ability_equip_button != null:
+		var can_equip := state == &"unlocked" and definition.spell_tier >= 1 and definition.spell_tier <= 3
+		ability_equip_button.visible = can_equip
+		ability_equip_button.disabled = not can_equip
+		if can_equip:
+			var active_slot := progression.get_active_magic_loadout_index()
+			var is_equipped := progression.is_spell_equipped_in_loadout(definition.id, active_slot)
+			var roman := _tier_to_roman(definition.spell_tier)
+			ability_equip_button.text = (
+				"UNEQUIP FROM [%d] (%s)" % [active_slot + 1, roman]
+				if is_equipped
+				else "EQUIP TO [%d] (%s)" % [active_slot + 1, roman]
+			)
+
 	_configure_ability_focus_navigation()
+
+
+func _get_loadout_slot_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for btn: Button in [loadout_slot_button_1, loadout_slot_button_2, loadout_slot_button_3, loadout_slot_button_4]:
+		if btn != null:
+			buttons.append(btn)
+	return buttons
+
+
+func _get_loadout_tier_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for btn: Button in [loadout_tier_button_1, loadout_tier_button_2, loadout_tier_button_3]:
+		if btn != null:
+			buttons.append(btn)
+	return buttons
+
+
+func _build_equipped_slot_badges(progression: GameProgressionSystem) -> Dictionary:
+	var badges: Dictionary = {}
+	if progression == null:
+		return badges
+	var active_slot := progression.get_active_magic_loadout_index()
+	var loadouts := progression.get_all_magic_loadouts()
+	for loadout in loadouts:
+		var s_idx := int(loadout.get("slot_index", 0))
+		var accent: Color = loadout.get("accent_color", Color(0.95, 0.78, 0.30, 1.0)) as Color
+		var tiers: Dictionary = loadout.get("tiers", {})
+		for tier in [1, 2, 3]:
+			var spell_id := StringName(tiers.get(tier, &""))
+			if spell_id == &"":
+				continue
+			var key := String(spell_id)
+			var is_active := s_idx == active_slot
+			if not badges.has(key):
+				badges[key] = {
+					"label": str(s_idx + 1),
+					"is_active": is_active,
+					"color": accent,
+				}
+			else:
+				var prev: Dictionary = badges[key]
+				prev["label"] = "%s,%d" % [String(prev["label"]), s_idx + 1]
+				if is_active:
+					prev["is_active"] = true
+					prev["color"] = accent
+				badges[key] = prev
+	return badges
+
+
+func _refresh_ability_loadout_bar(progression: GameProgressionSystem) -> void:
+	if ability_loadout_bar == null:
+		return
+	var awakened := progression != null and progression.is_mana_awakened()
+	ability_loadout_bar.visible = awakened
+	if not awakened:
+		return
+
+	var active_slot := progression.get_active_magic_loadout_index()
+	var loadouts := progression.get_all_magic_loadouts()
+	var slot_btns := _get_loadout_slot_buttons()
+	for idx in range(slot_btns.size()):
+		var btn := slot_btns[idx]
+		var loadout: Dictionary = loadouts[idx] if idx < loadouts.size() else {}
+		var has_spell := bool(loadout.get("has_any_spell", false))
+		var name_short := String(loadout.get("display_name", "EMPTY")) if has_spell else "—"
+		var is_active := idx == active_slot
+		btn.button_pressed = is_active
+		btn.text = "[%d] %s" % [idx + 1, name_short]
+		btn.tooltip_text = "Loadout %d (%s) — Press %d in combat to switch" % [idx + 1, String(loadout.get("display_name", "EMPTY")), idx + 1]
+		var accent: Color = loadout.get("accent_color", Color(0.50, 0.45, 0.36, 1.0)) as Color
+		if is_active:
+			var active_style := StyleBoxFlat.new()
+			active_style.bg_color = accent.darkened(0.55)
+			active_style.border_color = accent.lightened(0.20)
+			active_style.set_border_width_all(2)
+			active_style.set_corner_radius_all(3)
+			active_style.content_margin_left = 4.0
+			active_style.content_margin_right = 4.0
+			btn.add_theme_stylebox_override("normal", active_style)
+			btn.add_theme_stylebox_override("pressed", active_style)
+			btn.add_theme_stylebox_override("hover", active_style)
+			var active_focus := active_style.duplicate() as StyleBoxFlat
+			active_focus.border_color = FOCUS_ACCENT_COLOR
+			btn.add_theme_stylebox_override("focus", active_focus)
+			btn.add_theme_color_override("font_color", Color(0.98, 0.97, 0.92, 1.0))
+			btn.add_theme_color_override("font_pressed_color", Color(0.98, 0.97, 0.92, 1.0))
+		else:
+			btn.remove_theme_stylebox_override("normal")
+			btn.remove_theme_stylebox_override("pressed")
+			btn.remove_theme_stylebox_override("hover")
+			btn.remove_theme_stylebox_override("focus")
+			btn.remove_theme_color_override("font_color")
+			btn.remove_theme_color_override("font_pressed_color")
+
+	var active_loadout := progression.get_active_magic_loadout()
+	var active_tiers: Dictionary = active_loadout.get("tiers", {})
+	var active_accent: Color = active_loadout.get("accent_color", Color(0.50, 0.45, 0.36, 1.0)) as Color
+	var tier_btns := _get_loadout_tier_buttons()
+	for t_idx in range(tier_btns.size()):
+		var tier_num := t_idx + 1
+		var btn := tier_btns[t_idx]
+		var spell_id := StringName(active_tiers.get(tier_num, &""))
+		var def := progression.get_ability_definition(spell_id) if spell_id != &"" else null
+		var tier_style := StyleBoxFlat.new()
+		tier_style.set_border_width_all(1)
+		tier_style.set_corner_radius_all(3)
+		tier_style.content_margin_left = 2.0
+		tier_style.content_margin_right = 2.0
+		tier_style.content_margin_top = 2.0
+		tier_style.content_margin_bottom = 2.0
+		if def != null and def.icon != null:
+			tier_style.bg_color = active_accent.darkened(0.62)
+			tier_style.border_color = active_accent.lightened(0.15)
+			btn.icon = def.icon
+			btn.expand_icon = true
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			btn.text = ""
+			btn.tooltip_text = "Tier %s: %s (Click to inspect)" % [_tier_to_roman(tier_num), def.display_name]
+		else:
+			tier_style.bg_color = Color(0.84, 0.77, 0.60, 0.90)
+			tier_style.border_color = Color(0.54, 0.44, 0.30, 0.85)
+			btn.icon = null
+			btn.text = _tier_to_roman(tier_num)
+			btn.tooltip_text = "Tier %s: Empty — Select an unlocked Tier %s spell to equip" % [_tier_to_roman(tier_num), _tier_to_roman(tier_num)]
+		btn.add_theme_stylebox_override("normal", tier_style)
+		var tier_hover := tier_style.duplicate() as StyleBoxFlat
+		tier_hover.border_color = active_accent.lightened(0.35)
+		btn.add_theme_stylebox_override("hover", tier_hover)
+		btn.add_theme_stylebox_override("pressed", tier_hover)
+		var tier_focus := tier_style.duplicate() as StyleBoxFlat
+		tier_focus.border_color = FOCUS_ACCENT_COLOR
+		tier_focus.set_border_width_all(2)
+		btn.add_theme_stylebox_override("focus", tier_focus)
+
+	if loadout_clear_button != null:
+		loadout_clear_button.disabled = not bool(active_loadout.get("has_any_spell", false))
+
+
+func _on_loadout_tier_button_pressed(tier_num: int) -> void:
+	var progression := _get_progression_system()
+	if progression == null:
+		return
+	var def := progression.get_equipped_spell_for_tier(tier_num)
+	if def != null:
+		select_ability_node(def.id)
+		var btn := get_ability_node_button(def.id)
+		if btn != null:
+			_defer_focus(btn)
+
+
+static func _tier_to_roman(tier: int) -> String:
+	match tier:
+		1:
+			return "I"
+		2:
+			return "II"
+		3:
+			return "III"
+		_:
+			return str(tier)
 
 
 func _format_ability_branch_label(branch_id: StringName) -> String:
@@ -1218,33 +1740,82 @@ func _format_ability_requirements(
 func _configure_ability_focus_navigation() -> void:
 	var active_tab := _get_active_ability_realm_tab()
 	var tab_buttons := _get_ability_realm_tab_buttons()
-	var first_node: Control = ability_tree_canvas.get_first_focusable_button() if ability_tree_canvas != null else null
+	var bar_controls := _get_focusable_loadout_bar_controls()
+	var inspector_buttons := _get_inspector_action_buttons()
+	var top_node: Control = ability_tree_canvas.get_edge_focusable_button(false) if ability_tree_canvas != null else null
+	var bottom_node: Control = ability_tree_canvas.get_edge_focusable_button(true) if ability_tree_canvas != null else null
+	var preferred_bar := _get_preferred_loadout_bar_target()
+	var right_bar_target: Button = loadout_tier_button_1 if bar_controls.has(loadout_tier_button_1) else preferred_bar
+
 	for idx in tab_buttons.size():
 		var tab := tab_buttons[idx]
 		var left_t: Control = abilities_button if idx == 0 else tab_buttons[idx - 1]
-		var right_t: Control = tab if idx == tab_buttons.size() - 1 else tab_buttons[idx + 1]
+		var right_t: Control = (
+			tab_buttons[idx + 1]
+			if idx < tab_buttons.size() - 1
+			else (inspector_buttons[0] if not inspector_buttons.is_empty() else tab)
+		)
+		var down_t: Control = top_node if top_node != null else (preferred_bar if preferred_bar != null else tab)
 		tab.focus_neighbor_left = tab.get_path_to(left_t if left_t != null else tab)
 		tab.focus_neighbor_right = tab.get_path_to(right_t)
 		tab.focus_neighbor_top = tab.get_path_to(tab)
-		tab.focus_neighbor_bottom = tab.get_path_to(first_node if first_node != null else tab)
+		tab.focus_neighbor_bottom = tab.get_path_to(down_t)
 
 	if ability_tree_canvas != null:
-		var right_target: Control = (
+		var right_target: Control = inspector_buttons[0] if not inspector_buttons.is_empty() else right_bar_target
+		ability_tree_canvas.set_external_navigation_targets(abilities_button, right_target, active_tab, preferred_bar)
+
+	var back_node := get_ability_node_button(selected_ability_id)
+	if back_node == null and ability_tree_canvas != null:
+		back_node = ability_tree_canvas.get_first_focusable_button()
+	var left_target: Control = back_node if back_node != null else abilities_button
+	var last_tab: Control = tab_buttons[tab_buttons.size() - 1] if not tab_buttons.is_empty() else active_tab
+
+	if ability_equip_button != null:
+		if left_target != null:
+			ability_equip_button.focus_neighbor_left = ability_equip_button.get_path_to(left_target)
+		ability_equip_button.focus_neighbor_right = ability_equip_button.get_path_to(ability_equip_button)
+		ability_equip_button.focus_neighbor_top = ability_equip_button.get_path_to(last_tab if last_tab != null else ability_equip_button)
+		var equip_down: Control = (
 			ability_unlock_button
 			if (ability_unlock_button != null and ability_unlock_button.visible and not ability_unlock_button.disabled)
-			else null
+			else (right_bar_target if right_bar_target != null else ability_equip_button)
 		)
-		ability_tree_canvas.set_external_navigation_targets(abilities_button, right_target, active_tab)
+		ability_equip_button.focus_neighbor_bottom = ability_equip_button.get_path_to(equip_down)
+
 	if ability_unlock_button != null:
-		var back_node := get_ability_node_button(selected_ability_id)
-		if back_node == null and ability_tree_canvas != null:
-			back_node = ability_tree_canvas.get_first_focusable_button()
-		var left_target: Control = back_node if back_node != null else abilities_button
 		if left_target != null:
 			ability_unlock_button.focus_neighbor_left = ability_unlock_button.get_path_to(left_target)
 		ability_unlock_button.focus_neighbor_right = ability_unlock_button.get_path_to(ability_unlock_button)
-		ability_unlock_button.focus_neighbor_top = ability_unlock_button.get_path_to(ability_unlock_button)
-		ability_unlock_button.focus_neighbor_bottom = ability_unlock_button.get_path_to(ability_unlock_button)
+		var unlock_up: Control = (
+			ability_equip_button
+			if (ability_equip_button != null and ability_equip_button.visible and not ability_equip_button.disabled)
+			else (last_tab if last_tab != null else ability_unlock_button)
+		)
+		ability_unlock_button.focus_neighbor_top = ability_unlock_button.get_path_to(unlock_up)
+		ability_unlock_button.focus_neighbor_bottom = ability_unlock_button.get_path_to(right_bar_target if right_bar_target != null else ability_unlock_button)
+
+	# Wire complete 4-way arrow navigation across the entire bottom AbilityLoadoutBar.
+	var slot_count := _get_loadout_slot_buttons().size()
+	for b_idx in range(bar_controls.size()):
+		var b := bar_controls[b_idx]
+		var b_left: Control = bar_controls[b_idx - 1] if b_idx > 0 else (abilities_button if abilities_button != null else b)
+		var b_right: Control = bar_controls[b_idx + 1] if b_idx < bar_controls.size() - 1 else b
+		var is_right_side := b_idx >= slot_count
+		var b_up: Control = null
+		if is_right_side and not inspector_buttons.is_empty():
+			b_up = inspector_buttons[inspector_buttons.size() - 1]
+		elif bottom_node != null:
+			b_up = bottom_node
+		elif active_tab != null:
+			b_up = active_tab
+		else:
+			b_up = b
+		b.focus_neighbor_left = b.get_path_to(b_left)
+		b.focus_neighbor_right = b.get_path_to(b_right)
+		b.focus_neighbor_top = b.get_path_to(b_up)
+		b.focus_neighbor_bottom = b.get_path_to(b)
+
 	_configure_nav_focus_navigation()
 
 
@@ -1831,16 +2402,101 @@ func _configure_static_focus_navigation() -> void:
 	_configure_nav_focus_navigation()
 
 
+func _configure_options_controls_panel() -> void:
+	if options_controls_panel == null:
+		return
+	var settings_target := _game_settings if _game_settings != null else get_node_or_null("/root/GameSettings")
+	options_controls_panel.configure(
+		settings_target,
+		options_tab_controls,
+		options_button,
+		options_button
+	)
+
+
+func _bind_input_binding_signals() -> void:
+	var settings := _game_settings if _game_settings != null else get_node_or_null("/root/GameSettings")
+	if settings == null or not settings.has_signal(&"input_bindings_changed"):
+		return
+	var cb := Callable(self, "_on_input_bindings_changed")
+	if not settings.is_connected(&"input_bindings_changed", cb):
+		settings.connect(&"input_bindings_changed", cb)
+
+
+func _unbind_input_binding_signals() -> void:
+	var settings := _game_settings if _game_settings != null and is_instance_valid(_game_settings) else get_node_or_null("/root/GameSettings")
+	if settings == null or not settings.has_signal(&"input_bindings_changed"):
+		return
+	var cb := Callable(self, "_on_input_bindings_changed")
+	if settings.is_connected(&"input_bindings_changed", cb):
+		settings.disconnect(&"input_bindings_changed", cb)
+
+
+func _on_input_bindings_changed(_action_name: StringName) -> void:
+	_sync_dynamic_key_hints()
+	if current_page == PAGE_ABILITIES:
+		_refresh_ability_inspector()
+
+
+func _format_action_hint(action_name: StringName, fallback: String) -> String:
+	var settings := _game_settings if _game_settings != null else get_node_or_null("/root/GameSettings")
+	if settings != null and settings.has_method("get_action_binding") and settings.has_method("format_event_label"):
+		var ev := settings.call("get_action_binding", action_name) as InputEvent
+		if ev != null:
+			return String(settings.call("format_event_label", ev))
+	if InputMap.has_action(action_name):
+		var events := InputMap.action_get_events(action_name)
+		if not events.is_empty():
+			return GameSettingsSystem.format_event_label_static(events[0])
+	return fallback
+
+
+func _sync_dynamic_key_hints() -> void:
+	var map_key := _format_action_hint(&"map", "M")
+	var pause_key := _format_action_hint(&"pause", "Esc")
+	var zoom_in_key := _format_action_hint(&"charm", "C")
+	var zoom_out_key := _format_action_hint(&"attach_rope", "X")
+	if landing_hint_label != null:
+		landing_hint_label.text = "↑ / ↓ navigate  •  Z select  •  %s map  •  %s resume" % [map_key, pause_key]
+	if footer_hint_label != null:
+		footer_hint_label.text = "↑ / ↓: navigate   •   ← / →: move between panels   •   Z: select   •   %s: resume" % pause_key
+	if map_zoom_out_button != null:
+		map_zoom_out_button.tooltip_text = "Zoom out (%s or - or Mouse Wheel Down)" % zoom_out_key
+	if map_zoom_in_button != null:
+		map_zoom_in_button.tooltip_text = "Zoom in on selected scene/character (%s or + or Mouse Wheel Up)" % zoom_in_key
+
+
 func _configure_options_focus_navigation() -> void:
 	if master_volume_slider == null or fullscreen_toggle == null or options_button == null:
 		return
+	var controls_first: Control = (
+		options_controls_panel.get_first_focusable_control()
+		if (options_controls_panel != null and selected_options_tab == OPTIONS_TAB_CONTROLS)
+		else null
+	)
+	var tab_down_target: Control = (
+		controls_first
+		if (selected_options_tab == OPTIONS_TAB_CONTROLS and controls_first != null)
+		else master_volume_slider
+	)
+	if options_tab_general != null and options_tab_controls != null:
+		options_tab_general.focus_neighbor_left = options_tab_general.get_path_to(options_button)
+		options_tab_general.focus_neighbor_right = options_tab_general.get_path_to(options_tab_controls)
+		options_tab_general.focus_neighbor_top = options_tab_general.get_path_to(options_tab_general)
+		options_tab_general.focus_neighbor_bottom = options_tab_general.get_path_to(tab_down_target)
+		options_tab_controls.focus_neighbor_left = options_tab_controls.get_path_to(options_tab_general)
+		options_tab_controls.focus_neighbor_right = options_tab_controls.get_path_to(options_tab_controls)
+		options_tab_controls.focus_neighbor_top = options_tab_controls.get_path_to(options_tab_controls)
+		options_tab_controls.focus_neighbor_bottom = options_tab_controls.get_path_to(tab_down_target)
+
 	var controls: Array[Control] = [master_volume_slider, fullscreen_toggle]
 	for toggle: CheckButton in [sfw_mode_toggle, clean_mode_toggle]:
 		if toggle != null and toggle.visible and not toggle.disabled:
 			controls.append(toggle)
+	var first_top_target: Control = options_tab_general if options_tab_general != null else options_button
 	for index in controls.size():
 		var control := controls[index]
-		var top_target: Control = options_button if index == 0 else controls[index - 1]
+		var top_target: Control = first_top_target if index == 0 else controls[index - 1]
 		var bottom_target: Control = options_button if index == controls.size() - 1 else controls[index + 1]
 		control.focus_neighbor_top = control.get_path_to(top_target)
 		control.focus_neighbor_bottom = control.get_path_to(bottom_target)
@@ -1851,12 +2507,20 @@ func _configure_options_focus_navigation() -> void:
 			control.focus_neighbor_left = control.get_path_to(options_button)
 			control.focus_neighbor_right = control.get_path_to(control)
 
+	if options_controls_panel != null:
+		options_controls_panel.set_external_focus_targets(
+			options_tab_controls if options_tab_controls != null else options_button,
+			options_button,
+			options_button
+		)
+
 
 func _configure_focus_cues() -> void:
 	for button in [
 		resume_button,
 		abilities_button,
 		characters_button,
+		style_button,
 		map_button,
 		save_button,
 		load_button,
@@ -2060,6 +2724,7 @@ func _configure_nav_focus_navigation() -> void:
 		resume_button,
 		abilities_button,
 		characters_button,
+		style_button,
 		map_button,
 		save_button,
 		load_button,
@@ -2078,6 +2743,8 @@ func _get_page_content_focus_target() -> Control:
 			return ability_tree_canvas.get_first_focusable_button() if ability_tree_canvas != null else null
 		PAGE_CHARACTERS:
 			return _get_selected_owner_button()
+		PAGE_STYLE:
+			return style_view.get_first_focusable_control() if style_view != null else null
 		PAGE_MAP:
 			if map_canvas != null:
 				var map_target := map_canvas.get_first_focusable_button()
@@ -2093,6 +2760,9 @@ func _get_page_content_focus_target() -> Control:
 				if button.visible and not button.disabled:
 					return button
 		PAGE_OPTIONS:
+			if selected_options_tab == OPTIONS_TAB_CONTROLS and options_controls_panel != null:
+				var first_ctrl := options_controls_panel.get_first_focusable_control()
+				return first_ctrl if first_ctrl != null else options_tab_controls
 			return master_volume_slider
 	return null
 
@@ -2125,6 +2795,12 @@ func _focus_page_content() -> bool:
 			if not owner_buttons.is_empty():
 				_defer_focus(owner_buttons[0])
 				return true
+		PAGE_STYLE:
+			if style_view != null:
+				var target := style_view.get_first_focusable_control()
+				if target != null:
+					_defer_focus(target)
+					return true
 		PAGE_MAP:
 			if map_canvas != null:
 				var target := map_canvas.get_first_focusable_button()
@@ -2141,6 +2817,10 @@ func _focus_page_content() -> bool:
 					_defer_focus(button)
 					return true
 		PAGE_OPTIONS:
+			if selected_options_tab == OPTIONS_TAB_CONTROLS and options_controls_panel != null:
+				var first_ctrl := options_controls_panel.get_first_focusable_control()
+				_defer_focus(first_ctrl if first_ctrl != null else options_tab_controls)
+				return true
 			_defer_focus(master_volume_slider)
 			return true
 	return false
@@ -2152,6 +2832,8 @@ func _get_page_navigation_button() -> Button:
 			return abilities_button if abilities_button != null else resume_button
 		PAGE_CHARACTERS:
 			return characters_button
+		PAGE_STYLE:
+			return style_button if style_button != null else resume_button
 		PAGE_MAP:
 			return map_button
 		PAGE_SAVE:
@@ -2169,6 +2851,7 @@ func _is_navigation_control(control: Control) -> bool:
 		resume_button,
 		abilities_button,
 		characters_button,
+		style_button,
 		map_button,
 		save_button,
 		load_button,
@@ -2178,7 +2861,12 @@ func _is_navigation_control(control: Control) -> bool:
 
 
 func _should_return_to_navigation(control: Control) -> bool:
-	if control == fullscreen_toggle or control == sfw_mode_toggle:
+	if (
+		control == fullscreen_toggle
+		or control == sfw_mode_toggle
+		or control == clean_mode_toggle
+		or control == options_tab_general
+	):
 		return true
 	if not (control is Button):
 		return false

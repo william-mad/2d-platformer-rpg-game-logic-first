@@ -23,11 +23,21 @@ const MANA_ATTACK_NORMAL_COLOR := Color(0.28, 0.62, 1.0, 1.0)
 const MANA_ATTACK_SPECIAL_1_COLOR := Color(0.14, 0.92, 0.72, 1.0)
 const MANA_ATTACK_SPECIAL_2_COLOR := Color(1.0, 0.72, 0.18, 1.0)
 const MANA_ATTACK_SPECIAL_3_COLOR := Color(1.0, 0.22, 0.58, 1.0)
+const MANA_FIRE_SPECIAL_1_COLOR := Color(1.0, 0.76, 0.22, 1.0)
+const MANA_FIRE_SPECIAL_2_COLOR := Color(1.0, 0.44, 0.14, 1.0)
+const MANA_FIRE_SPECIAL_3_COLOR := Color(1.0, 0.18, 0.16, 1.0)
+const MANA_HYBRID_SPECIAL_1_COLOR := Color(0.24, 0.88, 0.96, 1.0)
+const MANA_HYBRID_SPECIAL_2_COLOR := Color(0.68, 0.46, 0.98, 1.0)
+const MANA_HYBRID_SPECIAL_3_COLOR := Color(0.98, 0.30, 0.82, 1.0)
+const MANA_ARCANE_SPECIAL_1_COLOR := Color(0.32, 0.90, 0.94, 1.0)
+const MANA_ARCANE_SPECIAL_2_COLOR := Color(0.38, 0.72, 1.0, 1.0)
+const MANA_ARCANE_SPECIAL_3_COLOR := Color(0.76, 0.56, 1.0, 1.0)
 const NOTICE_AWAKENING_ACCENT := Color(0.28, 0.92, 0.80, 1.0)
 const NOTICE_BOOK_ACCENT := Color(0.95, 0.78, 0.36, 1.0)
 const NOTICE_CLONE_ACCENT := Color(0.38, 0.86, 0.94, 1.0)
 const MOTHER_CARE_WIDGET_SCRIPT := preload("res://scripts/ui/mother_care_hud_widget.gd")
 const MANA_CLONE_WIDGET_SCRIPT := preload("res://scripts/ui/mana_clone_hud_widget.gd")
+const MAGIC_LOADOUT_WIDGET_SCRIPT := preload("res://scripts/ui/magic_loadout_hud_widget.gd")
 
 var hunger_bar: TextureProgressBar
 var sleep_need_bar: TextureProgressBar
@@ -40,9 +50,11 @@ var progression_notice_heading: Label
 var progression_notice_detail: Label
 var mother_care_widget: Control
 var mana_clone_widget: Control
+var magic_loadout_widget: Control
 var _progression_notice_remaining: float = 0.0
 var _last_progression_notice: Dictionary = {}
 var current_mana_attack_tier := -1
+var current_mana_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
 var inventory_previous_pause_state: bool = false
 var bound_player_inventory: InventoryModel
 
@@ -55,6 +67,7 @@ func _ready() -> void:
 	_ensure_progression_notice_widget()
 	_ensure_mother_care_widget()
 	_ensure_mana_clone_widget()
+	_ensure_magic_loadout_widget()
 	_connect_progression_system()
 	_connect_player_clone_system()
 	_refresh_progression_widgets()
@@ -293,6 +306,39 @@ func get_mana_clone_hud_state() -> Dictionary:
 	return {}
 
 
+func get_magic_loadout_widget() -> Control:
+	_ensure_magic_loadout_widget()
+	return magic_loadout_widget
+
+
+func get_magic_loadout_hud_state() -> Dictionary:
+	_ensure_magic_loadout_widget()
+	if magic_loadout_widget != null and is_instance_valid(magic_loadout_widget) and magic_loadout_widget.has_method("get_hud_state"):
+		return magic_loadout_widget.call("get_hud_state")
+	return {}
+
+
+func notify_magic_loadout_switched(slot_index: int, loadout: Dictionary = {}) -> void:
+	_ensure_magic_loadout_widget()
+	if magic_loadout_widget != null and is_instance_valid(magic_loadout_widget) and magic_loadout_widget.has_method("trigger_switch_flash"):
+		magic_loadout_widget.call("trigger_switch_flash", slot_index, loadout)
+	current_mana_attack_tier = -1
+	_update_mana_attack_color(mana_bar.value if mana_bar != null else 0.0)
+
+
+func _ensure_magic_loadout_widget() -> void:
+	if magic_loadout_widget != null and is_instance_valid(magic_loadout_widget):
+		return
+	if control_root == null:
+		return
+	var existing := control_root.get_node_or_null("MagicLoadoutHudWidget") as Control
+	if existing != null:
+		magic_loadout_widget = existing
+		return
+	magic_loadout_widget = MAGIC_LOADOUT_WIDGET_SCRIPT.new() as Control
+	control_root.add_child(magic_loadout_widget)
+
+
 func _ensure_mana_clone_widget() -> void:
 	if mana_clone_widget != null and is_instance_valid(mana_clone_widget):
 		return
@@ -364,11 +410,25 @@ func set_mana_2(current_mana_2: float) -> void:
 
 func _update_mana_attack_color(current_mana: float) -> void:
 	var next_tier := _get_mana_attack_tier(current_mana)
-	if current_mana_attack_tier == next_tier:
+	var next_element := _get_active_magic_element()
+	if magic_loadout_widget != null and is_instance_valid(magic_loadout_widget):
+		if magic_loadout_widget.has_method("set_charging_mana"):
+			magic_loadout_widget.call("set_charging_mana", current_mana > 0.01 and not is_mana_locked(), next_tier)
+		elif magic_loadout_widget.has_method("set_charge_tier"):
+			magic_loadout_widget.call("set_charge_tier", next_tier)
+	if current_mana_attack_tier == next_tier and current_mana_element == next_element:
 		return
 
 	current_mana_attack_tier = next_tier
-	mana_bar.fill_color = _get_mana_attack_color(next_tier)
+	current_mana_element = next_element
+	mana_bar.fill_color = _get_mana_attack_color(next_tier, next_element)
+
+
+func _get_active_magic_element() -> StringName:
+	var progression := get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+	if progression == null:
+		return ProgressionIds.MAGIC_ELEMENT_EARTH
+	return StringName(progression.get_active_magic_loadout().get("element_id", ProgressionIds.MAGIC_ELEMENT_EARTH))
 
 
 func _get_mana_attack_tier(current_mana: float) -> int:
@@ -388,7 +448,37 @@ func _get_mana_attack_tier(current_mana: float) -> int:
 	return 0
 
 
-func _get_mana_attack_color(tier: int) -> Color:
+func _get_mana_attack_color(tier: int, element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH) -> Color:
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		match tier:
+			1:
+				return MANA_FIRE_SPECIAL_1_COLOR
+			2:
+				return MANA_FIRE_SPECIAL_2_COLOR
+			3:
+				return MANA_FIRE_SPECIAL_3_COLOR
+			_:
+				return MANA_ATTACK_NORMAL_COLOR
+	if element == ProgressionIds.MAGIC_ELEMENT_HYBRID:
+		match tier:
+			1:
+				return MANA_HYBRID_SPECIAL_1_COLOR
+			2:
+				return MANA_HYBRID_SPECIAL_2_COLOR
+			3:
+				return MANA_HYBRID_SPECIAL_3_COLOR
+			_:
+				return MANA_ATTACK_NORMAL_COLOR
+	if element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		match tier:
+			1:
+				return MANA_ARCANE_SPECIAL_1_COLOR
+			2:
+				return MANA_ARCANE_SPECIAL_2_COLOR
+			3:
+				return MANA_ARCANE_SPECIAL_3_COLOR
+			_:
+				return MANA_ATTACK_NORMAL_COLOR
 	match tier:
 		1:
 			return MANA_ATTACK_SPECIAL_1_COLOR
@@ -624,6 +714,15 @@ func _connect_progression_system() -> void:
 	var restored_callback := Callable(self, "_on_progression_restored")
 	if progression.has_signal(&"progression_restored") and not progression.is_connected(&"progression_restored", restored_callback):
 		progression.connect(&"progression_restored", restored_callback)
+
+	var loadout_callback := Callable(self, "_on_active_magic_loadout_changed")
+	if progression.has_signal(&"active_magic_loadout_changed") and not progression.is_connected(&"active_magic_loadout_changed", loadout_callback):
+		progression.connect(&"active_magic_loadout_changed", loadout_callback)
+
+
+func _on_active_magic_loadout_changed(_slot_index: int, _loadout: Dictionary) -> void:
+	current_mana_attack_tier = -1
+	_update_mana_attack_color(mana_bar.value if mana_bar != null else 0.0)
 
 
 func _connect_player_clone_system() -> void:

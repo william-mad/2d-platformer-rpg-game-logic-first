@@ -37,6 +37,7 @@ const REALM_ORDER := [&"magic", &"field", &"social"]
 
 var _definitions: Array[AbilityDefinition] = []
 var _node_states: Dictionary = {}
+var _equipped_slot_badges: Dictionary = {}
 var _node_world_rects: Dictionary = {}
 var _node_buttons: Dictionary = {}
 var _ordered_buttons: Array[Button] = []
@@ -47,6 +48,7 @@ var _selected_ability_id: StringName = &""
 var _external_left_control: Control = null
 var _external_right_control: Control = null
 var _external_top_control: Control = null
+var _external_bottom_control: Control = null
 var _suppress_focus_selection: bool = false
 var _scroll_y: float = 0.0
 var _content_height: float = 0.0
@@ -64,22 +66,26 @@ func _ready() -> void:
 func set_external_navigation_targets(
 	left_control: Control,
 	right_control: Control,
-	top_control: Control = null
+	top_control: Control = null,
+	bottom_control: Control = null
 ) -> void:
 	_external_left_control = left_control
 	_external_right_control = right_control
 	_external_top_control = top_control
+	_external_bottom_control = bottom_control
 	_configure_focus_neighbors()
 
 
 func render_tree(
 	definitions: Array[AbilityDefinition],
 	node_states: Dictionary,
-	selected_id: StringName = &""
+	selected_id: StringName = &"",
+	equipped_slot_badges: Dictionary = {}
 ) -> void:
 	var focus_ability_id := _capture_focused_ability_id()
 	_definitions = definitions.duplicate()
 	_node_states = node_states.duplicate(true)
+	_equipped_slot_badges = equipped_slot_badges.duplicate(true)
 	_selected_ability_id = selected_id
 	if _selected_ability_id == &"" and not _definitions.is_empty():
 		_selected_ability_id = _definitions[0].id
@@ -166,12 +172,79 @@ func find_next_focus_control(from_control: Control, direction: Vector2) -> Contr
 	var origin_id := String(from_control.get_meta("ability_id", ""))
 	if not _node_world_rects.has(origin_id):
 		return null
-	var origin_rect: Rect2 = _node_world_rects[origin_id]
-	var origin_center := origin_rect.get_center()
+	var origin_center := (_node_world_rects[origin_id] as Rect2).get_center()
 	var dir_norm := direction.normalized()
+	var is_horizontal := absf(dir_norm.x) >= absf(dir_norm.y)
 
-	var best_button: Button = null
-	var best_score := INF
+	if is_horizontal:
+		# 1. Strictly prefer the nearest visible node on the SAME row.
+		var same_row_best: Button = null
+		var same_row_dist := INF
+		for definition: AbilityDefinition in _definitions:
+			var cand_id := String(definition.id)
+			if cand_id == origin_id or not _node_world_rects.has(cand_id):
+				continue
+			var candidate := _node_buttons.get(cand_id, null) as Button
+			if candidate == null or not is_instance_valid(candidate) or not candidate.visible:
+				continue
+			var target_center := (_node_world_rects[cand_id] as Rect2).get_center()
+			var delta := target_center - origin_center
+			var forward := delta.dot(dir_norm)
+			if forward <= 8.0:
+				continue
+			if absf(delta.y) <= ROW_STEP * 0.45 and forward < same_row_dist:
+				same_row_dist = forward
+				same_row_best = candidate
+		if same_row_best != null:
+			return same_row_best
+
+		# 2. Moving RIGHT from the rightmost node of a row exits to the Inspector Panel.
+		if dir_norm.x > 0.0:
+			return null
+
+		# 3. Moving LEFT from a row that starts at col > 0 (e.g. Mana Focus or Fire I)
+		# steps cleanly to an adjacent-row node to the left (e.g. Mana Unlock I or Mana Clone).
+		var adj_left_best: Button = null
+		var adj_left_score := INF
+		for definition: AbilityDefinition in _definitions:
+			var cand_id := String(definition.id)
+			if cand_id == origin_id or not _node_world_rects.has(cand_id):
+				continue
+			var candidate := _node_buttons.get(cand_id, null) as Button
+			if candidate == null or not is_instance_valid(candidate) or not candidate.visible:
+				continue
+			var target_center := (_node_world_rects[cand_id] as Rect2).get_center()
+			var delta := target_center - origin_center
+			var forward := delta.dot(dir_norm)
+			if forward <= 8.0:
+				continue
+			if absf(delta.y) <= ROW_STEP * 1.15:
+				var score := forward + absf(delta.y) * 1.5
+				if score < adj_left_score:
+					adj_left_score = score
+					adj_left_best = candidate
+		return adj_left_best
+
+	# Vertical navigation (UP / DOWN): always step to the NEAREST row first,
+	# then pick the node on that row with the closest X coordinate.
+	var min_row_forward := INF
+	for definition: AbilityDefinition in _definitions:
+		var cand_id := String(definition.id)
+		if cand_id == origin_id or not _node_world_rects.has(cand_id):
+			continue
+		var candidate := _node_buttons.get(cand_id, null) as Button
+		if candidate == null or not is_instance_valid(candidate) or not candidate.visible:
+			continue
+		var target_center := (_node_world_rects[cand_id] as Rect2).get_center()
+		var forward := (target_center - origin_center).dot(dir_norm)
+		if forward > 8.0 and forward < min_row_forward:
+			min_row_forward = forward
+
+	if not is_finite(min_row_forward):
+		return null
+
+	var best_vert_button: Button = null
+	var best_vert_dx := INF
 	for definition: AbilityDefinition in _definitions:
 		var cand_id := String(definition.id)
 		if cand_id == origin_id or not _node_world_rects.has(cand_id):
@@ -182,14 +255,50 @@ func find_next_focus_control(from_control: Control, direction: Vector2) -> Contr
 		var target_center := (_node_world_rects[cand_id] as Rect2).get_center()
 		var delta := target_center - origin_center
 		var forward := delta.dot(dir_norm)
-		if forward <= 8.0:
+		if forward > 8.0 and forward <= min_row_forward + 16.0:
+			var dx := absf(delta.x)
+			if dx < best_vert_dx:
+				best_vert_dx = dx
+				best_vert_button = candidate
+	return best_vert_button
+
+
+func get_edge_focusable_button(at_bottom: bool, prefer_x: float = -1.0) -> Button:
+	if _ordered_buttons.is_empty():
+		return null
+	var extreme_y := -INF if at_bottom else INF
+	for definition: AbilityDefinition in _definitions:
+		var cand_id := String(definition.id)
+		if not _node_world_rects.has(cand_id):
 			continue
-		var perpendicular := absf(delta.cross(dir_norm))
-		var score := forward + perpendicular * 2.2
-		if score < best_score:
-			best_score = score
-			best_button = candidate
-	return best_button
+		var btn := _node_buttons.get(cand_id, null) as Button
+		if btn == null or not is_instance_valid(btn) or not btn.visible:
+			continue
+		var cy := (_node_world_rects[cand_id] as Rect2).get_center().y
+		if at_bottom:
+			extreme_y = maxf(extreme_y, cy)
+		else:
+			extreme_y = minf(extreme_y, cy)
+	if not is_finite(extreme_y):
+		return get_first_focusable_button()
+
+	var best_btn: Button = null
+	var best_metric := INF
+	for definition: AbilityDefinition in _definitions:
+		var cand_id := String(definition.id)
+		if not _node_world_rects.has(cand_id):
+			continue
+		var btn := _node_buttons.get(cand_id, null) as Button
+		if btn == null or not is_instance_valid(btn) or not btn.visible:
+			continue
+		var center := (_node_world_rects[cand_id] as Rect2).get_center()
+		if absf(center.y - extreme_y) > 16.0:
+			continue
+		var metric := absf(center.x - prefer_x) if prefer_x >= 0.0 else center.x
+		if metric < best_metric:
+			best_metric = metric
+			best_btn = btn
+	return best_btn if best_btn != null else get_first_focusable_button()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -470,6 +579,36 @@ func _populate_node_button_contents(
 			chip_lbl.text = "×"
 	btn.add_child(chip_lbl)
 
+	# Compact top-left loadout slot badge when this spell is equipped in slot 1-4.
+	var key := String(definition.id)
+	if state == &"unlocked" and _equipped_slot_badges.has(key):
+		var badge_info: Dictionary = _equipped_slot_badges[key]
+		var badge_text := String(badge_info.get("label", ""))
+		var is_active_slot := bool(badge_info.get("is_active", false))
+		var badge_accent: Color = badge_info.get("color", Color(0.95, 0.78, 0.30, 1.0)) as Color
+		if not badge_text.is_empty():
+			var badge_w := maxf(11.0, float(badge_text.length()) * 6.0 + 4.0)
+			var l_bg := ColorRect.new()
+			l_bg.name = "LoadoutBadgeBg"
+			l_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l_bg.position = Vector2(2.0, 2.0)
+			l_bg.size = Vector2(badge_w, 11.0)
+			l_bg.color = badge_accent.darkened(0.15) if is_active_slot else Color(0.16, 0.19, 0.22, 0.90)
+			btn.add_child(l_bg)
+
+			var l_lbl := Label.new()
+			l_lbl.name = "LoadoutBadgeLabel"
+			l_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l_lbl.position = Vector2(2.0, 1.0)
+			l_lbl.size = Vector2(badge_w, 12.0)
+			l_lbl.add_theme_font_override("font", PIXEL_FONT)
+			l_lbl.add_theme_font_size_override("font_size", 8)
+			l_lbl.add_theme_color_override("font_color", Color.WHITE if is_active_slot else Color(0.88, 0.90, 0.92, 0.95))
+			l_lbl.text = badge_text
+			btn.add_child(l_lbl)
+
 
 func _refresh_button_styles() -> void:
 	for definition: AbilityDefinition in _definitions:
@@ -566,6 +705,7 @@ func _configure_focus_neighbors() -> void:
 	var valid_left := _is_valid_external_target(_external_left_control)
 	var valid_right := _is_valid_external_target(_external_right_control)
 	var valid_top := _is_valid_external_target(_external_top_control)
+	var valid_bottom := _is_valid_external_target(_external_bottom_control)
 	for btn: Button in _ordered_buttons:
 		if btn == null or not is_instance_valid(btn):
 			continue
@@ -581,7 +721,12 @@ func _configure_focus_neighbors() -> void:
 		else:
 			btn.focus_neighbor_top = btn.get_path_to(btn)
 
-		btn.focus_neighbor_bottom = btn.get_path_to(down_btn if down_btn != null else btn)
+		if down_btn != null:
+			btn.focus_neighbor_bottom = btn.get_path_to(down_btn)
+		elif valid_bottom:
+			btn.focus_neighbor_bottom = btn.get_path_to(_external_bottom_control)
+		else:
+			btn.focus_neighbor_bottom = btn.get_path_to(btn)
 
 		if left_btn != null:
 			btn.focus_neighbor_left = btn.get_path_to(left_btn)

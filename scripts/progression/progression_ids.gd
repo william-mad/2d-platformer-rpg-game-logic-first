@@ -64,3 +64,10 @@ const TAG_MAGIC: StringName = &"magic"
 const TAG_COMBAT: StringName = &"combat"
 const TAG_WORK: StringName = &"work"
 const TAG_CLASS: StringName = &"class"
+
+const MAGIC_ELEMENT_EARTH: StringName = &"earth"
+const MAGIC_ELEMENT_FIRE: StringName = &"fire"
+const MAGIC_ELEMENT_ARCANE: StringName = &"arcane"
+const MAGIC_ELEMENT_HYBRID: StringName = &"hybrid"
+const MAGIC_ELEMENT_EMPTY: StringName = &"empty"
+const MAGIC_LOADOUT_SLOT_COUNT: int = 4

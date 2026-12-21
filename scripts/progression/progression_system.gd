@@ -10,8 +10,18 @@ signal ability_points_changed(current_points: int, delta: int, source_id: String
 signal book_discovered(book_id: StringName)
 signal mana_awakened()
 signal reward_applied(reward_id: StringName, context: Dictionary)
+signal active_magic_loadout_changed(slot_index: int, loadout: Dictionary)
+signal magic_loadout_updated(slot_index: int, loadout: Dictionary)
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
+const MAGIC_LOADOUT_COUNT: int = ProgressionIds.MAGIC_LOADOUT_SLOT_COUNT
+const MAGIC_ELEMENT_COLORS := {
+	&"earth": Color(0.42, 0.78, 0.44, 1.0),
+	&"fire": Color(0.96, 0.44, 0.18, 1.0),
+	&"arcane": Color(0.32, 0.84, 0.88, 1.0),
+	&"hybrid": Color(0.68, 0.48, 0.96, 1.0),
+	&"empty": Color(0.48, 0.52, 0.56, 1.0),
+}
 const BOOK_DISPLAY_NAMES := {
 	"tome_earth_projectile": "Stonecast Primer",
 	"tome_earth_wall": "Bulwark Codex",
@@ -41,6 +51,8 @@ var discovered_book_ids: Dictionary = {}
 var ability_points: int = 0
 var spent_ability_points: int = 0
 var awarded_ability_point_milestones: Dictionary = {}
+var magic_loadouts: Array[Dictionary] = []
+var active_magic_loadout_index: int = 0
 
 var _time_reward_pending_seconds: Dictionary = {}
 var _reward_cooldown_until_msec: Dictionary = {}
@@ -51,6 +63,7 @@ var _resetting_progression: bool = false
 
 
 func _ready() -> void:
+	_ensure_magic_loadouts_initialized()
 	if load_definitions_on_ready:
 		load_definitions()
 	_reset_level_to_curve_start_if_needed()
@@ -113,6 +126,7 @@ func reset_progression(emit_changes: bool = false) -> void:
 	ability_points = 0
 	spent_ability_points = 0
 	awarded_ability_point_milestones.clear()
+	_reset_magic_loadouts()
 	_time_reward_pending_seconds.clear()
 	_reward_cooldown_until_msec.clear()
 
@@ -504,6 +518,415 @@ func get_spell_ability_for_tier(tier: int) -> AbilityDefinition:
 	return null
 
 
+func get_magic_loadout_count() -> int:
+	return MAGIC_LOADOUT_COUNT
+
+
+func get_active_magic_loadout_index() -> int:
+	_ensure_magic_loadouts_initialized()
+	return clampi(active_magic_loadout_index, 0, MAGIC_LOADOUT_COUNT - 1)
+
+
+func get_active_magic_loadout() -> Dictionary:
+	return get_magic_loadout(get_active_magic_loadout_index())
+
+
+func get_magic_loadout(slot_index: int) -> Dictionary:
+	_ensure_magic_loadouts_initialized()
+	var idx := clampi(slot_index, 0, MAGIC_LOADOUT_COUNT - 1)
+	var raw_slot: Dictionary = magic_loadouts[idx]
+	var raw_tiers: Dictionary = raw_slot.get("tiers", {})
+	var resolved_tiers := {
+		1: &"",
+		2: &"",
+		3: &"",
+	}
+	var elements_seen: Dictionary = {}
+	var primary_ability_id: StringName = &""
+	var max_tier: int = 0
+	var equipped_count: int = 0
+
+	for tier in [1, 2, 3]:
+		var candidate := StringName(String(raw_tiers.get(tier, raw_tiers.get(str(tier), &""))))
+		if candidate == &"" or not is_ability_unlocked(candidate):
+			continue
+		var def := get_ability_definition(candidate)
+		if def == null or def.spell_tier != tier:
+			continue
+		resolved_tiers[tier] = candidate
+		equipped_count += 1
+		max_tier = maxi(max_tier, tier)
+		if primary_ability_id == &"":
+			primary_ability_id = candidate
+		var elem := get_spell_element_for_definition(def)
+		elements_seen[String(elem)] = true
+
+	var element_id: StringName = ProgressionIds.MAGIC_ELEMENT_EMPTY
+	if elements_seen.size() == 1:
+		element_id = StringName(String(elements_seen.keys()[0]))
+	elif elements_seen.size() > 1:
+		element_id = ProgressionIds.MAGIC_ELEMENT_HYBRID
+
+	var display_name := _get_magic_element_display_name(element_id)
+	var custom_label := String(raw_slot.get("label", "")).strip_edges()
+	if not custom_label.is_empty():
+		display_name = custom_label
+
+	var hotkey_label := str(idx + 1)
+	var loadout_action := StringName("magic_loadout_%d" % (idx + 1))
+	if InputMap.has_action(loadout_action):
+		var action_events := InputMap.action_get_events(loadout_action)
+		if not action_events.is_empty():
+			var formatted := GameSettingsSystem.format_event_short_label_static(action_events[0])
+			if not formatted.is_empty():
+				hotkey_label = formatted
+
+	return {
+		"slot_index": idx,
+		"hotkey_label": hotkey_label,
+		"display_name": display_name,
+		"element_id": element_id,
+		"accent_color": get_magic_element_color(element_id),
+		"tiers": resolved_tiers,
+		"primary_ability_id": primary_ability_id,
+		"equipped_count": equipped_count,
+		"has_any_spell": equipped_count > 0,
+		"max_tier": max_tier,
+		"is_active": idx == get_active_magic_loadout_index(),
+		"customized": bool(raw_slot.get("customized", false)),
+	}
+
+
+func get_all_magic_loadouts() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for idx in range(MAGIC_LOADOUT_COUNT):
+		list.append(get_magic_loadout(idx))
+	return list
+
+
+func set_active_magic_loadout(slot_index: int) -> bool:
+	_ensure_magic_loadouts_initialized()
+	if slot_index < 0 or slot_index >= MAGIC_LOADOUT_COUNT:
+		return false
+	var changed := active_magic_loadout_index != slot_index
+	active_magic_loadout_index = slot_index
+	var loadout := get_magic_loadout(active_magic_loadout_index)
+	if changed:
+		active_magic_loadout_changed.emit(active_magic_loadout_index, loadout)
+	return changed
+
+
+func cycle_magic_loadout(step: int = 1) -> int:
+	_ensure_magic_loadouts_initialized()
+	var current := get_active_magic_loadout_index()
+	var dir := 1 if step >= 0 else -1
+	var populated_slots: Array[int] = []
+	for idx in range(MAGIC_LOADOUT_COUNT):
+		if bool(get_magic_loadout(idx).get("has_any_spell", false)):
+			populated_slots.append(idx)
+	if populated_slots.is_empty():
+		return current
+	if populated_slots.size() == 1:
+		var only_slot := populated_slots[0]
+		if only_slot != current:
+			set_active_magic_loadout(only_slot)
+		return only_slot
+	for offset in range(1, MAGIC_LOADOUT_COUNT + 1):
+		var candidate := posmod(current + dir * offset, MAGIC_LOADOUT_COUNT)
+		if populated_slots.has(candidate):
+			set_active_magic_loadout(candidate)
+			return candidate
+	return current
+
+
+func equip_spell_in_loadout(slot_index: int, ability_id: StringName, mark_customized: bool = true) -> bool:
+	_ensure_magic_loadouts_initialized()
+	if slot_index < 0 or slot_index >= MAGIC_LOADOUT_COUNT:
+		return false
+	if not is_ability_unlocked(ability_id):
+		return false
+	var definition := get_ability_definition(ability_id)
+	if definition == null or definition.spell_tier < 1 or definition.spell_tier > 3:
+		return false
+	var slot_data: Dictionary = magic_loadouts[slot_index]
+	var tiers: Dictionary = slot_data.get("tiers", {1: &"", 2: &"", 3: &""})
+	tiers[definition.spell_tier] = ability_id
+	slot_data["tiers"] = tiers
+	if mark_customized:
+		slot_data["customized"] = true
+	magic_loadouts[slot_index] = slot_data
+	var loadout := get_magic_loadout(slot_index)
+	magic_loadout_updated.emit(slot_index, loadout)
+	if slot_index == get_active_magic_loadout_index():
+		active_magic_loadout_changed.emit(slot_index, loadout)
+	return true
+
+
+func clear_loadout_tier(slot_index: int, tier: int, mark_customized: bool = true) -> bool:
+	_ensure_magic_loadouts_initialized()
+	if slot_index < 0 or slot_index >= MAGIC_LOADOUT_COUNT or tier < 1 or tier > 3:
+		return false
+	var slot_data: Dictionary = magic_loadouts[slot_index]
+	var tiers: Dictionary = slot_data.get("tiers", {1: &"", 2: &"", 3: &""})
+	if StringName(tiers.get(tier, &"")) == &"":
+		return false
+	tiers[tier] = &""
+	slot_data["tiers"] = tiers
+	if mark_customized:
+		slot_data["customized"] = true
+	magic_loadouts[slot_index] = slot_data
+	var loadout := get_magic_loadout(slot_index)
+	magic_loadout_updated.emit(slot_index, loadout)
+	if slot_index == get_active_magic_loadout_index():
+		active_magic_loadout_changed.emit(slot_index, loadout)
+	return true
+
+
+func clear_magic_loadout(slot_index: int, mark_customized: bool = true) -> bool:
+	_ensure_magic_loadouts_initialized()
+	if slot_index < 0 or slot_index >= MAGIC_LOADOUT_COUNT:
+		return false
+	var slot_data: Dictionary = magic_loadouts[slot_index]
+	slot_data["tiers"] = {1: &"", 2: &"", 3: &""}
+	if mark_customized:
+		slot_data["customized"] = true
+	magic_loadouts[slot_index] = slot_data
+	var loadout := get_magic_loadout(slot_index)
+	magic_loadout_updated.emit(slot_index, loadout)
+	if slot_index == get_active_magic_loadout_index():
+		active_magic_loadout_changed.emit(slot_index, loadout)
+	return true
+
+
+func apply_school_preset_to_loadout(slot_index: int, branch_id: StringName) -> bool:
+	_ensure_magic_loadouts_initialized()
+	if slot_index < 0 or slot_index >= MAGIC_LOADOUT_COUNT or branch_id == &"":
+		return false
+	var matched_tiers := {1: &"", 2: &"", 3: &""}
+	var found := false
+	for raw_def in ability_definitions.values():
+		var def := raw_def as AbilityDefinition
+		if def == null or def.branch_id != branch_id or def.spell_tier < 1 or def.spell_tier > 3:
+			continue
+		if is_ability_unlocked(def.id):
+			matched_tiers[def.spell_tier] = def.id
+			found = true
+	if not found:
+		return false
+	var slot_data: Dictionary = magic_loadouts[slot_index]
+	slot_data["tiers"] = matched_tiers
+	slot_data["customized"] = true
+	magic_loadouts[slot_index] = slot_data
+	var loadout := get_magic_loadout(slot_index)
+	magic_loadout_updated.emit(slot_index, loadout)
+	if slot_index == get_active_magic_loadout_index():
+		active_magic_loadout_changed.emit(slot_index, loadout)
+	return true
+
+
+func get_equipped_spell_for_tier(tier: int, slot_index: int = -1) -> AbilityDefinition:
+	if tier < 1 or tier > 3 or not is_mana_awakened():
+		return null
+	var idx := get_active_magic_loadout_index() if slot_index < 0 else clampi(slot_index, 0, MAGIC_LOADOUT_COUNT - 1)
+	var loadout := get_magic_loadout(idx)
+	var tiers: Dictionary = loadout.get("tiers", {})
+	var ability_id := StringName(tiers.get(tier, &""))
+	if ability_id == &"":
+		return null
+	return get_ability_definition(ability_id)
+
+
+func is_active_loadout_tier_ready(tier: int) -> bool:
+	return get_equipped_spell_for_tier(tier) != null
+
+
+func get_active_loadout_max_spell_tier() -> int:
+	if not is_mana_awakened():
+		return 0
+	return int(get_active_magic_loadout().get("max_tier", 0))
+
+
+func get_spell_equipped_slots(ability_id: StringName) -> Array[int]:
+	var slots: Array[int] = []
+	if ability_id == &"":
+		return slots
+	for idx in range(MAGIC_LOADOUT_COUNT):
+		var tiers: Dictionary = get_magic_loadout(idx).get("tiers", {})
+		for tier in [1, 2, 3]:
+			if StringName(tiers.get(tier, &"")) == ability_id:
+				slots.append(idx)
+				break
+	return slots
+
+
+func is_spell_equipped_in_loadout(ability_id: StringName, slot_index: int = -1) -> bool:
+	if ability_id == &"":
+		return false
+	var idx := get_active_magic_loadout_index() if slot_index < 0 else clampi(slot_index, 0, MAGIC_LOADOUT_COUNT - 1)
+	var tiers: Dictionary = get_magic_loadout(idx).get("tiers", {})
+	for tier in [1, 2, 3]:
+		if StringName(tiers.get(tier, &"")) == ability_id:
+			return true
+	return false
+
+
+static func get_spell_element_for_definition(definition: AbilityDefinition) -> StringName:
+	if definition == null:
+		return ProgressionIds.MAGIC_ELEMENT_EMPTY
+	if definition.id == ProgressionIds.ABILITY_MANA_CLONE or definition.spell_id == &"mana_clone" or definition.tags.has(&"clone"):
+		return ProgressionIds.MAGIC_ELEMENT_ARCANE
+	if definition.branch_id == ProgressionIds.BRANCH_FIRE_MAGIC or String(definition.spell_id).begins_with("fire") or definition.tags.has(&"fire"):
+		return ProgressionIds.MAGIC_ELEMENT_FIRE
+	if definition.branch_id == ProgressionIds.BRANCH_EARTH_MAGIC or String(definition.spell_id).begins_with("earth") or definition.tags.has(&"earth"):
+		return ProgressionIds.MAGIC_ELEMENT_EARTH
+	var branch_str := String(definition.branch_id).replace("_magic", "")
+	return StringName(branch_str) if not branch_str.is_empty() else ProgressionIds.MAGIC_ELEMENT_EARTH
+
+
+static func get_magic_element_color(element_id: StringName) -> Color:
+	return MAGIC_ELEMENT_COLORS.get(element_id, Color(0.54, 0.72, 0.94, 1.0))
+
+
+static func _get_magic_element_display_name(element_id: StringName) -> String:
+	match element_id:
+		ProgressionIds.MAGIC_ELEMENT_EARTH:
+			return "EARTH"
+		ProgressionIds.MAGIC_ELEMENT_FIRE:
+			return "FIRE"
+		ProgressionIds.MAGIC_ELEMENT_ARCANE:
+			return "CLONE"
+		ProgressionIds.MAGIC_ELEMENT_HYBRID:
+			return "HYBRID"
+		ProgressionIds.MAGIC_ELEMENT_EMPTY:
+			return "EMPTY"
+		_:
+			return String(element_id).replace("_", " ").to_upper()
+
+
+func _ensure_magic_loadouts_initialized() -> void:
+	if magic_loadouts.size() == MAGIC_LOADOUT_COUNT:
+		return
+	_reset_magic_loadouts()
+
+
+func _reset_magic_loadouts() -> void:
+	magic_loadouts.clear()
+	for _i in range(MAGIC_LOADOUT_COUNT):
+		magic_loadouts.append({
+			"tiers": {1: &"", 2: &"", 3: &""},
+			"customized": false,
+			"label": "",
+		})
+	active_magic_loadout_index = 0
+
+
+func _default_loadout_slot_for_spell(definition: AbilityDefinition) -> int:
+	if definition == null:
+		return -1
+	if definition.branch_id == ProgressionIds.BRANCH_EARTH_MAGIC:
+		return 0
+	if definition.branch_id == ProgressionIds.BRANCH_FIRE_MAGIC:
+		return 1
+	if definition.id == ProgressionIds.ABILITY_MANA_CLONE:
+		return 2
+	# Any future magical school auto-claims the first uncustomized empty slot.
+	for idx in range(2, MAGIC_LOADOUT_COUNT):
+		var slot_data: Dictionary = magic_loadouts[idx]
+		if not bool(slot_data.get("customized", false)):
+			var tiers: Dictionary = slot_data.get("tiers", {})
+			var empty_or_same := true
+			for tier in [1, 2, 3]:
+				var existing_id := StringName(tiers.get(tier, &""))
+				if existing_id != &"":
+					var existing_def := get_ability_definition(existing_id)
+					if existing_def != null and existing_def.branch_id != definition.branch_id:
+						empty_or_same = false
+						break
+			if empty_or_same:
+				return idx
+	return -1
+
+
+func _auto_assign_unlocked_spell(definition: AbilityDefinition, emit_signals: bool = true) -> void:
+	if definition == null or definition.spell_tier < 1 or definition.spell_tier > 3:
+		return
+	_ensure_magic_loadouts_initialized()
+	var target_slot := _default_loadout_slot_for_spell(definition)
+	if target_slot < 0 or target_slot >= MAGIC_LOADOUT_COUNT:
+		return
+	var slot_data: Dictionary = magic_loadouts[target_slot]
+	if bool(slot_data.get("customized", false)):
+		return
+	var tiers: Dictionary = slot_data.get("tiers", {1: &"", 2: &"", 3: &""})
+	if StringName(tiers.get(definition.spell_tier, &"")) != &"":
+		return
+	var active_had_any := bool(get_active_magic_loadout().get("has_any_spell", false))
+	tiers[definition.spell_tier] = definition.id
+	slot_data["tiers"] = tiers
+	magic_loadouts[target_slot] = slot_data
+	var loadout := get_magic_loadout(target_slot)
+	if emit_signals:
+		magic_loadout_updated.emit(target_slot, loadout)
+	if not active_had_any and active_magic_loadout_index != target_slot:
+		active_magic_loadout_index = target_slot
+		if emit_signals:
+			active_magic_loadout_changed.emit(target_slot, get_magic_loadout(target_slot))
+	elif emit_signals and target_slot == active_magic_loadout_index:
+		active_magic_loadout_changed.emit(target_slot, loadout)
+
+
+func _backfill_default_magic_loadouts() -> void:
+	_ensure_magic_loadouts_initialized()
+	for key in _dictionary_keys_as_strings(unlocked_ability_ids):
+		var def := ability_definitions.get(key, null) as AbilityDefinition
+		if def != null and def.spell_tier >= 1 and def.spell_tier <= 3:
+			_auto_assign_unlocked_spell(def, false)
+
+
+func _serialize_magic_loadouts() -> Array[Dictionary]:
+	_ensure_magic_loadouts_initialized()
+	var out: Array[Dictionary] = []
+	for idx in range(MAGIC_LOADOUT_COUNT):
+		var slot_data: Dictionary = magic_loadouts[idx]
+		var tiers: Dictionary = slot_data.get("tiers", {})
+		out.append({
+			"tiers": {
+				"1": String(tiers.get(1, &"")),
+				"2": String(tiers.get(2, &"")),
+				"3": String(tiers.get(3, &"")),
+			},
+			"customized": bool(slot_data.get("customized", false)),
+			"label": String(slot_data.get("label", "")),
+		})
+	return out
+
+
+func _deserialize_magic_loadouts(raw_loadouts: Variant, raw_active_index: int) -> void:
+	_reset_magic_loadouts()
+	if raw_loadouts is Array and not (raw_loadouts as Array).is_empty():
+		var arr := raw_loadouts as Array
+		for idx in range(mini(arr.size(), MAGIC_LOADOUT_COUNT)):
+			var item = arr[idx]
+			if not (item is Dictionary):
+				continue
+			var item_dict := item as Dictionary
+			var raw_tiers = item_dict.get("tiers", {})
+			var tiers := {1: &"", 2: &"", 3: &""}
+			if raw_tiers is Dictionary:
+				for tier in [1, 2, 3]:
+					var val := StringName(String(raw_tiers.get(str(tier), raw_tiers.get(tier, &""))))
+					if val != &"" and is_ability_unlocked(val):
+						tiers[tier] = val
+			magic_loadouts[idx] = {
+				"tiers": tiers,
+				"customized": bool(item_dict.get("customized", false)),
+				"label": String(item_dict.get("label", "")),
+			}
+		active_magic_loadout_index = clampi(raw_active_index, 0, MAGIC_LOADOUT_COUNT - 1)
+	else:
+		_backfill_default_magic_loadouts()
+
+
 func unlock_magic_for_testing(include_spells: bool = true) -> void:
 	# Explicit test helper for isolated combat/HUD fixtures without mutating level or passives.
 	var basic_key := _id_key(ProgressionIds.ABILITY_BASIC_MAGIC)
@@ -528,7 +951,9 @@ func unlock_magic_for_testing(include_spells: bool = true) -> void:
 		var spell_key := _id_key(spell_ability_id)
 		if not unlocked_ability_ids.has(spell_key):
 			unlocked_ability_ids[spell_key] = true
-			ability_unlocked.emit(spell_ability_id, ability_definitions.get(spell_key, null))
+			var spell_def := ability_definitions.get(spell_key, null) as AbilityDefinition
+			_auto_assign_unlocked_spell(spell_def, true)
+			ability_unlocked.emit(spell_ability_id, spell_def)
 
 
 func unlock_field_abilities_for_testing() -> void:
@@ -580,6 +1005,7 @@ func dev_set_ability_unlocked(ability_id: StringName, unlocked: bool) -> bool:
 		if unlocked_ability_ids.has(key):
 			return false
 		unlocked_ability_ids[key] = true
+		_auto_assign_unlocked_spell(definition, true)
 		ability_unlocked.emit(ability_id, definition)
 		return true
 
@@ -620,6 +1046,7 @@ func dev_unlock_all_abilities() -> int:
 		var definition := ability_definitions.get(key, null) as AbilityDefinition
 		var ability_id := definition.id if definition != null else StringName(key)
 		unlocked_ability_ids[key] = true
+		_auto_assign_unlocked_spell(definition, false)
 		ability_unlocked.emit(ability_id, definition)
 		newly_unlocked += 1
 	progression_restored.emit()
@@ -720,6 +1147,8 @@ func _on_ability_newly_unlocked(ability_id: StringName, definition: AbilityDefin
 	var awakened_now := ability_id == ProgressionIds.ABILITY_BASIC_MAGIC
 	if awakened_now and not _applying_save_data and not _resetting_progression:
 		award_ability_point_milestone(&"ability:basic_magic", 1, &"magic_class_awakening")
+	if not _applying_save_data and not _resetting_progression:
+		_auto_assign_unlocked_spell(definition, true)
 	ability_unlocked.emit(ability_id, definition)
 	if awakened_now and not _applying_save_data and not _resetting_progression:
 		mana_awakened.emit()
@@ -776,6 +1205,8 @@ func get_save_data() -> Dictionary:
 		"spent_ability_points": spent_ability_points,
 		"awarded_ability_point_milestones": _dictionary_keys_as_strings(awarded_ability_point_milestones),
 		"time_reward_pending_seconds": _time_reward_pending_seconds.duplicate(true),
+		"active_magic_loadout_index": get_active_magic_loadout_index(),
+		"magic_loadouts": _serialize_magic_loadouts(),
 	}
 
 
@@ -845,6 +1276,10 @@ func apply_save_data(data: Dictionary) -> void:
 
 	recalculate_level()
 	refresh_auto_unlocks()
+	_deserialize_magic_loadouts(
+		data.get("magic_loadouts", null),
+		int(data.get("active_magic_loadout_index", 0))
+	)
 	_applying_save_data = false
 	# Ranks are derived from saved XP, never separately saved or backfilled from
 	# legacy dummy totals (those include spell hits). Loading pays no rewards.
@@ -862,6 +1297,8 @@ func get_debug_snapshot() -> Dictionary:
 		"spent_ability_points": spent_ability_points,
 		"mana_awakened": is_mana_awakened(),
 		"max_unlocked_spell_tier": get_max_unlocked_spell_tier(),
+		"active_magic_loadout_index": get_active_magic_loadout_index(),
+		"active_magic_loadout": get_active_magic_loadout(),
 		"ability_passive_bonuses": get_ability_passive_bonuses(),
 		"skill_xp": skill_xp.duplicate(true),
 		"unlocked_ability_ids": _dictionary_keys_as_strings(unlocked_ability_ids),

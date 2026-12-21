@@ -25,6 +25,7 @@
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/npc_love_bar.tscn" id="22_love_bar"]
 [ext_resource type="Resource" path="res://data/character_profiles/mom.tres" id="23_character_profile"]
 [ext_resource type="Script" path="res://scripts/instances/mom_relax_radius.gd" id="24_mom_relax_radius"]
+[ext_resource type="Script" path="res://scripts/visual/character_palette_controller.gd" id="25_palette_controller"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_agoec"]
 radius = 15.0
@@ -1506,3 +1507,7 @@ frame = 42
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1102354660]
 libraries/ = SubResource("AnimationLibrary_vhose")
+
+[node name="CharacterPaletteController" type="Node" parent="."]
+script = ExtResource("25_palette_controller")
+character_id = &"mom"

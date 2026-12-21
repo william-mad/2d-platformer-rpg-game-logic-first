@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/maid/maid_idle_1.png" id="2_idle"]
@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://data/character_profiles/maid.tres" id="7_character_profile"]
 [ext_resource type="Texture2D" uid="uid://bwh4udcqmf3em" path="res://images/sprites/characters/maid/maid_actions_1.png" id="8_actions"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/maid/maid_sweep_1.png" id="9_sweep"]
+[ext_resource type="Script" path="res://scripts/visual/character_palette_controller.gd" id="10_palette_controller"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_maid"]
 radius = 15.0
@@ -972,3 +973,7 @@ couch_pose_occasional_animations = {}
 couch_pose_sprite_offsets = {
 &"rest_couch_1": Vector2(0, -14)
 }
+
+[node name="CharacterPaletteController" type="Node" parent="."]
+script = ExtResource("10_palette_controller")
+character_id = &"maid"

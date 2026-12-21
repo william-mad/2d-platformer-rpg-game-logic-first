@@ -29,16 +29,13 @@ const TAB_DEFINITIONS: Array[Dictionary] = [
 	{"id": TAB_WORLD, "label": "World & Sys", "dev_only": true},
 ]
 
-const ORB_CLEAN_COLOR := Color(0.28, 0.72, 0.96, 0.92)
-const ORB_DEV_COLOR := Color(0.32, 0.84, 0.78, 0.94)
-const ORB_HOVER_COLOR := Color(0.95, 0.88, 0.52, 1.0)
-const ORB_FLASH_OK_COLOR := Color(0.32, 0.92, 0.52, 1.0)
-const ORB_FLASH_ERR_COLOR := Color(0.94, 0.28, 0.24, 1.0)
-const ZONE_IDLE_COLOR := Color(0.25, 0.68, 0.95, 0.32)
-const ZONE_FLASH_OK_COLOR := Color(0.26, 0.82, 0.43, 0.48)
-const ZONE_FLASH_ERR_COLOR := Color(0.9, 0.14, 0.1, 0.48)
-const SPAWN_IDLE_COLOR := Color(0.35, 0.82, 0.78, 0.42)
-const SPAWN_FLASH_COLOR := Color(0.98, 0.86, 0.42, 0.80)
+const ZONE_IDLE_MODULATE := Color(1.0, 1.0, 1.0, 1.0)
+const ZONE_FLASH_OK_MODULATE := Color(0.75, 1.15, 0.82, 1.0)
+const ZONE_FLASH_ERR_MODULATE := Color(1.15, 0.72, 0.70, 1.0)
+const SPAWN_IDLE_MODULATE := Color(1.0, 1.0, 1.0, 1.0)
+const SPAWN_FLASH_MODULATE := Color(0.85, 1.18, 1.12, 1.0)
+const SPAWN_LINK_IDLE_COLOR := Color(0.52, 0.84, 0.90, 0.08)
+const SPAWN_LINK_ACTIVE_COLOR := Color(0.62, 0.92, 0.96, 0.28)
 
 @export var save_slot: String = "slot_1"
 @export var choose_slot_on_save: bool = true
@@ -54,15 +51,17 @@ const SPAWN_FLASH_COLOR := Color(0.98, 0.86, 0.42, 0.80)
 @export var interaction_priority: int = 80
 @export var allow_dev_tabs: bool = true
 @export var spawn_offset: Vector2 = Vector2(260.0, 0.0)
-@export var click_rect: Rect2 = Rect2(-38.0, -78.0, 76.0, 96.0)
+@export var click_rect: Rect2 = Rect2(-38.0, -108.0, 76.0, 112.0)
 @export var spawn_parent_path: NodePath
 @export var show_spawn_marker: bool = true
 
 @onready var label: Label = get_node_or_null("%Label") as Label
-@onready var zone_visual: Polygon2D = get_node_or_null("%ZoneVisual") as Polygon2D
-@onready var orb_visual: Polygon2D = get_node_or_null("%OrbVisual") as Polygon2D
+@onready var zone_visual: CanvasItem = get_node_or_null("%ZoneVisual") as CanvasItem
+@onready var pedestal_visual: Node2D = get_node_or_null("%PedestalVisual") as Node2D
+@onready var orb_visual: CanvasItem = get_node_or_null("%OrbVisual") as CanvasItem
 @onready var spawn_point: Node2D = get_node_or_null("%SpawnPoint") as Node2D
-@onready var spawn_visual: Polygon2D = get_node_or_null("%SpawnVisual") as Polygon2D
+@onready var spawn_visual: CanvasItem = get_node_or_null("%SpawnVisual") as CanvasItem
+@onready var spawn_label: Label = get_node_or_null("%SpawnLabel") as Label
 @onready var spawn_link: Line2D = get_node_or_null("%SpawnLink") as Line2D
 
 var feedback_timer: float = 0.0
@@ -188,7 +187,7 @@ func get_interaction_prompt(_actor: Node) -> String:
 
 
 func get_interaction_prompt_position(_actor: Node) -> Vector2:
-	return global_position + Vector2(0.0, -84.0)
+	return global_position + Vector2(0.0, -114.0)
 
 
 func set_interaction_focused(_actor: Node, focused: bool) -> void:
@@ -375,31 +374,33 @@ func _show_world_feedback(message: String, success: bool) -> void:
 	set_process(true)
 	_update_world_visuals(message)
 	if zone_visual != null:
-		zone_visual.color = ZONE_FLASH_OK_COLOR if success else ZONE_FLASH_ERR_COLOR
+		zone_visual.modulate = ZONE_FLASH_OK_MODULATE if success else ZONE_FLASH_ERR_MODULATE
 
 
 func _update_world_visuals(message: String) -> void:
 	if label != null:
 		label.text = message
 	if zone_visual != null and is_zero_approx(feedback_timer):
-		zone_visual.color = ZONE_IDLE_COLOR
+		zone_visual.modulate = ZONE_IDLE_MODULATE
 	_refresh_orb_and_label_state()
 
 
 func _refresh_orb_and_label_state() -> void:
-	if label != null:
-		label.visible = not save_menu_open and (feedback_timer > 0.0 or is_mouse_hovered)
+	var highlighted := is_mouse_hovered or interaction_focused
+	var feedback_active := feedback_timer > 0.0
 
-	if orb_visual != null:
-		if feedback_timer > 0.0:
-			orb_visual.color = ORB_FLASH_OK_COLOR if feedback_success else ORB_FLASH_ERR_COLOR
-		elif is_mouse_hovered or interaction_focused:
-			orb_visual.color = ORB_HOVER_COLOR
-		else:
-			orb_visual.color = ORB_DEV_COLOR if is_dev_tools_enabled() else ORB_CLEAN_COLOR
+	if label != null:
+		label.visible = not save_menu_open and (feedback_active or is_mouse_hovered)
+
+	if pedestal_visual != null and pedestal_visual.has_method("set_shrine_state"):
+		pedestal_visual.call("set_shrine_state", highlighted, feedback_active, feedback_success)
 
 	if spawn_visual != null:
-		spawn_visual.color = SPAWN_FLASH_COLOR if feedback_timer > 0.0 else SPAWN_IDLE_COLOR
+		spawn_visual.modulate = SPAWN_FLASH_MODULATE if feedback_active else SPAWN_IDLE_MODULATE
+	if spawn_label != null:
+		spawn_label.visible = is_dev_tools_enabled() and not save_menu_open and (is_mouse_hovered or feedback_active)
+	if spawn_link != null:
+		spawn_link.default_color = SPAWN_LINK_ACTIVE_COLOR if (is_mouse_hovered or feedback_active) else SPAWN_LINK_IDLE_COLOR
 
 
 func _refresh_spawn_point_visual() -> void:
@@ -408,7 +409,7 @@ func _refresh_spawn_point_visual() -> void:
 		spawn_point.position = spawn_offset
 		spawn_point.visible = marker_visible
 	if spawn_link != null:
-		spawn_link.points = PackedVector2Array([Vector2.ZERO, spawn_offset])
+		spawn_link.points = PackedVector2Array([Vector2(0.0, -2.0), spawn_offset + Vector2(0.0, -2.0)])
 		spawn_link.visible = marker_visible
 
 

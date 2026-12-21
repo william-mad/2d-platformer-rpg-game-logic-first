@@ -149,7 +149,11 @@ func get_special_attack_release_state() -> PlayerState:
 		return use_special_attack(two_thirds_mana * cost_multiplier, special_attack_2)
 
 	if _is_special_tier_unlocked(1, special_attack_1) and has_mana_for_special(current_mana, one_third_mana):
-		return use_special_attack(one_third_mana * cost_multiplier, special_attack_1)
+		var tier_1_cost := one_third_mana * cost_multiplier
+		if special_attack_1.has_method("get_spell_ability_id") and special_attack_1.call("get_spell_ability_id") == ProgressionIds.ABILITY_MANA_CLONE:
+			# Mana Clone reserves 100 Max Mana while active instead of burning extra reserve on cast/dismiss.
+			tier_1_cost = 0.0
+		return use_special_attack(tier_1_cost, special_attack_1)
 
 	clear_attack_charge()
 	return null

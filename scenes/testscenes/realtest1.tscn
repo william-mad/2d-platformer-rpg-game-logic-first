@@ -145,7 +145,7 @@ limit_right = 2811
 limit_bottom = 442
 
 [node name="SaveSpot" parent="." unique_id=610420501 instance=ExtResource("13_12mqf")]
-position = Vector2(300, 367)
+position = Vector2(300, 384)
 
 [node name="CharacterStatsOverlay" parent="." unique_id=1082242331 instance=ExtResource("19_stats_overlay")]
 

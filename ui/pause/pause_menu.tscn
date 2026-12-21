@@ -1,9 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_script"]
 [ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://scripts/ui/village_map_canvas.gd" id="3_map_canvas"]
 [ext_resource type="Script" path="res://scripts/ui/ability_tree_canvas.gd" id="4_ability_tree_canvas"]
+[ext_resource type="Script" path="res://scripts/ui/control_bindings_panel.gd" id="5_control_bindings_panel"]
+[ext_resource type="Script" path="res://scripts/ui/character_palette_panel.gd" id="6_palette_panel"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
@@ -97,11 +99,11 @@ theme_override_constants/margin_bottom = 7
 
 [node name="Nav" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 4
 
 [node name="ResumeButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../TitleButton")
 focus_neighbor_bottom = NodePath("../AbilitiesButton")
@@ -109,7 +111,7 @@ text = "RESUME"
 
 [node name="AbilitiesButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../ResumeButton")
 focus_neighbor_bottom = NodePath("../CharactersButton")
@@ -117,23 +119,31 @@ text = "ABILITIES"
 
 [node name="CharactersButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../AbilitiesButton")
-focus_neighbor_bottom = NodePath("../MapButton")
+focus_neighbor_bottom = NodePath("../StyleButton")
 text = "CHARACTERS"
+
+[node name="StyleButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 31)
+layout_mode = 2
+focus_neighbor_top = NodePath("../CharactersButton")
+focus_neighbor_bottom = NodePath("../MapButton")
+text = "STYLE"
 
 [node name="MapButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
-focus_neighbor_top = NodePath("../CharactersButton")
+focus_neighbor_top = NodePath("../StyleButton")
 focus_neighbor_bottom = NodePath("../SaveButton")
 text = "MAP"
 
 [node name="SaveButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../MapButton")
 focus_neighbor_bottom = NodePath("../LoadButton")
@@ -141,7 +151,7 @@ text = "SAVE"
 
 [node name="LoadButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../SaveButton")
 focus_neighbor_bottom = NodePath("../OptionsButton")
@@ -149,7 +159,7 @@ text = "LOAD"
 
 [node name="OptionsButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../LoadButton")
 focus_neighbor_bottom = NodePath("../TitleButton")
@@ -161,7 +171,7 @@ size_flags_vertical = 3
 
 [node name="TitleButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/NavPanel/NavMargin/Nav"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 31)
 layout_mode = 2
 focus_neighbor_top = NodePath("../OptionsButton")
 focus_neighbor_bottom = NodePath("../ResumeButton")
@@ -300,7 +310,7 @@ theme_override_constants/separation = 8
 
 [node name="AbilityTreeCanvas" type="Control" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 272)
+custom_minimum_size = Vector2(320, 232)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -418,11 +428,115 @@ theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 10
 autowrap_mode = 3
 
+[node name="AbilityEquipButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "EQUIP TO [1]"
+
 [node name="AbilityUnlockButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityBody/AbilityInspectorPanel/InspectorMargin/InspectorColumn"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 32)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 text = "UNLOCK"
+
+[node name="AbilityLoadoutBar" type="PanelContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+
+[node name="LoadoutBarMargin" type="MarginContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="LoadoutBarRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LoadoutBarLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+text = "LOADOUTS:"
+vertical_alignment = 1
+
+[node name="LoadoutSlotButton1" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 9
+toggle_mode = true
+button_pressed = true
+text = "[1] EARTH"
+clip_text = true
+
+[node name="LoadoutSlotButton2" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 9
+toggle_mode = true
+text = "[2] —"
+clip_text = true
+
+[node name="LoadoutSlotButton3" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 9
+toggle_mode = true
+text = "[3] —"
+clip_text = true
+
+[node name="LoadoutSlotButton4" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 9
+toggle_mode = true
+text = "[4] —"
+clip_text = true
+
+[node name="LoadoutSeparator" type="VSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+layout_mode = 2
+
+[node name="LoadoutTierButton1" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "I"
+
+[node name="LoadoutTierButton2" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "II"
+
+[node name="LoadoutTierButton3" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "III"
+
+[node name="LoadoutClearButton" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/AbilitiesView/AbilityLoadoutBar/LoadoutBarMargin/LoadoutBarRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+tooltip_text = "Clear spells from this loadout slot"
+text = "CLR"
 
 [node name="CharactersView" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
 unique_name_in_owner = true
@@ -658,6 +772,17 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
+[node name="StyleView" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_palette_panel")
+
 [node name="MapView" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views"]
 unique_name_in_owner = true
 visible = false
@@ -847,28 +972,64 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 6
 
-[node name="OptionsTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="OptionsHeaderRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OptionsTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SectionTitle"
 text = "OPTIONS"
+vertical_alignment = 1
 
-[node name="OptionsCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="OptionsTabs" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsHeaderRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="OptionsTabGeneral" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsHeaderRow/OptionsTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+toggle_mode = true
+button_pressed = true
+text = "GENERAL"
+
+[node name="OptionsTabControls" type="Button" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsHeaderRow/OptionsTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+toggle_mode = true
+text = "CONTROLS"
+
+[node name="OptionsHeaderSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+layout_mode = 2
+
+[node name="OptionsGeneralTab" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="OptionsCopy" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Changes are applied and saved automatically."
 
-[node name="VolumeLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="VolumeLabel" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "MASTER VOLUME"
 
-[node name="VolumeRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="VolumeRow" type="HBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="MasterVolumeSlider" type="HSlider" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/VolumeRow"]
+[node name="MasterVolumeSlider" type="HSlider" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab/VolumeRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 30)
 layout_mode = 2
@@ -877,7 +1038,7 @@ max_value = 100.0
 step = 1.0
 value = 100.0
 
-[node name="MasterVolumeValue" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/VolumeRow"]
+[node name="MasterVolumeValue" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab/VolumeRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
@@ -885,147 +1046,43 @@ text = "100%"
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="FullscreenToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="FullscreenToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 text = "Fullscreen"
 
-[node name="SfwModeToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="SfwModeToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 text = "SFW Mode"
 
-[node name="CleanModeToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="CleanModeToggle" type="CheckButton" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 text = "Clean Visuals (Hide Debug)"
 
-[node name="OptionsSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+[node name="GeneralSpacer" type="Control" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="OptionsSeparator" type="HSeparator" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 layout_mode = 2
 
-[node name="ControlsTitle" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
-layout_mode = 2
-theme_type_variation = &"SectionTitle"
-text = "CONTROLS"
-
-[node name="ControlsGrid" type="GridContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
-layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 3
-columns = 4
-
-[node name="MoveAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(112, 0)
+[node name="OptionsHint" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/OptionsGeneralTab"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "MOVE"
+text = "↑ / ↓ choose  •  ← / → adjust volume  •  open Controls tab to rebind keys"
+autowrap_mode = 3
 
-[node name="MoveKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(58, 0)
+[node name="OptionsControlsTab" type="VBoxContainer" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
-text = "← / →"
-
-[node name="JumpAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "JUMP"
-
-[node name="JumpKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-layout_mode = 2
-text = "SPACE"
-
-[node name="VerticalAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(112, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "UP / CROUCH"
-
-[node name="VerticalKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(58, 0)
-layout_mode = 2
-text = "↑ / ↓"
-
-[node name="AttackAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "ATTACK / SELECT"
-
-[node name="AttackKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-layout_mode = 2
-text = "Z"
-
-[node name="RopeAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(112, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "ROPE"
-
-[node name="RopeKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(58, 0)
-layout_mode = 2
-text = "X"
-
-[node name="InteractAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "CHARM / INTERACT"
-
-[node name="InteractKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-layout_mode = 2
-text = "C"
-
-[node name="InventoryAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(112, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "INVENTORY"
-
-[node name="InventoryKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(58, 0)
-layout_mode = 2
-text = "I"
-
-[node name="StatsAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "CHARACTER STATS"
-
-[node name="StatsKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-layout_mode = 2
-text = "P"
-
-[node name="PauseAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(112, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "PAUSE / BACK"
-
-[node name="PauseKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(58, 0)
-layout_mode = 2
-text = "ESC"
-
-[node name="ChoicesAction" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "DIALOGUE CHOICES"
-
-[node name="ChoicesKey" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView/ControlsGrid"]
-layout_mode = 2
-text = "1–5"
-
-[node name="OptionsHint" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout/Body/ContentPanel/ContentMargin/Views/OptionsView"]
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "↑ / ↓ choose  •  ← / → adjust volume  •  Z select  •  changes save automatically"
+size_flags_vertical = 3
+script = ExtResource("5_control_bindings_panel")
 
 [node name="Footer" type="Label" parent="PauseRoot/Center/MenuShell/OuterMargin/Layout"]
 layout_mode = 2

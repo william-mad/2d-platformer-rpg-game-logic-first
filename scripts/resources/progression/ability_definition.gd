@@ -93,6 +93,9 @@ func get_passive_bonus_summary_lines() -> Array[String]:
 		lines.append("%+.0f Effective Trade Favor" % favor_bonus)
 	if spell_tier > 0:
 		var tier_label := "1/3" if spell_tier == 1 else ("2/3" if spell_tier == 2 else "Full")
-		var elem := "Fire" if String(spell_id).begins_with("fire") or branch_id == &"fire_magic" else "Earth"
-		lines.append("Unlocks Tier %d %s Spell (%s Charge)" % [spell_tier, elem, tier_label])
+		if spell_id == &"mana_clone" or id == &"mana_clone":
+			lines.append("Equippable Tier 1 Arcane Spell (%s Charge or Press V)" % tier_label)
+		else:
+			var elem := "Fire" if String(spell_id).begins_with("fire") or branch_id == &"fire_magic" else "Earth"
+			lines.append("Unlocks Tier %d %s Spell (%s Charge)" % [spell_tier, elem, tier_label])
 	return lines

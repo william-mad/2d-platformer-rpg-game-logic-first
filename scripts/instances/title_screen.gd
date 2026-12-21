@@ -3,6 +3,8 @@ class_name TitleScreen extends Control
 const FOCUS_COLOR := Color(0.721569, 0.368627, 0.262745, 1.0)
 const OPTION_LABEL_COLOR := Color(0.14902, 0.192157, 0.180392, 1.0)
 const FOCUS_ACCENT_COLOR := Color(1.0, 0.905882, 0.639216, 1.0)
+const OPTIONS_TAB_GENERAL := &"general"
+const OPTIONS_TAB_CONTROLS := &"controls"
 
 @export_file("*.tscn") var start_scene_path: String = "res://scenes/levels/start_game_intro.tscn"
 @export var preload_scenes_on_title: bool = false
@@ -16,6 +18,10 @@ const FOCUS_ACCENT_COLOR := Color(1.0, 0.905882, 0.639216, 1.0)
 @onready var no_saves_label: Label = get_node_or_null("%NoSavesLabel") as Label
 @onready var close_load_menu_button: Button = get_node_or_null("%CloseLoadMenuButton") as Button
 @onready var options_menu: Control = %OptionsMenu
+@onready var options_tab_general: Button = get_node_or_null("%OptionsTabGeneral") as Button
+@onready var options_tab_controls: Button = get_node_or_null("%OptionsTabControls") as Button
+@onready var options_general_tab: Control = get_node_or_null("%OptionsGeneralTab") as Control
+@onready var options_controls_panel: ControlBindingsPanel = get_node_or_null("%OptionsControlsTab") as ControlBindingsPanel
 @onready var volume_label: Label = %VolumeLabel
 @onready var master_volume_slider: HSlider = %MasterVolumeSlider
 @onready var master_volume_value: Label = %MasterVolumeValue
@@ -25,6 +31,7 @@ const FOCUS_ACCENT_COLOR := Color(1.0, 0.905882, 0.639216, 1.0)
 @onready var back_options_button: Button = %BackOptionsButton
 
 var save_slot_buttons: Array[Button] = []
+var selected_options_tab: StringName = OPTIONS_TAB_GENERAL
 var _syncing_options := false
 var _fx_time := 0.0
 var _motes: Array[Dictionary] = []
@@ -52,9 +59,18 @@ func _ready() -> void:
 		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
 	if clean_mode_toggle != null:
 		clean_mode_toggle.toggled.connect(_on_clean_mode_toggled)
+	if options_tab_general != null:
+		options_tab_general.pressed.connect(select_options_tab.bind(OPTIONS_TAB_GENERAL, false))
+	if options_tab_controls != null:
+		options_tab_controls.pressed.connect(select_options_tab.bind(OPTIONS_TAB_CONTROLS, false))
+	if options_controls_panel != null:
+		options_controls_panel.binding_changed.connect(func(_action: StringName) -> void:
+			_configure_options_menu_focus()
+		)
 	back_options_button.pressed.connect(_hide_options_menu)
 	_bind_content_mode_signals()
 	_bind_clean_mode_signals()
+	_configure_options_controls_panel()
 	_sync_options_controls()
 	_configure_main_menu_focus()
 	_configure_options_menu_focus()
@@ -130,6 +146,8 @@ func _on_atmosphere_fx_draw() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_listening_for_rebind():
+		return
 	var key_event := event as InputEventKey
 	if key_event != null and key_event.echo:
 		return
@@ -298,12 +316,109 @@ func _configure_main_menu_focus() -> void:
 	_wire_vertical_focus_loop(controls)
 
 
+func _configure_options_controls_panel() -> void:
+	if options_controls_panel == null:
+		return
+	options_controls_panel.configure(
+		get_node_or_null("/root/GameSettings"),
+		options_tab_controls,
+		back_options_button,
+		null
+	)
+
+
+func select_options_tab(tab: StringName, focus_content: bool = false) -> void:
+	var valid_tab := OPTIONS_TAB_CONTROLS if tab == OPTIONS_TAB_CONTROLS else OPTIONS_TAB_GENERAL
+	if options_controls_panel != null and options_controls_panel.is_listening():
+		options_controls_panel.cancel_listening("")
+	selected_options_tab = valid_tab
+	if options_general_tab != null:
+		options_general_tab.visible = selected_options_tab == OPTIONS_TAB_GENERAL
+	if options_controls_panel != null:
+		options_controls_panel.visible = selected_options_tab == OPTIONS_TAB_CONTROLS
+		if options_controls_panel.visible:
+			options_controls_panel.reset_status_banner()
+			_configure_options_controls_panel()
+			options_controls_panel.refresh_bindings()
+	if options_tab_general != null:
+		options_tab_general.button_pressed = selected_options_tab == OPTIONS_TAB_GENERAL
+	if options_tab_controls != null:
+		options_tab_controls.button_pressed = selected_options_tab == OPTIONS_TAB_CONTROLS
+	_configure_options_menu_focus()
+	if focus_content:
+		if selected_options_tab == OPTIONS_TAB_CONTROLS and options_controls_panel != null:
+			var first_ctrl := options_controls_panel.get_first_focusable_control()
+			if first_ctrl != null:
+				first_ctrl.grab_focus.call_deferred()
+			elif options_tab_controls != null:
+				options_tab_controls.grab_focus.call_deferred()
+		else:
+			master_volume_slider.grab_focus.call_deferred()
+
+
+func get_selected_options_tab() -> StringName:
+	return selected_options_tab
+
+
+func is_listening_for_rebind() -> bool:
+	return (
+		options_menu != null
+		and options_menu.visible
+		and selected_options_tab == OPTIONS_TAB_CONTROLS
+		and options_controls_panel != null
+		and options_controls_panel.is_listening()
+	)
+
+
+func get_control_bindings_panel() -> ControlBindingsPanel:
+	return options_controls_panel
+
+
 func _configure_options_menu_focus() -> void:
+	if selected_options_tab == OPTIONS_TAB_CONTROLS and options_controls_panel != null:
+		var first_ctrl := options_controls_panel.get_first_focusable_control()
+		var last_ctrl := options_controls_panel.get_last_focusable_control()
+		var tab_down: Control = first_ctrl if first_ctrl != null else back_options_button
+		if options_tab_general != null and options_tab_controls != null:
+			options_tab_general.focus_neighbor_left = options_tab_general.get_path_to(options_tab_general)
+			options_tab_general.focus_neighbor_right = options_tab_general.get_path_to(options_tab_controls)
+			options_tab_general.focus_neighbor_top = options_tab_general.get_path_to(back_options_button)
+			options_tab_general.focus_neighbor_bottom = options_tab_general.get_path_to(tab_down)
+			options_tab_controls.focus_neighbor_left = options_tab_controls.get_path_to(options_tab_general)
+			options_tab_controls.focus_neighbor_right = options_tab_controls.get_path_to(options_tab_controls)
+			options_tab_controls.focus_neighbor_top = options_tab_controls.get_path_to(back_options_button)
+			options_tab_controls.focus_neighbor_bottom = options_tab_controls.get_path_to(tab_down)
+		options_controls_panel.set_external_focus_targets(
+			options_tab_controls,
+			back_options_button,
+			null
+		)
+		var back_up: Control = last_ctrl if last_ctrl != null else options_tab_controls
+		var back_down: Control = options_tab_controls if options_tab_controls != null else back_options_button
+		back_options_button.focus_neighbor_top = back_options_button.get_path_to(back_up if back_up != null else back_options_button)
+		back_options_button.focus_neighbor_bottom = back_options_button.get_path_to(back_down)
+		back_options_button.focus_neighbor_left = back_options_button.get_path_to(back_options_button)
+		back_options_button.focus_neighbor_right = back_options_button.get_path_to(back_options_button)
+		return
+
 	var controls: Array[Control] = []
 	for control: Control in [master_volume_slider, fullscreen_toggle, sfw_mode_toggle, clean_mode_toggle, back_options_button]:
 		if control != null and control.visible and (not (control is BaseButton) or not (control as BaseButton).disabled):
 			controls.append(control)
 	_wire_vertical_focus_loop(controls)
+	if options_tab_general != null and options_tab_controls != null and not controls.is_empty():
+		var first_general := controls[0]
+		var last_general := controls[controls.size() - 1]
+		options_tab_general.focus_neighbor_left = options_tab_general.get_path_to(options_tab_general)
+		options_tab_general.focus_neighbor_right = options_tab_general.get_path_to(options_tab_controls)
+		options_tab_general.focus_neighbor_top = options_tab_general.get_path_to(last_general)
+		options_tab_general.focus_neighbor_bottom = options_tab_general.get_path_to(first_general)
+		options_tab_controls.focus_neighbor_left = options_tab_controls.get_path_to(options_tab_general)
+		options_tab_controls.focus_neighbor_right = options_tab_controls.get_path_to(options_tab_controls)
+		options_tab_controls.focus_neighbor_top = options_tab_controls.get_path_to(last_general)
+		options_tab_controls.focus_neighbor_bottom = options_tab_controls.get_path_to(first_general)
+		first_general.focus_neighbor_top = first_general.get_path_to(options_tab_general)
+		last_general.focus_neighbor_bottom = last_general.get_path_to(options_tab_general)
 
 
 func _wire_vertical_focus_loop(controls: Array[Control]) -> void:
@@ -344,12 +459,15 @@ func _hide_save_file_menu() -> void:
 func _show_options_menu() -> void:
 	if save_file_menu != null:
 		save_file_menu.visible = false
+	select_options_tab(OPTIONS_TAB_GENERAL, false)
 	_sync_options_controls()
 	options_menu.visible = true
 	master_volume_slider.grab_focus.call_deferred()
 
 
 func _hide_options_menu() -> void:
+	if options_controls_panel != null and options_controls_panel.is_listening():
+		options_controls_panel.cancel_listening("")
 	options_menu.visible = false
 	options_button.grab_focus()
 

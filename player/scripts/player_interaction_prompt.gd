@@ -27,10 +27,12 @@ var _active_target: Node
 var _active_action: StringName = &""
 var _visual_attach_pending: bool = false
 var _refresh_elapsed: float = 0.0
+var _connected_settings: Node
 
 
 func _ready() -> void:
 	_bind_parent_player()
+	_connect_game_settings()
 
 
 func _enter_tree() -> void:
@@ -41,6 +43,7 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_unbind_router_signals()
+	_disconnect_game_settings()
 	if _visual != null and is_instance_valid(_visual):
 		_visual.hide_prompt()
 		_visual.queue_free()
@@ -107,6 +110,33 @@ func _unbind_router_signals() -> void:
 
 func _on_focused_interactable_changed(_previous: Node, _current: Node) -> void:
 	refresh_now()
+
+
+func _connect_game_settings() -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings == null or settings == _connected_settings:
+		return
+	_disconnect_game_settings()
+	_connected_settings = settings
+	var cb := Callable(self, "_on_input_bindings_changed")
+	if settings.has_signal(&"input_bindings_changed") and not settings.is_connected(&"input_bindings_changed", cb):
+		settings.connect(&"input_bindings_changed", cb)
+
+
+func _disconnect_game_settings() -> void:
+	if _connected_settings == null or not is_instance_valid(_connected_settings):
+		_connected_settings = null
+		return
+	var cb := Callable(self, "_on_input_bindings_changed")
+	if _connected_settings.has_signal(&"input_bindings_changed") and _connected_settings.is_connected(&"input_bindings_changed", cb):
+		_connected_settings.disconnect(&"input_bindings_changed", cb)
+	_connected_settings = null
+
+
+func _on_input_bindings_changed(action_name: StringName) -> void:
+	if _visual != null and is_instance_valid(_visual) and _visual.is_prompt_visible():
+		if action_name == &"" or action_name == _active_action:
+			_visual.refresh_binding_visual()
 
 
 func _attach_visual_if_needed() -> void:

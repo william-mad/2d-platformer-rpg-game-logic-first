@@ -2,6 +2,7 @@ class_name PlayerSpecialAttackProjectile extends Area2D
 
 const ROCK_SHEET_PATH := "res://images/sprites/effects/earth/rock.png"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 
 const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 
@@ -20,6 +21,19 @@ var has_hit: bool = false
 var visual_frame: int = 0
 var sweep: ShapeCast2D
 var _rock_sheet: Texture2D
+var spell_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
+var spell_id: StringName = &"earth_projectile"
+var _elemental_fx: PixelFxPlayer
+
+
+func set_element(element: StringName, id_value: StringName = &"") -> void:
+	spell_element = element if element != &"" else ProgressionIds.MAGIC_ELEMENT_EARTH
+	if id_value != &"":
+		spell_id = id_value
+	var tags: Array[StringName] = [&"magic", spell_element]
+	set_meta("progression_tags", tags)
+	set_meta("spell_element", spell_element)
+	set_meta("spell_id", spell_id)
 
 
 func _ready() -> void:
@@ -79,7 +93,28 @@ func launch(
 	sweep.clear_exceptions()
 	sweep.add_exception(self)
 	_exclude_source_shapes(source_player)
+	_sync_elemental_visual()
 	queue_redraw()
+
+
+func _sync_elemental_visual() -> void:
+	if _elemental_fx != null and is_instance_valid(_elemental_fx):
+		_elemental_fx.queue_free()
+		_elemental_fx = null
+	if spell_element != ProgressionIds.MAGIC_ELEMENT_FIRE:
+		return
+	if PIXEL_FX_SCRIPT.has_effect(&"fire/fireball"):
+		_elemental_fx = PIXEL_FX_SCRIPT.spawn(self, &"fire/fireball", global_position, {
+			"scale": 0.95,
+			"speed_scale": 1.35,
+			"flip_h": direction.x < 0.0,
+			"loop": true,
+			"auto_free": false,
+			"unshaded": true,
+			"z_index": 11,
+		})
+		if _elemental_fx != null:
+			_elemental_fx.position = Vector2.ZERO
 
 
 func get_damage_source() -> Node:
@@ -134,6 +169,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		if _elemental_fx == null or not is_instance_valid(_elemental_fx):
+			draw_circle(Vector2.ZERO, collision_radius * 0.85, Color(1.0, 0.45, 0.12, 0.92))
+			draw_circle(Vector2.ZERO, collision_radius * 0.45, Color(1.0, 0.92, 0.56, 0.95))
+		return
 	if _rock_sheet == null:
 		_rock_sheet = load(ROCK_SHEET_PATH) as Texture2D
 	var visual_scale := Vector2.ONE * collision_radius / 17.0
@@ -164,9 +204,20 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 		hit_node.take_damage(self)
 	elif damageable:
 		if hit_node.has_method("set_last_damage_tags"):
-			hit_node.call("set_last_damage_tags", PROGRESSION_TAGS)
+			var damage_tags: Array[StringName] = [&"magic", spell_element]
+			hit_node.call("set_last_damage_tags", damage_tags)
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
-	Impact.spawn(get_parent(), point, direction)
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and PIXEL_FX_SCRIPT.has_effect(&"explosions/small-explosion"):
+		PIXEL_FX_SCRIPT.spawn(get_parent(), &"explosions/small-explosion", point, {
+			"scale": 0.9,
+			"speed_scale": 1.3,
+			"loop": false,
+			"auto_free": true,
+			"unshaded": true,
+			"z_index": 12,
+		})
+	else:
+		Impact.spawn(get_parent(), point, direction)
 	if damageable and damage > 0.0:
 		Impact.request_stop(self, source_player, 0.025)
 	queue_free()
