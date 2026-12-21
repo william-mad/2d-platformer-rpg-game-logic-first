@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/things/save_spot.gd" id="1_save_spot"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_save_spot"]
-size = Vector2(108, 84)
+size = Vector2(116, 88)
 
 [node name="SaveSpot" type="Area2D"]
 collision_layer = 0
@@ -11,10 +11,36 @@ collision_mask = 2
 monitorable = false
 script = ExtResource("1_save_spot")
 
+[node name="SpawnLink" type="Line2D" parent="."]
+unique_name_in_owner = true
+points = PackedVector2Array(0, 0, 260, 0)
+width = 2.0
+default_color = Color(0.42, 0.78, 0.88, 0.35)
+
 [node name="ZoneVisual" type="Polygon2D" parent="."]
 unique_name_in_owner = true
-color = Color(0.25, 0.68, 0.95, 0.38)
-polygon = PackedVector2Array(-54, -42, 54, -42, 54, 42, -54, 42)
+color = Color(0.25, 0.68, 0.95, 0.32)
+polygon = PackedVector2Array(-48, 18, 48, 18, 54, 4, -54, 4)
+
+[node name="PedestalVisual" type="Node2D" parent="."]
+
+[node name="BasePlinth" type="Polygon2D" parent="PedestalVisual"]
+color = Color(0.26, 0.25, 0.24, 1)
+polygon = PackedVector2Array(-28, 16, 28, 16, 23, 4, -23, 4)
+
+[node name="PillarBody" type="Polygon2D" parent="PedestalVisual"]
+color = Color(0.39, 0.37, 0.34, 1)
+polygon = PackedVector2Array(-15, 4, 15, 4, 12, -34, -12, -34)
+
+[node name="PillarTrim" type="Polygon2D" parent="PedestalVisual"]
+color = Color(0.7, 0.56, 0.3, 1)
+polygon = PackedVector2Array(-19, -34, 19, -34, 16, -40, -16, -40)
+
+[node name="OrbVisual" type="Polygon2D" parent="PedestalVisual"]
+unique_name_in_owner = true
+position = Vector2(0, -56)
+color = Color(0.32, 0.78, 0.94, 0.94)
+polygon = PackedVector2Array(0, -15, 12, -3, 8, 11, 0, 15, -8, 11, -12, -3)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_save_spot")
@@ -22,11 +48,34 @@ debug_color = Color(0.25, 0.68, 0.95, 0.25)
 
 [node name="Label" type="Label" parent="."]
 unique_name_in_owner = true
-offset_left = -78.0
-offset_top = -70.0
-offset_right = 78.0
-offset_bottom = -45.0
+visible = false
+offset_left = -96.0
+offset_top = -96.0
+offset_right = 96.0
+offset_bottom = -72.0
 text = "C: SAVE"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(260, 0)
+
+[node name="SpawnVisual" type="Polygon2D" parent="SpawnPoint"]
+unique_name_in_owner = true
+color = Color(0.35, 0.82, 0.78, 0.42)
+polygon = PackedVector2Array(0, -20, 22, 0, 0, 20, -22, 0)
+
+[node name="SpawnLabel" type="Label" parent="SpawnPoint"]
+offset_left = -76.0
+offset_top = -56.0
+offset_right = 76.0
+offset_bottom = -32.0
+text = "DEV STAGE"
 horizontal_alignment = 1
 vertical_alignment = 1
 theme_override_colors/font_color = Color(1, 1, 1, 1)

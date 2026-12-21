@@ -544,6 +544,88 @@ func unlock_field_abilities_for_testing() -> void:
 			ability_unlocked.emit(field_ability_id, ability_definitions.get(key, null))
 
 
+func dev_set_mana_awakened(awakened: bool) -> bool:
+	var basic_key := _id_key(ProgressionIds.ABILITY_BASIC_MAGIC)
+	var basic_def := ability_definitions.get(basic_key, null) as AbilityDefinition
+	if awakened:
+		if unlocked_ability_ids.has(basic_key):
+			return false
+		unlocked_ability_ids[basic_key] = true
+		ability_unlocked.emit(ProgressionIds.ABILITY_BASIC_MAGIC, basic_def)
+		mana_awakened.emit()
+		return true
+
+	var had_basic := unlocked_ability_ids.has(basic_key)
+	unlocked_ability_ids.erase(basic_key)
+	if basic_def != null and basic_def.auto_unlock:
+		# Lower magic XP below auto-unlock threshold so sealing stays sealed on subsequent refreshes.
+		var req_magic := int(basic_def.required_skill_xp.get("magic", 0))
+		if req_magic > 0 and get_skill_xp(ProgressionIds.DOMAIN_MAGIC) >= req_magic:
+			skill_xp[_id_key(ProgressionIds.DOMAIN_MAGIC)] = 0
+	progression_restored.emit()
+	return had_basic
+
+
+func dev_set_ability_unlocked(ability_id: StringName, unlocked: bool) -> bool:
+	var key := _id_key(ability_id)
+	if not ability_definitions.has(key):
+		return false
+	if ability_id == ProgressionIds.ABILITY_BASIC_MAGIC:
+		return dev_set_mana_awakened(unlocked)
+
+	var definition := ability_definitions.get(key, null) as AbilityDefinition
+	if unlocked:
+		if definition != null and definition.required_book_id != &"" and not has_discovered_book(definition.required_book_id):
+			discover_book(definition.required_book_id)
+		if unlocked_ability_ids.has(key):
+			return false
+		unlocked_ability_ids[key] = true
+		ability_unlocked.emit(ability_id, definition)
+		return true
+
+	if not unlocked_ability_ids.has(key):
+		return false
+	unlocked_ability_ids.erase(key)
+	progression_restored.emit()
+	return true
+
+
+func dev_discover_all_books() -> int:
+	var known_books: Dictionary = {}
+	for raw_book in BOOK_DISPLAY_NAMES.keys():
+		known_books[String(raw_book)] = true
+	for raw_def in ability_definitions.values():
+		var definition := raw_def as AbilityDefinition
+		if definition != null and definition.required_book_id != &"":
+			known_books[_id_key(definition.required_book_id)] = true
+
+	var newly_discovered := 0
+	var book_keys := known_books.keys()
+	book_keys.sort()
+	for book_key in book_keys:
+		if discover_book(StringName(String(book_key))):
+			newly_discovered += 1
+	return newly_discovered
+
+
+func dev_unlock_all_abilities() -> int:
+	dev_discover_all_books()
+	var newly_unlocked := 0
+	if dev_set_mana_awakened(true):
+		newly_unlocked += 1
+	var keys := _dictionary_keys_as_strings(ability_definitions)
+	for key in keys:
+		if unlocked_ability_ids.has(key):
+			continue
+		var definition := ability_definitions.get(key, null) as AbilityDefinition
+		var ability_id := definition.id if definition != null else StringName(key)
+		unlocked_ability_ids[key] = true
+		ability_unlocked.emit(ability_id, definition)
+		newly_unlocked += 1
+	progression_restored.emit()
+	return newly_unlocked
+
+
 func can_unlock_ability(ability_id: StringName) -> bool:
 	return get_locked_reason(ability_id).is_empty()
 

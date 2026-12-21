@@ -9,6 +9,9 @@ const CLOCK_HP_EVENTS_HUD_ENABLED := true
 # Separate switch for the in-scene stats overlay.
 const CHARACTER_STATS_OVERLAY_ENABLED := true
 
+# Unified SaveSpot shrine dev/debug tabs (hidden automatically in Clean Mode).
+const UNIFIED_DEV_TOTEM_ENABLED := true
+
 # Master troubleshooting mode. When false, all debug kill-switches behave normally.
 const TROUBLESHOOTING_MODE := false
 

@@ -20,8 +20,6 @@
 [ext_resource type="Texture2D" uid="uid://cxni1nl08ssfo" path="res://images/sprites/tilesets/tileset 1.png" id="28_gmeiq"]
 [ext_resource type="PackedScene" path="res://scenes/instances/practice_dummy.tscn" id="28_practice_dummy"]
 [ext_resource type="Script" uid="uid://bwvh30h8x6rcw" path="res://scripts/monsters/slime_hourly_spawner.gd" id="29_slime_hourly"]
-[ext_resource type="PackedScene" path="res://scenes/things/monster_summon_station.tscn" id="79_monster_summon_station"]
-[ext_resource type="PackedScene" path="res://scenes/things/pixelfx_preview_station.tscn" id="80_pixelfx_preview_station"]
 [ext_resource type="PackedScene" path="res://scenes/things/npc_travel_door.tscn" id="31_route_door"]
 [ext_resource type="Script" uid="uid://dn42doidkbj0h" path="res://scripts/instances/scripted_event_smoke_test.gd" id="32_scripted_event_smoke"]
 [ext_resource type="PackedScene" path="res://scenes/items/world_loot_container.tscn" id="33_debug_sword_pickup"]
@@ -380,12 +378,6 @@ script = ExtResource("55_puffshroom_hourly")
 
 [node name="SporeRocketHourlySpawner" type="Node2D" parent="." unique_id=1845029137]
 script = ExtResource("57_rocket_hourly")
-
-[node name="MonsterSummonStation" parent="." instance=ExtResource("79_monster_summon_station")]
-position = Vector2(2320, 368)
-
-[node name="PixelFxPreviewStation" parent="." instance=ExtResource("80_pixelfx_preview_station")]
-position = Vector2(2460, 368)
 
 [node name="MomNpc" parent="." unique_id=259380572 instance=ExtResource("15_mom_npc")]
 position = Vector2(520, 384)
