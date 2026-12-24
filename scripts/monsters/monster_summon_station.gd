@@ -454,7 +454,6 @@ func _configure_focus_navigation() -> void:
 	var footer_buttons: Array[Control] = [_keep_open_toggle, _clear_button]
 	var first_filter: Control = filter_list[0] if not filter_list.is_empty() else _close_button
 	var last_filter: Control = filter_list[-1] if not filter_list.is_empty() else _close_button
-	var first_grid: Control = grid_buttons[0] if not grid_buttons.is_empty() else _keep_open_toggle
 
 	_close_button.focus_neighbor_left = _close_button.get_path_to(last_filter)
 	_close_button.focus_neighbor_right = _close_button.get_path_to(_close_button)

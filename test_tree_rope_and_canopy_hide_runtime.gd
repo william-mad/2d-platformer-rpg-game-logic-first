@@ -11,6 +11,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var progression := root.get_node_or_null("ProgressionSystem")
+	if progression != null and progression.has_method("unlock_field_abilities_for_testing"):
+		progression.call("unlock_field_abilities_for_testing")
 	await _test_tree_rope_anchor_is_rope_only_and_triggers_wind()
 	await _test_x_press_attaches_at_player_position_not_tree_base()
 	await _test_x_throw_latches_tree_and_s_throw_passes_through_tree()

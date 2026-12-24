@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/spell_fire_3.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"spell_fire_3"
+display_name = "Fire III: Meteor Storm"
+description = "Calls down a cataclysmic hail of molten meteors across the battlefield on a full Tier 3 charge."
+category = &"magic"
+tags = Array[StringName]([&"magic", &"spell", &"fire"])
+icon = ExtResource("2_icon")
+branch_id = &"fire_magic"
+tree_position = Vector2i(3, 3)
+required_book_id = &"tome_fire_3"
+required_book_hint = "Find the Solar Inferno Grimoire tome to reveal this spell."
+ability_point_cost = 2
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {
+"magic": 100
+}
+prerequisite_ability_ids = Array[StringName]([&"spell_fire_2"])
+auto_unlock = false
+action_id = &"special_attack"
+player_state_name = &"SpecialAttack3"
+passive_bonuses = {}
+spell_id = &"meteor_storm"
+spell_tier = 3

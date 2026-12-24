@@ -37,12 +37,16 @@ var _refresh_elapsed := 0.0
 var _reward_remaining := 0.0
 var _exiting := false
 var _conclusion_auto_started := false
+var _pushed_tutorial_music := false
 
 
 func _ready() -> void:
 	get_node("/root/SaveSystem").load_finished.connect(_on_load_finished)
 	get_node("/root/GameplayFlow").world_progression_lock_changed.connect(_on_world_lock_changed)
 	get_node("/root/DialogueController").dialogue_session_finished.connect(_on_dialogue_finished)
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_signal(&"input_bindings_changed"):
+		game_settings.connect(&"input_bindings_changed", _on_input_bindings_changed)
 	# Acquire during scene readiness, before the travel transaction can release
 	# its own lock. Target binding may wait a frame; the 07:40 hold must not.
 	if is_active():
@@ -122,6 +126,7 @@ func _process(delta: float) -> void:
 			_conclusion_auto_started = false
 	if _phase() == REPORT and not _conclusion_auto_started:
 		_try_auto_start_conclusion()
+	_sync_tutorial_music_layer()
 	_refresh_presentation()
 
 
@@ -289,12 +294,15 @@ func _refresh_presentation() -> void:
 
 
 func _action_label(action: StringName) -> String:
-	# Read the existing PC binding; do not introduce touch controls or remap input.
-	for event in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			var key: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
-			return OS.get_keycode_string(key)
+	if InputMap.has_action(action):
+		var events := InputMap.action_get_events(action)
+		if not events.is_empty():
+			return GameSettingsSystem.format_event_label_static(events[0])
 	return String(action).capitalize()
+
+
+func _on_input_bindings_changed(_action_name: StringName) -> void:
+	_refresh_presentation()
 
 
 func _on_world_lock_changed(_locked: bool) -> void:
@@ -314,6 +322,7 @@ func _on_load_finished(success: bool, _path: String) -> void:
 
 
 func _release() -> void:
+	_pop_tutorial_music_layer()
 	var clock := get_node_or_null("/root/WorldTime")
 	if clock != null:
 		clock.release_clock_hold(_clock_token, self)
@@ -330,6 +339,7 @@ func _exit_tree() -> void:
 		["/root/SaveSystem", &"load_finished", _on_load_finished],
 		["/root/GameplayFlow", &"world_progression_lock_changed", _on_world_lock_changed],
 		["/root/DialogueController", &"dialogue_session_finished", _on_dialogue_finished],
+		["/root/GameSettings", &"input_bindings_changed", _on_input_bindings_changed],
 	]:
 		var source := get_node_or_null(binding[0])
 		if source != null and source.is_connected(binding[1], binding[2]):
@@ -342,3 +352,35 @@ func _exit_tree() -> void:
 	if dialogue != null and _session_id != &"" and dialogue.current_session_id == _session_id:
 		dialogue.cancel_dialogue("combat_tutorial_scene_exit")
 	_release()
+
+
+func _is_within_dad_training_hours() -> bool:
+	var world_time := get_node_or_null("/root/WorldTime")
+	if world_time == null or not world_time.has_method("get_total_hours"):
+		return false
+	return DadTrainingSpot.TRAINING_DEFINITION.is_active_at(float(world_time.call("get_total_hours")))
+
+
+func _sync_tutorial_music_layer() -> void:
+	var wants_music := (
+		is_active()
+		and is_instance_valid(_dummy)
+		and _phase() in [HITS, SPACE]
+		and _is_within_dad_training_hours()
+	)
+	if wants_music and not _pushed_tutorial_music:
+		var audio_director := get_node_or_null("/root/AudioDirector")
+		if audio_director != null and audio_director.has_method("push_music_layer"):
+			audio_director.call("push_music_layer", &"activity_minigame", &"music.combat")
+			_pushed_tutorial_music = true
+	elif not wants_music and _pushed_tutorial_music:
+		_pop_tutorial_music_layer()
+
+
+func _pop_tutorial_music_layer() -> void:
+	if not _pushed_tutorial_music:
+		return
+	_pushed_tutorial_music = false
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("pop_music_layer"):
+		audio_director.call("pop_music_layer", &"activity_minigame")

@@ -5,7 +5,8 @@ signal mode_changed(clean_enabled: bool)
 ## Flip to `true` (or export with custom feature tag `clean_build`) for a clean build:
 ## - Forces Clean Visuals mode ON regardless of saved settings.
 ## - Hides debug graphic overlays (character state/name labels, spot boxes/labels,
-##   debug clock/event HUD, stats overlay, traversal/talk diagnostics, dev pickups).
+##   debug HP/event feed on the clock HUD, stats overlay, traversal/talk diagnostics, dev pickups)
+##   while keeping the gameplay clock visible.
 ## - Hides/disables the Clean Visuals toggle in the Title Screen and Pause Options menus.
 const LOCK_CLEAN_BUILD := false
 const CLEAN_BUILD_FEATURE := "clean_build"

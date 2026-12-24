@@ -98,7 +98,9 @@ func handle_input(_event: InputEvent) -> PlayerState:
 		var move_dir := Input.get_axis(&"left", &"right")
 		if not is_zero_approx(move_dir):
 			player.apply_facing_left(move_dir < 0.0)
-			return run if not player.use_walk_locomotion else walk
+			if not player.use_walk_locomotion:
+				return run
+			return walk
 	if _event.is_action_released(&"attack"):
 		player.clear_mana_charge()
 		return idle

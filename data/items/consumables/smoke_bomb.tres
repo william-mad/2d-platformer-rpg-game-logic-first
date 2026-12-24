@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/smoke_bomb.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"smoke_bomb"
+display_name = "Smoke Bomb"
+description = "A compact alchemical smoke canister. Pop it to create a 5s concealing smoke screen that instantly breaks pursuit."
+category = &"consumable"
+tags = Array[StringName]([&"consumable", &"stealth", &"smoke_bomb"])
+maximum_stack = 10
+base_value = 12
+unit_weight = 0.2
+icon = ExtResource("2_icon")
+tradable = true
+trade_group = &"general"
+minimum_favor_to_buy = 20.0
+minimum_favor_to_sell = 0.0
+edible = false

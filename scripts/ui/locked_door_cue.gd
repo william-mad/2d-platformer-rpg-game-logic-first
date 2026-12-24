@@ -70,6 +70,7 @@ static func _play_sound(
 	audio.name = AUDIO_NODE_NAME
 	audio.stream = sound
 	audio.volume_db = volume_db
+	audio.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
 	actor.add_child(audio)
 	var cutoff := Timer.new()
 	cutoff.name = "Cutoff"

@@ -140,6 +140,17 @@ static func get_glyph_texture(glyph_key: StringName) -> Texture2D:
 static func resolve_action_key_spec(action_name: StringName) -> Dictionary:
 	if action_name == &"up" and OS.has_feature("mobile"):
 		return {"glyph_key": &"door", "fallback_text": "DOOR", "wide": false}
+	var primary_event := _resolve_action_primary_event(action_name)
+	if primary_event != null and not (primary_event is InputEventKey):
+		var short_text := GameSettingsSystem.format_event_short_label_static(primary_event).strip_edges().to_upper()
+		if not short_text.is_empty():
+			if short_text.length() > 4:
+				short_text = short_text.substr(0, 4)
+			return {
+				"glyph_key": &"",
+				"fallback_text": short_text,
+				"wide": short_text.length() > 2,
+			}
 	var keycode: Key = _resolve_action_keycode(action_name)
 	match keycode:
 		KEY_UP:
@@ -223,6 +234,14 @@ static func resolve_interactable_prompt_position(interactable: Node, actor: Node
 	if actor_2d != null and is_instance_valid(actor_2d):
 		return actor_2d.global_position + Vector2(0.0, -96.0)
 	return Vector2.ZERO
+
+
+static func _resolve_action_primary_event(action_name: StringName) -> InputEvent:
+	if action_name != &"" and InputMap.has_action(action_name):
+		var events: Array[InputEvent] = InputMap.action_get_events(action_name)
+		if not events.is_empty():
+			return events[0]
+	return null
 
 
 static func _resolve_action_keycode(action_name: StringName) -> Key:

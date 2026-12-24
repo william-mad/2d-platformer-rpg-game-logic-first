@@ -190,6 +190,77 @@ func _initialize() -> void:
 		"module remains independent from authority, rewards, scheduling, and global input"
 	)
 
+	# Verify current shift telegraphing, awakening flourish safety, and viewport clearance.
+	var telegraph_module := MANA_BALANCE_SCENE.instantiate() as ManaBalanceModule
+	world.add_child(telegraph_module)
+	var telegraph_config := _make_config()
+	telegraph_config.force_change_interval = 2.0
+	telegraph_config.force_telegraph_seconds = 0.8
+	telegraph_config.force_transition_seconds = 0.25
+	telegraph_config.required_concentration = 10.0
+	var telegraph_context := _make_context("telegraph-session", telegraph_config)
+	telegraph_context["mana_awakening_pending"] = true
+	_expect(
+		telegraph_module.configure(telegraph_context, source),
+		"telegraph & awakening fixture configures"
+	)
+	telegraph_module.start_activity()
+	var tele_orb := telegraph_module.get_controlled_orb()
+	tele_orb.set_movement_enabled(false)
+	tele_orb.reset_orb(Vector2.ZERO)
+	telegraph_module._physics_process(0.5)
+	_expect(
+		not telegraph_module.is_telegraphing_shift()
+		and is_zero_approx(telegraph_module.get_telegraph_ratio()),
+		"telegraph stays dormant before the telegraph window"
+	)
+	telegraph_module._physics_process(1.0)
+	var expected_next_dir := telegraph_module.get_next_current_direction()
+	_expect(
+		telegraph_module.is_telegraphing_shift()
+		and telegraph_module.get_telegraph_ratio() > 0.0
+		and not expected_next_dir.is_zero_approx(),
+		"upcoming current shift is telegraphed before striking"
+	)
+	telegraph_module._physics_process(0.6)
+	_expect(
+		telegraph_module.current_direction.is_equal_approx(expected_next_dir),
+		"telegraphed direction becomes the active current direction on shift"
+	)
+	telegraph_module.trigger_awakening_flourish()
+	telegraph_module._process(0.05)
+	var presentation := telegraph_module.get_node_or_null("Presentation") as Control
+	var top_in_base_viewport := 248.0 + presentation.offset_top if presentation != null else 0.0
+	var bottom_in_base_viewport := 248.0 + presentation.offset_bottom if presentation != null else 999.0
+	_expect(
+		presentation != null
+		and top_in_base_viewport >= 98.0
+		and bottom_in_base_viewport <= 480.0
+		and (presentation.offset_right - presentation.offset_left) <= 700.0,
+		"presentation fits cleanly inside 754x496 viewport below the top HUD"
+	)
+	telegraph_module.stop_activity(&"telegraph_checked")
+	telegraph_module.queue_free()
+
+	# Verify analog gamepad stick support on InteractiveActivityInputSource.
+	var joy_tilt := InputEventJoypadMotion.new()
+	joy_tilt.axis = JOY_AXIS_LEFT_X
+	joy_tilt.axis_value = 0.6
+	source._input(joy_tilt)
+	var analog_vec := source.get_movement_vector()
+	_expect(
+		analog_vec.x > 0.25 and analog_vec.x < 0.75 and is_zero_approx(analog_vec.y),
+		"gamepad analog stick produces proportional movement"
+	)
+	var joy_release := InputEventJoypadMotion.new()
+	joy_release.axis = JOY_AXIS_LEFT_X
+	joy_release.axis_value = 0.0
+	source._input(joy_release)
+	_expect(
+		source.get_movement_vector().is_zero_approx() and source.is_neutral(),
+		"releasing gamepad stick returns input source to neutral"
+	)
+
 	if gameplay_flow != null:
 		gameplay_flow.player_control_claim_changed.disconnect(_on_player_claim_changed)
 	if progression != null:

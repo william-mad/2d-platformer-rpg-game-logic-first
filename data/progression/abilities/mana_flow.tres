@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/mana_flow.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"mana_flow"
+display_name = "Rapid Channeling"
+description = "Refines your inner current to draw mana sharply faster and smooth out reserve recovery."
+category = &"mana"
+tags = Array[StringName]([&"mana", &"passive"])
+icon = ExtResource("2_icon")
+branch_id = &"mana_control"
+tree_position = Vector2i(2, 0)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {
+"mana": 110
+}
+prerequisite_ability_ids = Array[StringName]([&"mana_focus"])
+auto_unlock = false
+action_id = &""
+player_state_name = &""
+passive_bonuses = {
+"mana_charge_rate_mult": 0.3,
+"mana_regen_mult": 0.15
+}
+spell_id = &""
+spell_tier = 0

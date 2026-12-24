@@ -752,8 +752,11 @@ func _configure_focus_navigation() -> void:
 		return
 	var effect_buttons := get_visible_effect_buttons()
 	var first_effect: Control = effect_buttons[0] if not effect_buttons.is_empty() else _loop_toggle
-	var last_effect: Control = effect_buttons[-1] if not effect_buttons.is_empty() else _search_edit
-	var left_return: Control = effect_buttons[0] if not effect_buttons.is_empty() else _search_edit
+	var last_effect: Control = _search_edit
+	var left_return: Control = _search_edit
+	if not effect_buttons.is_empty():
+		last_effect = effect_buttons[-1]
+		left_return = effect_buttons[0]
 
 	if _category_option != null:
 		_category_option.focus_neighbor_top = _category_option.get_path_to(_close_button)
@@ -769,7 +772,9 @@ func _configure_focus_navigation() -> void:
 
 	for index in effect_buttons.size():
 		var btn := effect_buttons[index]
-		var prev_ctrl: Control = _search_edit if index == 0 else effect_buttons[index - 1]
+		var prev_ctrl: Control = _search_edit
+		if index > 0:
+			prev_ctrl = effect_buttons[index - 1]
 		var next_ctrl: Control = _category_option if index == effect_buttons.size() - 1 else effect_buttons[index + 1]
 		btn.focus_neighbor_top = btn.get_path_to(prev_ctrl)
 		btn.focus_neighbor_bottom = btn.get_path_to(next_ctrl)

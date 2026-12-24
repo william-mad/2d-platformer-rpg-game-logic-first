@@ -28,6 +28,10 @@ extends Resource
 @export_group("Equipment")
 @export var equipment_profile: EquipmentProfile
 
+@export_group("Spell Book")
+@export var spell_book_id: StringName = &""
+@export_multiline var book_excerpt: String = ""
+
 
 func is_valid_definition() -> bool:
 	return not String(id).strip_edges().is_empty() \
@@ -35,6 +39,10 @@ func is_valid_definition() -> bool:
 		and base_value >= 0 \
 		and unit_weight >= 0.0 \
 		and (equipment_profile == null or equipment_profile.is_valid_profile())
+
+
+func is_spell_book() -> bool:
+	return spell_book_id != &""
 
 
 func has_tag(tag: StringName) -> bool:

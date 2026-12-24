@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://c3e8qi0kxiwng"
+path="res://.godot/imported/Awaken Elsewhere.ogg-e0ea316982be43257e5ca5167fbf7165.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Awaken Elsewhere.ogg"
+dest_files=["res://.godot/imported/Awaken Elsewhere.ogg-e0ea316982be43257e5ca5167fbf7165.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

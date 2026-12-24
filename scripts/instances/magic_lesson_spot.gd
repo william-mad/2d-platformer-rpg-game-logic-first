@@ -82,6 +82,7 @@ var lesson_progress: float = 0.0
 var interactive_activity_runner: InteractiveActivityRunner
 var interactive_activity_active: bool = false
 var _interactive_prepared: bool = false
+var _pushed_lesson_music: bool = false
 var zone_visual: Polygon2D
 var label: Label
 
@@ -215,12 +216,23 @@ func _on_spot_ready() -> void:
 	add_to_group("magic_lesson_spot")
 	_ensure_visual_nodes()
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression != null and progression.has_signal(&"mana_awakened"):
+		var callback := Callable(self, "_on_progression_mana_awakened")
+		if not progression.is_connected(&"mana_awakened", callback):
+			progression.connect(&"mana_awakened", callback)
 	lesson_progress = _get_lesson_progress_floor()
 	lesson_timer = 0.0
 
 
 func _on_spot_exit_tree() -> void:
+	_pop_lesson_music_layer()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression != null and progression.has_signal(&"mana_awakened"):
+		var callback := Callable(self, "_on_progression_mana_awakened")
+		if progression.is_connected(&"mana_awakened", callback):
+			progression.disconnect(&"mana_awakened", callback)
 	if state == STATE_RUNNING and OS.is_debug_build():
 		print("Magic lesson controller unloaded resumably: npc=%s session=%s phase=running" % [
 			active_npc_id, active_action_session_id
@@ -324,6 +336,8 @@ func _finalize_destination_result(
 		npc.set_meta("last_magic_lesson_score", lesson_progress)
 		_set_activity_lesson_score(lesson_progress)
 
+	_award_lesson_completion_progression(destination_result)
+
 	var result_text := JSON.stringify(last_interaction_result)
 	print("magic_lesson_result: %s" % result_text)
 	_breadcrumb("magic_lesson:score", result_text)
@@ -344,6 +358,7 @@ func _on_destination_state_changed() -> void:
 
 
 func _on_participants_cleared() -> void:
+	_pop_lesson_music_layer()
 	lesson_timer = 0.0
 	interactive_activity_active = false
 	_interactive_prepared = false
@@ -354,6 +369,7 @@ func _on_invitation_started(npc: Node2D, player: Node2D) -> void:
 
 
 func _on_interaction_started(npc: Node2D, player: Node2D) -> void:
+	_push_lesson_music_layer()
 	lesson_started.emit(npc, player)
 
 
@@ -362,6 +378,7 @@ func _on_interaction_completed(
 	player: Node2D,
 	_result: Dictionary
 ) -> void:
+	_pop_lesson_music_layer()
 	lesson_completed.emit(npc, player)
 
 
@@ -370,7 +387,24 @@ func _on_interaction_declined(npc: Node2D, player: Node2D) -> void:
 
 
 func _on_interaction_cancelled(reason: StringName) -> void:
+	_pop_lesson_music_layer()
 	lesson_cancelled.emit(reason)
+
+
+func _push_lesson_music_layer() -> void:
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("push_music_layer"):
+		audio_director.call("push_music_layer", &"activity_minigame", &"music.magic_class")
+		_pushed_lesson_music = true
+
+
+func _pop_lesson_music_layer() -> void:
+	if not _pushed_lesson_music:
+		return
+	_pushed_lesson_music = false
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("pop_music_layer"):
+		audio_director.call("pop_music_layer", &"activity_minigame")
 
 
 func _set_activity_lesson_score(score: float) -> void:
@@ -408,6 +442,31 @@ func _award_lesson_time_xp(delta: float) -> void:
 	})
 
 
+func _award_lesson_completion_progression(destination_result: Dictionary) -> void:
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression == null:
+		return
+
+	var context := {
+		"lesson_id": String(lesson_id),
+		"spot_id": String(spot_id),
+		"score": lesson_progress,
+		"activity_id": String(destination_result.get("activity_id", "")),
+	}
+	if progression.has_method("award_reward"):
+		progression.call("award_reward", ProgressionIds.REWARD_MAGIC_CLASS_COMPLETION, context)
+
+	# Reward extra mana practice when the student stabilizes mana during Mana Balance.
+	if (
+		String(destination_result.get("activity_id", "")) == "mana_balance"
+		and progression.has_method("add_skill_xp")
+	):
+		var successes := maxi(int(destination_result.get("successes", 0)), 0)
+		var bonus_mana_xp := mini(successes * 5, 25)
+		if bonus_mana_xp > 0:
+			progression.call("add_skill_xp", ProgressionIds.DOMAIN_MANA, bonus_mana_xp, &"class.mana_balance", context)
+
+
 func _get_valid_interactive_activity_definitions() -> Array[InteractiveActivityDefinition]:
 	var valid: Array[InteractiveActivityDefinition] = []
 	for definition in interactive_activity_definitions:
@@ -425,6 +484,12 @@ func _prepare_interactive_activity(
 	var runner := _get_or_create_interactive_activity_runner()
 	if runner == null:
 		return {"accepted": false, "reason": "interactive_activity_runner_missing"}
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	var mana_awakening_pending := (
+		progression != null
+		and progression.has_method("is_mana_awakened")
+		and not bool(progression.call("is_mana_awakened"))
+	)
 	var context := {
 		"session_id": expected_session_id,
 		"owner_kind": "magic_lesson",
@@ -432,6 +497,7 @@ func _prepare_interactive_activity(
 		"spot_id": String(spot_id),
 		"npc_id": _get_npc_id(mom),
 		"scene_path": _get_current_scene_path(),
+		"mana_awakening_pending": mana_awakening_pending,
 	}
 	return runner.prepare_activity(
 		player,
@@ -441,6 +507,17 @@ func _prepare_interactive_activity(
 		_get_interactive_world_anchor(),
 		interactive_activity_launch_options
 	)
+
+
+func _on_progression_mana_awakened() -> void:
+	if not is_interactive_lesson_active():
+		return
+	var host := interactive_activity_runner.get_presentation_host()
+	if host == null:
+		return
+	var active_module := host.get_active_module()
+	if active_module != null and active_module.has_method("trigger_awakening_flourish"):
+		active_module.call("trigger_awakening_flourish")
 
 
 func _get_or_create_interactive_activity_runner() -> InteractiveActivityRunner:

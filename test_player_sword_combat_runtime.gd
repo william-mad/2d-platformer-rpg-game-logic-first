@@ -283,6 +283,7 @@ func _test_independent_timing_and_mana() -> void:
 	_expect(player.attack_hitbox.active_definition == definition and sword_sprite.frame % 6 == 2, "accelerated sword pose and contact retain one clock")
 	state.process(definition.active_seconds / state.attack_rate)
 	_expect(player.attack_hitbox.active_definition == null, "accelerated sword recovery closes damage")
+	progression.unlock_magic_for_testing(true)
 	for tier in [1, 2, 3]:
 		state = _start("Attack1")
 		player.mana_amount = player.max_mana * float(tier) / 3.0

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="XPRewardDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/xp_reward_definition.gd" id="1_reward"]
+
+[resource]
+script = ExtResource("1_reward")
+id = &"class.magic_lesson_complete"
+display_name = "Magic Class Lesson"
+description = "Completion credit awarded when finishing a magic lesson with Mom."
+source_type = &"class_completion"
+tags = Array[StringName]([&"class", &"magic", &"mana"])
+global_xp_amount = 0
+skill_xp_amounts = {
+"class": 2,
+"magic": 3,
+"mana": 10
+}
+per_minute = false

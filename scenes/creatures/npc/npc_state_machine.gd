@@ -2092,9 +2092,14 @@ func replace_active_action(session: NpcActionSession, reason: String = "replaced
 		return false
 	if active_action != null and active_action.session_id == session.session_id:
 		var previous_reservation_ids := active_action.reservation_ids.duplicate()
+		var normalized_phase := (
+			&"executing"
+			if session.phase in [&"", &"proposed"]
+			else session.phase
+		)
 		var execution_changed := (
 			active_action.action_kind != session.action_kind
-			or active_action.phase != session.phase
+			or active_action.phase != normalized_phase
 			or active_action.target_persistent_id != session.target_persistent_id
 			or active_action.get_live_target() != session.get_live_target()
 		)
@@ -2103,7 +2108,7 @@ func replace_active_action(session: NpcActionSession, reason: String = "replaced
 		active_action.priority = session.priority
 		active_action.spot_id = session.spot_id
 		active_action.scene_path = session.scene_path
-		active_action.phase = session.phase
+		active_action.phase = normalized_phase
 		active_action.arrival_state = session.arrival_state
 		active_action.target_persistent_id = session.target_persistent_id
 		active_action.set_live_target(session.get_live_target())
@@ -6271,6 +6276,15 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 		var configured_state := get_state(state_name)
 		if state_name == &"" or configured_state == null:
 			continue
+		if (
+			bool(rule_dictionary.get("requires_idle", false))
+			and state_name in [
+				&"Eat", &"Work", &"Rest", &"Recreation",
+				&"Sleep", &"LookForTalkTarget", &"RoutineTask",
+			]
+			and _has_pending_local_scheduled_activity_resume()
+		):
+			continue
 		# Sleep cannot happen in place. Legacy/saved rules may omit
 		# requires_need_spot; a tired NPC with no usable bed must remain eligible
 		# for other needs, not bounce Idle -> Sleep -> Idle at the night boundary.
@@ -6350,6 +6364,66 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 	return best_rule
 
 
+func _has_pending_local_scheduled_activity_resume() -> bool:
+	var owner_id := _get_action_owner_id()
+	if owner_id.is_empty():
+		return false
+	var locations := get_node_or_null("/root/NpcLocations")
+	if locations == null or not locations.has_method("get_record_snapshot"):
+		return false
+	var record = locations.call("get_record_snapshot", owner_id)
+	if not (record is Dictionary) or record.is_empty():
+		return false
+	var activity = record.get("activity", {})
+	if not (activity is Dictionary) or activity.is_empty():
+		return false
+	if String(activity.get("status", "active")) in [
+		"completed", "failed", "cancelled", "cancelling",
+	]:
+		return false
+	var active_scene_path := String(locations.get("active_scene_path")).strip_edges()
+	var target_scene_path := String(
+		activity.get("target_scene_path", record.get("scene_path", ""))
+	).strip_edges()
+	if (
+		not active_scene_path.is_empty()
+		and not target_scene_path.is_empty()
+		and target_scene_path != active_scene_path
+	):
+		return false
+	var persistent_session_id := NpcActionSessionModel._descriptor_session_id(activity)
+	if persistent_session_id.is_empty():
+		return false
+	if active_action == null or active_action.session_id != persistent_session_id:
+		return true
+	var expected_state := _get_active_action_execution_state_name()
+	return current_state == null or String(current_state.name) != String(expected_state)
+
+
+func _spot_has_available_capacity_for_autonomous_request(spot: Node2D) -> bool:
+	if spot == null or not is_instance_valid(spot):
+		return false
+	var spot_id := _get_stable_spot_id(spot)
+	if spot_id == &"":
+		return true
+	var simulator := get_node_or_null("/root/NpcWorldSimulation")
+	if simulator == null or not simulator.has_method("has_available_spot_capacity"):
+		return true
+	return bool(simulator.call("has_available_spot_capacity", spot_id))
+
+
+func _can_use_inventory_food_now() -> bool:
+	if npc == null or not is_instance_valid(npc):
+		return false
+	var eat_state := get_state(&"Eat") as NpcStateEat
+	if eat_state != null and eat_state.is_inventory_food_retry_blocked():
+		return false
+	return (
+		npc.has_method("has_available_inventory_food")
+		and bool(npc.call("has_available_inventory_food"))
+	)
+
+
 func _has_available_need_spot(state_name: StringName, value_name: StringName = &"") -> bool:
 	if npc == null or not npc.is_inside_tree():
 		return false
@@ -6359,8 +6433,11 @@ func _has_available_need_spot(state_name: StringName, value_name: StringName = &
 			continue
 		if not spot.has_method("can_serve_npc_need"):
 			continue
-		if bool(spot.call("can_serve_npc_need", npc, state_name, value_name)):
-			return true
+		if not bool(spot.call("can_serve_npc_need", npc, state_name, value_name)):
+			continue
+		if not _spot_has_available_capacity_for_autonomous_request(spot):
+			continue
+		return true
 
 	return false
 
@@ -6368,12 +6445,7 @@ func _has_available_need_spot(state_name: StringName, value_name: StringName = &
 func _has_available_need_source(state_name: StringName, value_name: StringName = &"") -> bool:
 	if _has_available_need_spot(state_name, value_name):
 		return true
-	return (
-		state_name == &"Eat"
-		and npc != null
-		and npc.has_method("has_available_inventory_food")
-		and bool(npc.call("has_available_inventory_food"))
-	)
+	return state_name == &"Eat" and _can_use_inventory_food_now()
 
 
 func _has_available_casual_spot(state_name: StringName) -> bool:
@@ -6684,12 +6756,7 @@ func _enumerate_live_activity_candidates(
 			candidate.get("target_node", null) as Node2D,
 			logical_action
 		)
-	if (
-		logical_action == &"Eat"
-		and npc != null
-		and npc.has_method("has_available_inventory_food")
-		and bool(npc.call("has_available_inventory_food"))
-	):
+	if logical_action == &"Eat" and _can_use_inventory_food_now():
 		ordered.append({"target_node": npc})
 	return ordered
 
@@ -6730,7 +6797,7 @@ func _activity_candidate_is_valid(
 	if candidate == null or not is_instance_valid(candidate):
 		return false
 	if logical_action == &"Eat" and candidate == npc:
-		return true
+		return _can_use_inventory_food_now()
 	if logical_action in [&"Rest", &"Recreation"]:
 		return (
 			candidate.has_method("can_serve_npc_casual_activity")
@@ -6748,6 +6815,7 @@ func _activity_candidate_is_valid(
 			logical_action,
 			value_name
 		))
+		and _spot_has_available_capacity_for_autonomous_request(candidate)
 	)
 
 

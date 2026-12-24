@@ -167,6 +167,8 @@ func _test_title_and_pause_menus(clean_mode: Node) -> void:
 	clean_tgl.button_pressed = true
 	await process_frame
 	_expect(bool(clean_mode.call("is_clean")), "Title Options toggle activates Clean Visuals mode")
+	var title_clock := root.get_node_or_null("DebugClockHud") as CanvasLayer
+	_expect(title_clock != null and not title_clock.visible, "Clean mode hides clock on Title Screen while PlayerHud is hidden")
 	clean_tgl.button_pressed = false
 	await process_frame
 	_expect(not bool(clean_mode.call("is_clean")), "Title Options toggle deactivates Clean Visuals mode")
@@ -272,7 +274,14 @@ func _test_home_scene_clean_visuals(clean_mode: Node) -> void:
 	await process_frame
 
 	_expect(not player_label.visible, "Clean mode hides Player state Label")
-	_expect(not debug_clock.visible, "Clean mode hides DebugClockHud")
+	_expect(debug_clock != null and debug_clock.visible, "Clean mode keeps the gameplay clock visible")
+	var clean_clock_label := debug_clock.get("clock_label") as Label
+	var clean_event_stack := debug_clock.get("event_stack") as Control
+	_expect(
+		clean_clock_label != null and clean_clock_label.text.contains("Day ") and clean_clock_label.text.contains(":") and not clean_clock_label.text.contains("HP "),
+		"Clean mode clock shows day/time/period without debug HP readout (got: %s)" % [clean_clock_label.text if clean_clock_label != null else "null"]
+	)
+	_expect(clean_event_stack != null and not clean_event_stack.visible, "Clean mode hides debug EventBus lines under the clock")
 	_expect(player_hud != null and player_hud.visible, "Clean mode keeps PlayerHud visible")
 	_expect(not rest_zone.visible and not rest_label.visible, "Clean mode hides HomeRestSpot ZoneVisual and Label")
 	_expect(not magic_zone.visible and not magic_label.visible, "Clean mode hides MomMagicLessonSpot ZoneVisual and Label")
@@ -285,6 +294,11 @@ func _test_home_scene_clean_visuals(clean_mode: Node) -> void:
 
 	_expect(player_label.visible, "Turning Clean mode OFF restores Player state Label")
 	_expect(debug_clock.visible, "Turning Clean mode OFF restores DebugClockHud")
+	_expect(
+		clean_clock_label != null and clean_clock_label.text.contains("HP "),
+		"Turning Clean mode OFF restores debug HP readout on DebugClockHud"
+	)
+	_expect(clean_event_stack != null and clean_event_stack.visible, "Turning Clean mode OFF restores debug EventBus stack")
 	_expect(rest_zone.visible and rest_label.visible, "Turning Clean mode OFF restores HomeRestSpot visuals")
 	_expect(magic_zone.visible and magic_label.visible, "Turning Clean mode OFF restores MomMagicLessonSpot visuals")
 	_expect(not shower_zone.visible, "Turning Clean mode OFF preserves authored-hidden MomShowerRoutineSpot")
@@ -343,12 +357,12 @@ func _test_yard_scene_clean_visuals(clean_mode: Node) -> void:
 		"GardenRecreationSpot ZoneVisual is visible when Clean mode is OFF"
 	)
 	_expect(
-		summon_station != null and (summon_station.get_node("SpawnLink") as CanvasItem).visible,
-		"MonsterSummonStation SpawnLink is visible when Clean mode is OFF"
+		summon_station == null and fx_station == null,
+		"realtest1 unified redundant MonsterSummonStation and PixelFxPreviewStation into SaveSpot"
 	)
 	_expect(
-		fx_station != null and (fx_station.get_node("SpawnLink") as CanvasItem).visible,
-		"PixelFxPreviewStation SpawnLink is visible when Clean mode is OFF"
+		save_spot != null and (save_spot.get_node("SpawnLink") as CanvasItem).visible,
+		"Unified SaveSpot SpawnLink is visible when Clean mode is OFF"
 	)
 
 	clean_mode.call("set_clean_mode", true, false)
@@ -375,18 +389,17 @@ func _test_yard_scene_clean_visuals(clean_mode: Node) -> void:
 		"Clean mode hides GardenRecreationSpot ZoneVisual and Label"
 	)
 	_expect(
-		not (summon_station.get_node("SpawnPoint") as CanvasItem).visible
-		and not (summon_station.get_node("SpawnLink") as CanvasItem).visible,
-		"Clean mode hides MonsterSummonStation SpawnPoint and SpawnLink"
-	)
-	_expect(
-		not (fx_station.get_node("SpawnPoint") as CanvasItem).visible
-		and not (fx_station.get_node("SpawnLink") as CanvasItem).visible,
-		"Clean mode hides PixelFxPreviewStation SpawnPoint and SpawnLink"
+		not (save_spot.get_node("SpawnPoint") as CanvasItem).visible
+		and not (save_spot.get_node("SpawnLink") as CanvasItem).visible,
+		"Clean mode hides unified SaveSpot dev SpawnPoint and SpawnLink"
 	)
 	if debug_sword != null:
 		_expect(not debug_sword.visible, "Clean mode hides development_only DebugWoodenSwordPickup")
 	_expect(save_spot != null and save_spot.visible, "Clean mode preserves gameplay SaveSpot")
+	_expect(
+		save_spot != null and save_spot.has_method("is_dev_tools_enabled") and not bool(save_spot.call("is_dev_tools_enabled")),
+		"Clean mode disables dev tabs on SaveSpot"
+	)
 
 	clean_mode.call("set_clean_mode", false, false)
 	await process_frame
@@ -399,8 +412,8 @@ func _test_yard_scene_clean_visuals(clean_mode: Node) -> void:
 		"Turning Clean mode OFF restores MomWorkNeedSpot ZoneVisual"
 	)
 	_expect(
-		(summon_station.get_node("SpawnLink") as CanvasItem).visible,
-		"Turning Clean mode OFF restores MonsterSummonStation SpawnLink"
+		(save_spot.get_node("SpawnLink") as CanvasItem).visible,
+		"Turning Clean mode OFF restores unified SaveSpot SpawnLink"
 	)
 
 	current_scene = null

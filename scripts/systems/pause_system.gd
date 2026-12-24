@@ -2,6 +2,7 @@ extends Node
 
 signal hit_stop_started(seconds: float)
 signal hit_stop_finished()
+signal pause_state_changed(is_paused: bool, is_manual: bool)
 
 @export var pause_action: StringName = &"pause"
 @export var map_action: StringName = &"map"
@@ -15,6 +16,8 @@ var pause_menu: PauseMenu
 var stats_overlay: CharacterStatsOverlay
 var world_progression_lock_token: int = 0
 var _manual_pause_requested: bool = false
+var _last_emitted_paused: bool = false
+var _last_emitted_manual: bool = false
 var _hit_stop_until_usec: int = 0
 var _hit_stop_started_usec: int = 0
 var _hit_stop_started_frame: int = 0
@@ -134,6 +137,10 @@ func _apply_pause_state() -> void:
 	var should_pause := _manual_pause_requested or is_hit_stop_active()
 	_set_world_progression_paused(should_pause)
 	get_tree().paused = should_pause
+	if should_pause != _last_emitted_paused or _manual_pause_requested != _last_emitted_manual:
+		_last_emitted_paused = should_pause
+		_last_emitted_manual = _manual_pause_requested
+		pause_state_changed.emit(should_pause, _manual_pause_requested)
 
 
 func _notification(what: int) -> void:
@@ -160,7 +167,28 @@ func _unhandled_input(event: InputEvent) -> void:
 					_buffered_combat_inputs.append(event.duplicate() as InputEvent)
 				get_viewport().set_input_as_handled()
 				return
+	if (
+		is_pause_menu_open()
+		and pause_menu != null
+		and pause_menu.has_method("is_listening_for_rebind")
+		and bool(pause_menu.call("is_listening_for_rebind"))
+	):
+		return
+
+	var key_event := event as InputEventKey
+	if key_event != null and key_event.echo:
+		return
+
 	var is_pause_pressed := pause_action != &"" and event.is_action_pressed(pause_action)
+	if (
+		not is_pause_pressed
+		and key_event != null
+		and key_event.pressed
+		and (key_event.keycode == KEY_ESCAPE or key_event.physical_keycode == KEY_ESCAPE)
+	):
+		# Safety fallback: Esc can never be bound to non-pause gameplay actions, so if
+		# the player rebound pause to a gamepad/other key they can never lock themselves out.
+		is_pause_pressed = true
 	var is_map_pressed := (
 		map_action != &""
 		and InputMap.has_action(map_action)
@@ -169,10 +197,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_pause_pressed and not is_map_pressed:
 		return
 	if _is_game_over_active():
-		return
-
-	var key_event := event as InputEventKey
-	if key_event != null and key_event.echo:
 		return
 
 	if is_map_pressed:
@@ -237,6 +261,14 @@ func open_map_menu() -> void:
 	set_paused(true, true)
 	if pause_menu != null:
 		pause_menu.show_map_page()
+
+
+func open_style_menu(character_id: StringName = &"") -> void:
+	if _is_game_over_active() or not _is_gameplay_available():
+		return
+	set_paused(true, true)
+	if pause_menu != null and pause_menu.has_method("show_style_page"):
+		pause_menu.call("show_style_page", character_id)
 
 
 func toggle_map_menu() -> void:

@@ -285,6 +285,16 @@ const ENTRIES := {
 		"category": Cue.CATEGORY_EMERGENCY,
 		"replace_policy": Cue.REPLACE_LOWER,
 	},
+	"rope_pulled_delayed": {
+		"fallback_text": "Oh—coming...",
+		"icon_key": &"",
+		"priority": 75,
+		"duration_seconds": 1.6,
+		"maximum_lifetime_seconds": 4.0,
+		"cooldown_seconds": 1.5,
+		"category": Cue.CATEGORY_SOCIAL,
+		"replace_policy": Cue.REPLACE_LOWER,
+	},
 	"anger_high": {
 		"fallback_text": "Angry",
 		"icon_key": &"anger",

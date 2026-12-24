@@ -59,12 +59,16 @@ var _last_reported_post: int = -1
 var _fade_tween: Tween
 var _heart_tween: Tween
 var _snap_back_tween: Tween
+var _impact_tween: Tween
 var _loading_indicator: _BottomLoadingIndicator
 var _touch_index: int = -1
 var _touch_start_pos: Vector2 = Vector2.ZERO
 var _touch_last_y: float = 0.0
 var _touch_dragged: bool = false
 const TOUCH_DRAG_THRESHOLD := 10.0
+var _crack_overlay: _PhoneImpactOverlay
+var _base_position := Vector2.ZERO
+var _base_position_captured := false
 
 
 func _ready() -> void:
@@ -75,6 +79,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heart.hide()
 	_ensure_loading_indicator()
+	_ensure_crack_overlay()
 	if heart_burst_fx != null:
 		heart_burst_fx.auto_process = false
 		heart_burst_fx.clear()
@@ -94,6 +99,8 @@ func activate() -> void:
 	if not is_node_ready():
 		return
 	_kill_fade()
+	_kill_impact()
+	_reset_impact_visuals()
 	visible = true
 	_active = true
 	_like_armed = not Input.is_action_pressed(like_action)
@@ -113,6 +120,7 @@ func deactivate() -> void:
 	set_process(false)
 	_stop_heart()
 	_kill_snap_back()
+	_kill_impact()
 	_kill_fade()
 	_fade_tween = create_tween()
 	# Input processing is already stopped, but its dismissal still needs to
@@ -120,6 +128,93 @@ func deactivate() -> void:
 	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	_fade_tween.tween_property(self, "modulate:a", 0.0, fade_seconds)
 	_fade_tween.tween_callback(hide)
+
+
+func lock_for_impact() -> void:
+	# Stop scrolling/liking without fading the phone out ahead of the hit,
+	# so the feed stays on screen until the car actually strikes.
+	_active = false
+	_last_reported_post = -1
+	set_process(false)
+	_stop_heart()
+	_kill_snap_back()
+	_kill_fade()
+	if visible:
+		modulate.a = 1.0
+
+
+func apply_headlight_glare(intensity: float) -> void:
+	if not visible or _crack_overlay == null:
+		return
+	_crack_overlay.glare_intensity = clampf(intensity, 0.0, 1.0)
+	_crack_overlay.visible = (
+		_crack_overlay.glare_intensity > 0.005
+		or _crack_overlay.crack_alpha > 0.005
+		or _crack_overlay.flash_alpha > 0.005
+	)
+	_crack_overlay.queue_redraw()
+
+
+func shatter_and_spin_out(duration: float = 0.52) -> void:
+	_active = false
+	_last_reported_post = -1
+	set_process(false)
+	_stop_heart()
+	_kill_snap_back()
+	_kill_fade()
+	_kill_impact()
+	if not visible:
+		return
+	if not _base_position_captured:
+		_base_position = position
+		_base_position_captured = true
+	# Snap cleanly to the current post and hide the offscreen neighbor so
+	# axis-aligned Control clipping never leaks an edge while the phone spins.
+	var current_idx := get_current_post()
+	scroll_offset = float(current_idx) * SIDE
+	_set_post(first_post, current_idx, 0.0)
+	second_post.visible = false
+	pivot_offset = size * 0.5
+	if _crack_overlay != null:
+		_crack_overlay.crack_alpha = 1.0
+		_crack_overlay.flash_alpha = 0.92
+		_crack_overlay.glitch_strength = 1.0
+		_crack_overlay.visible = true
+		_crack_overlay.queue_redraw()
+
+	var total := maxf(duration, 0.12)
+	var start_pos := _base_position
+	var peak_pos := start_pos + Vector2(-72.0, -54.0)
+	var exit_pos := start_pos + Vector2(-245.0, -135.0)
+	_impact_tween = create_tween()
+	_impact_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	_impact_tween.set_parallel(true)
+	# Violent recoil kick & spin out of hand.
+	_impact_tween.tween_property(self, "position", peak_pos, total * 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_impact_tween.tween_property(self, "position", exit_pos, total * 0.76).set_delay(total * 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_impact_tween.tween_property(self, "rotation", -3.15, total).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_impact_tween.tween_property(self, "scale", Vector2(1.14, 1.14), total * 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_impact_tween.tween_property(self, "scale", Vector2(0.46, 0.46), total * 0.82).set_delay(total * 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_impact_tween.tween_property(self, "modulate:a", 0.0, total * 0.42).set_delay(total * 0.58).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	if _crack_overlay != null:
+		_impact_tween.tween_method(_set_crack_flash, 0.92, 0.0, total * 0.22)
+		_impact_tween.tween_method(_set_crack_glitch, 1.0, 0.25, total * 0.45)
+	_impact_tween.chain().tween_callback(func() -> void:
+		hide()
+		_reset_impact_visuals()
+	)
+
+
+func finish_impact_immediately() -> void:
+	_active = false
+	_last_reported_post = -1
+	set_process(false)
+	_stop_heart()
+	_kill_snap_back()
+	_kill_fade()
+	_kill_impact()
+	hide()
+	_reset_impact_visuals()
 
 
 func get_post_count() -> int:
@@ -362,6 +457,51 @@ func _kill_fade() -> void:
 		_fade_tween.kill()
 
 
+func _kill_impact() -> void:
+	if _impact_tween != null and _impact_tween.is_valid():
+		_impact_tween.kill()
+
+
+func _ensure_crack_overlay() -> void:
+	if _crack_overlay != null and is_instance_valid(_crack_overlay):
+		return
+	_crack_overlay = _PhoneImpactOverlay.new()
+	_crack_overlay.name = "PhoneImpactOverlay"
+	_crack_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crack_overlay.position = Vector2.ZERO
+	_crack_overlay.size = Vector2.ONE * SIDE
+	_crack_overlay.visible = false
+	content.add_child(_crack_overlay)
+
+
+func _set_crack_flash(alpha: float) -> void:
+	if _crack_overlay == null:
+		return
+	_crack_overlay.flash_alpha = alpha
+	_crack_overlay.queue_redraw()
+
+
+func _set_crack_glitch(strength: float) -> void:
+	if _crack_overlay == null:
+		return
+	_crack_overlay.glitch_strength = strength
+	_crack_overlay.queue_redraw()
+
+
+func _reset_impact_visuals() -> void:
+	if _base_position_captured:
+		position = _base_position
+	rotation = 0.0
+	scale = Vector2.ONE
+	if _crack_overlay != null and is_instance_valid(_crack_overlay):
+		_crack_overlay.glare_intensity = 0.0
+		_crack_overlay.crack_alpha = 0.0
+		_crack_overlay.flash_alpha = 0.0
+		_crack_overlay.glitch_strength = 0.0
+		_crack_overlay.visible = false
+		_crack_overlay.queue_redraw()
+
+
 func _finish_heart() -> void:
 	if is_instance_valid(heart):
 		heart.stop()
@@ -380,6 +520,7 @@ func _exit_tree() -> void:
 	_active = false
 	_kill_snap_back()
 	_kill_fade()
+	_kill_impact()
 	_stop_heart()
 
 class _BottomLoadingIndicator extends Control:
@@ -400,4 +541,87 @@ class _BottomLoadingIndicator extends Control:
 			var dir := Vector2(cos(angle), sin(angle))
 			var alpha := (0.22 + 0.78 * frac) * reveal_ratio
 			draw_line(center + dir * inner_r, center + dir * outer_r, Color(0.92, 0.94, 0.98, alpha), 2.0, true)
+
+
+class _PhoneImpactOverlay extends Control:
+	var glare_intensity := 0.0
+	var crack_alpha := 0.0
+	var flash_alpha := 0.0
+	var glitch_strength := 0.0
+	var _glare_tex: GradientTexture2D
+
+	# Asymmetric jagged fractures + forked glass splinters radiating from impact point.
+	const IMPACT_ORIGIN := Vector2(174.0, 152.0)
+	const CRACK_RAYS: Array = [
+		[Vector2(174, 152), Vector2(198, 126), Vector2(218, 92), Vector2(248, 66)],
+		[Vector2(174, 152), Vector2(212, 158), Vector2(248, 178)],
+		[Vector2(174, 152), Vector2(189, 186), Vector2(198, 224), Vector2(214, 248)],
+		[Vector2(174, 152), Vector2(146, 184), Vector2(124, 212), Vector2(92, 248)],
+		[Vector2(174, 152), Vector2(130, 162), Vector2(78, 154), Vector2(36, 174), Vector2(0, 186)],
+		[Vector2(174, 152), Vector2(128, 122), Vector2(72, 96), Vector2(24, 62), Vector2(0, 44)],
+		[Vector2(174, 152), Vector2(156, 104), Vector2(138, 48), Vector2(124, 0)],
+		[Vector2(174, 152), Vector2(188, 102), Vector2(204, 42), Vector2(222, 0)],
+	]
+	const CRACK_BRANCHES: Array = [
+		[Vector2(198, 126), Vector2(228, 124), Vector2(248, 114)],
+		[Vector2(128, 122), Vector2(96, 128), Vector2(54, 122)],
+		[Vector2(72, 96), Vector2(56, 52), Vector2(46, 0)],
+		[Vector2(130, 162), Vector2(94, 198), Vector2(56, 248)],
+		[Vector2(156, 104), Vector2(126, 74)],
+		[Vector2(146, 184), Vector2(176, 206)],
+		[Vector2(188, 102), Vector2(162, 82)],
+		[Vector2(198, 126), Vector2(208, 148)],
+	]
+
+	func _init() -> void:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 0.82, 1.0])
+		grad.colors = PackedColorArray([
+			Color(1.0, 0.96, 0.80, 0.72),
+			Color(1.0, 0.91, 0.64, 0.40),
+			Color(1.0, 0.88, 0.60, 0.14),
+			Color(1.0, 0.86, 0.56, 0.0),
+		])
+		_glare_tex = GradientTexture2D.new()
+		_glare_tex.gradient = grad
+		_glare_tex.width = 64
+		_glare_tex.height = 64
+		_glare_tex.fill = GradientTexture2D.FILL_RADIAL
+		_glare_tex.fill_from = Vector2(0.92, 0.88)
+		_glare_tex.fill_to = Vector2(0.05, 0.05)
+
+	func _draw() -> void:
+		if glare_intensity > 0.005 and _glare_tex != null:
+			# Smooth radial headlight glare sweeping from bottom-right across the glass.
+			draw_texture_rect(_glare_tex, Rect2(Vector2.ZERO, size), false, Color(1.0, 1.0, 1.0, glare_intensity))
+
+		if glitch_strength > 0.01:
+			# Crisp shattered-LCD artifact bars across the fractured glass.
+			draw_rect(Rect2(0.0, 146.0, size.x, 6.0), Color(0.95, 0.98, 1.0, 0.34 * glitch_strength), true)
+			draw_rect(Rect2(18.0, 154.0, size.x * 0.74, 3.0), Color(0.22, 0.94, 0.96, 0.30 * glitch_strength), true)
+			draw_rect(Rect2(82.0, 128.0, size.x * 0.64, 4.0), Color(1.0, 0.28, 0.42, 0.24 * glitch_strength), true)
+			draw_rect(Rect2(0.0, 194.0, size.x * 0.52, 3.0), Color(0.05, 0.06, 0.08, 0.54 * glitch_strength), true)
+
+		if crack_alpha > 0.01:
+			var dark_glass := Color(0.04, 0.05, 0.08, 0.90 * crack_alpha)
+			var glint := Color(0.96, 0.98, 1.0, 0.92 * crack_alpha)
+			# Shattered impact point chip.
+			draw_circle(IMPACT_ORIGIN, 4.5, Color(0.98, 0.99, 1.0, 0.92 * crack_alpha))
+			draw_circle(IMPACT_ORIGIN, 2.0, dark_glass)
+			for ray in CRACK_RAYS:
+				for i in range(ray.size() - 1):
+					var p0: Vector2 = ray[i]
+					var p1: Vector2 = ray[i + 1]
+					var width := 2.2 if i == 0 else (1.5 if i == 1 else 1.0)
+					draw_line(p0 + Vector2(1.0, 1.0), p1 + Vector2(1.0, 1.0), dark_glass, width + 0.8, false)
+					draw_line(p0, p1, glint, width, false)
+			for branch in CRACK_BRANCHES:
+				for i in range(branch.size() - 1):
+					var b0: Vector2 = branch[i]
+					var b1: Vector2 = branch[i + 1]
+					draw_line(b0 + Vector2(1.0, 1.0), b1 + Vector2(1.0, 1.0), dark_glass, 1.8, false)
+					draw_line(b0, b1, Color(0.90, 0.95, 1.0, 0.78 * crack_alpha), 1.0, false)
+
+		if flash_alpha > 0.01:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.98, 0.92, flash_alpha), true)
 

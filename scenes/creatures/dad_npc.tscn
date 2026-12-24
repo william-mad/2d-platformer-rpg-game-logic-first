@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://data/dialogue/dad_autonomous_dialogue_profile.tres" id="2_autonomous_dialogue"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/creatures/dad_npc.gd" id="6_dad_script"]
 [ext_resource type="Script" path="res://scenes/creatures/npc/states/dad_fight.gd" id="7_dad_fight"]
 [ext_resource type="Resource" path="res://data/character_profiles/dad.tres" id="8_character_profile"]
+[ext_resource type="Script" path="res://scripts/visual/character_palette_controller.gd" id="9_palette_controller"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_dad"]
 radius = 16.0
@@ -389,3 +390,7 @@ offset_left = -46.0
 offset_top = -161.0
 offset_right = 46.0
 offset_bottom = -138.0
+
+[node name="CharacterPaletteController" type="Node" parent="."]
+script = ExtResource("9_palette_controller")
+character_id = &"dad"

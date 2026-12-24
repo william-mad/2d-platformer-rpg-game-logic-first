@@ -1,71 +1,169 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://ui/inventory/inventory_equipment_slot.gd" id="1_slot"]
 
-[sub_resource type="StyleBoxFlat" id="Normal"]
-bg_color = Color(0.80, 0.76, 0.60, 1)
+[sub_resource type="StyleBoxFlat" id="EmptyNormal"]
+bg_color = Color(0.835, 0.773, 0.624, 0.94)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.38, 0.44, 0.31, 1)
+border_width_bottom = 3
+border_color = Color(0.533, 0.435, 0.306, 0.92)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
-corner_radius_bottom_left = 6
 corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
-[sub_resource type="StyleBoxFlat" id="Focus"]
-bg_color = Color(0.85, 0.81, 0.65, 1)
+[sub_resource type="StyleBoxFlat" id="OccupiedNormal"]
+bg_color = Color(0.929, 0.878, 0.733, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 3
+border_color = Color(0.286, 0.478, 0.306, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0.149, 0.192, 0.18, 0.16)
+shadow_size = 2
+
+[sub_resource type="StyleBoxFlat" id="HoverStyle"]
+bg_color = Color(0.969, 0.914, 0.769, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 3
+border_color = Color(0.753, 0.384, 0.259, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0.722, 0.369, 0.263, 0.25)
+shadow_size = 3
+
+[sub_resource type="StyleBoxFlat" id="FocusStyle"]
+bg_color = Color(0.98, 0.925, 0.784, 1)
 border_width_left = 3
 border_width_top = 3
 border_width_right = 3
 border_width_bottom = 3
-border_color = Color(0.38, 0.50, 0.32, 1)
+border_color = Color(0.722, 0.369, 0.263, 1)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
-corner_radius_bottom_left = 6
 corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+shadow_color = Color(0.722, 0.369, 0.263, 0.34)
+shadow_size = 4
+
+[sub_resource type="StyleBoxFlat" id="IconSocketEmpty"]
+bg_color = Color(0.757, 0.69, 0.541, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.494, 0.4, 0.282, 0.85)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [node name="InventoryEquipmentSlot" type="Button"]
-custom_minimum_size = Vector2(270, 76)
-theme_override_styles/normal = SubResource("Normal")
-theme_override_styles/hover = SubResource("Focus")
-theme_override_styles/focus = SubResource("Focus")
-theme_override_styles/pressed = SubResource("Focus")
+custom_minimum_size = Vector2(166, 62)
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("EmptyNormal")
+theme_override_styles/hover = SubResource("HoverStyle")
+theme_override_styles/pressed = SubResource("FocusStyle")
+theme_override_styles/focus = SubResource("FocusStyle")
 script = ExtResource("1_slot")
+empty_style = SubResource("EmptyNormal")
+occupied_style = SubResource("OccupiedNormal")
 
-[node name="EquipmentIcon" type="TextureRect" parent="."]
+[node name="IconSocket" type="Panel" parent="."]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 10.0
-offset_top = 10.0
-offset_right = 62.0
-offset_bottom = 66.0
+offset_left = 7.0
+offset_top = 8.0
+offset_right = 53.0
+offset_bottom = 54.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("IconSocketEmpty")
+
+[node name="SlotSilhouette" type="TextureRect" parent="IconSocket"]
+unique_name_in_owner = true
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = -7.0
+offset_bottom = -7.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+modulate = Color(0.42, 0.34, 0.23, 0.32)
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EquipmentIcon" type="TextureRect" parent="IconSocket"]
+unique_name_in_owner = true
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
+
+[node name="EquippedDot" type="ColorRect" parent="IconSocket"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -8.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 8.0
+grow_horizontal = 0
+mouse_filter = 2
+color = Color(0.286, 0.569, 0.333, 1)
 
 [node name="SlotTitle" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
 anchor_right = 1.0
-offset_left = 72.0
+offset_left = 60.0
 offset_top = 6.0
-offset_right = -10.0
-offset_bottom = 23.0
+offset_right = -7.0
+offset_bottom = 19.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.451, 0.353, 0.235, 1)
+theme_override_font_sizes/font_size = 9
 text = "WEAPON"
+text_overrun_behavior = 3
 
 [node name="EquippedItem" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
 anchor_right = 1.0
-offset_left = 72.0
-offset_top = 25.0
-offset_right = -10.0
-offset_bottom = 45.0
+offset_left = 60.0
+offset_top = 19.0
+offset_right = -7.0
+offset_bottom = 38.0
 mouse_filter = 2
+theme_override_colors/font_color = Color(0.149, 0.192, 0.18, 1)
+theme_override_font_sizes/font_size = 13
 text = "Unarmed"
 text_overrun_behavior = 3
 
@@ -73,11 +171,12 @@ text_overrun_behavior = 3
 unique_name_in_owner = true
 layout_mode = 1
 anchor_right = 1.0
-offset_left = 72.0
-offset_top = 48.0
-offset_right = -10.0
-offset_bottom = 68.0
+offset_left = 60.0
+offset_top = 39.0
+offset_right = -7.0
+offset_bottom = 54.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 12
-text = "Drop weapon / click to equip selected"
+theme_override_colors/font_color = Color(0.376, 0.412, 0.376, 1)
+theme_override_font_sizes/font_size = 10
+text = "Drop or click"
 text_overrun_behavior = 3

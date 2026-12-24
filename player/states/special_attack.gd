@@ -37,6 +37,11 @@ enum Tier3Phase {
 @export var tier_2_wall_push_speed: float = 460.0
 @export var tier_2_wall_collision_mask: int = 129
 @export var tier_2_wall_spawn_offset: Vector2 = Vector2(28.0, 0.0)
+@export var tier_2_fire_distance: float = 108.0
+@export var tier_2_fire_lifetime: float = 1.05
+@export var tier_2_fire_grow_time: float = 0.24
+@export var tier_2_fire_start_size: Vector2 = Vector2(72.0, 20.0)
+@export var tier_2_fire_final_size: Vector2 = Vector2(72.0, 168.0)
 @export_group("Tier 3 Burst")
 @export var tier_3_ground_windup: float = 0.24
 @export var tier_3_recovery_time: float = 0.38
@@ -53,6 +58,8 @@ enum Tier3Phase {
 
 var cast_facing_x: float = 1.0
 var cast_elapsed: float = 0.0
+var active_cast_spell_id: StringName = &""
+var active_cast_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
 
 var attack_timer: float = 0.0
 var windup_timer: float = 0.0
@@ -65,13 +72,50 @@ func init() -> void:
 	pass
 
 
+func get_equipped_spell_definition() -> AbilityDefinition:
+	if player == null or not player.is_mana_awakened():
+		return null
+	if player.has_method("get_equipped_spell_for_tier"):
+		return player.get_equipped_spell_for_tier(attack_tier)
+	return null
+
+
+func get_spell_ability_id() -> StringName:
+	var equipped := get_equipped_spell_definition()
+	if equipped != null:
+		return equipped.id
+	return &""
+
+
+func get_active_spell_element() -> StringName:
+	var equipped := get_equipped_spell_definition()
+	if equipped != null:
+		return GameProgressionSystem.get_spell_element_for_definition(equipped)
+	return ProgressionIds.MAGIC_ELEMENT_EARTH
+
+
+func is_spell_unlocked() -> bool:
+	if player == null or not player.is_mana_awakened():
+		return false
+	return get_equipped_spell_definition() != null
+
+
 func enter() -> void:
 	# Spells share melee's combat-ready locomotion without interrupting their cast.
 	run.enable_running()
 	cast_facing_x = -1.0 if player.sprite_2d.flip_h else 1.0
 	cast_elapsed = 0.0
+	var equipped := get_equipped_spell_definition()
+	active_cast_spell_id = equipped.spell_id if equipped != null else &""
+	active_cast_element = (
+		GameProgressionSystem.get_spell_element_for_definition(equipped)
+		if equipped != null
+		else ProgressionIds.MAGIC_ELEMENT_EARTH
+	)
 	tier_3_phase = Tier3Phase.NONE
 	tier_3_timer = 0.0
+	if player != null and player.has_method("trigger_spell_cast_fx"):
+		player.call("trigger_spell_cast_fx", active_cast_element, attack_tier, false)
 	if attack_tier == 3:
 		setup_tier_3_attack()
 		next_state = null
@@ -160,6 +204,8 @@ func get_current_windup() -> float:
 
 func spawn_special_effect() -> void:
 	special_effect_spawned = true
+	if player != null and player.has_method("trigger_spell_cast_fx"):
+		player.call("trigger_spell_cast_fx", active_cast_element, attack_tier, true)
 	match attack_tier:
 		1:
 			spawn_tier_1_projectile()
@@ -249,16 +295,24 @@ func spawn_tier_1_projectile() -> void:
 	if player == null or not player.is_inside_tree():
 		return
 
+	if active_cast_spell_id == &"mana_clone":
+		player.try_cast_or_dismiss_mana_clone(false)
+		return
+
 	var facing_x := get_facing_x()
 	var projectile := SPECIAL_ATTACK_PROJECTILE_SCRIPT.new()
 	var parent := get_projectile_parent()
 	parent.add_child(projectile)
+	var is_fire := active_cast_element == ProgressionIds.MAGIC_ELEMENT_FIRE
+	var proj_speed := tier_1_projectile_speed * (1.15 if is_fire else 1.0)
+	var proj_damage := tier_1_damage * (1.10 if is_fire else 1.0)
+	projectile.set_element(active_cast_element, active_cast_spell_id)
 	projectile.launch(
 		player.global_position + Vector2(tier_1_spawn_offset.x * facing_x, tier_1_spawn_offset.y),
 		Vector2(facing_x, 0.0),
 		player,
-		player.get_scaled_attack_damage(tier_1_damage),
-		tier_1_projectile_speed,
+		player.get_scaled_attack_damage(proj_damage),
+		proj_speed,
 		tier_1_projectile_lifetime,
 		tier_1_projectile_radius,
 		tier_1_projectile_collision_mask,
@@ -274,6 +328,26 @@ func spawn_tier_2_wall() -> void:
 	var wall := SPECIAL_ATTACK_WALL_SCRIPT.new()
 	var parent := get_projectile_parent()
 	parent.add_child(wall)
+	var is_fire := active_cast_element == ProgressionIds.MAGIC_ELEMENT_FIRE
+	wall.set_element(active_cast_element, active_cast_spell_id)
+	if is_fire:
+		# Fire II: Flame Pillar erupts static & bottom-up from the ground at a distance ahead.
+		var pillar_pos := _resolve_fire_pillar_ground_position(facing_x)
+		wall.launch(
+			pillar_pos,
+			Vector2(facing_x, 0.0),
+			player,
+			player.get_scaled_attack_damage(tier_2_damage * 1.12),
+			0.0,
+			tier_2_fire_lifetime,
+			tier_2_fire_grow_time,
+			tier_2_fire_start_size,
+			tier_2_fire_final_size,
+			0.0,
+			tier_2_wall_collision_mask,
+			tier_2_knockout_damage
+		)
+		return
 	wall.launch(
 		player.global_position + Vector2(tier_2_wall_spawn_offset.x * facing_x, tier_2_wall_spawn_offset.y),
 		Vector2(facing_x, 0.0),
@@ -290,18 +364,57 @@ func spawn_tier_2_wall() -> void:
 	)
 
 
+func _resolve_fire_pillar_ground_position(facing_x: float) -> Vector2:
+	var dir_x := -1.0 if facing_x < 0.0 else 1.0
+	var desired_x := player.global_position.x + dir_x * tier_2_fire_distance
+	var target_y := player.global_position.y
+	if player.get_world_2d() == null:
+		return Vector2(desired_x, target_y)
+
+	var space := player.get_world_2d().direct_space_state
+	if space == null:
+		return Vector2(desired_x, target_y)
+
+	# 1. Stop cleanly before solid terrain walls along the forward invocation line.
+	var wall_from := player.global_position + Vector2(0.0, -24.0)
+	var wall_to := Vector2(desired_x, wall_from.y)
+	var wall_query := PhysicsRayQueryParameters2D.create(wall_from, wall_to, 1)
+	wall_query.exclude = [player.get_rid()]
+	var wall_hit := space.intersect_ray(wall_query)
+	if not wall_hit.is_empty():
+		var hit_pos: Vector2 = wall_hit.get("position", wall_to)
+		var clamped_dist := maxf(absf(hit_pos.x - player.global_position.x) - 20.0, 28.0)
+		desired_x = player.global_position.x + dir_x * clamped_dist
+
+	# 2. Snap down onto solid ground or one-way platform (Layer 1 + Layer 10 = 513).
+	var ground_from := Vector2(desired_x, player.global_position.y - 24.0)
+	var ground_to := Vector2(desired_x, player.global_position.y + 180.0)
+	var ground_query := PhysicsRayQueryParameters2D.create(ground_from, ground_to, 513)
+	ground_query.exclude = [player.get_rid()]
+	var ground_hit := space.intersect_ray(ground_query)
+	if not ground_hit.is_empty():
+		target_y = (ground_hit.get("position", Vector2(desired_x, target_y)) as Vector2).y
+
+	return Vector2(desired_x, target_y)
+
+
 func spawn_tier_3_burst() -> void:
 	special_effect_spawned = true
 	if player == null or not player.is_inside_tree():
 		return
+	if player.has_method("trigger_spell_cast_fx"):
+		player.call("trigger_spell_cast_fx", active_cast_element, 3, true)
 
 	var burst := SPECIAL_ATTACK_BURST_SCRIPT.new()
 	var parent := get_projectile_parent()
 	parent.add_child(burst)
+	var is_fire := active_cast_element == ProgressionIds.MAGIC_ELEMENT_FIRE
+	var burst_damage := tier_3_damage * (1.15 if is_fire else 1.0)
+	burst.set_element(active_cast_element, active_cast_spell_id)
 	burst.launch(
 		player.global_position,
 		player,
-		player.get_scaled_attack_damage(tier_3_damage),
+		player.get_scaled_attack_damage(burst_damage),
 		tier_3_radius,
 		tier_3_pulse_count,
 		tier_3_pulse_interval,

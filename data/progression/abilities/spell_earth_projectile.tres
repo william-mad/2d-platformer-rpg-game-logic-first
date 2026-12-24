@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/spell_earth_1.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"spell_earth_projectile"
+display_name = "Earth I: Projectile"
+description = "Condenses stone from raw mana and hurls a jagged boulder forward upon releasing a Tier 1 charge."
+category = &"magic"
+tags = Array[StringName]([&"magic", &"spell", &"earth"])
+icon = ExtResource("2_icon")
+branch_id = &"earth_magic"
+tree_position = Vector2i(1, 2)
+required_book_id = &"tome_earth_projectile"
+required_book_hint = "Find the Stonecast Primer tome to reveal this spell."
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {}
+prerequisite_ability_ids = Array[StringName]([&"basic_magic"])
+auto_unlock = false
+action_id = &"special_attack"
+player_state_name = &"SpecialAttack1"
+passive_bonuses = {}
+spell_id = &"earth_projectile"
+spell_tier = 1

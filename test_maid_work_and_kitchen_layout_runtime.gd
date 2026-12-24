@@ -21,6 +21,7 @@ func _run() -> void:
 	if diff_img != null and norm_img != null:
 		_expect(diff_img.get_size() == Vector2i(1024, 1024) and norm_img.get_size() == Vector2i(1024, 1024), "maid_actions_1 diffuse and normal are 1024x1024")
 		for idx in range(16):
+			@warning_ignore("integer_division")
 			var r := idx / 8
 			var c := idx % 8
 			var diff_px := 0

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/hide_in_bushes.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"hide_in_bushes"
+display_name = "Hide in Bushes"
+description = "Duck into dense bushes, crates, or tree canopies to slip out of sight and break pursuit."
+category = &"stealth"
+tags = Array[StringName]([&"stealth", &"field"])
+icon = ExtResource("2_icon")
+branch_id = &"stealth"
+tree_position = Vector2i(0, 5)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {}
+prerequisite_ability_ids = Array[StringName]([])
+auto_unlock = false
+action_id = &"charm"
+player_state_name = &"Hidden"
+passive_bonuses = {}
+spell_id = &""
+spell_tier = 0

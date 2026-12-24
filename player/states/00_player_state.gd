@@ -72,10 +72,19 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 
 
 func can_hide() -> bool:
-	return get_current_hidden_spot() != null
+	var spot := get_current_hidden_spot()
+	if spot == null:
+		return false
+	if spot.has_method("bypasses_hide_skill_requirement") and bool(spot.call("bypasses_hide_skill_requirement")):
+		return true
+	if player != null and not player.is_player_ability_unlocked(ProgressionIds.ABILITY_HIDE_IN_BUSHES):
+		return false
+	return true
 
 
 func can_hide_airborne() -> bool:
+	if not can_hide():
+		return false
 	var spot := get_current_hidden_spot()
 	return (
 		spot != null
@@ -129,26 +138,38 @@ func get_crouch_attack_release_state() -> PlayerState:
 
 
 func get_special_attack_release_state() -> PlayerState:
-	if player.max_mana <= 0.0:
+	if not player.is_mana_awakened() or player.get_mana_charge_max() <= 0.0:
 		clear_attack_charge()
 		return null
 
-	var one_third_mana := player.max_mana / 3.0
+	var base_max := player.get_mana_charge_max()
+	var one_third_mana := base_max / 3.0
 	var two_thirds_mana := one_third_mana * 2.0
-	var full_mana := player.max_mana
+	var full_mana := base_max
 	var current_mana := player.mana_amount
+	var cost_multiplier := player.get_spell_cost_multiplier()
 
-	if has_mana_for_special(current_mana, full_mana):
-		return use_special_attack(full_mana, special_attack_3)
+	if _is_special_tier_unlocked(3, special_attack_3) and has_mana_for_special(current_mana, full_mana):
+		return use_special_attack(full_mana * cost_multiplier, special_attack_3)
 
-	if has_mana_for_special(current_mana, two_thirds_mana):
-		return use_special_attack(two_thirds_mana, special_attack_2)
+	if _is_special_tier_unlocked(2, special_attack_2) and has_mana_for_special(current_mana, two_thirds_mana):
+		return use_special_attack(two_thirds_mana * cost_multiplier, special_attack_2)
 
-	if has_mana_for_special(current_mana, one_third_mana):
-		return use_special_attack(one_third_mana, special_attack_1)
+	if _is_special_tier_unlocked(1, special_attack_1) and has_mana_for_special(current_mana, one_third_mana):
+		var tier_1_cost := one_third_mana * cost_multiplier
+		if special_attack_1.has_method("get_spell_ability_id") and special_attack_1.call("get_spell_ability_id") == ProgressionIds.ABILITY_MANA_CLONE:
+			# Mana Clone reserves 100 Max Mana while active instead of burning extra reserve on cast/dismiss.
+			tier_1_cost = 0.0
+		return use_special_attack(tier_1_cost, special_attack_1)
 
 	clear_attack_charge()
 	return null
+
+
+func _is_special_tier_unlocked(tier: int, special_state: PlayerState) -> bool:
+	if special_state != null and special_state.has_method("is_spell_unlocked"):
+		return bool(special_state.call("is_spell_unlocked"))
+	return player.is_spell_tier_unlocked(tier)
 
 
 func has_mana_for_special(current_mana: float, required_mana: float) -> bool:

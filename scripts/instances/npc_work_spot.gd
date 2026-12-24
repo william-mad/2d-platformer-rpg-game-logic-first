@@ -21,7 +21,9 @@ const MEAL_OWNER_CLEANUP := "cleanup"
 
 @export_group("Player Work")
 @export var allow_player_work: bool = true
+@export var allow_clone_work: bool = true
 @export var player_group: StringName = &"player"
+@export var clone_group: StringName = &"player_clone"
 @export var player_owner_id: StringName = &"player"
 @export var player_work_action: StringName = &"charm"
 @export_range(0.1, 100.0, 0.1) var player_work_per_interaction: float = 25.0
@@ -83,6 +85,7 @@ func _ready() -> void:
 	value_name = &"boredom"
 	require_target_need_threshold = false
 	add_to_group("npc_work_spot")
+	add_to_group("clone_task_target")
 	add_to_group("saveable")
 	_breadcrumb(
 		"work_spot:ready",
@@ -220,7 +223,11 @@ func apply_worker_work_progress(
 ) -> float:
 	if worker == null or not is_instance_valid(worker):
 		return 0.0
-	if _worker_is_player(worker) and not can_player_work(worker as Node2D):
+	var is_player_worker := _worker_is_player(worker)
+	var is_clone_worker := _worker_is_clone(worker)
+	if is_player_worker and not can_player_work(worker as Node2D):
+		return 0.0
+	if is_clone_worker and not can_clone_perform(worker as Node2D):
 		return 0.0
 	if not has_work_needed():
 		return 0.0
@@ -233,7 +240,7 @@ func apply_worker_work_progress(
 	if is_equal_approx(actual_delta, 0.0):
 		return 0.0
 
-	if _worker_is_player(worker):
+	if is_player_worker or is_clone_worker:
 		_notify_player_work_applied(worker as Node2D, absf(actual_delta))
 		_award_player_work_time_xp(worker as Node2D, delta, absf(actual_delta))
 	return actual_delta
@@ -314,14 +321,65 @@ func can_player_work(player: Node2D) -> bool:
 	if _debug_mom_meal_spot_disabled() or _debug_mom_work_spot_disabled():
 		_log_debug_disabled_once()
 		return false
+	if player == null or not is_instance_valid(player):
+		return false
+	var is_player_or_clone := (
+		player.is_in_group(String(player_group))
+		or (allow_clone_work and player.is_in_group(String(clone_group)))
+	)
 	return (
 		allow_player_work
-		and player != null
-		and is_instance_valid(player)
-		and player.is_in_group(String(player_group))
+		and is_player_or_clone
 		and _player_owner_is_allowed_for_current_work_stage(player)
 		and has_work_needed()
 	)
+
+
+## CloneTaskTarget contract: enables PlayerClone & PlayerCloneSystem to perform
+## chores at NpcWorkSpot without touching npc_world_simulation.gd.
+func get_clone_task_id() -> StringName:
+	return spot_id if spot_id != &"" else StringName(name)
+
+
+func get_clone_task_label() -> String:
+	var task_label := work_phase_label.strip_edges()
+	return task_label if not task_label.is_empty() else "House Chore"
+
+
+func can_clone_perform(clone: Node2D = null) -> bool:
+	if _debug_mom_meal_spot_disabled() or _debug_mom_work_spot_disabled():
+		_log_debug_disabled_once()
+		return false
+	if not allow_player_work or not allow_clone_work or not has_work_needed():
+		return false
+	if clone != null and is_instance_valid(clone):
+		return _player_owner_is_allowed_for_current_work_stage(clone)
+	return _player_owner_is_allowed_for_current_work_stage(null)
+
+
+func get_clone_work_position(clone: Node2D = null) -> Vector2:
+	if clone != null and is_instance_valid(clone):
+		return get_worker_target_global_position(clone)
+	return global_position
+
+
+func step_clone_work(delta: float, clone: Node2D = null, speed_multiplier: float = 0.85) -> float:
+	if not can_clone_perform(clone):
+		end_clone_work(clone)
+		return 0.0
+	if clone != null and is_instance_valid(clone):
+		register_active_worker(clone)
+		var actual_delta := apply_worker_work_progress(clone, delta, speed_multiplier)
+		if is_work_complete():
+			end_clone_work(clone)
+		return absf(actual_delta)
+	var fallback_delta := apply_work_needed_delta(get_work_delta_for_elapsed_seconds(delta, speed_multiplier))
+	return absf(fallback_delta)
+
+
+func end_clone_work(clone: Node2D = null) -> void:
+	if clone != null and is_instance_valid(clone):
+		unregister_active_worker(clone)
 
 
 func can_interact(actor: Node) -> bool:
@@ -585,6 +643,8 @@ func consume_eat_amount(requested_hunger_amount: float) -> float:
 			_start_local_meal_cycle_cleanup_if_food_depleted()
 
 	if is_equal_approx(actual_food_delta, 0.0):
+		if meal_cycle_enabled:
+			_sync_meal_cycle_state_from_world()
 		return 0.0
 
 	_breadcrumb(
@@ -700,6 +760,11 @@ func _prune_invalid_active_workers() -> void:
 			continue
 		if _worker_is_player(worker):
 			if active_player != worker or active_player_action != &"work":
+				_active_worker_entries.erase(wid)
+				_restore_active_worker_z(entry)
+			continue
+		if _worker_is_clone(worker):
+			if not worker.has_method("is_working") or not bool(worker.call("is_working")):
 				_active_worker_entries.erase(wid)
 				_restore_active_worker_z(entry)
 			continue
@@ -1078,6 +1143,14 @@ func _worker_is_player(worker: Node) -> bool:
 		worker != null
 		and is_instance_valid(worker)
 		and worker.is_in_group(String(player_group))
+	)
+
+
+func _worker_is_clone(worker: Node) -> bool:
+	return (
+		worker != null
+		and is_instance_valid(worker)
+		and worker.is_in_group(String(clone_group))
 	)
 
 

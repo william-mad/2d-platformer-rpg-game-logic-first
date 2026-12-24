@@ -36,6 +36,9 @@ func _initialize() -> void:
 	var pause_system := root.get_node("PauseSystem")
 	var world_time := root.get_node("WorldTime")
 	var flow := root.get_node("GameplayFlow")
+	var progression := root.get_node_or_null("ProgressionSystem")
+	if progression != null and progression.has_method("unlock_field_abilities_for_testing"):
+		progression.call("unlock_field_abilities_for_testing")
 	pause_system.hit_stop_started.connect(func(_seconds: float) -> void: stop_count += 1)
 	player = PlayerScene.instantiate() as Player
 	root.add_child(player)

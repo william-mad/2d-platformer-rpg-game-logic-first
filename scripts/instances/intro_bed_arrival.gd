@@ -502,6 +502,8 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 func _lock_player_movement() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
+	if _player.has_method("clear_mana_charge"):
+		_player.clear_mana_charge()
 	_player.set_process(false)
 	_player.set_physics_process(false)
 	_player.set_process_unhandled_input(false)
@@ -514,6 +516,10 @@ func _restore_player_control() -> void:
 	_clear_intro_bed_visual()
 	if _player == null or not is_instance_valid(_player):
 		return
+	if _player.has_method("reset_transient_input_state"):
+		_player.reset_transient_input_state()
+	elif _player.has_method("clear_mana_charge"):
+		_player.clear_mana_charge()
 	_player.set_process(true)
 	_player.set_physics_process(true)
 	_player.set_process_unhandled_input(true)

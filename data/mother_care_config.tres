@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="MotherCareConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/mother_care_config.gd" id="1_config"]
+[ext_resource type="Resource" path="res://data/character_profiles/mom.tres" id="2_mom_profile"]
+[ext_resource type="Resource" path="res://data/dialogue/mother_care_search_checkin.tres" id="3_search_checkin"]
+[ext_resource type="Resource" path="res://data/dialogue/mother_care_bedtime_reminder.tres" id="4_bedtime_reminder"]
+[ext_resource type="Resource" path="res://data/dialogue/mother_care_curfew_door_blocked.tres" id="5_curfew_door_blocked"]
+[ext_resource type="Resource" path="res://data/dialogue/mother_care_late_night_sleep.tres" id="6_late_night_sleep"]
+[ext_resource type="Resource" path="res://data/dialogue/mother_care_curfew_warning_1.tres" id="7_curfew_warning_1"]
+[ext_resource type="Resource" path="res://data/dialogue/mother_care_curfew_catch_2.tres" id="8_curfew_catch_2"]
+
+[resource]
+script = ExtResource("1_config")
+min_anxiety = 0.0
+max_anxiety = 100.0
+concerned_threshold = 30.0
+worried_threshold = 60.0
+searching_threshold = 85.0
+tier_hysteresis = 4.0
+default_zone_id = &"village_safe"
+zone_risk_rates = {
+"danger": 75.0,
+"home": -42.0,
+"outskirts": 42.0,
+"village_safe": 18.0
+}
+zone_labels = {
+"danger": "Danger",
+"home": "Home",
+"outskirts": "Outskirts",
+"village_safe": "Village"
+}
+scene_zone_overrides = {
+"res://scenes/testscenes/mom_bedroom.tscn": "home",
+"res://scenes/testscenes/path_to_jungle.tscn": "outskirts",
+"res://scenes/testscenes/realhometest.tscn": "home",
+"res://scenes/testscenes/realtest1.tscn": "village_safe",
+"res://scenes/testscenes/realtest2.tscn": "village_safe"
+}
+scene_path_keyword_zones = {
+"bedroom": "home",
+"boss": "danger",
+"cave": "danger",
+"combat": "danger",
+"dungeon": "danger",
+"forest": "outskirts",
+"home": "home",
+"house": "home",
+"jungle": "outskirts",
+"woods": "outskirts"
+}
+excluded_scene_paths = PackedStringArray("res://scenes/levels/title_screen.tscn", "res://scenes/levels/start_game_intro.tscn", "res://scenes/levels/intro_walk_interlude.tscn", "res://scenes/ui/ui_theme_showcase.tscn")
+combat_danger_duration_seconds = 8.0
+hostile_enemy_proximity_distance = 280.0
+day_multiplier = 1.0
+evening_start_hour = 18.0
+evening_multiplier = 1.8
+late_evening_start_hour = 20.0
+late_evening_multiplier = 2.6
+curfew_outside_multiplier = 5.0
+mom_npc_id = &"mom"
+mom_scene_path = "res://scenes/creatures/mom_npc.tscn"
+near_mom_distance = 220.0
+search_reunion_distance = 150.0
+near_mom_calm_rate_per_game_hour = -72.0
+relax_radius_enter_calm_amount = 18.0
+relax_radius_calm_per_real_second = 16.0
+chase_run_anxiety_threshold = 100.0
+chase_run_speed = 235.0
+talk_with_mom_calm_amount = 30.0
+search_reunion_target_anxiety = 15.0
+sleep_reset_anxiety = 0.0
+search_cooldown_game_hours = 1.0
+curfew_warning_cooldown_game_hours = 0.25
+curfew_warning_post_anxiety = 58.0
+hide_spotted_distance = 240.0
+hide_lose_track_seconds = 5.0
+hide_search_radius = 180.0
+hide_search_pace_distance = 150.0
+hide_lost_track_cooldown_game_hours = 0.5
+curfew_start_hour = 22.0
+curfew_first_warning_hour = 23.0
+curfew_end_hour = 6.0
+late_night_sleep_hour = 23.5
+drowsiness_grace_seconds = 1.8
+teleport_sleep_beat_seconds = 0.35
+home_scene_path = "res://scenes/testscenes/realhometest.tscn"
+bedroom_spawn_id = &"curfew_bed"
+bedroom_door_id = &"bedroom_classroom"
+bedroom_door_x = -561.5
+bedroom_is_negative_x = true
+mom_profile = ExtResource("2_mom_profile")
+search_checkin_dialogue = ExtResource("3_search_checkin")
+bedtime_reminder_dialogue = ExtResource("4_bedtime_reminder")
+curfew_door_blocked_dialogue = ExtResource("5_curfew_door_blocked")
+late_night_drowsy_dialogue = ExtResource("6_late_night_sleep")
+curfew_first_warning_dialogue = ExtResource("7_curfew_warning_1")
+curfew_second_catch_dialogue = ExtResource("8_curfew_catch_2")

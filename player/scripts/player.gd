@@ -3,6 +3,7 @@ class_name Player extends CharacterBody2D
 # Emitted when hp hits 0. GameOverScreen (autoload) listens and shows the game-over flow.
 signal player_defeated
 signal hunger_changed(current_hunger: float, changed_by: float)
+signal smoke_bomb_deployed(cloud: SmokeCloudHiddenSpot)
 
 const MOVEMENT_ANIMATIONS: Array[StringName] = [
 	&"walk",
@@ -16,6 +17,9 @@ const MOVEMENT_ANIMATIONS: Array[StringName] = [
 ]
 const GAMEPLAY_CONTROL_UI_ONLY: StringName = &"ui_only"
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
+const PaletteControllerScript := preload("res://scripts/visual/character_palette_controller.gd")
+const SMOKE_CLOUD_SCENE: PackedScene = preload("res://scenes/things/smoke_cloud_hidden_spot.tscn")
+const SMOKE_BOMB_ITEM_ID: StringName = &"smoke_bomb"
 const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 	&"attack",
 	&"jump",
@@ -61,6 +65,7 @@ var _pose_sprite: Sprite2D
 @onready var player_equipment: PlayerEquipmentComponent = get_node_or_null("PlayerEquipment") as PlayerEquipmentComponent
 @onready var interaction_router: InteractionRouter = get_node_or_null("InteractionRouter") as InteractionRouter
 @onready var progression_system: GameProgressionSystem = get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+@onready var palette_controller: CharacterPaletteController = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
 
 #endregion
 
@@ -136,6 +141,14 @@ var mana_2_amount: float = 0.0
 @export_range(0.0, 100.0, 0.1) var sleep_need: float = 10.0
 @export_range(0.0, 100.0, 0.1, "suffix:/h") var hunger_growth_per_game_hour: float = 7.0
 @export_range(0.0, 100.0, 0.1, "suffix:/h") var sleep_need_growth_per_game_hour: float = 5.1
+@export_group("Smoke Bomb")
+@export_range(0.0, 60.0, 0.5, "suffix:s") var smoke_bomb_cooldown_seconds: float = 9.0
+@export_range(0.0, 300.0, 5.0) var smoke_bomb_mana_cost: float = 0.0
+@export_range(0.5, 20.0, 0.5, "suffix:s") var smoke_bomb_duration_seconds: float = 5.0
+@export_range(36.0, 160.0, 4.0) var smoke_bomb_cloud_radius: float = 84.0
+@export_range(0.2, 5.0, 0.1, "suffix:s") var smoke_bomb_fade_out_seconds: float = 1.0
+@export var smoke_bomb_allow_airborne_hide: bool = false
+var _smoke_bomb_cooldown_remaining: float = 0.0
 var dash: bool = false
 var double_jump: bool = false
 var ground_slam: bool = false
@@ -187,6 +200,9 @@ var gameplay_control_claim_reason: StringName = &""
 var gameplay_control_mode: StringName = &""
 var _gameplay_input_resume_frame: int = 0
 var _claim_suppressed_actions: Dictionary = {}
+var _mana_charge_input_active: bool = false
+var _last_mana_charge_audio_tier: int = 0
+var _mana_charge_start_audio_played: bool = false
 var _damage_flash := DamageFlash.new()
 var _defer_collider_changes: bool = false
 var _camera_smooth_initialized: bool = false
@@ -194,6 +210,8 @@ var _camera_smooth_world_pos: Vector2 = Vector2.ZERO
 var _camera_applied_lag_offset: Vector2 = Vector2.ZERO
 var _active_camera_smoothing_speed: float = 6.5
 var _debug_label_hidden_by_clean_mode: bool = false
+var _base_rope_max_throw_speed: float = -1.0
+var _base_rope_max_tension: float = -1.0
 var player_hud
 var _intro_walk_movement_profile: bool = false
 
@@ -201,6 +219,7 @@ func _ready() -> void:
 	add_to_group(&"saveable")
 	_register_relationship_identity()
 	SpriteNormalMapBinder.apply_to_subtree(self)
+	_ensure_palette_controller()
 	player_hud = get_node_or_null("/root/PlayerHud")
 	var animation_callback := Callable(self, "_on_player_animation_started")
 	if not animation_player.animation_started.is_connected(animation_callback):
@@ -208,6 +227,9 @@ func _ready() -> void:
 	animation_player.animation_finished.connect(_on_player_animation_finished)
 	_sync_player_animation_visual(animation_player.current_animation)
 	rope.configure(self, rope_origin, rope_detector)
+	if rope != null:
+		_base_rope_max_throw_speed = rope.maximum_throw_speed
+		_base_rope_max_tension = rope.maximum_tension
 	if is_mobile_gameplay():
 		# Rope remains available to desktop builds, but is removed from the mobile
 		# gameplay profile together with its detector work.
@@ -221,8 +243,9 @@ func _ready() -> void:
 	knockout_amount = 0.0
 	knockout_active = false
 	is_downed = false
+	_connect_progression_signals()
 	mana_amount = 0.0
-	mana_2_amount = max_mana if mana_2_starts_full else 0.0
+	mana_2_amount = get_effective_max_mana() if (mana_2_starts_full and is_mana_awakened()) else 0.0
 	sync_stats_to_hud()
 	#initialize states
 	initialize_states()
@@ -264,6 +287,7 @@ func _register_relationship_identity() -> void:
 
 
 func _exit_tree() -> void:
+	_disconnect_progression_signals()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if not states.is_empty() and sit_state != null and current_state == sit_state:
 		sit_state.exit()
@@ -308,11 +332,11 @@ func apply_save_data(data: Dictionary) -> void:
 		reset_camera_smoothing()
 
 	max_hp = float(data.get("max_hp", max_hp))
-	hp = clampf(float(data.get("hp", hp)), 0.0, max_hp)
+	var saved_hp := float(data.get("hp", hp))
 
 	max_mana = float(data.get("max_mana", max_mana))
-	mana_amount = clampf(float(data.get("mana_amount", mana_amount)), 0.0, max_mana)
-	mana_2_amount = clampf(float(data.get("mana_2_amount", mana_2_amount)), 0.0, max_mana)
+	var saved_mana_amount := float(data.get("mana_amount", mana_amount))
+	var saved_mana_2_amount := float(data.get("mana_2_amount", mana_2_amount))
 	hunger = clampf(float(data.get("hunger", hunger)), 0.0, 100.0)
 	sleep_need = clampf(float(data.get("sleep_need", sleep_need)), 0.0, 100.0)
 
@@ -351,12 +375,21 @@ func apply_save_data(data: Dictionary) -> void:
 		if not bool(equipment_result.get("success", false)):
 			push_warning("Player equipment restore failed: %s" % String(equipment_result.get("message", "Unknown error.")))
 
+	hp = clampf(saved_hp, 0.0, get_effective_max_hp())
+	if is_mana_awakened():
+		mana_amount = clampf(saved_mana_amount, 0.0, get_mana_charge_max())
+		mana_2_amount = clampf(saved_mana_2_amount, 0.0, get_effective_max_mana())
+	else:
+		mana_amount = 0.0
+		mana_2_amount = 0.0
+
 	var extra_values = data.get("extra_values", {})
 	if extra_values is Dictionary:
 		_apply_extra_save_values(extra_values)
 
 	velocity = Vector2.ZERO
 	knockback_timer = 0.0
+	_smoke_bomb_cooldown_remaining = 0.0
 	knockout_amount = 0.0
 	knockout_active = false
 	is_downed = false
@@ -402,6 +435,326 @@ func get_equipped_item_id(slot_id: StringName) -> StringName:
 	return player_equipment.get_equipped_item_id(slot_id) if player_equipment != null else &""
 
 
+func get_equipment_stat_bonuses() -> Dictionary:
+	if player_equipment == null:
+		return {
+			"max_hp_bonus": 0.0,
+			"max_mana_bonus": 0.0,
+			"defense": 0.0,
+			"move_speed_bonus": 0.0,
+			"mana_charge_bonus": 0.0,
+			"knockout_resistance": 0.0,
+		}
+	return player_equipment.get_total_stat_bonuses()
+
+
+func get_ability_passive_bonuses() -> Dictionary:
+	var progression := _get_progression_system()
+	if progression == null:
+		return {
+			"max_mana_bonus": 0.0,
+			"mana_charge_rate_mult": 1.0,
+			"mana_regen_mult": 1.0,
+			"spell_cost_reduction": 0.0,
+			"max_hp_bonus": 0.0,
+			"defense_bonus": 0.0,
+			"move_speed_bonus": 0.0,
+			"hidden_move_speed_mult": 1.0,
+			"rope_throw_speed_mult": 1.0,
+			"rope_tension_bonus": 0.0,
+			"trade_buy_discount": 0.0,
+			"trade_sell_bonus": 0.0,
+			"trade_favor_bonus": 0.0,
+		}
+	return progression.get_ability_passive_bonuses()
+
+
+func get_mana_charge_max() -> float:
+	return maxf(max_mana, 1.0)
+
+
+func get_effective_max_hp() -> float:
+	var equip_bonus := float(get_equipment_stat_bonuses().get("max_hp_bonus", 0.0))
+	var ability_bonus := float(get_ability_passive_bonuses().get("max_hp_bonus", 0.0))
+	return maxf(max_hp + equip_bonus + ability_bonus, 1.0)
+
+
+func get_active_clone_mana_reserve_cost() -> float:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null and clone_sys.has_method("get_active_mana_reserve_cost"):
+		return maxf(float(clone_sys.call("get_active_mana_reserve_cost")), 0.0)
+	return 0.0
+
+
+func get_active_clone_mana_reserve_slots() -> int:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null and clone_sys.has_method("get_active_mana_reserve_slots"):
+		return maxi(int(clone_sys.call("get_active_mana_reserve_slots")), 0)
+	return 0
+
+
+func get_effective_max_mana() -> float:
+	var equipment_bonus := float(get_equipment_stat_bonuses().get("max_mana_bonus", 0.0))
+	var progression := _get_progression_system()
+	var level_bonus := float(progression.get_max_mana_bonus()) if progression != null else 0.0
+	var ability_bonus := float(get_ability_passive_bonuses().get("max_mana_bonus", 0.0))
+	var clone_reserve := get_active_clone_mana_reserve_cost()
+	return maxf(max_mana + equipment_bonus + level_bonus + ability_bonus - clone_reserve, 1.0)
+
+
+func can_cast_mana_clone() -> bool:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("can_summon_clone"):
+		return false
+	var result: Dictionary = clone_sys.call("can_summon_clone", self)
+	return bool(result.get("allowed", false))
+
+
+func try_cast_or_dismiss_mana_clone(reposition_if_active: bool = false, options: Dictionary = {}) -> bool:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("toggle_or_cast_clone"):
+		return false
+	var succeeded := bool(clone_sys.call("toggle_or_cast_clone", self, reposition_if_active, options))
+	if succeeded:
+		trigger_spell_cast_fx(ProgressionIds.MAGIC_ELEMENT_ARCANE, 1, true)
+	return succeeded
+
+
+func can_swap_with_mana_clone() -> bool:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("can_swap_with_clone"):
+		return false
+	var result: Dictionary = clone_sys.call("can_swap_with_clone", self)
+	return bool(result.get("allowed", false))
+
+
+func try_swap_with_mana_clone(options: Dictionary = {}) -> Dictionary:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("try_swap_with_clone"):
+		return {"swapped": false, "reason": &"missing_system", "message": ""}
+	var result: Dictionary = clone_sys.call("try_swap_with_clone", self, options)
+	return result
+
+
+func get_effective_mana_charge_rate() -> float:
+	var equipment_bonus := float(get_equipment_stat_bonuses().get("mana_charge_bonus", 0.0))
+	var ability_mult := float(get_ability_passive_bonuses().get("mana_charge_rate_mult", 1.0))
+	return maxf((mana_charge_rate + equipment_bonus) * ability_mult, 0.0)
+
+
+func get_effective_mana_regen_rate() -> float:
+	var ability_mult := float(get_ability_passive_bonuses().get("mana_regen_mult", 1.0))
+	return maxf(mana_2_charge_rate * ability_mult, 0.0)
+
+
+func get_spell_cost_multiplier() -> float:
+	var reduction := clampf(float(get_ability_passive_bonuses().get("spell_cost_reduction", 0.0)), 0.0, 0.75)
+	return maxf(1.0 - reduction, 0.25)
+
+
+func is_mana_awakened() -> bool:
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	return progression.is_mana_awakened()
+
+
+func is_spell_tier_unlocked(tier: int) -> bool:
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	return progression.is_spell_tier_unlocked(tier)
+
+
+func get_max_unlocked_spell_tier() -> int:
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	return progression.get_max_unlocked_spell_tier()
+
+
+func get_active_magic_loadout_index() -> int:
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	return progression.get_active_magic_loadout_index()
+
+
+func get_active_magic_loadout() -> Dictionary:
+	var progression := _get_progression_system()
+	if progression == null:
+		return {}
+	return progression.get_active_magic_loadout()
+
+
+func get_equipped_spell_for_tier(tier: int) -> AbilityDefinition:
+	var progression := _get_progression_system()
+	if progression == null:
+		return null
+	return progression.get_equipped_spell_for_tier(tier)
+
+
+func get_active_loadout_max_spell_tier() -> int:
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	return progression.get_active_loadout_max_spell_tier()
+
+
+func select_magic_loadout(slot_index: int, show_cue: bool = true) -> bool:
+	if not is_mana_awakened():
+		return false
+	var progression := _get_progression_system()
+	if progression == null:
+		return false
+	if slot_index < 0 or slot_index >= progression.get_magic_loadout_count():
+		return false
+	var changed := progression.set_active_magic_loadout(slot_index)
+	var loadout := progression.get_active_magic_loadout()
+	_clamp_active_mana_charge_to_loadout()
+	if show_cue:
+		_spawn_magic_loadout_switch_cue(loadout)
+		if player_hud != null and player_hud.has_method("notify_magic_loadout_switched"):
+			player_hud.call("notify_magic_loadout_switched", slot_index, loadout)
+	return changed or true
+
+
+func cycle_magic_loadout(step: int = 1, show_cue: bool = true) -> int:
+	if not is_mana_awakened():
+		return 0
+	var progression := _get_progression_system()
+	if progression == null:
+		return 0
+	var next_slot := progression.cycle_magic_loadout(step)
+	var loadout := progression.get_active_magic_loadout()
+	_clamp_active_mana_charge_to_loadout()
+	if show_cue:
+		_spawn_magic_loadout_switch_cue(loadout)
+		if player_hud != null and player_hud.has_method("notify_magic_loadout_switched"):
+			player_hud.call("notify_magic_loadout_switched", next_slot, loadout)
+	return next_slot
+
+
+func get_max_chargeable_mana() -> float:
+	if not is_mana_awakened():
+		return 0.0
+	var base_max := get_mana_charge_max()
+	var max_tier := get_active_loadout_max_spell_tier()
+	if max_tier <= 0:
+		# Awakened mana can be felt when holding Z, while staying capped below Tier 1 until a spell is equipped.
+		return base_max * 0.28
+	return base_max * clampf(float(max_tier) / 3.0, 0.0, 1.0)
+
+
+func _get_progression_system() -> GameProgressionSystem:
+	if progression_system == null or not is_instance_valid(progression_system):
+		progression_system = get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+	return progression_system
+
+
+func _connect_progression_signals() -> void:
+	var progression := _get_progression_system()
+	if progression == null:
+		return
+	if not progression.ability_unlocked.is_connected(_on_progression_ability_unlocked):
+		progression.ability_unlocked.connect(_on_progression_ability_unlocked)
+	if not progression.global_level_changed.is_connected(_on_progression_level_changed):
+		progression.global_level_changed.connect(_on_progression_level_changed)
+	if not progression.progression_restored.is_connected(_on_progression_restored):
+		progression.progression_restored.connect(_on_progression_restored)
+	if not progression.active_magic_loadout_changed.is_connected(_on_active_magic_loadout_changed):
+		progression.active_magic_loadout_changed.connect(_on_active_magic_loadout_changed)
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null:
+		var clone_cb := Callable(self, "_on_player_clone_state_changed")
+		if clone_sys.has_signal(&"clone_summoned") and not clone_sys.is_connected(&"clone_summoned", clone_cb):
+			clone_sys.connect(&"clone_summoned", clone_cb)
+		if clone_sys.has_signal(&"clone_dismissed"):
+			var dismiss_cb := Callable(self, "_on_player_clone_dismissed")
+			if not clone_sys.is_connected(&"clone_dismissed", dismiss_cb):
+				clone_sys.connect(&"clone_dismissed", dismiss_cb)
+
+
+func _disconnect_progression_signals() -> void:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null:
+		var clone_cb := Callable(self, "_on_player_clone_state_changed")
+		if clone_sys.has_signal(&"clone_summoned") and clone_sys.is_connected(&"clone_summoned", clone_cb):
+			clone_sys.disconnect(&"clone_summoned", clone_cb)
+		if clone_sys.has_signal(&"clone_dismissed"):
+			var dismiss_cb := Callable(self, "_on_player_clone_dismissed")
+			if clone_sys.is_connected(&"clone_dismissed", dismiss_cb):
+				clone_sys.disconnect(&"clone_dismissed", dismiss_cb)
+	if progression_system == null or not is_instance_valid(progression_system):
+		return
+	if progression_system.ability_unlocked.is_connected(_on_progression_ability_unlocked):
+		progression_system.ability_unlocked.disconnect(_on_progression_ability_unlocked)
+	if progression_system.global_level_changed.is_connected(_on_progression_level_changed):
+		progression_system.global_level_changed.disconnect(_on_progression_level_changed)
+	if progression_system.progression_restored.is_connected(_on_progression_restored):
+		progression_system.progression_restored.disconnect(_on_progression_restored)
+	if progression_system.active_magic_loadout_changed.is_connected(_on_active_magic_loadout_changed):
+		progression_system.active_magic_loadout_changed.disconnect(_on_active_magic_loadout_changed)
+
+
+func _on_player_clone_state_changed(_snapshot: Dictionary) -> void:
+	sync_stats_to_hud()
+
+
+func _on_player_clone_dismissed(_reason: StringName, _snapshot: Dictionary) -> void:
+	sync_stats_to_hud()
+
+
+func _on_progression_ability_unlocked(ability_id: StringName, _definition: AbilityDefinition) -> void:
+	if ability_id == ProgressionIds.ABILITY_BASIC_MAGIC:
+		# Player starts with no mana; awakening opens the bar so reserve fills naturally from 0.
+		if player_hud != null and player_hud.has_method("set_mana_locked"):
+			player_hud.call("set_mana_locked", false, true)
+		trigger_celebration_shimmer(Color(0.28, 0.92, 0.80, 1.0), 1.15)
+	elif ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_2 or ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_3:
+		trigger_celebration_shimmer(Color(0.36, 0.84, 1.0, 1.0), 0.95)
+	elif ability_id == ProgressionIds.ABILITY_CLONE_SWAP:
+		trigger_celebration_shimmer(Color(0.42, 0.94, 1.0, 1.0), 1.0)
+	sync_stats_to_hud()
+
+
+func _on_progression_level_changed(current_level: int, previous_level: int) -> void:
+	sync_stats_to_hud()
+	if current_level > previous_level:
+		trigger_celebration_shimmer(Color(1.0, 0.84, 0.34, 1.0), 1.05)
+
+
+func _on_progression_restored() -> void:
+	if not is_mana_awakened():
+		mana_amount = 0.0
+		mana_2_amount = 0.0
+	sync_stats_to_hud()
+
+
+func _on_active_magic_loadout_changed(_slot_index: int, _loadout: Dictionary) -> void:
+	_clamp_active_mana_charge_to_loadout()
+	_sync_mana_charge_shader_fx()
+
+
+func _clamp_active_mana_charge_to_loadout() -> void:
+	var cap := minf(get_max_chargeable_mana(), mana_2_amount)
+	if mana_amount > cap:
+		mana_amount = cap
+		if player_hud != null:
+			player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
+
+
+func get_equipment_defense() -> float:
+	var equip_defense := maxf(float(get_equipment_stat_bonuses().get("defense", 0.0)), 0.0)
+	var ability_defense := maxf(float(get_ability_passive_bonuses().get("defense_bonus", 0.0)), 0.0)
+	return equip_defense + ability_defense
+
+
+func get_equipment_knockout_resistance() -> float:
+	return clampf(float(get_equipment_stat_bonuses().get("knockout_resistance", 0.0)), 0.0, 0.9)
+
+
 func get_player_level() -> int:
 	if progression_system == null:
 		return 1
@@ -415,16 +768,18 @@ func is_player_ability_unlocked(ability_id: StringName) -> bool:
 
 
 func get_run_speed() -> float:
+	var speed_bonus := maxf(float(get_equipment_stat_bonuses().get("move_speed_bonus", 0.0)), 0.0)
+	speed_bonus += maxf(float(get_ability_passive_bonuses().get("move_speed_bonus", 0.0)), 0.0)
 	var maximum_speed := maxf(move_speed, 0.0)
 	var starting_speed := clampf(level_one_run_speed, 0.0, maximum_speed)
 	var maximum_speed_level := maxi(run_speed_max_level, 1)
 	var progression_speed: float
 	if maximum_speed_level == 1:
-		progression_speed = maximum_speed
+		progression_speed = maximum_speed + speed_bonus
 	else:
 		var speed_level := clampi(get_player_level(), 1, maximum_speed_level)
 		var level_progress := float(speed_level - 1) / float(maximum_speed_level - 1)
-		progression_speed = lerpf(starting_speed, maximum_speed, level_progress)
+		progression_speed = lerpf(starting_speed, maximum_speed, level_progress) + speed_bonus
 	if uses_mobile_run_profile():
 		return progression_speed * maxf(mobile_run_speed_multiplier, 1.0)
 	return progression_speed
@@ -483,15 +838,16 @@ func get_attack_combo(fallback: ComboDefinition, slot: StringName = &"standing")
 	return fallback
 
 
-func _on_equipment_moveset_changed(_slot: StringName, _previous: StringName, _next: StringName) -> void:
-	# Inventory can be opened during recovery. End only the old melee strike so
-	# switching/unequipping cannot leave a sword hitbox or buffered combo behind.
-	# Mana charge, spells, rope and ordinary locomotion are deliberately untouched.
-	if not states.is_empty() and current_state is PlayerComboAttackState:
+func _on_equipment_moveset_changed(slot: StringName, _previous: StringName, _next: StringName) -> void:
+	# Inventory can be opened during recovery. End only the old melee strike when
+	# the weapon slot changes so switching/unequipping cannot leave a sword hitbox
+	# or buffered combo behind. Non-weapon slots only refresh stat ceilings.
+	if slot == PlayerEquipmentComponent.WEAPON_SLOT and not states.is_empty() and current_state is PlayerComboAttackState:
 		var recovery: PlayerState = current_state.fall
 		if is_on_floor():
 			recovery = current_state.idle
 		change_state(recovery)
+	sync_stats_to_hud()
 
 
 func get_attack_equipment_modifiers(attack_definition: AttackDefinition) -> Dictionary:
@@ -501,15 +857,11 @@ func get_attack_equipment_modifiers(attack_definition: AttackDefinition) -> Dict
 	}
 	if attack_definition == null or player_equipment == null:
 		return modifiers
-	var profile := player_equipment.get_equipped_profile(&"weapon")
-	if profile == null or not profile.is_valid_profile():
-		return modifiers
-	if not profile.applies_to_attack(attack_definition.tags):
-		return modifiers
+	var equipment_modifiers := player_equipment.get_attack_modifiers(attack_definition.tags)
 	modifiers["damage_multiplier"] = (
-		float(modifiers["damage_multiplier"]) * profile.damage_multiplier
+		float(modifiers["damage_multiplier"]) * float(equipment_modifiers.get("damage_multiplier", 1.0))
 	)
-	modifiers["knockout_multiplier"] = profile.knockout_multiplier
+	modifiers["knockout_multiplier"] = float(equipment_modifiers.get("knockout_multiplier", 1.0))
 	return modifiers
 
 
@@ -520,16 +872,34 @@ func _apply_pending_runtime_state() -> void:
 
 
 func sync_stats_to_hud() -> void:
-	hp = clampf(hp, 0.0, max_hp)
-	mana_amount = clampf(mana_amount, 0.0, max_mana)
-	mana_2_amount = clampf(mana_2_amount, 0.0, max_mana)
+	var effective_max_hp := get_effective_max_hp()
+	var effective_max_mana := get_effective_max_mana()
+	var charge_max_mana := get_mana_charge_max()
+	var awakened := is_mana_awakened()
+	hp = clampf(hp, 0.0, effective_max_hp)
+	if awakened:
+		mana_amount = clampf(mana_amount, 0.0, charge_max_mana)
+		mana_2_amount = clampf(mana_2_amount, 0.0, effective_max_mana)
+	else:
+		mana_amount = 0.0
+		mana_2_amount = 0.0
 	hunger = clampf(hunger, 0.0, 100.0)
 	sleep_need = clampf(sleep_need, 0.0, 100.0)
+	_sync_rope_ability_bonuses()
 
 	if player_hud == null:
 		return
-	player_hud.setup_hp(max_hp, hp)
-	player_hud.setup_mana(max_mana, mana_amount, mana_2_amount)
+	player_hud.setup_hp(effective_max_hp, hp)
+	if player_hud.has_method("set_mana_locked"):
+		player_hud.call("set_mana_locked", not awakened, false)
+	player_hud.setup_mana(
+		charge_max_mana,
+		mana_amount,
+		mana_2_amount,
+		effective_max_mana,
+		get_active_clone_mana_reserve_cost(),
+		get_active_clone_mana_reserve_slots()
+	)
 	if player_hud.has_method("setup_knockout"):
 		player_hud.call(
 			"setup_knockout",
@@ -540,6 +910,7 @@ func sync_stats_to_hud() -> void:
 		)
 	if player_hud.has_method("setup_needs"):
 		player_hud.call("setup_needs", 100.0, hunger, sleep_need)
+	_sync_mana_charge_shader_fx()
 
 
 func _collect_extra_save_values() -> Dictionary:
@@ -581,6 +952,15 @@ func _unhandled_input( event: InputEvent) -> void:
 		return
 	if _handle_rope_input(event):
 		return
+	if _handle_mana_clone_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if _handle_smoke_bomb_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if _handle_magic_loadout_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	change_state(current_state.handle_input( event ))
 
 	
@@ -590,8 +970,11 @@ func _unhandled_input( event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	# Keep protection on the same gameplay clock as roll and hit reactions.
 	damage_invulnerability_timer = maxf(damage_invulnerability_timer - _delta, 0.0)
+	_smoke_bomb_cooldown_remaining = maxf(_smoke_bomb_cooldown_remaining - _delta, 0.0)
 	_update_damage_blink(_delta)
 	if is_gameplay_control_claimed() or _gameplay_input_release_is_pending():
+		if _mana_charge_input_active:
+			clear_mana_charge()
 		direction = Vector2.ZERO
 		velocity.x = 0.0
 		update_knockout(_delta)
@@ -603,6 +986,8 @@ func _process(_delta: float) -> void:
 
 	_refresh_claim_suppressed_actions()
 	if is_movement_locked():
+		if _mana_charge_input_active:
+			clear_mana_charge()
 		direction = Vector2.ZERO
 		velocity.x = 0.0
 		update_knockout(_delta)
@@ -1196,15 +1581,312 @@ func _handle_rope_input(event: InputEvent) -> bool:
 		elif rope.has_pending_throw():
 			rope.cancel_pending_throw()
 		else:
+			if not is_player_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE):
+				return false
+			var allow_toss := is_player_ability_unlocked(ProgressionIds.ABILITY_ROPE_TOSS)
 			rope.begin_endpoint_gesture(
 				end_id,
-				_get_rope_facing_direction()
+				_get_rope_facing_direction(),
+				allow_toss
 			)
 		return true
 
+	if not rope.has_pending_throw() and not is_player_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE):
+		return false
 	rope.set_throw_facing(_get_rope_facing_direction())
 	rope.release_endpoint_gesture(end_id)
 	return true
+
+
+func _handle_mana_clone_input(event: InputEvent) -> bool:
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return false
+	if dead or is_downed:
+		return false
+	if InputMap.has_action(&"swap_mana_clone") and event.is_action_pressed(&"swap_mana_clone"):
+		var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+		if clone_sys == null:
+			return false
+		if clone_sys.has_method("has_clone_swap_upgrade") and not bool(clone_sys.call("has_clone_swap_upgrade")):
+			return false
+		var swap_result := try_swap_with_mana_clone()
+		return bool(swap_result.get("swapped", false)) or StringName(swap_result.get("reason", &"")) in [
+			&"different_scene",
+			&"curfew_bedroom_lock",
+			&"cooldown",
+			&"unsafe_destination",
+			&"no_active_clone",
+		]
+	if not InputMap.has_action(&"cast_mana_clone") or not event.is_action_pressed(&"cast_mana_clone"):
+		return false
+	var shift_held := event is InputEventKey and (event as InputEventKey).shift_pressed
+	return try_cast_or_dismiss_mana_clone(shift_held)
+
+
+func get_smoke_bomb_cooldown_remaining() -> float:
+	return maxf(_smoke_bomb_cooldown_remaining, 0.0)
+
+
+func is_smoke_bomb_on_cooldown() -> bool:
+	return _smoke_bomb_cooldown_remaining > 0.001
+
+
+func reset_smoke_bomb_cooldown() -> void:
+	_smoke_bomb_cooldown_remaining = 0.0
+
+
+func get_active_hidden_spot() -> Node2D:
+	if states.is_empty() or not (current_state is PlayerStateHidden):
+		return null
+	var hidden_state := current_state as PlayerStateHidden
+	return hidden_state.get_active_hidden_spot()
+
+
+func is_hiding_in_smoke_cloud() -> bool:
+	return get_active_hidden_spot() is SmokeCloudHiddenSpot
+
+
+func enter_hidden_in_spot(spot: Node2D) -> bool:
+	if spot == null or not is_instance_valid(spot) or states.is_empty():
+		return false
+	if dead or is_downed:
+		return false
+	var hidden_state := get_node_or_null("States/Hidden") as PlayerStateHidden
+	if hidden_state == null:
+		return false
+	hidden_state.pending_hidden_spot = spot
+	change_state(hidden_state)
+	if current_state != hidden_state:
+		hidden_state.pending_hidden_spot = null
+		return false
+	_notify_mother_care_hide_update()
+	return true
+
+
+func exit_hidden_state_from_spot(spot: Node2D = null) -> bool:
+	if states.is_empty() or not (current_state is PlayerStateHidden):
+		return false
+	var hidden_state := current_state as PlayerStateHidden
+	if spot != null and hidden_state.hidden_spot != spot:
+		return false
+	var exit_state: PlayerState = hidden_state.get_floor_exit_state() if _has_ground_support_below_feet() else hidden_state.fall
+	if exit_state == null:
+		exit_state = get_node_or_null("States/Idle") as PlayerState
+	if exit_state == null:
+		return false
+	change_state(exit_state)
+	_notify_mother_care_hide_update()
+	return not (current_state is PlayerStateHidden)
+
+
+func can_use_smoke_bomb(allow_consumable_item: bool = true, prefer_consumable_item: bool = false) -> Dictionary:
+	if dead or is_downed:
+		return {"allowed": false, "source": &"", "reason": &"player_incapacitated", "message": "Cannot use Smoke Bomb right now."}
+	if _is_dialogue_active():
+		return {"allowed": false, "source": &"", "reason": &"dialogue_active", "message": "Cannot use Smoke Bomb during dialogue."}
+	if _is_scene_transition_in_progress():
+		return {"allowed": false, "source": &"", "reason": &"scene_transition", "message": "Cannot use Smoke Bomb during scene transition."}
+	if is_gameplay_control_claimed() or is_movement_locked() or active_spot_action != &"" or active_spot != null or _is_talk_interaction_menu_open():
+		return {"allowed": false, "source": &"", "reason": &"player_busy", "message": "Cannot use Smoke Bomb right now."}
+	if is_hiding_in_smoke_cloud():
+		return {"allowed": false, "source": &"", "reason": &"already_in_smoke", "message": "Already concealed in smoke!"}
+
+	var has_ability := is_player_ability_unlocked(ProgressionIds.ABILITY_SMOKE_BOMB)
+	var inv := get_inventory()
+	var has_item := allow_consumable_item and inv != null and inv.get_available_quantity(SMOKE_BOMB_ITEM_ID) > 0
+	var source: StringName = &""
+	if prefer_consumable_item and has_item:
+		source = &"item"
+	elif has_ability:
+		source = &"ability"
+	elif has_item:
+		source = &"item"
+	else:
+		return {"allowed": false, "source": &"", "reason": &"not_unlocked", "message": "Unlock Smoke Bomb in Abilities or carry a Smoke Bomb."}
+
+	if is_smoke_bomb_on_cooldown():
+		return {
+			"allowed": false,
+			"source": source,
+			"reason": &"cooldown",
+			"message": "Smoke Bomb recharging (%.1fs)" % _smoke_bomb_cooldown_remaining,
+		}
+
+	if source == &"ability" and smoke_bomb_mana_cost > 0.0:
+		if not is_mana_awakened():
+			return {"allowed": false, "source": source, "reason": &"mana_sealed", "message": "Mana is sealed."}
+		if mana_2_amount + 0.001 < smoke_bomb_mana_cost:
+			return {
+				"allowed": false,
+				"source": source,
+				"reason": &"insufficient_mana",
+				"message": "Need %d mana for Smoke Bomb." % int(ceil(smoke_bomb_mana_cost)),
+			}
+
+	return {"allowed": true, "source": source, "reason": &"", "message": ""}
+
+
+func try_use_smoke_bomb(options: Dictionary = {}) -> Dictionary:
+	var allow_item := bool(options.get("allow_consumable_item", true))
+	var prefer_item := bool(options.get("prefer_consumable_item", false))
+	var show_feedback := bool(options.get("show_feedback", true))
+	var check := can_use_smoke_bomb(allow_item, prefer_item)
+	if not bool(check.get("allowed", false)):
+		var reason := StringName(check.get("reason", &"blocked"))
+		var message := String(check.get("message", ""))
+		if show_feedback and not message.is_empty() and reason in [&"cooldown", &"insufficient_mana", &"mana_sealed", &"already_in_smoke"]:
+			FloatingPlayerFeedback.show(
+				self,
+				message,
+				Vector2(0.0, -138.0),
+				Vector2(240.0, 28.0),
+				Color(0.82, 0.84, 0.96, 1.0),
+				0.95,
+				0.25,
+				22.0
+			)
+		return {"used": false, "cloud": null, "source": &"", "auto_hidden": false, "reason": reason, "message": message}
+
+	var host: Node = get_parent()
+	if host == null and is_inside_tree():
+		host = get_tree().current_scene
+	if host == null:
+		return {"used": false, "cloud": null, "source": &"", "auto_hidden": false, "reason": &"no_host", "message": ""}
+
+	var source := StringName(check.get("source", &"ability"))
+	if source == &"item":
+		var inv := get_inventory()
+		if inv == null or not inv.remove(SMOKE_BOMB_ITEM_ID, 1).success:
+			return {"used": false, "cloud": null, "source": &"", "auto_hidden": false, "reason": &"item_consume_failed", "message": ""}
+	elif smoke_bomb_mana_cost > 0.0:
+		spend_mana_2(smoke_bomb_mana_cost)
+
+	clear_mana_charge()
+	var cloud := SMOKE_CLOUD_SCENE.instantiate() as SmokeCloudHiddenSpot
+	if cloud == null:
+		return {"used": false, "cloud": null, "source": source, "auto_hidden": false, "reason": &"spawn_failed", "message": ""}
+
+	var dur := float(options.get("duration_seconds", smoke_bomb_duration_seconds))
+	var rad := float(options.get("cloud_radius", smoke_bomb_cloud_radius))
+	var fade := float(options.get("fade_out_seconds", smoke_bomb_fade_out_seconds))
+	var airborne := bool(options.get("allow_airborne_hide", smoke_bomb_allow_airborne_hide))
+	cloud.configure(dur, rad, fade, airborne)
+	cloud.global_position = global_position
+	host.add_child(cloud)
+
+	_smoke_bomb_cooldown_remaining = maxf(smoke_bomb_cooldown_seconds, 0.0)
+	var auto_hidden := false
+	if _has_ground_support_below_feet() or cloud.allows_airborne_hide():
+		auto_hidden = enter_hidden_in_spot(cloud)
+
+	if palette_controller != null and is_instance_valid(palette_controller):
+		palette_controller.pulse_element_tint(Color(0.62, 0.66, 0.80, 1.0), 0.52, 0.05, 0.24)
+
+	smoke_bomb_deployed.emit(cloud)
+	return {
+		"used": true,
+		"cloud": cloud,
+		"source": source,
+		"auto_hidden": auto_hidden,
+		"reason": &"",
+		"message": "",
+	}
+
+
+func _handle_smoke_bomb_input(event: InputEvent) -> bool:
+	if not InputMap.has_action(&"use_smoke_bomb") or not event.is_action_pressed(&"use_smoke_bomb"):
+		return false
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return false
+	if dead or is_downed:
+		return false
+	var res := try_use_smoke_bomb()
+	return bool(res.get("used", false)) or StringName(res.get("reason", &"")) in [
+		&"cooldown",
+		&"insufficient_mana",
+		&"mana_sealed",
+		&"already_in_smoke",
+	]
+
+
+func _has_ground_support_below_feet() -> bool:
+	if is_on_floor():
+		return true
+	if ongrounddetection != null and is_instance_valid(ongrounddetection) and ongrounddetection.is_colliding():
+		return true
+	if not is_inside_tree():
+		return false
+	var world_2d := get_world_2d()
+	if world_2d == null or world_2d.direct_space_state == null:
+		return false
+	var ray := PhysicsRayQueryParameters2D.create(
+		global_position + Vector2(0.0, -4.0),
+		global_position + Vector2(0.0, 8.0),
+		513
+	)
+	ray.exclude = [get_rid()]
+	return not world_2d.direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _notify_mother_care_hide_update() -> void:
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care != null and mother_care.has_method("update_hide_tracking"):
+		mother_care.call("update_hide_tracking", self)
+
+
+func _handle_magic_loadout_input(event: InputEvent) -> bool:
+	if dead or is_downed or not is_mana_awakened():
+		return false
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return false
+	if _is_talk_interaction_menu_open():
+		return false
+	for idx in range(MAGIC_LOADOUT_ACTIONS.size()):
+		var action_name := MAGIC_LOADOUT_ACTIONS[idx]
+		if InputMap.has_action(action_name) and event.is_action_pressed(action_name):
+			return select_magic_loadout(idx, true)
+	if InputMap.has_action(&"cycle_magic_loadout") and event.is_action_pressed(&"cycle_magic_loadout"):
+		var step := -1 if (event is InputEventKey and (event as InputEventKey).shift_pressed) else 1
+		cycle_magic_loadout(step, true)
+		return true
+	return false
+
+
+func _is_talk_interaction_menu_open() -> bool:
+	var talk_interactor := get_node_or_null("NpcTalkInteractor")
+	return (
+		talk_interactor != null
+		and talk_interactor.has_method("is_world_interaction_ui_open")
+		and bool(talk_interactor.call("is_world_interaction_ui_open"))
+	)
+
+
+func _spawn_magic_loadout_switch_cue(loadout: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var existing := get_node_or_null("MagicLoadoutSwitchCue")
+	if existing != null and is_instance_valid(existing):
+		existing.queue_free()
+	var primary_icon: Texture2D = null
+	var primary_id := StringName(loadout.get("primary_ability_id", &""))
+	var progression := _get_progression_system()
+	if progression != null and primary_id != &"":
+		var def := progression.get_ability_definition(primary_id)
+		if def != null:
+			primary_icon = def.icon
+	var cue := MAGIC_LOADOUT_SWITCH_CUE_SCRIPT.new()
+	cue.setup(loadout, primary_icon)
+	add_child(cue)
+
+
+func _sync_rope_ability_bonuses() -> void:
+	if rope == null or _base_rope_max_throw_speed <= 0.0 or _base_rope_max_tension <= 0.0:
+		return
+	var bonuses := get_ability_passive_bonuses()
+	var throw_mult := maxf(float(bonuses.get("rope_throw_speed_mult", 1.0)), 0.5)
+	var tension_bonus := maxf(float(bonuses.get("rope_tension_bonus", 0.0)), 0.0)
+	rope.maximum_throw_speed = _base_rope_max_throw_speed * throw_mult
+	rope.maximum_tension = _base_rope_max_tension * (1.0 + tension_bonus)
 
 
 func _consume_rope_pay_out_input(event: InputEvent) -> bool:
@@ -1246,8 +1928,12 @@ func take_damage(
 	if dead or damage_invulnerability_timer > 0.0:
 		return
 
+	var effective_amount := amount
+	var defense := get_equipment_defense()
+	if defense > 0.0 and effective_amount > 0.0:
+		effective_amount = maxf(effective_amount - defense, 0.5)
 	var previous_hp := hp
-	hp = maxf(hp - amount, 0.0)
+	hp = maxf(hp - effective_amount, 0.0)
 	var damage_taken := previous_hp - hp
 	var damage_events := get_node_or_null("/root/DamageEvents")
 	if damage_events != null and damage_events.has_method("emit_damage_dealt"):
@@ -1267,7 +1953,8 @@ func take_damage(
 	if damage_taken > 0.0 and apply_charged_mana_damage_penalty():
 		return
 
-	apply_knockout(knockout_damage)
+	var effective_knockout := knockout_damage * (1.0 - get_equipment_knockout_resistance())
+	apply_knockout(effective_knockout)
 	if not is_downed:
 		apply_knockback(damage_source_position)
 
@@ -1336,6 +2023,8 @@ func _play_damage_feedback() -> void:
 	if not damage_flash_enabled:
 		return
 	var visuals: Array[CanvasItem] = [sprite_2d, movement_sprite, idle_sprite, combat_sprite, sword_sprite, cast_sprite, stance_sprite, special1_sprite]
+	if sit_sprite != null:
+		visuals.append(sit_sprite)
 	if player_fall_sprite != null:
 		visuals.append(player_fall_sprite)
 	_damage_flash.play(
@@ -1344,8 +2033,188 @@ func _play_damage_feedback() -> void:
 		damage_flash_peak_color,
 		damage_flash_fade_color,
 		damage_flash_peak_seconds,
-		damage_flash_fade_seconds
+		damage_flash_fade_seconds,
+		palette_controller
 	)
+
+
+func _ensure_palette_controller() -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		palette_controller = get_node_or_null("CharacterPaletteController") as CharacterPaletteController
+	if palette_controller == null:
+		palette_controller = PaletteControllerScript.new()
+		palette_controller.name = "CharacterPaletteController"
+		palette_controller.character_id = &"player"
+		add_child(palette_controller)
+	palette_controller.set_explicit_sprites(_get_palette_sprites())
+
+
+func _get_palette_sprites() -> Array[CanvasItem]:
+	var sprites: Array[CanvasItem] = []
+	for candidate: CanvasItem in [
+		sprite_2d,
+		movement_sprite,
+		idle_sprite,
+		combat_sprite,
+		sword_sprite,
+		cast_sprite,
+		stance_sprite,
+		special1_sprite,
+		sit_sprite,
+		player_fall_sprite,
+	]:
+		if candidate != null and is_instance_valid(candidate):
+			sprites.append(candidate)
+	return sprites
+
+
+func get_palette_controller() -> CharacterPaletteController:
+	_ensure_palette_controller()
+	return palette_controller
+
+
+func trigger_spell_cast_fx(
+	element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH,
+	tier: int = 1,
+	is_release: bool = false
+) -> void:
+	var clamped_tier := clampi(tier, 1, 3)
+	_play_spell_cast_audio(element, clamped_tier, is_release)
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	var elem_color := _resolve_spell_fx_color(element, clamped_tier)
+	if is_release:
+		var tint_peak := lerpf(0.74, 0.94, float(clamped_tier - 1) * 0.5)
+		palette_controller.pulse_element_tint(elem_color, tint_peak, 0.09, 0.36)
+		var shimmer_peak := lerpf(0.55, 0.92, float(clamped_tier - 1) * 0.5)
+		palette_controller.trigger_shimmer_sweep(shimmer_peak, 0.42 + 0.14 * float(clamped_tier), 4.6 + float(clamped_tier) * 0.8)
+	else:
+		var windup_peak := lerpf(0.46, 0.70, float(clamped_tier - 1) * 0.5)
+		palette_controller.pulse_element_tint(elem_color, windup_peak, 0.14, 0.24)
+
+
+func _play_spell_cast_audio(
+	element: StringName,
+	clamped_tier: int,
+	is_release: bool
+) -> void:
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director == null or not audio_director.has_method("play_sfx_2d"):
+		return
+	if not is_release:
+		audio_director.call("play_sfx_2d", &"sfx.spell_cast", global_position, 0.05, 0.0)
+		return
+	var cue_id := &"sfx.spell_release_earth"
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		cue_id = &"sfx.spell_release_fire"
+	elif element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		cue_id = &"sfx.spell_release_arcane"
+	audio_director.call("play_sfx_2d", cue_id, global_position, 0.06, float(clamped_tier - 1) * 1.0)
+
+
+func trigger_celebration_shimmer(
+	accent_color: Color = Color(0.28, 0.92, 0.80, 1.0),
+	duration: float = 1.05
+) -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	palette_controller.pulse_element_tint(accent_color, 0.56, 0.14, 0.46)
+	palette_controller.trigger_shimmer_sweep(0.92, maxf(duration, 0.4), 4.8)
+
+
+func _sync_mana_charge_shader_fx() -> void:
+	if palette_controller == null or not is_instance_valid(palette_controller):
+		return
+	var charge_max := get_mana_charge_max()
+	if not is_mana_awakened() or mana_amount <= 0.01 or charge_max <= 0.0:
+		palette_controller.clear_mana_aura()
+		return
+	var ratio := clampf(mana_amount / charge_max, 0.0, 1.0)
+	var tier := 0
+	if ratio >= 0.999:
+		tier = 3
+	elif ratio >= (2.0 / 3.0) - 0.0001:
+		tier = 2
+	elif ratio >= (1.0 / 3.0) - 0.0001:
+		tier = 1
+	var element := _get_active_magic_element_for_fx()
+	var aura_color := _resolve_mana_aura_color(tier, element)
+	var aura_amount: float
+	match tier:
+		3:
+			aura_amount = 1.0
+		2:
+			var t2 := clampf((ratio - (2.0 / 3.0)) * 3.0, 0.0, 1.0)
+			aura_amount = lerpf(0.74, 0.92, t2)
+		1:
+			var t1 := clampf((ratio - (1.0 / 3.0)) * 3.0, 0.0, 1.0)
+			aura_amount = lerpf(0.50, 0.70, t1)
+		_:
+			var t0 := clampf(ratio * 3.0, 0.0, 1.0)
+			aura_amount = lerpf(0.16, 0.44, t0)
+	palette_controller.set_mana_aura(aura_amount, aura_color)
+
+
+func _get_active_magic_element_for_fx() -> StringName:
+	var progression := _get_progression_system()
+	if progression == null:
+		return ProgressionIds.MAGIC_ELEMENT_EARTH
+	return StringName(progression.get_active_magic_loadout().get("element_id", ProgressionIds.MAGIC_ELEMENT_EARTH))
+
+
+func _resolve_mana_aura_color(tier: int, element: StringName) -> Color:
+	if player_hud != null and player_hud.has_method("_get_mana_attack_color"):
+		return player_hud.call("_get_mana_attack_color", tier, element) as Color
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		match tier:
+			1:
+				return Color(1.0, 0.76, 0.22, 1.0)
+			2:
+				return Color(1.0, 0.44, 0.14, 1.0)
+			3:
+				return Color(1.0, 0.18, 0.16, 1.0)
+			_:
+				return Color(0.28, 0.62, 1.0, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_HYBRID:
+		match tier:
+			1:
+				return Color(0.24, 0.88, 0.96, 1.0)
+			2:
+				return Color(0.68, 0.46, 0.98, 1.0)
+			3:
+				return Color(0.98, 0.30, 0.82, 1.0)
+			_:
+				return Color(0.28, 0.62, 1.0, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		match tier:
+			1:
+				return Color(0.32, 0.90, 0.94, 1.0)
+			2:
+				return Color(0.38, 0.72, 1.0, 1.0)
+			3:
+				return Color(0.76, 0.56, 1.0, 1.0)
+			_:
+				return Color(0.28, 0.62, 1.0, 1.0)
+	match tier:
+		1:
+			return Color(0.14, 0.92, 0.72, 1.0)
+		2:
+			return Color(1.0, 0.72, 0.18, 1.0)
+		3:
+			return Color(1.0, 0.22, 0.58, 1.0)
+		_:
+			return Color(0.28, 0.62, 1.0, 1.0)
+
+
+func _resolve_spell_fx_color(element: StringName, tier: int) -> Color:
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		return Color(1.0, 0.28, 0.12, 1.0) if tier >= 3 else Color(1.0, 0.48, 0.16, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		return Color(0.36, 0.90, 1.0, 1.0)
+	if element == ProgressionIds.MAGIC_ELEMENT_HYBRID:
+		return Color(0.78, 0.46, 1.0, 1.0)
+	# Earth spells: emerald glow for Tier 1, rich amber-gold for Tier 2/3.
+	return Color(0.20, 0.90, 0.64, 1.0) if tier <= 1 else Color(1.0, 0.72, 0.20, 1.0)
 
 
 func _stop_damage_flash() -> void:
@@ -1384,7 +2253,7 @@ func _start_defeat_transition() -> void:
 func heal(amount: float) -> void:
 	if dead or amount <= 0.0:
 		return
-	hp = minf(hp + amount, max_hp)
+	hp = minf(hp + amount, get_effective_max_hp())
 	if player_hud != null:
 		player_hud.set_hp(hp)
 
@@ -1392,7 +2261,7 @@ func heal(amount: float) -> void:
 func restore_full_health() -> void:
 	if dead:
 		return
-	heal(max_hp - hp)
+	heal(get_effective_max_hp() - hp)
 
 
 func apply_knockout(amount: float) -> void:
@@ -1499,7 +2368,7 @@ func update_player_needs(delta: float) -> void:
 func update_passive_healing(delta: float) -> void:
 	if _is_world_progression_locked():
 		return
-	if passive_healing_per_game_day <= 0.0 or hp <= 0.0 or hp >= max_hp:
+	if passive_healing_per_game_day <= 0.0 or hp <= 0.0 or hp >= get_effective_max_hp():
 		return
 
 	var game_hours := _get_game_hours_for_real_seconds(delta)
@@ -1851,6 +2720,7 @@ func _apply_gameplay_control_claim(claim: Dictionary) -> void:
 	gameplay_control_mode = control_mode
 	_gameplay_input_resume_frame = 0
 	_claim_suppressed_actions.clear()
+	clear_mana_charge()
 	direction = Vector2.ZERO
 	velocity.x = 0.0
 	_enter_idle_for_gameplay_control_claim()
@@ -1862,6 +2732,7 @@ func _apply_gameplay_control_claim(claim: Dictionary) -> void:
 func _release_gameplay_control_claim(token_id: int) -> void:
 	if token_id == 0 or token_id != gameplay_control_claim_token:
 		return
+	clear_mana_charge()
 	_capture_claim_suppressed_actions()
 	gameplay_control_claim_token = 0
 	gameplay_control_claim_owner = null
@@ -1967,41 +2838,105 @@ func _is_world_progression_locked() -> bool:
 	)
 
 
+func _notification(what: int) -> void:
+	if (
+		what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
+		or what == NOTIFICATION_APPLICATION_FOCUS_OUT
+	):
+		clear_mana_charge()
+
+
+func reset_transient_input_state() -> void:
+	clear_mana_charge()
+	_capture_claim_suppressed_actions()
+
+
+func _is_dialogue_active() -> bool:
+	var dialogue_controller := get_node_or_null("/root/DialogueController")
+	return (
+		dialogue_controller != null
+		and dialogue_controller.has_method("is_dialogue_active")
+		and bool(dialogue_controller.call("is_dialogue_active"))
+	)
+
+
 func update_mana_charge(delta: float) -> void:
-	if is_downed:
+	if not is_mana_awakened():
+		if _mana_charge_input_active:
+			clear_mana_charge()
+		return
+
+	if is_downed or _is_dialogue_active() or _is_scene_transition_in_progress():
+		if _mana_charge_input_active:
+			clear_mana_charge()
 		return
 
 	if current_state is PlayerComboAttackState or current_state is PlayerSpecialAttack:
 		return
 
 	if Input.is_action_pressed("attack"):
-		charge_mana(mana_charge_rate * delta)
+		_mana_charge_input_active = true
+		charge_mana(get_effective_mana_charge_rate() * delta)
+	elif _mana_charge_input_active:
+		clear_mana_charge()
 
 
 func charge_mana(amount: float) -> void:
-	mana_amount = minf(mana_amount + amount, mana_2_amount)
+	if not is_mana_awakened():
+		return
+	var previous_mana := mana_amount
+	var charge_cap := minf(get_max_chargeable_mana(), mana_2_amount)
+	mana_amount = minf(mana_amount + maxf(amount, 0.0), charge_cap)
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_audio(previous_mana)
+	_sync_mana_charge_shader_fx()
+
+
+func _sync_mana_charge_audio(previous_mana: float) -> void:
+	var charge_max := get_mana_charge_max()
+	if charge_max <= 0.0 or mana_amount <= 0.01:
+		return
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director == null or not audio_director.has_method("play_sfx_2d"):
+		return
+	if previous_mana <= 0.01 and not _mana_charge_start_audio_played:
+		_mana_charge_start_audio_played = true
+		audio_director.call("play_sfx_2d", &"sfx.spell_charge_start", global_position, 0.04, 0.0)
+	var ratio := clampf(mana_amount / charge_max, 0.0, 1.0)
+	var tier := 0
+	if ratio >= 0.999:
+		tier = 3
+	elif ratio >= (2.0 / 3.0) - 0.0001:
+		tier = 2
+	elif ratio >= (1.0 / 3.0) - 0.0001:
+		tier = 1
+	if tier > _last_mana_charge_audio_tier:
+		_last_mana_charge_audio_tier = tier
+		audio_director.call("play_sfx_2d", &"sfx.spell_charge_tier", global_position, 0.02, float(tier - 1) * 0.8)
 
 
 func update_mana_2_charge(delta: float) -> void:
-	if mana_2_amount > max_mana:
-		mana_2_amount = max_mana
+	if not is_mana_awakened():
+		return
+	var effective_max_mana := get_effective_max_mana()
+	if mana_2_amount > effective_max_mana:
+		mana_2_amount = effective_max_mana
 		sync_mana_2_bar()
 		return
 
-	if is_equal_approx(mana_2_amount, max_mana):
-		if mana_2_amount != max_mana:
-			mana_2_amount = max_mana
+	if is_equal_approx(mana_2_amount, effective_max_mana):
+		if mana_2_amount != effective_max_mana:
+			mana_2_amount = effective_max_mana
 			sync_mana_2_bar()
 		return
 
-	mana_2_amount = move_toward(mana_2_amount, max_mana, mana_2_charge_rate * delta)
+	mana_2_amount = move_toward(mana_2_amount, effective_max_mana, get_effective_mana_regen_rate() * delta)
 	sync_mana_2_bar()
 
 
 func sync_mana_2_bar() -> void:
-	mana_2_amount = clampf(mana_2_amount, 0.0, max_mana)
+	mana_2_amount = clampf(mana_2_amount, 0.0, get_effective_max_mana())
 
 	if mana_amount > mana_2_amount:
 		mana_amount = mana_2_amount
@@ -2009,6 +2944,7 @@ func sync_mana_2_bar() -> void:
 	if player_hud != null:
 		player_hud.set_mana_2(mana_2_amount)
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
 
 
 func spend_mana_2(amount: float) -> void:
@@ -2017,9 +2953,13 @@ func spend_mana_2(amount: float) -> void:
 
 
 func clear_mana_charge() -> void:
+	_mana_charge_input_active = false
+	_last_mana_charge_audio_tier = 0
+	_mana_charge_start_audio_played = false
 	mana_amount = 0.0
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_shader_fx()
 
 
 func _fade_defeat_screen() -> void:
@@ -2114,6 +3054,13 @@ func force_flee_from(threat: Node2D, duration: float = 1.2, speed: float = 700.0
 	velocity.x = flee_direction * maxf(speed, 0.0)
 	knockback_timer = maxf(knockback_timer, maxf(duration, 0.0))
 
+const MAGIC_LOADOUT_SWITCH_CUE_SCRIPT := preload("res://player/scripts/magic_loadout_switch_cue.gd")
+const MAGIC_LOADOUT_ACTIONS: Array[StringName] = [
+	&"magic_loadout_1",
+	&"magic_loadout_2",
+	&"magic_loadout_3",
+	&"magic_loadout_4",
+]
 const DAY1_RUN_UNLOCKED_KEY: StringName = &"day1_run_unlocked"
 var _scene_forced_walk_locomotion: bool = false
 

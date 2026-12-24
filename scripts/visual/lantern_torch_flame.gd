@@ -131,6 +131,7 @@ func _update_frame_uniforms() -> void:
 func _init_phase() -> void:
 	var h := int(abs(round(global_position.x * 13.0 + global_position.y * 7.0))) & 0x7fffffff
 	_phase_offset = float(h % 200) * 0.01
+	@warning_ignore("integer_division")
 	_flip_x = 1.0 if ((h / 7) & 1) == 1 else 0.0
 
 
@@ -200,6 +201,7 @@ static func _ensure_flame_atlas() -> void:
 			var total_sum := 0.0
 			for f in range(TORCH_FRAMES):
 				var cell_x0 := (f % TORCH_COLS) * TORCH_CELL_W
+				@warning_ignore("integer_division")
 				var cell_y0 := int(f / TORCH_COLS) * TORCH_CELL_H
 				var out_x0 := f * FLAME_W
 				var frame_lum := 0.0

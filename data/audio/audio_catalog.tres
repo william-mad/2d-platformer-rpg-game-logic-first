@@ -1,0 +1,517 @@
+[gd_resource type="Resource" script_class="AudioCatalog" load_steps=69 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/audio_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://scripts/audio/audio_cue_entry.gd" id="2_entry"]
+[ext_resource type="AudioStream" path="res://sounds/music/Awaken Elsewhere.ogg" id="3_awaken_elsewhere"]
+[ext_resource type="AudioStream" path="res://sounds/music/Gentle Hearth.ogg" id="4_gentle_hearth"]
+[ext_resource type="AudioStream" path="res://sounds/music/Rest And Reflect.ogg" id="5_rest_and_reflect"]
+[ext_resource type="AudioStream" path="res://sounds/music/Sunlit Ruins.ogg" id="6_sunlit_ruins"]
+[ext_resource type="AudioStream" path="res://sounds/music/Reborn Horizon.ogg" id="7_reborn_horizon"]
+[ext_resource type="AudioStream" path="res://sounds/music/Midnight Syndicate.ogg" id="8_midnight_syndicate"]
+[ext_resource type="AudioStream" path="res://sounds/music/Forgotten Realities.ogg" id="9_forgotten_realities"]
+[ext_resource type="AudioStream" path="res://sounds/music/Reborn Echoes.ogg" id="10_reborn_echoes"]
+[ext_resource type="AudioStream" path="res://sounds/music/Fractured Obsession.ogg" id="11_fractured_obsession"]
+[ext_resource type="AudioStream" path="res://sounds/music/Shadow Protocol.ogg" id="12_shadow_protocol"]
+[ext_resource type="AudioStream" path="res://sounds/music/Split Mind.ogg" id="13_split_mind"]
+[ext_resource type="AudioStream" path="res://sounds/music/Trial by Steel.ogg" id="14_trial_by_steel"]
+[ext_resource type="AudioStream" path="res://sounds/music/Static Neon.ogg" id="15_static_neon"]
+[ext_resource type="AudioStream" path="res://sounds/music/Victory Fanfare.ogg" id="16_victory_fanfare"]
+[ext_resource type="AudioStream" path="res://sounds/real-door-opening.mp3" id="17_door_open"]
+[ext_resource type="AudioStream" path="res://sounds/real.door-closing.mp3" id="18_door_close"]
+[ext_resource type="AudioStream" path="res://sounds/locked door.mp3" id="19_door_locked"]
+
+[sub_resource type="Resource" id="Cue_music_title"]
+script = ExtResource("2_entry")
+id = &"music.title"
+stream = ExtResource("3_awaken_elsewhere")
+bus = &"Music"
+volume_db = -6.0
+loop = true
+fade_in_seconds = 1.8
+fade_out_seconds = 1.5
+description = "Title screen theme: ethereal awakening pads, harp, flute, and hopeful orchestral crescendo."
+
+[sub_resource type="Resource" id="Cue_music_home_day"]
+script = ExtResource("2_entry")
+id = &"music.home_day"
+stream = ExtResource("4_gentle_hearth")
+bus = &"Music"
+volume_db = -7.5
+loop = true
+fade_in_seconds = 2.0
+fade_out_seconds = 1.8
+description = "Daytime indoor home theme (realhometest / mom_bedroom): warm acoustic guitar and cheerful flute."
+
+[sub_resource type="Resource" id="Cue_music_home_night"]
+script = ExtResource("2_entry")
+id = &"music.home_night"
+stream = ExtResource("5_rest_and_reflect")
+bus = &"Music"
+volume_db = -7.0
+loop = true
+fade_in_seconds = 2.2
+fade_out_seconds = 2.0
+description = "Dusk/night indoor home theme: relaxing lo-fi piano, acoustic guitar, and warm Rhodes."
+
+[sub_resource type="Resource" id="Cue_music_village_day"]
+script = ExtResource("2_entry")
+id = &"music.village_day"
+stream = ExtResource("6_sunlit_ruins")
+bus = &"Music"
+volume_db = -8.0
+loop = true
+fade_in_seconds = 1.8
+fade_out_seconds = 1.6
+description = "Daytime yard and village exploration (realtest1 / realtest2): upbeat sunlit flute and guitar."
+
+[sub_resource type="Resource" id="Cue_music_village_dusk"]
+script = ExtResource("2_entry")
+id = &"music.village_dusk"
+stream = ExtResource("7_reborn_horizon")
+bus = &"Music"
+volume_db = -8.0
+loop = true
+fade_in_seconds = 2.2
+fade_out_seconds = 2.0
+description = "Dawn and golden-hour dusk exterior exploration (realtest1 / realtest2): breezy adventure pulse."
+
+[sub_resource type="Resource" id="Cue_music_village_night"]
+script = ExtResource("2_entry")
+id = &"music.village_night"
+stream = ExtResource("9_forgotten_realities")
+bus = &"Music"
+volume_db = -7.0
+loop = true
+fade_in_seconds = 2.0
+fade_out_seconds = 1.8
+description = "Nighttime village exploration before curfew: atmospheric fantasy music box, piano, and dreamy strings."
+
+[sub_resource type="Resource" id="Cue_music_intro_walk"]
+script = ExtResource("2_entry")
+id = &"music.intro_walk"
+stream = ExtResource("8_midnight_syndicate")
+bus = &"Music"
+volume_db = -8.5
+loop = true
+fade_in_seconds = 2.2
+fade_out_seconds = 0.6
+description = "Modern-world intro city walk interlude (intro_walk_interlude): sleek nocturnal city groove."
+
+[sub_resource type="Resource" id="Cue_music_outskirts_day"]
+script = ExtResource("2_entry")
+id = &"music.outskirts_day"
+stream = ExtResource("7_reborn_horizon")
+bus = &"Music"
+volume_db = -7.5
+loop = true
+fade_in_seconds = 1.8
+fade_out_seconds = 1.6
+description = "Daytime wild outskirts exploration (path_to_jungle): open-air adventure theme."
+
+[sub_resource type="Resource" id="Cue_music_outskirts_night"]
+script = ExtResource("2_entry")
+id = &"music.outskirts_night"
+stream = ExtResource("9_forgotten_realities")
+bus = &"Music"
+volume_db = -6.5
+loop = true
+fade_in_seconds = 2.2
+fade_out_seconds = 2.0
+description = "Dusk/night and rainy-night outskirts atmosphere (path_to_jungle / stormy nights): music box, piano, and strings."
+
+[sub_resource type="Resource" id="Cue_music_magic_class"]
+script = ExtResource("2_entry")
+id = &"music.magic_class"
+stream = ExtResource("10_reborn_echoes")
+bus = &"Music"
+volume_db = -7.5
+loop = true
+fade_in_seconds = 1.2
+fade_out_seconds = 1.4
+description = "Magic Class & interactive arcane lesson theme: shimmering harp, marimba, and mystical flute."
+
+[sub_resource type="Resource" id="Cue_music_curfew"]
+script = ExtResource("2_entry")
+id = &"music.curfew"
+stream = ExtResource("11_fractured_obsession")
+bus = &"Music"
+volume_db = -8.5
+loop = true
+fade_in_seconds = 1.6
+fade_out_seconds = 1.8
+description = "Post-22:00 curfew tension layer: slow heartbeat, eerie synth plucks, and suspenseful cello."
+
+[sub_resource type="Resource" id="Cue_music_mother_care_search"]
+script = ExtResource("2_entry")
+id = &"music.mother_care_search"
+stream = ExtResource("12_shadow_protocol")
+bus = &"Music"
+volume_db = -10.0
+loop = true
+fade_in_seconds = 1.1
+fade_out_seconds = 1.6
+description = "Mom actively searching for the player outdoors: urgent nocturnal synth-stealth pulse."
+
+[sub_resource type="Resource" id="Cue_music_mother_care_chase"]
+script = ExtResource("2_entry")
+id = &"music.mother_care_chase"
+stream = ExtResource("13_split_mind")
+bus = &"Music"
+volume_db = -10.5
+loop = true
+fade_in_seconds = 0.7
+fade_out_seconds = 1.6
+description = "Mom critical panic / direct chase layer: frantic staccato strings and agile breakbeat."
+
+[sub_resource type="Resource" id="Cue_music_combat"]
+script = ExtResource("2_entry")
+id = &"music.combat"
+stream = ExtResource("14_trial_by_steel")
+bus = &"Music"
+volume_db = -10.5
+loop = true
+fade_in_seconds = 0.55
+fade_out_seconds = 1.8
+description = "Standard combat encounter and sparring battle theme: energetic orchestral-rock JRPG groove."
+
+[sub_resource type="Resource" id="Cue_music_combat_boss"]
+script = ExtResource("2_entry")
+id = &"music.combat_boss"
+stream = ExtResource("15_static_neon")
+bus = &"Music"
+volume_db = -12.0
+loop = true
+fade_in_seconds = 0.6
+fade_out_seconds = 2.0
+description = "Boss / catastrophic encounter slot: heavy symphonic metal anthem (never used for normal exploration)."
+
+[sub_resource type="Resource" id="Cue_music_game_over"]
+script = ExtResource("2_entry")
+id = &"music.game_over"
+stream = ExtResource("9_forgotten_realities")
+bus = &"Music"
+volume_db = -7.0
+loop = true
+fade_in_seconds = 1.2
+fade_out_seconds = 1.0
+description = "Defeat / Game Over screen reflective music layer."
+
+[sub_resource type="Resource" id="Cue_music_cutscene_silence"]
+script = ExtResource("2_entry")
+id = &"music.cutscene_silence"
+bus = &"Music"
+volume_db = 0.0
+loop = false
+fade_in_seconds = 0.0
+fade_out_seconds = 1.2
+description = "Intentional silence cue used during scripted intro scenes with bespoke soundscapes."
+
+[sub_resource type="Resource" id="Cue_stinger_mana_awakening"]
+script = ExtResource("2_entry")
+id = &"stinger.mana_awakening"
+stream = ExtResource("16_victory_fanfare")
+bus = &"Music"
+volume_db = -8.5
+loop = false
+fade_in_seconds = 0.05
+fade_out_seconds = 2.2
+cooldown_seconds = 2.0
+max_play_seconds = 12.0
+description = "Triumphant celebratory fanfare when the player awakens mana for the first time."
+
+[sub_resource type="Resource" id="Cue_stinger_level_up"]
+script = ExtResource("2_entry")
+id = &"stinger.level_up"
+stream = ExtResource("16_victory_fanfare")
+bus = &"Music"
+volume_db = -9.0
+loop = false
+fade_in_seconds = 0.05
+fade_out_seconds = 1.4
+cooldown_seconds = 1.5
+max_play_seconds = 5.5
+description = "Crisp level-up fanfare flourish that briefly ducks background music."
+
+[sub_resource type="Resource" id="Cue_stinger_spell_book_discovered"]
+script = ExtResource("2_entry")
+id = &"stinger.spell_book_discovered"
+stream = ExtResource("16_victory_fanfare")
+bus = &"Music"
+volume_db = -9.5
+loop = false
+fade_in_seconds = 0.05
+fade_out_seconds = 1.2
+cooldown_seconds = 1.2
+max_play_seconds = 4.5
+description = "Celebratory stinger when discovering a new spell tome."
+
+[sub_resource type="Resource" id="Cue_ambience_weather_rain"]
+script = ExtResource("2_entry")
+id = &"ambience.weather_rain"
+bus = &"Ambience"
+volume_db = -6.0
+loop = true
+fade_in_seconds = 2.5
+fade_out_seconds = 2.5
+description = "Drop-in slot: outdoor rain ambience loop blended with WeatherSystem rain."
+
+[sub_resource type="Resource" id="Cue_ambience_weather_storm"]
+script = ExtResource("2_entry")
+id = &"ambience.weather_storm"
+bus = &"Ambience"
+volume_db = -5.0
+loop = true
+fade_in_seconds = 2.5
+fade_out_seconds = 2.5
+description = "Drop-in slot: outdoor thunderstorm ambience loop blended with WeatherSystem storm."
+
+[sub_resource type="Resource" id="Cue_ambience_weather_snow"]
+script = ExtResource("2_entry")
+id = &"ambience.weather_snow"
+bus = &"Ambience"
+volume_db = -8.0
+loop = true
+fade_in_seconds = 3.0
+fade_out_seconds = 3.0
+description = "Drop-in slot: gentle winter wind ambience loop blended with WeatherSystem snow."
+
+[sub_resource type="Resource" id="Cue_sfx_door_open"]
+script = ExtResource("2_entry")
+id = &"sfx.door_open"
+stream = ExtResource("17_door_open")
+bus = &"SFX"
+volume_db = -4.0
+loop = false
+pitch_jitter = 0.05
+cooldown_seconds = 0.12
+description = "Wooden interior or travel door opening latch and creak."
+
+[sub_resource type="Resource" id="Cue_sfx_door_close"]
+script = ExtResource("2_entry")
+id = &"sfx.door_close"
+stream = ExtResource("18_door_close")
+bus = &"SFX"
+volume_db = -5.0
+loop = false
+pitch_jitter = 0.05
+cooldown_seconds = 0.12
+description = "Wooden door closing thud."
+
+[sub_resource type="Resource" id="Cue_sfx_door_locked"]
+script = ExtResource("2_entry")
+id = &"sfx.door_locked"
+stream = ExtResource("19_door_locked")
+bus = &"SFX"
+volume_db = -2.0
+loop = false
+pitch_jitter = 0.04
+cooldown_seconds = 0.2
+max_play_seconds = 0.5
+description = "Locked doorknob rattle feedback."
+
+[sub_resource type="Resource" id="Cue_sfx_combat_hit"]
+script = ExtResource("2_entry")
+id = &"sfx.combat_hit"
+bus = &"SFX"
+volume_db = -2.0
+pitch_jitter = 0.08
+cooldown_seconds = 0.045
+description = "Drop-in slot: melee or standard combat hit impact."
+
+[sub_resource type="Resource" id="Cue_sfx_combat_heavy_hit"]
+script = ExtResource("2_entry")
+id = &"sfx.combat_heavy_hit"
+bus = &"SFX"
+volume_db = -1.0
+pitch_jitter = 0.06
+cooldown_seconds = 0.06
+description = "Drop-in slot: heavy or high-damage combat impact."
+
+[sub_resource type="Resource" id="Cue_sfx_player_hurt"]
+script = ExtResource("2_entry")
+id = &"sfx.player_hurt"
+bus = &"SFX"
+volume_db = -1.5
+pitch_jitter = 0.05
+cooldown_seconds = 0.12
+description = "Drop-in slot: player takes damage."
+
+[sub_resource type="Resource" id="Cue_sfx_spell_charge_start"]
+script = ExtResource("2_entry")
+id = &"sfx.spell_charge_start"
+bus = &"SFX"
+volume_db = -4.0
+pitch_jitter = 0.04
+cooldown_seconds = 0.15
+description = "Drop-in slot: mana charge begins."
+
+[sub_resource type="Resource" id="Cue_sfx_spell_charge_tier"]
+script = ExtResource("2_entry")
+id = &"sfx.spell_charge_tier"
+bus = &"SFX"
+volume_db = -3.0
+pitch_jitter = 0.03
+cooldown_seconds = 0.08
+description = "Drop-in slot: mana charge crosses Tier 1/2/3 threshold."
+
+[sub_resource type="Resource" id="Cue_sfx_spell_cast"]
+script = ExtResource("2_entry")
+id = &"sfx.spell_cast"
+bus = &"SFX"
+volume_db = -3.0
+pitch_jitter = 0.05
+cooldown_seconds = 0.08
+description = "Drop-in slot: spell windup / incantation begins."
+
+[sub_resource type="Resource" id="Cue_sfx_spell_release_earth"]
+script = ExtResource("2_entry")
+id = &"sfx.spell_release_earth"
+bus = &"SFX"
+volume_db = -2.0
+pitch_jitter = 0.06
+cooldown_seconds = 0.08
+description = "Drop-in slot: earth spell cast release (stone projectile, wall, quake)."
+
+[sub_resource type="Resource" id="Cue_sfx_spell_release_fire"]
+script = ExtResource("2_entry")
+id = &"sfx.spell_release_fire"
+bus = &"SFX"
+volume_db = -2.0
+pitch_jitter = 0.06
+cooldown_seconds = 0.08
+description = "Drop-in slot: fire spell cast release (ember spark, cinder pillar, solar burst)."
+
+[sub_resource type="Resource" id="Cue_sfx_spell_release_arcane"]
+script = ExtResource("2_entry")
+id = &"sfx.spell_release_arcane"
+bus = &"SFX"
+volume_db = -2.5
+pitch_jitter = 0.05
+cooldown_seconds = 0.08
+description = "Drop-in slot: arcane / mana clone spell release."
+
+[sub_resource type="Resource" id="Cue_sfx_ability_unlock"]
+script = ExtResource("2_entry")
+id = &"sfx.ability_unlock"
+bus = &"UI"
+volume_db = -2.0
+pitch_jitter = 0.02
+cooldown_seconds = 0.15
+description = "Drop-in slot: Ability Tree node unlocked chime."
+
+[sub_resource type="Resource" id="Cue_sfx_inventory_equip"]
+script = ExtResource("2_entry")
+id = &"sfx.inventory_equip"
+bus = &"UI"
+volume_db = -3.0
+pitch_jitter = 0.05
+cooldown_seconds = 0.08
+description = "Drop-in slot: gear equipped in inventory."
+
+[sub_resource type="Resource" id="Cue_sfx_inventory_unequip"]
+script = ExtResource("2_entry")
+id = &"sfx.inventory_unequip"
+bus = &"UI"
+volume_db = -3.5
+pitch_jitter = 0.05
+cooldown_seconds = 0.08
+description = "Drop-in slot: gear unequipped in inventory."
+
+[sub_resource type="Resource" id="Cue_sfx_mom_worry_alert"]
+script = ExtResource("2_entry")
+id = &"sfx.mom_worry_alert"
+bus = &"SFX"
+volume_db = -3.0
+pitch_jitter = 0.02
+cooldown_seconds = 1.0
+description = "Drop-in slot: cue when Mom's worry escalates or she begins searching."
+
+[sub_resource type="Resource" id="Cue_sfx_curfew_chime"]
+script = ExtResource("2_entry")
+id = &"sfx.curfew_chime"
+bus = &"SFX"
+volume_db = -3.0
+pitch_jitter = 0.0
+cooldown_seconds = 2.0
+description = "Drop-in slot: 22:00 curfew bell / warning chime."
+
+[sub_resource type="Resource" id="Cue_ui_focus"]
+script = ExtResource("2_entry")
+id = &"ui.focus"
+bus = &"UI"
+volume_db = -6.0
+pitch_jitter = 0.03
+cooldown_seconds = 0.04
+description = "Drop-in slot: subtle menu cursor move tick."
+
+[sub_resource type="Resource" id="Cue_ui_confirm"]
+script = ExtResource("2_entry")
+id = &"ui.confirm"
+bus = &"UI"
+volume_db = -4.0
+pitch_jitter = 0.02
+cooldown_seconds = 0.06
+description = "Drop-in slot: menu button confirm click."
+
+[sub_resource type="Resource" id="Cue_ui_cancel"]
+script = ExtResource("2_entry")
+id = &"ui.cancel"
+bus = &"UI"
+volume_db = -4.0
+pitch_jitter = 0.02
+cooldown_seconds = 0.06
+description = "Drop-in slot: menu cancel / back click."
+
+[sub_resource type="Resource" id="Cue_ui_pause_open"]
+script = ExtResource("2_entry")
+id = &"ui.pause_open"
+bus = &"UI"
+volume_db = -4.0
+cooldown_seconds = 0.1
+description = "Drop-in slot: pause menu open flourish."
+
+[sub_resource type="Resource" id="Cue_ui_pause_close"]
+script = ExtResource("2_entry")
+id = &"ui.pause_close"
+bus = &"UI"
+volume_db = -4.0
+cooldown_seconds = 0.1
+description = "Drop-in slot: pause menu close flourish."
+
+[sub_resource type="Resource" id="Cue_ui_dialogue_open"]
+script = ExtResource("2_entry")
+id = &"ui.dialogue_open"
+bus = &"UI"
+volume_db = -4.0
+cooldown_seconds = 0.1
+description = "Drop-in slot: modal dialogue opens."
+
+[sub_resource type="Resource" id="Cue_ui_dialogue_advance"]
+script = ExtResource("2_entry")
+id = &"ui.dialogue_advance"
+bus = &"UI"
+volume_db = -5.0
+pitch_jitter = 0.04
+cooldown_seconds = 0.06
+description = "Drop-in slot: dialogue advances to next node."
+
+[sub_resource type="Resource" id="Cue_ui_dialogue_choice"]
+script = ExtResource("2_entry")
+id = &"ui.dialogue_choice"
+bus = &"UI"
+volume_db = -4.0
+pitch_jitter = 0.03
+cooldown_seconds = 0.08
+description = "Drop-in slot: player commits a dialogue choice."
+
+[sub_resource type="Resource" id="Cue_ui_dialogue_close"]
+script = ExtResource("2_entry")
+id = &"ui.dialogue_close"
+bus = &"UI"
+volume_db = -4.5
+cooldown_seconds = 0.1
+description = "Drop-in slot: modal dialogue session closes."
+
+[resource]
+script = ExtResource("1_catalog")
+cues = Array[ExtResource("2_entry")]([SubResource("Cue_music_title"), SubResource("Cue_music_home_day"), SubResource("Cue_music_home_night"), SubResource("Cue_music_village_day"), SubResource("Cue_music_village_dusk"), SubResource("Cue_music_village_night"), SubResource("Cue_music_intro_walk"), SubResource("Cue_music_outskirts_day"), SubResource("Cue_music_outskirts_night"), SubResource("Cue_music_magic_class"), SubResource("Cue_music_curfew"), SubResource("Cue_music_mother_care_search"), SubResource("Cue_music_mother_care_chase"), SubResource("Cue_music_combat"), SubResource("Cue_music_combat_boss"), SubResource("Cue_music_game_over"), SubResource("Cue_music_cutscene_silence"), SubResource("Cue_stinger_mana_awakening"), SubResource("Cue_stinger_level_up"), SubResource("Cue_stinger_spell_book_discovered"), SubResource("Cue_ambience_weather_rain"), SubResource("Cue_ambience_weather_storm"), SubResource("Cue_ambience_weather_snow"), SubResource("Cue_sfx_door_open"), SubResource("Cue_sfx_door_close"), SubResource("Cue_sfx_door_locked"), SubResource("Cue_sfx_combat_hit"), SubResource("Cue_sfx_combat_heavy_hit"), SubResource("Cue_sfx_player_hurt"), SubResource("Cue_sfx_spell_charge_start"), SubResource("Cue_sfx_spell_charge_tier"), SubResource("Cue_sfx_spell_cast"), SubResource("Cue_sfx_spell_release_earth"), SubResource("Cue_sfx_spell_release_fire"), SubResource("Cue_sfx_spell_release_arcane"), SubResource("Cue_sfx_ability_unlock"), SubResource("Cue_sfx_inventory_equip"), SubResource("Cue_sfx_inventory_unequip"), SubResource("Cue_sfx_mom_worry_alert"), SubResource("Cue_sfx_curfew_chime"), SubResource("Cue_ui_focus"), SubResource("Cue_ui_confirm"), SubResource("Cue_ui_cancel"), SubResource("Cue_ui_pause_open"), SubResource("Cue_ui_pause_close"), SubResource("Cue_ui_dialogue_open"), SubResource("Cue_ui_dialogue_advance"), SubResource("Cue_ui_dialogue_choice"), SubResource("Cue_ui_dialogue_close")])

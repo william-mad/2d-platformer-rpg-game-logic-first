@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cghpuvlq1yx1k"
+path="res://.godot/imported/Fractured Obsession.ogg-60e0b4914a9efeeb4db0db142e4b4d4c.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Fractured Obsession.ogg"
+dest_files=["res://.godot/imported/Fractured Obsession.ogg-60e0b4914a9efeeb4db0db142e4b4d4c.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

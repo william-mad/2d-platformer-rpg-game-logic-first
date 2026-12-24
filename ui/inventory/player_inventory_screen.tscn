@@ -1,19 +1,141 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://ui/inventory/player_inventory_screen.gd" id="1_screen"]
 [ext_resource type="PackedScene" path="res://ui/inventory/inventory_equipment_slot.tscn" id="2_equipment_slot"]
+[ext_resource type="Theme" path="res://ui/themes/sunlit_village_theme.tres" id="3_theme"]
+[ext_resource type="Texture2D" path="res://images/dialog/portraits/player_dialog.png" id="4_hero_portrait"]
 
-[sub_resource type="StyleBoxFlat" id="Panel"]
-bg_color = Color(0.917647, 0.85098, 0.678431, 0.99)
+[sub_resource type="StyleBoxFlat" id="ShellPanel"]
+bg_color = Color(0.925, 0.863, 0.706, 0.99)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.431, 0.329, 0.216, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0.098, 0.129, 0.118, 0.56)
+shadow_size = 10
+
+[sub_resource type="StyleBoxFlat" id="InsetWell"]
+bg_color = Color(0.855, 0.788, 0.627, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.541, 0.431, 0.294, 0.92)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="PortraitFrameStyle"]
+bg_color = Color(0.953, 0.898, 0.753, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 3
+border_color = Color(0.451, 0.341, 0.22, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+shadow_color = Color(0.149, 0.192, 0.18, 0.22)
+shadow_size = 3
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="StatsRibbon"]
+bg_color = Color(0.173, 0.212, 0.196, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.569, 0.443, 0.278, 0.96)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 7.0
+content_margin_top = 4.0
+content_margin_right = 7.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="InspectorCard"]
+bg_color = Color(0.957, 0.906, 0.776, 0.99)
+border_width_left = 1
+border_width_top = 3
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.588, 0.396, 0.263, 0.95)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="InspectorIconBox"]
+bg_color = Color(0.847, 0.78, 0.62, 0.96)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.501961, 0.4, 0.278431, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+border_color = Color(0.502, 0.4, 0.278, 0.95)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="HeaderBadge"]
+bg_color = Color(0.831, 0.761, 0.592, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.525, 0.42, 0.286, 0.9)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="PipEmpty"]
+bg_color = Color(0.667, 0.592, 0.451, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.451, 0.365, 0.255, 0.8)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="CloseButtonNormal"]
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 10.0
+content_margin_bottom = 3.0
+bg_color = Color(0.847, 0.776, 0.608, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.502, 0.4, 0.278, 0.95)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [node name="PlayerInventoryScreen" type="Control"]
 process_mode = 3
@@ -25,6 +147,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("3_theme")
 script = ExtResource("1_screen")
 
 [node name="Dim" type="ColorRect" parent="."]
@@ -35,7 +158,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.14902, 0.192157, 0.180392, 0.62)
+color = Color(0.106, 0.141, 0.133, 0.72)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -46,127 +169,451 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(730, 460)
+custom_minimum_size = Vector2(736, 478)
 layout_mode = 2
-theme_override_styles/panel = SubResource("Panel")
+theme_override_styles/panel = SubResource("ShellPanel")
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 9
 
 [node name="Root" type="VBoxContainer" parent="Center/Panel/Margin"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderBar" type="HBoxContainer" parent="Center/Panel/Margin/Root"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Header" type="Label" parent="Center/Panel/Margin/Root"]
+[node name="TitleCluster" type="HBoxContainer" parent="Center/Panel/Margin/Root/HeaderBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="Label" parent="Center/Panel/Margin/Root/HeaderBar/TitleCluster"]
 layout_mode = 2
 theme_type_variation = &"MenuTitle"
-text = "INVENTORY"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 21
+text = "CHARACTER & SATCHEL"
+vertical_alignment = 1
+
+[node name="HeaderSubtitle" type="Label" parent="Center/Panel/Margin/Root/HeaderBar/TitleCluster"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+text = "LOADOUT  •  PROVISIONS"
+
+[node name="EquippedCountBadge" type="PanelContainer" parent="Center/Panel/Margin/Root/HeaderBar"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("HeaderBadge")
+
+[node name="EquippedCountLabel" type="Label" parent="Center/Panel/Margin/Root/HeaderBar/EquippedCountBadge"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.247, 0.369, 0.251, 1)
+theme_override_font_sizes/font_size = 11
+text = "0 / 4 EQUIPPED"
+
+[node name="HeaderSpacer" type="Control" parent="Center/Panel/Margin/Root/HeaderBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HeaderRule" type="HSeparator" parent="Center/Panel/Margin/Root"]
+layout_mode = 2
 
 [node name="Content" type="HBoxContainer" parent="Center/Panel/Margin/Root"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="InventoryColumn" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content"]
-custom_minimum_size = Vector2(470, 330)
+custom_minimum_size = Vector2(456, 0)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
-[node name="EquipmentTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+[node name="LoadoutPanel" type="PanelContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
 layout_mode = 2
-text = "EQUIPMENT"
+theme_override_styles/panel = SubResource("InsetWell")
 
-[node name="WeaponSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn" instance=ExtResource("2_equipment_slot")]
+[node name="LoadoutMargin" type="MarginContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 7
+
+[node name="LoadoutStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="EquipmentHeader" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack"]
+layout_mode = 2
+
+[node name="EquipmentTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionTitle"
+theme_override_font_sizes/font_size = 12
+text = "EQUIPMENT LOADOUT"
+
+[node name="EquipmentHint" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentHeader"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+text = "Drag gear or click slot"
+
+[node name="EquipmentGrid" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 7
 
-[node name="ItemsTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+[node name="LeftEquipWing" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid"]
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="HeadSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/LeftEquipWing" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"head"
+slot_label = "HEAD"
+
+[node name="WeaponSlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/LeftEquipWing" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"weapon"
+slot_label = "WEAPON"
+
+[node name="CharacterMedallion" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid"]
+custom_minimum_size = Vector2(88, 0)
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 4
+
+[node name="PortraitFrame" type="PanelContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion"]
+custom_minimum_size = Vector2(78, 78)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_styles/panel = SubResource("PortraitFrameStyle")
+
+[node name="HeroPortrait" type="TextureRect" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion/PortraitFrame"]
+unique_name_in_owner = true
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_hero_portrait")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HeroLevelLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.412, 0.306, 0.192, 1)
+theme_override_font_sizes/font_size = 10
+text = "LV. 1"
+horizontal_alignment = 1
+
+[node name="SlotPipsRow" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 4
+
+[node name="PipHead" type="Panel" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion/SlotPipsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(12, 6)
+layout_mode = 2
+tooltip_text = "Head Slot"
+theme_override_styles/panel = SubResource("PipEmpty")
+
+[node name="PipWeapon" type="Panel" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion/SlotPipsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(12, 6)
+layout_mode = 2
+tooltip_text = "Weapon Slot"
+theme_override_styles/panel = SubResource("PipEmpty")
+
+[node name="PipBody" type="Panel" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion/SlotPipsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(12, 6)
+layout_mode = 2
+tooltip_text = "Body Slot"
+theme_override_styles/panel = SubResource("PipEmpty")
+
+[node name="PipAccessory" type="Panel" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/CharacterMedallion/SlotPipsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(12, 6)
+layout_mode = 2
+tooltip_text = "Accessory Slot"
+theme_override_styles/panel = SubResource("PipEmpty")
+
+[node name="RightEquipWing" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="BodySlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/RightEquipWing" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"body"
+slot_label = "BODY"
+
+[node name="AccessorySlot" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutPanel/LoadoutMargin/LoadoutStack/EquipmentGrid/RightEquipWing" instance=ExtResource("2_equipment_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+slot_id = &"accessory"
+slot_label = "ACCESSORY"
+
+[node name="LoadoutStatsPanel" type="PanelContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StatsRibbon")
+
+[node name="StatsRibbonStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutStatsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="LoadoutStatsGrid" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutStatsPanel/StatsRibbonStack"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="LoadoutStatsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/LoadoutStatsPanel/StatsRibbonStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.953, 0.902, 0.776, 1)
+theme_override_font_sizes/font_size = 11
+text = "ATK ×1.00 | DEF +0 | HP +0 | MP +0 | SPD +0"
+text_overrun_behavior = 3
+
+[node name="BackpackPanel" type="PanelContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("InsetWell")
+
+[node name="BackpackMargin" type="MarginContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="BackpackStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="BackpackHeader" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack"]
+layout_mode = 2
+
+[node name="ItemsTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack/BackpackHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionTitle"
+theme_override_font_sizes/font_size = 12
 text = "BACKPACK"
 
-[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn"]
+[node name="BackpackCountLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack/BackpackHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+text = "0 ITEMS"
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 follow_focus = true
+horizontal_scroll_mode = 0
 
-[node name="GridStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/Scroll"]
+[node name="GridStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="EmptyLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/Scroll/GridStack"]
+[node name="EmptyLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack/Scroll/GridStack"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
 text = "Inventory is empty."
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="ItemsGrid" type="GridContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/Scroll/GridStack"]
+[node name="ItemsGrid" type="GridContainer" parent="Center/Panel/Margin/Root/Content/InventoryColumn/BackpackPanel/BackpackMargin/BackpackStack/Scroll/GridStack"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-columns = 5
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
+columns = 6
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
 
-[node name="Details" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content"]
-custom_minimum_size = Vector2(205, 0)
+[node name="InspectorPanel" type="PanelContainer" parent="Center/Panel/Margin/Root/Content"]
+custom_minimum_size = Vector2(246, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("InspectorCard")
+
+[node name="InspectorMargin" type="MarginContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="Details" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="InspectorHeader" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InspectorIconFrame" type="PanelContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/InspectorHeader"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_override_styles/panel = SubResource("InspectorIconBox")
+
+[node name="InspectorIcon" type="TextureRect" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/InspectorHeader/InspectorIconFrame"]
+unique_name_in_owner = true
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="InspectorTitleColumn" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/InspectorHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+theme_override_constants/separation = 3
+
+[node name="InspectorName" type="Label" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/InspectorHeader/InspectorTitleColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.149, 0.192, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "Item Inspector"
+text_overrun_behavior = 3
+
+[node name="InspectorBadges" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/InspectorHeader/InspectorTitleColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DeltaSection" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="DeltaHeading" type="Label" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/DeltaSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.451, 0.353, 0.235, 1)
+theme_override_font_sizes/font_size = 9
+text = "IF EQUIPPED"
+
+[node name="DeltaChips" type="HFlowContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/DeltaSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="InspectorSeparator" type="HSeparator" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
 layout_mode = 2
 
-[node name="DetailsScroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/Details"]
-custom_minimum_size = Vector2(205, 165)
+[node name="DetailsScroll" type="ScrollContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+custom_minimum_size = Vector2(224, 96)
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="DetailsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/Details/DetailsScroll"]
+[node name="DetailsLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/DetailsScroll"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(189, 165)
+custom_minimum_size = Vector2(210, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.18, 0.212, 0.196, 1)
+theme_override_constants/line_spacing = 1
+theme_override_font_sizes/font_size = 11
 text = "Select an item to view details."
-autowrap_mode = 2
+autowrap_mode = 3
 
-[node name="ConsumeButton" type="Button" parent="Center/Panel/Margin/Root/Content/Details"]
+[node name="ActionStack" type="VBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ConsumeButton" type="Button" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/ActionStack"]
 unique_name_in_owner = true
 visible = false
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
+theme_override_font_sizes/font_size = 13
 text = "Consume"
 
-[node name="EquipmentButton" type="Button" parent="Center/Panel/Margin/Root/Content/Details"]
+[node name="EquipmentButton" type="Button" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/ActionStack"]
 unique_name_in_owner = true
 visible = false
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
+theme_override_font_sizes/font_size = 13
 text = "Equip"
 
-[node name="DumpTitle" type="Label" parent="Center/Panel/Margin/Root/Content/Details"]
-layout_mode = 2
-text = "Dump into world"
-
-[node name="DumpQuantity" type="SpinBox" parent="Center/Panel/Margin/Root/Content/Details"]
+[node name="ReadBookButton" type="Button" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/ActionStack"]
 unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Read Tome"
+
+[node name="DropSeparator" type="HSeparator" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+layout_mode = 2
+
+[node name="DumpTitle" type="Label" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 10
+text = "DROP INTO WORLD"
+
+[node name="DumpRow" type="HBoxContainer" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DumpQuantity" type="SpinBox" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/DumpRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 28)
 layout_mode = 2
 min_value = 1.0
 max_value = 1.0
 value = 1.0
 
-[node name="DumpButton" type="Button" parent="Center/Panel/Margin/Root/Content/Details"]
+[node name="DumpButton" type="Button" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details/DumpRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
-text = "Dump selected quantity"
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Drop"
 
-[node name="FeedbackLabel" type="Label" parent="Center/Panel/Margin/Root/Content/Details"]
+[node name="FeedbackLabel" type="Label" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
-autowrap_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.286, 0.204, 1)
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
 
-[node name="CloseButton" type="Button" parent="Center/Panel/Margin/Root"]
+[node name="CloseButton" type="Button" parent="Center/Panel/Margin/Root/Content/InspectorPanel/InspectorMargin/Details"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
-text = "CLOSE  •  Z / I"
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("CloseButtonNormal")
+text = "CLOSE  •  I"

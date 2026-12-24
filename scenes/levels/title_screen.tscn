@@ -1,9 +1,9 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/instances/title_screen.gd" id="1_title"]
-[ext_resource type="Script" path="res://scripts/ui/control_hints.gd" id="5_hints"]
 [ext_resource type="Texture2D" path="res://images/backgrounds/title_screen_bg.png" id="2_title_bg"]
 [ext_resource type="FontFile" path="res://fonts/theme_showcase/AlegreyaSC-Bold.ttf" id="4_title_font"]
+[ext_resource type="Script" path="res://scripts/ui/control_bindings_panel.gd" id="5_control_bindings_panel"]
 
 [sub_resource type="Gradient" id="Gradient_left_scrim"]
 offsets = PackedFloat32Array(0, 0.56, 1)
@@ -537,7 +537,7 @@ theme_override_colors/font_shadow_color = Color(0.501961, 0.4, 0.278431, 0.24)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_fonts/font = ExtResource("4_title_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "OPTIONS"
 horizontal_alignment = 1
 
@@ -548,251 +548,233 @@ theme_override_font_sizes/font_size = 12
 text = "Changes are applied and saved automatically."
 horizontal_alignment = 1
 
-[node name="OptionsOrnament" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+[node name="OptionsTabs" type="HBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.501961, 0.4, 0.278431, 0.92)
-theme_override_font_sizes/font_size = 13
-text = "—  ◆  —"
-horizontal_alignment = 1
+theme_override_constants/separation = 8
+alignment = 1
 
-[node name="VolumeRow" type="HBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+[node name="OptionsTabGeneral" type="Button" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 28)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_colors/font_hover_color = Color(1, 0.945098, 0.823529, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.945098, 0.823529, 1)
+theme_override_colors/font_focus_color = Color(1, 0.945098, 0.823529, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_button_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_button_focus")
+toggle_mode = true
+button_pressed = true
+text = "GENERAL"
+
+[node name="OptionsTabControls" type="Button" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsTabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 28)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_colors/font_hover_color = Color(1, 0.945098, 0.823529, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.945098, 0.823529, 1)
+theme_override_colors/font_focus_color = Color(1, 0.945098, 0.823529, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_button_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_button_focus")
+toggle_mode = true
+text = "CONTROLS"
+
+[node name="OptionsGeneralTab" type="VBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VolumeRow" type="HBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="VolumeLabel" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/VolumeRow"]
+[node name="VolumeLabel" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/VolumeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 0)
+custom_minimum_size = Vector2(104, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 15
-text = "MASTER VOLUME"
+theme_override_font_sizes/font_size = 13
+text = "MASTER"
 vertical_alignment = 1
 
-[node name="MasterVolumeSlider" type="HSlider" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/VolumeRow"]
+[node name="MasterVolumeSlider" type="HSlider" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/VolumeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(330, 32)
+custom_minimum_size = Vector2(300, 24)
 layout_mode = 2
 size_flags_horizontal = 3
-focus_neighbor_top = NodePath("../../BackOptionsButton")
-focus_neighbor_bottom = NodePath("../../FullscreenToggle")
 max_value = 100.0
 step = 1.0
 value = 100.0
 
-[node name="MasterVolumeValue" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/VolumeRow"]
+[node name="MasterVolumeValue" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/VolumeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(54, 0)
+custom_minimum_size = Vector2(48, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.721569, 0.368627, 0.262745, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 text = "100%"
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="FullscreenToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 30)
+[node name="MusicVolumeRow" type="HBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
 layout_mode = 2
-focus_neighbor_top = NodePath("../VolumeRow/MasterVolumeSlider")
-focus_neighbor_bottom = NodePath("../SfwModeToggle")
+theme_override_constants/separation = 10
+
+[node name="MusicVolumeLabel" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/MusicVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_font_sizes/font_size = 13
+text = "MUSIC"
+vertical_alignment = 1
+
+[node name="MusicVolumeSlider" type="HSlider" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/MusicVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 100.0
+step = 1.0
+value = 100.0
+
+[node name="MusicVolumeValue" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/MusicVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_font_sizes/font_size = 13
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="AmbienceVolumeRow" type="HBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AmbienceVolumeLabel" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/AmbienceVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_font_sizes/font_size = 13
+text = "AMBIENCE"
+vertical_alignment = 1
+
+[node name="AmbienceVolumeSlider" type="HSlider" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/AmbienceVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 100.0
+step = 1.0
+value = 100.0
+
+[node name="AmbienceVolumeValue" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/AmbienceVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_font_sizes/font_size = 13
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="SfxVolumeRow" type="HBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SfxVolumeLabel" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/SfxVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
+theme_override_font_sizes/font_size = 13
+text = "SFX"
+vertical_alignment = 1
+
+[node name="SfxVolumeSlider" type="HSlider" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/SfxVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 100.0
+step = 1.0
+value = 100.0
+
+[node name="SfxVolumeValue" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab/SfxVolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.721569, 0.368627, 0.262745, 1)
+theme_override_font_sizes/font_size = 13
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="FullscreenToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 text = "FULLSCREEN"
 
-[node name="SfwModeToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+[node name="SfwModeToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
-focus_neighbor_top = NodePath("../FullscreenToggle")
-focus_neighbor_bottom = NodePath("../CleanModeToggle")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 text = "SFW MODE"
 
-[node name="CleanModeToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+[node name="CleanModeToggle" type="CheckButton" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
-focus_neighbor_top = NodePath("../SfwModeToggle")
-focus_neighbor_bottom = NodePath("../BackOptionsButton")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_pressed_color = Color(0.721569, 0.368627, 0.262745, 1)
 theme_override_colors/font_focus_color = Color(0.721569, 0.368627, 0.262745, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 text = "CLEAN VISUALS (HIDE DEBUG)"
 
-[node name="ControlsTitle" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.4, 0.501961, 0.376471, 1)
-theme_override_font_sizes/font_size = 16
-text = "CONTROLS"
-
-[node name="ControlsGrid" type="GridContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
-layout_mode = 2
-script = ExtResource("5_hints")
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 3
-columns = 4
-
-[node name="MoveAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "MOVE"
-
-[node name="MoveKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "← / →"
-
-[node name="JumpAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "JUMP"
-
-[node name="JumpKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "SPACE"
-
-[node name="VerticalAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "UP / CROUCH"
-
-[node name="VerticalKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "↑ / ↓"
-
-[node name="AttackAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "ATTACK / SELECT"
-
-[node name="AttackKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "Z"
-
-[node name="DashAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "DASH"
-
-[node name="DashKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "X"
-
-[node name="InteractAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "CHARM / INTERACT"
-
-[node name="InteractKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "C"
-
-[node name="InventoryAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "INVENTORY"
-
-[node name="InventoryKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "I"
-
-[node name="StatsAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "CHARACTER STATS"
-
-[node name="StatsKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "P"
-
-[node name="PauseAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "PAUSE / BACK"
-
-[node name="PauseKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "ESC"
-
-[node name="ChoicesAction" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
-theme_override_font_sizes/font_size = 12
-text = "DIALOGUE CHOICES"
-
-[node name="ChoicesKey" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/ControlsGrid"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
-theme_override_font_sizes/font_size = 12
-text = "1–5"
-
-[node name="OptionsHint" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+[node name="OptionsHint" type="Label" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack/OptionsGeneralTab"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.352941, 0.396078, 0.368627, 1)
 theme_override_font_sizes/font_size = 12
-text = "↑ / ↓ choose    •    ← / → adjust    •    Z select    •    Esc close"
+text = "↑ / ↓ choose    •    ← / → adjust    •    open Controls tab to rebind keys    •    Esc close"
 horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="OptionsControlsTab" type="VBoxContainer" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(568, 256)
+layout_mode = 2
+script = ExtResource("5_control_bindings_panel")
 
 [node name="BackOptionsButton" type="Button" parent="OptionsMenu/OptionsCenter/OptionsPanel/OptionsMargin/OptionsStack"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(568, 42)
+custom_minimum_size = Vector2(568, 40)
 layout_mode = 2
-focus_neighbor_top = NodePath("../CleanModeToggle")
-focus_neighbor_bottom = NodePath("../VolumeRow/MasterVolumeSlider")
 theme_override_colors/font_color = Color(0.14902, 0.192157, 0.180392, 1)
 theme_override_colors/font_hover_color = Color(1, 0.945098, 0.823529, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.945098, 0.823529, 1)

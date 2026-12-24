@@ -101,3 +101,34 @@ func test_waking_up_intro_keeps_establishing_illustrations() -> void:
 	var controller := start_scene.get_node("IntroSequenceController") as IntroSequenceController
 	assert_eq(controller.establishing_frames.size(), 5, "waking-up scene keeps all five establishing frames")
 	start_scene.free()
+
+
+func test_horn_starts_with_headlights_phone_stays_until_impact_and_dialogue_waits() -> void:
+	var intro := INTRO_WALK_SCENE.instantiate() as IntroWalkInterlude
+	intro.next_scene_path = ""
+	add_child_autofree(intro)
+	intro.phone_feed.activate()
+	intro.phone_feed.modulate.a = 1.0
+	intro.set("_door_sequence_started", true)
+	intro.player.direction = Vector2.RIGHT
+
+	intro.call("_on_exit_trigger_body_entered", intro.player)
+	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.SCRIPTED_APPROACH)
+	assert_true(intro.phone_feed.visible and is_equal_approx(intro.phone_feed.modulate.a, 1.0), "phone remains visible during approach instead of fading as a prelude")
+	assert_false(bool(intro.get("_horn_started_for_crash")), "horn waits for headlights to appear")
+
+	intro.call("_start_headlights")
+	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.HEADLIGHTS)
+	assert_true(bool(intro.get("_horn_started_for_crash")), "car horn starts as soon as headlights appear")
+	assert_true(intro.phone_feed.visible, "phone stays on screen while headlights rush in")
+
+	intro.call("_begin_impact_blackout")
+	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.IMPACT)
+	assert_true(intro._player_launch_sprite.visible, "player launch silhouette activates on impact")
+	assert_true(intro.phone_feed._crack_overlay.visible and intro.phone_feed._crack_overlay.crack_alpha > 0.5, "phone glass cracks on impact")
+
+	intro.call("_on_impact_blackout_finished")
+	assert_eq(intro.current_phase, IntroWalkInterlude.Phase.BLACK_HUM)
+	assert_false(intro.phone_feed.visible, "phone finishes spinning out and hides once blackout begins")
+	assert_false(intro._impact_fx_layer.visible, "impact FX layer hides cleanly in blackout")
+	assert_true(intro.black_hum_hold_timer.wait_time >= intro.black_hum_hold_seconds, "dialogue waits after blackout and horn")

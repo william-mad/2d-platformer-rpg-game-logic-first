@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/mana_unlock_3.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"mana_unlock_3"
+display_name = "Mana Unlock III"
+description = "Break the final seal on your mana vessel. Fully opens the HUD mana bar, removes the seal padlock, and greatly expands your reserve capacity."
+category = &"mana"
+tags = Array[StringName]([&"magic", &"mana"])
+icon = ExtResource("2_icon")
+branch_id = &"mana_core"
+tree_position = Vector2i(2, 1)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 2
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {
+"mana": 140
+}
+prerequisite_ability_ids = Array[StringName]([&"mana_unlock_2"])
+auto_unlock = false
+action_id = &""
+player_state_name = &""
+passive_bonuses = {
+"mana_regen_mult": 0.15,
+"max_mana_bonus": 100.0
+}
+spell_id = &""
+spell_tier = 0

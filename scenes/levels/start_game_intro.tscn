@@ -222,6 +222,7 @@ one_shot = true
 [node name="AnswerFeedback" type="AudioStreamPlayer" parent="PhoneInteractionLayer/PhoneMinigameHost"]
 unique_name_in_owner = true
 stream = ExtResource("16_answer_feedback")
+bus = &"SFX"
 
 [node name="DialogueBackdropMuteLayer" type="CanvasLayer" parent="."]
 layer = 70
@@ -255,11 +256,13 @@ color = Color(0, 0, 0, 1)
 unique_name_in_owner = true
 stream = ExtResource("12_city")
 volume_db = -8.0
+bus = &"Ambience"
 
 [node name="PhoneRinging" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("13_ring")
 volume_db = -3.0
+bus = &"SFX"
 
 [node name="Timing" type="Node" parent="."]
 

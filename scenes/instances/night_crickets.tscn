@@ -5,6 +5,7 @@
 
 [node name="NightCrickets" type="AudioStreamPlayer"]
 stream = ExtResource("2_crickets")
+bus = &"Ambience"
 script = ExtResource("1_ambient")
 start_hour = 19.0
 end_hour = 5.0

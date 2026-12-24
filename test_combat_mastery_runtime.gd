@@ -209,6 +209,7 @@ func _test_timing_and_buffers() -> void:
 	_expect(not state.combo_requested and state._restart_buffer == 0.0, "knockdown discards recovery input")
 	player.is_downed = false
 	# No mastery code modifies Z thresholds, reserve cost or spell selection.
+	progression.unlock_magic_for_testing(true)
 	for tier in [1, 2, 3]:
 		state = _start("Attack1")
 		player.mana_amount = player.max_mana * float(tier) / 3.0

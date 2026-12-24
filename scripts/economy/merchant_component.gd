@@ -49,9 +49,11 @@ func get_current_favor() -> float:
 		if configured_fallback != null:
 			fallback = float(configured_fallback)
 	var relationships := get_node_or_null("/root/Relationships")
-	if relationships == null or _trade_player == null or not is_instance_valid(_trade_player):
-		return clampf(fallback, 0.0, 100.0)
-	return clampf(float(relationships.call("get_favor", npc, _trade_player, fallback)), 0.0, 100.0)
+	var base_favor := fallback
+	if relationships != null and _trade_player != null and is_instance_valid(_trade_player):
+		base_favor = float(relationships.call("get_favor", npc, _trade_player, fallback))
+	var favor_bonus := float(_get_trade_ability_bonuses().get("trade_favor_bonus", 0.0))
+	return clampf(base_favor + favor_bonus, 0.0, 100.0)
 
 
 func is_item_tradable(item_id: StringName) -> bool:
@@ -141,11 +143,28 @@ func initialize_starting_inventory() -> InventoryResult:
 
 func _favor_multiplier(to_player: bool) -> float:
 	var favor := get_current_favor()
+	var base_mult := 1.0
 	if favor <= 50.0:
 		var low_weight := favor / 50.0
-		return lerpf(worst_price_to_player_multiplier, neutral_price_to_player_multiplier, low_weight) if to_player else lerpf(worst_price_from_player_multiplier, neutral_price_from_player_multiplier, low_weight)
-	var weight := (favor - 50.0) / 50.0
-	return lerpf(neutral_price_to_player_multiplier, best_price_to_player_multiplier, weight) if to_player else lerpf(neutral_price_from_player_multiplier, best_price_from_player_multiplier, weight)
+		base_mult = lerpf(worst_price_to_player_multiplier, neutral_price_to_player_multiplier, low_weight) if to_player else lerpf(worst_price_from_player_multiplier, neutral_price_from_player_multiplier, low_weight)
+	else:
+		var weight := (favor - 50.0) / 50.0
+		base_mult = lerpf(neutral_price_to_player_multiplier, best_price_to_player_multiplier, weight) if to_player else lerpf(neutral_price_from_player_multiplier, best_price_from_player_multiplier, weight)
+	var bonuses := _get_trade_ability_bonuses()
+	if to_player:
+		var discount := clampf(float(bonuses.get("trade_buy_discount", 0.0)), 0.0, 0.5)
+		return base_mult * (1.0 - discount)
+	var sell_bonus := clampf(float(bonuses.get("trade_sell_bonus", 0.0)), 0.0, 1.0)
+	return base_mult * (1.0 + sell_bonus)
+
+
+func _get_trade_ability_bonuses() -> Dictionary:
+	if _trade_player == null or not is_instance_valid(_trade_player):
+		return {}
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression == null or not progression.has_method("get_ability_passive_bonuses"):
+		return {}
+	return progression.call("get_ability_passive_bonuses") as Dictionary
 
 
 func _calculate_price(item_id: StringName, multiplier: float) -> int:

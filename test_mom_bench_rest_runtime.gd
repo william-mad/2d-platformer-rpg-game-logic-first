@@ -56,6 +56,7 @@ func _run() -> void:
 	if diff_img != null and norm_img != null:
 		_expect(diff_img.get_size() == norm_img.get_size(), "mom_actions_1_n.png matches diffuse size")
 		for idx in range(14, 24):
+			@warning_ignore("integer_division")
 			var r := idx / 8
 			var c := idx % 8
 			var diff_px := 0

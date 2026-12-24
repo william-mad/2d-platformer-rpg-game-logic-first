@@ -15,6 +15,7 @@ func _ready() -> void:
 
 	hit_audio_player = AudioStreamPlayer2D.new()
 	hit_audio_player.stream = generator
+	hit_audio_player.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
 	add_child(hit_audio_player)
 
 

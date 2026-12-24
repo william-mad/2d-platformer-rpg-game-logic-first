@@ -70,6 +70,9 @@ func can_interact(actor: Node) -> bool:
 	var player := actor as Node2D
 	if player == null or not nearby_players.has(player) or active_player != null:
 		return false
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care != null and mother_care.has_method("is_curfew_active") and bool(mother_care.call("is_curfew_active")):
+		return true
 	return not player.has_method("can_sleep") or bool(player.call("can_sleep"))
 
 
@@ -206,18 +209,29 @@ func _stop_player_horizontal(player: Node2D) -> void:
 		player_body.velocity.x = 0.0
 
 
+func apply_overnight_sleep_skip(
+	slept_player: Node2D,
+	sleep_skip_override: Dictionary = {}
+) -> Dictionary:
+	var sleep_skip := sleep_skip_override if not sleep_skip_override.is_empty() else _get_sleep_skip_totals()
+	var skipped_game_hours := float(sleep_skip.get("skipped_game_hours", 0.0))
+	_apply_player_sleep_results(slept_player, skipped_game_hours)
+	_restore_live_character_health_after_sleep(slept_player)
+	_simulate_npc_sleep_skip(sleep_skip)
+	_apply_world_sleep_time(sleep_skip)
+	return sleep_skip
+
+
 func _run_sleep_transition(slept_player: Node2D) -> void:
 	_update_label()
 	await _fade_sleep_overlay(1.0, fade_out_seconds)
 	if black_hold_seconds > 0.0:
 		await get_tree().create_timer(black_hold_seconds).timeout
 
-	var sleep_skip := _get_sleep_skip_totals()
-	var skipped_game_hours := float(sleep_skip.get("skipped_game_hours", 0.0))
-	_apply_player_sleep_results(slept_player, skipped_game_hours)
-	_restore_live_character_health_after_sleep(slept_player)
-	_simulate_npc_sleep_skip(sleep_skip)
-	_apply_world_sleep_time(sleep_skip)
+	apply_overnight_sleep_skip(slept_player)
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care != null and mother_care.has_method("notify_player_slept"):
+		mother_care.call("notify_player_slept")
 	sleep_waking_up = true
 
 	await get_tree().process_frame

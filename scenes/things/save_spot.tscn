@@ -1,35 +1,153 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/things/save_spot.gd" id="1_save_spot"]
+[ext_resource type="Script" path="res://scripts/visual/save_shrine_ambience.gd" id="2_ambience"]
+[ext_resource type="Script" path="res://scripts/visual/night_point_light.gd" id="3_night_light"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_pedestal.png" id="4_pedestal_tex"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_pedestal_n.png" id="5_pedestal_norm"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_rune_glow.png" id="6_rune_glow"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_crystal.png" id="7_crystal_tex"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_ground_halo.png" id="8_ground_halo"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_stage_stone.png" id="9_stage_stone"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/save_shrine_stage_stone_n.png" id="10_stage_stone_norm"]
+[ext_resource type="FontFile" uid="uid://bw567qthvell0" path="res://fonts/theme_showcase/PixelifySans-Variable.ttf" id="11_pixel_font"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_pedestal"]
+diffuse_texture = ExtResource("4_pedestal_tex")
+normal_texture = ExtResource("5_pedestal_norm")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_stage_stone"]
+diffuse_texture = ExtResource("9_stage_stone")
+normal_texture = ExtResource("10_stage_stone_norm")
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_aura_add"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_crystal_aura"]
+offsets = PackedFloat32Array(0, 0.35, 0.72, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.65, 0.94, 1, 0.5, 0.25, 0.72, 0.96, 0.14, 0.1, 0.5, 0.85, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_crystal_aura"]
+gradient = SubResource("Gradient_crystal_aura")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_save_spot"]
-size = Vector2(108, 84)
+size = Vector2(116, 88)
 
 [node name="SaveSpot" type="Area2D"]
+texture_filter = 1
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 script = ExtResource("1_save_spot")
 
-[node name="ZoneVisual" type="Polygon2D" parent="."]
+[node name="SpawnLink" type="Line2D" parent="."]
 unique_name_in_owner = true
-color = Color(0.25, 0.68, 0.95, 0.38)
-polygon = PackedVector2Array(-54, -42, 54, -42, 54, 42, -54, 42)
+points = PackedVector2Array(0, -2, 260, -2)
+width = 1.0
+default_color = Color(0.52, 0.84, 0.9, 0.08)
+
+[node name="ZoneVisual" type="Sprite2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0, -4)
+texture = ExtResource("8_ground_halo")
+
+[node name="PedestalVisual" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2_ambience")
+
+[node name="PedestalSprite" type="Sprite2D" parent="PedestalVisual"]
+position = Vector2(0, -50)
+texture = SubResource("CanvasTexture_pedestal")
+
+[node name="RuneGlowSprite" type="Sprite2D" parent="PedestalVisual"]
+unique_name_in_owner = true
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(0, -50)
+texture = ExtResource("6_rune_glow")
+
+[node name="CrystalAura" type="Sprite2D" parent="PedestalVisual"]
+unique_name_in_owner = true
+material = SubResource("CanvasItemMaterial_aura_add")
+position = Vector2(0, -82)
+texture = SubResource("GradientTexture2D_crystal_aura")
+
+[node name="OrbVisual" type="Sprite2D" parent="PedestalVisual"]
+unique_name_in_owner = true
+material = SubResource("CanvasItemMaterial_unshaded")
+position = Vector2(0, -82)
+texture = ExtResource("7_crystal_tex")
+
+[node name="CrystalNightLight" type="PointLight2D" parent="."]
+position = Vector2(0, -80)
+enabled = false
+color = Color(0.46, 0.88, 1, 1)
+energy = 0.0
+texture_scale = 1.45
+height = 38.0
+script = ExtResource("3_night_light")
+night_energy = 0.78
+
+[node name="GroundPoolLight" type="PointLight2D" parent="."]
+position = Vector2(0, -18)
+enabled = false
+color = Color(0.42, 0.82, 0.98, 1)
+energy = 0.0
+texture_scale = 1.15
+height = 28.0
+script = ExtResource("3_night_light")
+night_energy = 0.42
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -44)
 shape = SubResource("RectangleShape2D_save_spot")
 debug_color = Color(0.25, 0.68, 0.95, 0.25)
 
 [node name="Label" type="Label" parent="."]
 unique_name_in_owner = true
-offset_left = -78.0
-offset_top = -70.0
-offset_right = 78.0
-offset_bottom = -45.0
+visible = false
+offset_left = -96.0
+offset_top = -128.0
+offset_right = 96.0
+offset_bottom = -106.0
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.06, 0.03, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("11_pixel_font")
+theme_override_font_sizes/font_size = 12
 text = "C: SAVE"
 horizontal_alignment = 1
 vertical_alignment = 1
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(260, 0)
+
+[node name="SpawnVisual" type="Sprite2D" parent="SpawnPoint"]
+unique_name_in_owner = true
+position = Vector2(0, -16)
+texture = SubResource("CanvasTexture_stage_stone")
+
+[node name="SpawnLabel" type="Label" parent="SpawnPoint"]
+unique_name_in_owner = true
+visible = false
+offset_left = -56.0
+offset_top = -48.0
+offset_right = 56.0
+offset_bottom = -30.0
+theme_override_colors/font_color = Color(0.86, 0.96, 0.98, 0.92)
+theme_override_colors/font_outline_color = Color(0.1, 0.06, 0.03, 1)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("11_pixel_font")
+theme_override_font_sizes/font_size = 10
+text = "SUMMON MARKER"
+horizontal_alignment = 1
+vertical_alignment = 1

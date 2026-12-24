@@ -1,13 +1,22 @@
-[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/wall_jump.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_ability")
 id = &"wall_jump"
 display_name = "Wall Jump"
-description = "Allows the player to jump away from a wall while wall sliding."
+description = "Kick off vertical surfaces while wall sliding to reach high ledges and escape tight corners."
 category = &"movement"
+tags = Array[StringName]([&"movement", &"agility"])
+icon = ExtResource("2_icon")
+branch_id = &"agility"
+tree_position = Vector2i(0, 4)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 0
+show_in_ability_tree = true
 required_global_level = 1
 required_global_xp = 0
 required_skill_xp = {}
@@ -15,3 +24,6 @@ prerequisite_ability_ids = Array[StringName]([])
 auto_unlock = true
 action_id = &""
 player_state_name = &""
+passive_bonuses = {}
+spell_id = &""
+spell_tier = 0

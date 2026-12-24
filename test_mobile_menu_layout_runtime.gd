@@ -132,9 +132,13 @@ func _initialize() -> void:
 	root.add_child(title)
 	title.call("_apply_mobile_navigation")
 	var expected_slider_bottom: Control = (
-		title.sfw_mode_toggle
-		if title.sfw_mode_toggle != null and title.sfw_mode_toggle.visible
-		else title.back_options_button
+		title.music_volume_slider
+		if title.get("music_volume_slider") != null and title.music_volume_slider.visible
+		else (
+			title.sfw_mode_toggle
+			if title.sfw_mode_toggle != null and title.sfw_mode_toggle.visible
+			else title.back_options_button
+		)
 	)
 	_expect(title.master_volume_slider.get_node_or_null(title.master_volume_slider.focus_neighbor_bottom)
 		== expected_slider_bottom, "title focus navigation follows the scroll layout")

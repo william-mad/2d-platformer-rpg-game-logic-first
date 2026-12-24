@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://bsmeen4ahl14e" path="res://scripts/resources/dialogue/dialogue_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://csithy7k1fddw" path="res://scripts/resources/dialogue/dialogue_node.gd" id="2_node"]
+[ext_resource type="Script" uid="uid://cytm50bmpbyao" path="res://scripts/resources/dialogue/dialogue_choice.gd" id="3_choice"]
+
+[sub_resource type="Resource" id="Node_mom_bedtime"]
+script = ExtResource("2_node")
+node_id = &"bedtime_reminder"
+speaker_id = &"mom"
+portrait_expression = &"tired"
+speaker_text = "It's ten already, sweetheart. I'm turning in for the night—head to your room and get some sleep until morning."
+terminal = true
+
+[resource]
+script = ExtResource("1_definition")
+dialogue_id = &"mother_care_bedtime_reminder"
+entry_node_id = &"bedtime_reminder"
+nodes = Array[ExtResource("2_node")]([SubResource("Node_mom_bedtime")])

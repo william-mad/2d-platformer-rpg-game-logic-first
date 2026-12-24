@@ -99,6 +99,10 @@ func load_target_scene() -> bool:
 			transition_reason
 		)
 		player_transition_accepted = bool(result.get("accepted", false))
+		if player_transition_accepted and not auto_trigger_for_player:
+			var audio_director := get_node_or_null("/root/AudioDirector")
+			if audio_director != null and audio_director.has_method("play_sfx"):
+				audio_director.call("play_sfx", &"sfx.door_open", 0.05, 0.0)
 		if (
 			player_transition_accepted
 			and scene_loader.has_signal(&"scene_load_finished")

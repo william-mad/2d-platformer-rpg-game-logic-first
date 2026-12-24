@@ -7,6 +7,10 @@ extends CanvasLayer
 @export var clock_refresh_seconds: float = 0.25
 @export var show_time_bus_events: bool = false
 
+const DEBUG_PANEL_SIZE := Vector2(178.0, 46.0)
+const CLEAN_PANEL_SIZE := Vector2(126.0, 44.0)
+
+var clock_panel: PanelContainer
 var clock_label: Label
 var event_stack: VBoxContainer
 var event_lines: Array[Dictionary] = []
@@ -24,28 +28,42 @@ func _ready() -> void:
 		return
 
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
+	_connect_player_hud()
 	_sync_clean_mode_visibility()
 
 
 func _exit_tree() -> void:
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+	_disconnect_player_hud()
 
 
 func _on_clean_mode_changed(_clean_enabled: bool) -> void:
 	_sync_clean_mode_visibility()
 
 
+func _on_player_hud_visibility_changed() -> void:
+	_sync_clean_mode_visibility()
+
+
 func _sync_clean_mode_visibility() -> void:
-	var should_show := debug_clock_enabled and not CleanModeSystem.is_clean_active(self)
+	var is_clean := CleanModeSystem.is_clean_active(self)
+	var should_show := debug_clock_enabled and (not is_clean or _is_gameplay_hud_visible())
 	visible = should_show
 	set_process(should_show)
 	if not should_show:
+		if is_clean:
+			_clear_event_lines()
 		return
 	if not _ui_initialized:
 		_ui_initialized = true
 		_build_ui()
 		_connect_world_time()
 		_connect_event_bus()
+	_apply_panel_layout(is_clean)
+	if event_stack != null:
+		event_stack.visible = not is_clean
+		if is_clean:
+			_clear_event_lines()
 	_update_clock()
 
 
@@ -65,18 +83,13 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
-	var panel_size := Vector2(178.0, 46.0)
-	var panel := PanelContainer.new()
-	panel.name = "DebugClockPanel"
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.offset_left = -panel_size.x - panel_offset.x
-	panel.offset_top = panel_offset.y
-	panel.offset_right = -panel_offset.x
-	panel.offset_bottom = panel_offset.y + panel_size.y
-	panel.add_theme_stylebox_override("panel", _make_debug_panel_style())
-	root.add_child(panel)
+	clock_panel = PanelContainer.new()
+	clock_panel.name = "DebugClockPanel"
+	clock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_panel.anchor_left = 1.0
+	clock_panel.anchor_right = 1.0
+	clock_panel.add_theme_stylebox_override("panel", _make_debug_panel_style())
+	root.add_child(clock_panel)
 
 	clock_label = Label.new()
 	clock_label.name = "ClockAndHp"
@@ -88,19 +101,30 @@ func _build_ui() -> void:
 	clock_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 	clock_label.add_theme_constant_override("shadow_offset_x", 1)
 	clock_label.add_theme_constant_override("shadow_offset_y", 1)
-	panel.add_child(clock_label)
+	clock_panel.add_child(clock_label)
 
 	event_stack = VBoxContainer.new()
 	event_stack.name = "EventLines"
 	event_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	event_stack.anchor_left = 1.0
 	event_stack.anchor_right = 1.0
-	event_stack.offset_left = -panel_size.x - panel_offset.x
-	event_stack.offset_top = panel_offset.y + panel_size.y + 4.0
-	event_stack.offset_right = -panel_offset.x
-	event_stack.offset_bottom = panel_offset.y + panel_size.y + 80.0
 	event_stack.add_theme_constant_override("separation", 1)
 	root.add_child(event_stack)
+	_apply_panel_layout(CleanModeSystem.is_clean_active(self))
+
+
+func _apply_panel_layout(is_clean: bool) -> void:
+	var panel_size := CLEAN_PANEL_SIZE if is_clean else DEBUG_PANEL_SIZE
+	if clock_panel != null:
+		clock_panel.offset_left = -panel_size.x - panel_offset.x
+		clock_panel.offset_top = panel_offset.y
+		clock_panel.offset_right = -panel_offset.x
+		clock_panel.offset_bottom = panel_offset.y + panel_size.y
+	if event_stack != null:
+		event_stack.offset_left = -panel_size.x - panel_offset.x
+		event_stack.offset_top = panel_offset.y + panel_size.y + 4.0
+		event_stack.offset_right = -panel_offset.x
+		event_stack.offset_bottom = panel_offset.y + panel_size.y + 80.0
 
 
 func _make_debug_panel_style() -> StyleBoxFlat:
@@ -142,11 +166,38 @@ func _connect_event_bus() -> void:
 		EventBus.event_emitted.connect(callback)
 
 
+func _connect_player_hud() -> void:
+	var player_hud := get_node_or_null("/root/PlayerHud") as CanvasLayer
+	if player_hud == null or not player_hud.has_signal(&"visibility_changed"):
+		return
+	var callback := Callable(self, "_on_player_hud_visibility_changed")
+	if not player_hud.is_connected(&"visibility_changed", callback):
+		player_hud.connect(&"visibility_changed", callback)
+
+
+func _disconnect_player_hud() -> void:
+	var player_hud := get_node_or_null("/root/PlayerHud") as CanvasLayer
+	if player_hud == null or not player_hud.has_signal(&"visibility_changed"):
+		return
+	var callback := Callable(self, "_on_player_hud_visibility_changed")
+	if player_hud.is_connected(&"visibility_changed", callback):
+		player_hud.disconnect(&"visibility_changed", callback)
+
+
+func _is_gameplay_hud_visible() -> bool:
+	var player_hud := get_node_or_null("/root/PlayerHud") as CanvasLayer
+	if player_hud == null:
+		return true
+	return player_hud.visible
+
+
 func _on_world_time_changed(_snapshot: Dictionary) -> void:
 	_update_clock()
 
 
 func _on_event_bus_event(event_name: StringName, payload: Dictionary) -> void:
+	if CleanModeSystem.is_clean_active(self):
+		return
 	if not show_time_bus_events and String(event_name) == "time_changed":
 		return
 	_add_event_line(event_name, payload)
@@ -164,6 +215,15 @@ func _update_clock() -> void:
 		day_text = "Day %d" % int(snapshot.get("day", 0))
 		time_text = "%02d:%02d" % [int(snapshot.get("hour", 0)), int(snapshot.get("minute", 0))]
 		period_text = String(snapshot.get("period", &""))
+
+	if CleanModeSystem.is_clean_active(self):
+		var clean_period := period_text.capitalize()
+		clock_label.text = (
+			"%s  %s\n%s" % [day_text, time_text, clean_period]
+			if not clean_period.is_empty()
+			else "%s  %s" % [day_text, time_text]
+		)
+		return
 
 	clock_label.text = "%s  %s\nHP %s  %s" % [
 		day_text,
@@ -208,6 +268,14 @@ func _add_event_line(event_name: StringName, payload: Dictionary) -> void:
 		var old_label := old_line.get("label", null) as Label
 		if old_label != null:
 			old_label.queue_free()
+
+
+func _clear_event_lines() -> void:
+	for line_data in event_lines:
+		var label := line_data.get("label", null) as Label
+		if label != null and is_instance_valid(label):
+			label.queue_free()
+	event_lines.clear()
 
 
 func _update_event_lines(delta: float) -> void:

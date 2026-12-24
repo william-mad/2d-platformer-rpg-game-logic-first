@@ -66,6 +66,9 @@ func _ready() -> void:
 	get_node("/root/SaveSystem").load_finished.connect(_on_load_finished)
 	get_node("/root/GameplayFlow").world_progression_lock_changed.connect(_on_world_lock_changed)
 	get_node("/root/DialogueController").dialogue_session_finished.connect(_on_dialogue_finished)
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_signal(&"input_bindings_changed"):
+		game_settings.connect(&"input_bindings_changed", _on_input_bindings_changed)
 	call_deferred("_restore")
 
 
@@ -328,11 +331,15 @@ func _refresh_presentation() -> void:
 
 
 func _action_label(action: StringName) -> String:
-	for event in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			var key: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
-			return OS.get_keycode_string(key)
+	if InputMap.has_action(action):
+		var events := InputMap.action_get_events(action)
+		if not events.is_empty():
+			return GameSettingsSystem.format_event_label_static(events[0])
 	return String(action).capitalize()
+
+
+func _on_input_bindings_changed(_action_name: StringName) -> void:
+	_refresh_presentation()
 
 
 func _on_world_lock_changed(_locked: bool) -> void:
@@ -362,6 +369,7 @@ func _exit_tree() -> void:
 		["/root/SaveSystem", &"load_finished", _on_load_finished],
 		["/root/GameplayFlow", &"world_progression_lock_changed", _on_world_lock_changed],
 		["/root/DialogueController", &"dialogue_session_finished", _on_dialogue_finished],
+		["/root/GameSettings", &"input_bindings_changed", _on_input_bindings_changed],
 	]:
 		var source := get_node_or_null(binding[0])
 		if source != null and source.is_connected(binding[1], binding[2]):
@@ -393,9 +401,9 @@ func _update_day1_overtime() -> void:
 		):
 			_release_day1_overtime()
 			return
-		var machine := _dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
-		if machine != null and is_instance_valid(_dummy):
-			machine.face_x_direction(_dummy.global_position.x - _dad.global_position.x)
+		var active_machine := _dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
+		if active_machine != null and is_instance_valid(_dummy):
+			active_machine.face_x_direction(_dummy.global_position.x - _dad.global_position.x)
 		return
 
 	if (

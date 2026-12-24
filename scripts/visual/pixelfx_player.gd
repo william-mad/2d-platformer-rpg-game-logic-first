@@ -280,6 +280,7 @@ func _ensure_sprite() -> void:
 func _apply_frame(frame_index: int) -> void:
 	_current_frame = clampi(frame_index, 0, maxi(_frame_count - 1, 0))
 	var col := _current_frame % _columns
+	@warning_ignore("integer_division")
 	var row := _current_frame / _columns
 	_sprite.region_rect = Rect2(
 		float(col * _frame_size.x),

@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player/scripts/player_visual_rig.gd" id="1_rig_script"]
+[ext_resource type="Texture2D" uid="uid://033e0mvv23ve" path="res://images/sprites/characters/player/player_edit1.png" id="2_movement"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_edit1_n.png" id="3_movement_n"]
+[ext_resource type="Texture2D" uid="uid://cq1dfxtig5ule" path="res://images/sprites/characters/player/player_idle.png" id="4_idle"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_idle_n.png" id="5_idle_n"]
+[ext_resource type="Texture2D" uid="uid://bwyjkijtaeiiy" path="res://images/sprites/characters/player/player_attacks.png" id="6_combat"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_attacks_n.png" id="7_combat_n"]
+[ext_resource type="Texture2D" uid="uid://t4p5b16ekp8x" path="res://images/sprites/characters/player/player_casts.png" id="8_casts"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_casts_n.png" id="9_casts_n"]
+[ext_resource type="Texture2D" uid="uid://b4ss58r6un28f" path="res://images/sprites/characters/player/player_stances.png" id="10_stances"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_stances_n.png" id="11_stances_n"]
+[ext_resource type="Texture2D" uid="uid://dpl1s5364h0l7" path="res://images/sprites/characters/player/player_sword_attacks.png" id="12_sword"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_sword_attacks_n.png" id="13_sword_n"]
+[ext_resource type="Texture2D" uid="uid://cvxl8m2b5lsn3" path="res://images/sprites/characters/player/player_special1.png" id="14_special1"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_special1_n.png" id="15_special1_n"]
+[ext_resource type="Texture2D" uid="uid://dutnor68erbfi" path="res://images/sprites/characters/player/player_specia1_effect.png" id="16_special1_effect"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_specia1_effect_n.png" id="17_special1_effect_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose.png" id="18_sit"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/player_sitting_pose_n.png" id="19_sit_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_fall.png" id="20_fall"]
+[ext_resource type="Texture2D" path="res://images/sprites/characters/player/player_fall_n.png" id="21_fall_n"]
+[ext_resource type="AnimationLibrary" path="res://player/animations/player_animations.tres" id="22_animations"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_movement"]
+diffuse_texture = ExtResource("2_movement")
+normal_texture = ExtResource("3_movement_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_idle"]
+diffuse_texture = ExtResource("4_idle")
+normal_texture = ExtResource("5_idle_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_combat"]
+diffuse_texture = ExtResource("6_combat")
+normal_texture = ExtResource("7_combat_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_casts"]
+diffuse_texture = ExtResource("8_casts")
+normal_texture = ExtResource("9_casts_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_stances"]
+diffuse_texture = ExtResource("10_stances")
+normal_texture = ExtResource("11_stances_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sword"]
+diffuse_texture = ExtResource("12_sword")
+normal_texture = ExtResource("13_sword_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_special1"]
+diffuse_texture = ExtResource("14_special1")
+normal_texture = ExtResource("15_special1_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_special1_effect"]
+diffuse_texture = ExtResource("16_special1_effect")
+normal_texture = ExtResource("17_special1_effect_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_sit"]
+diffuse_texture = ExtResource("18_sit")
+normal_texture = ExtResource("19_sit_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_player_fall"]
+diffuse_texture = ExtResource("20_fall")
+normal_texture = ExtResource("21_fall_n")
+
+[node name="PlayerVisualRig" type="Node2D"]
+script = ExtResource("1_rig_script")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = ExtResource("22_animations")
+autoplay = &"idle"
+
+[node name="MovementSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = SubResource("CanvasTexture_movement")
+hframes = 6
+vframes = 4
+
+[node name="IdleSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = SubResource("CanvasTexture_idle")
+hframes = 6
+
+[node name="CombatSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = SubResource("CanvasTexture_combat")
+hframes = 6
+vframes = 4
+
+[node name="CastSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = SubResource("CanvasTexture_casts")
+hframes = 6
+vframes = 3
+
+[node name="Special1Sprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -100)
+texture = SubResource("CanvasTexture_special1")
+hframes = 3
+
+[node name="Special1EffectSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -100)
+texture = SubResource("CanvasTexture_special1_effect")
+hframes = 6
+
+[node name="SwordSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -72)
+texture = SubResource("CanvasTexture_sword")
+hframes = 6
+vframes = 3
+
+[node name="StanceSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -50)
+texture = SubResource("CanvasTexture_stances")
+hframes = 4
+vframes = 2
+frame = 4
+
+[node name="SitSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(-10, -71)
+texture = SubResource("CanvasTexture_sit")
+centered = false
+
+[node name="PlayerFallSprite" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -100)
+texture = SubResource("CanvasTexture_player_fall")
+hframes = 3

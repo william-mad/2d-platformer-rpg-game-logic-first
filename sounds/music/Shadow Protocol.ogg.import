@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://sriuaw27ma5x"
+path="res://.godot/imported/Shadow Protocol.ogg-99c87808c878133ac3347d220d8c2883.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Shadow Protocol.ogg"
+dest_files=["res://.godot/imported/Shadow Protocol.ogg-99c87808c878133ac3347d220d8c2883.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
