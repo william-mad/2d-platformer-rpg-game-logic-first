@@ -82,6 +82,7 @@ var lesson_progress: float = 0.0
 var interactive_activity_runner: InteractiveActivityRunner
 var interactive_activity_active: bool = false
 var _interactive_prepared: bool = false
+var _pushed_lesson_music: bool = false
 var zone_visual: Polygon2D
 var label: Label
 
@@ -225,6 +226,7 @@ func _on_spot_ready() -> void:
 
 
 func _on_spot_exit_tree() -> void:
+	_pop_lesson_music_layer()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	var progression := get_node_or_null("/root/ProgressionSystem")
 	if progression != null and progression.has_signal(&"mana_awakened"):
@@ -356,6 +358,7 @@ func _on_destination_state_changed() -> void:
 
 
 func _on_participants_cleared() -> void:
+	_pop_lesson_music_layer()
 	lesson_timer = 0.0
 	interactive_activity_active = false
 	_interactive_prepared = false
@@ -366,6 +369,7 @@ func _on_invitation_started(npc: Node2D, player: Node2D) -> void:
 
 
 func _on_interaction_started(npc: Node2D, player: Node2D) -> void:
+	_push_lesson_music_layer()
 	lesson_started.emit(npc, player)
 
 
@@ -374,6 +378,7 @@ func _on_interaction_completed(
 	player: Node2D,
 	_result: Dictionary
 ) -> void:
+	_pop_lesson_music_layer()
 	lesson_completed.emit(npc, player)
 
 
@@ -382,7 +387,24 @@ func _on_interaction_declined(npc: Node2D, player: Node2D) -> void:
 
 
 func _on_interaction_cancelled(reason: StringName) -> void:
+	_pop_lesson_music_layer()
 	lesson_cancelled.emit(reason)
+
+
+func _push_lesson_music_layer() -> void:
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("push_music_layer"):
+		audio_director.call("push_music_layer", &"activity_minigame", &"music.magic_class")
+		_pushed_lesson_music = true
+
+
+func _pop_lesson_music_layer() -> void:
+	if not _pushed_lesson_music:
+		return
+	_pushed_lesson_music = false
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("pop_music_layer"):
+		audio_director.call("pop_music_layer", &"activity_minigame")
 
 
 func _set_activity_lesson_score(score: float) -> void:

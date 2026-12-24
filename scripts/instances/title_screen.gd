@@ -25,6 +25,15 @@ const OPTIONS_TAB_CONTROLS := &"controls"
 @onready var volume_label: Label = %VolumeLabel
 @onready var master_volume_slider: HSlider = %MasterVolumeSlider
 @onready var master_volume_value: Label = %MasterVolumeValue
+@onready var music_volume_label: Label = get_node_or_null("%MusicVolumeLabel") as Label
+@onready var music_volume_slider: HSlider = get_node_or_null("%MusicVolumeSlider") as HSlider
+@onready var music_volume_value: Label = get_node_or_null("%MusicVolumeValue") as Label
+@onready var ambience_volume_label: Label = get_node_or_null("%AmbienceVolumeLabel") as Label
+@onready var ambience_volume_slider: HSlider = get_node_or_null("%AmbienceVolumeSlider") as HSlider
+@onready var ambience_volume_value: Label = get_node_or_null("%AmbienceVolumeValue") as Label
+@onready var sfx_volume_label: Label = get_node_or_null("%SfxVolumeLabel") as Label
+@onready var sfx_volume_slider: HSlider = get_node_or_null("%SfxVolumeSlider") as HSlider
+@onready var sfx_volume_value: Label = get_node_or_null("%SfxVolumeValue") as Label
 @onready var fullscreen_toggle: CheckButton = %FullscreenToggle
 @onready var sfw_mode_toggle: CheckButton = get_node_or_null("%SfwModeToggle") as CheckButton
 @onready var clean_mode_toggle: CheckButton = get_node_or_null("%CleanModeToggle") as CheckButton
@@ -54,6 +63,12 @@ func _ready() -> void:
 	if content_mode_button != null:
 		content_mode_button.pressed.connect(_on_content_mode_button_pressed)
 	master_volume_slider.value_changed.connect(_on_master_volume_changed)
+	if music_volume_slider != null:
+		music_volume_slider.value_changed.connect(_on_music_volume_changed)
+	if ambience_volume_slider != null:
+		ambience_volume_slider.value_changed.connect(_on_ambience_volume_changed)
+	if sfx_volume_slider != null:
+		sfx_volume_slider.value_changed.connect(_on_sfx_volume_changed)
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	if sfw_mode_toggle != null:
 		sfw_mode_toggle.toggled.connect(_on_sfw_mode_toggled)
@@ -174,9 +189,10 @@ func _configure_focus_cues() -> void:
 	_register_focus_button(sfw_mode_toggle)
 	_register_focus_button(clean_mode_toggle)
 	_register_focus_button(back_options_button)
-	_setup_volume_focus_accent()
-	master_volume_slider.focus_entered.connect(_on_volume_focus_entered)
-	master_volume_slider.focus_exited.connect(_on_volume_focus_exited)
+	_register_volume_slider_focus(master_volume_slider, volume_label)
+	_register_volume_slider_focus(music_volume_slider, music_volume_label)
+	_register_volume_slider_focus(ambience_volume_slider, ambience_volume_label)
+	_register_volume_slider_focus(sfx_volume_slider, sfx_volume_label)
 
 
 func _register_focus_button(button: Button) -> void:
@@ -198,18 +214,30 @@ func _register_focus_button(button: Button) -> void:
 	button.focus_entered.connect(_on_focus_button_entered.bind(button))
 	button.focus_exited.connect(_on_focus_button_exited.bind(button))
 	button.mouse_entered.connect(_on_focus_button_mouse_entered.bind(button))
+	button.pressed.connect(_on_ui_button_pressed)
 
 
 func _on_focus_button_entered(button: Button) -> void:
 	var accent := button.get_meta("focus_accent_bar", null) as ColorRect
 	if accent != null:
 		accent.visible = true
+	_play_ui_cue(&"ui.focus")
 
 
 func _on_focus_button_exited(button: Button) -> void:
 	var accent := button.get_meta("focus_accent_bar", null) as ColorRect
 	if accent != null:
 		accent.visible = false
+
+
+func _on_ui_button_pressed() -> void:
+	_play_ui_cue(&"ui.confirm")
+
+
+func _play_ui_cue(cue_id: StringName) -> void:
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("play_ui"):
+		audio_director.call("play_ui", cue_id)
 
 
 func _on_focus_button_mouse_entered(button: Button) -> void:
@@ -219,33 +247,39 @@ func _on_focus_button_mouse_entered(button: Button) -> void:
 		button.grab_focus()
 
 
-func _setup_volume_focus_accent() -> void:
-	if volume_label == null or volume_label.has_meta("focus_accent_bar"):
+func _register_volume_slider_focus(slider: HSlider, label: Label) -> void:
+	if slider == null or label == null:
 		return
-	var accent := ColorRect.new()
-	accent.name = "VolumeFocusAccent"
-	accent.visible = false
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	accent.color = FOCUS_COLOR
-	accent.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	accent.offset_top = -2.0
-	accent.offset_bottom = 0.0
-	volume_label.add_child(accent)
-	volume_label.set_meta("focus_accent_bar", accent)
+	if not label.has_meta("focus_accent_bar"):
+		var accent := ColorRect.new()
+		accent.name = "VolumeFocusAccent"
+		accent.visible = false
+		accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		accent.color = FOCUS_COLOR
+		accent.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		accent.offset_top = -2.0
+		accent.offset_bottom = 0.0
+		label.add_child(accent)
+		label.set_meta("focus_accent_bar", accent)
+	slider.focus_entered.connect(_on_volume_slider_focus_entered.bind(label))
+	slider.focus_exited.connect(_on_volume_slider_focus_exited.bind(label))
 
 
-func _on_volume_focus_entered() -> void:
-	volume_label.text = "MASTER VOLUME"
-	volume_label.add_theme_color_override("font_color", FOCUS_COLOR)
-	var accent := volume_label.get_meta("focus_accent_bar", null) as ColorRect
+func _on_volume_slider_focus_entered(label: Label) -> void:
+	if label == null:
+		return
+	label.add_theme_color_override("font_color", FOCUS_COLOR)
+	var accent := label.get_meta("focus_accent_bar", null) as ColorRect
 	if accent != null:
 		accent.visible = true
+	_play_ui_cue(&"ui.focus")
 
 
-func _on_volume_focus_exited() -> void:
-	volume_label.text = "MASTER VOLUME"
-	volume_label.add_theme_color_override("font_color", OPTION_LABEL_COLOR)
-	var accent := volume_label.get_meta("focus_accent_bar", null) as ColorRect
+func _on_volume_slider_focus_exited(label: Label) -> void:
+	if label == null:
+		return
+	label.add_theme_color_override("font_color", OPTION_LABEL_COLOR)
+	var accent := label.get_meta("focus_accent_bar", null) as ColorRect
 	if accent != null:
 		accent.visible = false
 
@@ -402,7 +436,16 @@ func _configure_options_menu_focus() -> void:
 		return
 
 	var controls: Array[Control] = []
-	for control: Control in [master_volume_slider, fullscreen_toggle, sfw_mode_toggle, clean_mode_toggle, back_options_button]:
+	for control: Control in [
+		master_volume_slider,
+		music_volume_slider,
+		ambience_volume_slider,
+		sfx_volume_slider,
+		fullscreen_toggle,
+		sfw_mode_toggle,
+		clean_mode_toggle,
+		back_options_button,
+	]:
 		if control != null and control.visible and (not (control is BaseButton) or not (control as BaseButton).disabled):
 			controls.append(control)
 	_wire_vertical_focus_loop(controls)
@@ -480,11 +523,29 @@ func _sync_options_controls() -> void:
 			master_volume_slider.value = float(
 				game_settings.call("get_master_volume")
 			) * 100.0
+		if music_volume_slider != null and game_settings.has_method("get_music_volume"):
+			music_volume_slider.value = float(
+				game_settings.call("get_music_volume")
+			) * 100.0
+		if ambience_volume_slider != null and game_settings.has_method("get_ambience_volume"):
+			ambience_volume_slider.value = float(
+				game_settings.call("get_ambience_volume")
+			) * 100.0
+		if sfx_volume_slider != null and game_settings.has_method("get_sfx_volume"):
+			sfx_volume_slider.value = float(
+				game_settings.call("get_sfx_volume")
+			) * 100.0
 		if game_settings.has_method("is_fullscreen"):
 			fullscreen_toggle.button_pressed = bool(
 				game_settings.call("is_fullscreen")
 			)
 	master_volume_value.text = "%d%%" % roundi(master_volume_slider.value)
+	if music_volume_slider != null and music_volume_value != null:
+		music_volume_value.text = "%d%%" % roundi(music_volume_slider.value)
+	if ambience_volume_slider != null and ambience_volume_value != null:
+		ambience_volume_value.text = "%d%%" % roundi(ambience_volume_slider.value)
+	if sfx_volume_slider != null and sfx_volume_value != null:
+		sfx_volume_value.text = "%d%%" % roundi(sfx_volume_slider.value)
 	_sync_content_mode_controls()
 	_sync_clean_mode_controls()
 	_syncing_options = false
@@ -616,6 +677,37 @@ func _on_master_volume_changed(value: float) -> void:
 	var game_settings := get_node_or_null("/root/GameSettings")
 	if game_settings != null and game_settings.has_method("set_master_volume"):
 		game_settings.call("set_master_volume", value / 100.0)
+
+
+func _on_music_volume_changed(value: float) -> void:
+	if music_volume_value != null:
+		music_volume_value.text = "%d%%" % roundi(value)
+	if _syncing_options:
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_music_volume"):
+		game_settings.call("set_music_volume", value / 100.0)
+
+
+func _on_ambience_volume_changed(value: float) -> void:
+	if ambience_volume_value != null:
+		ambience_volume_value.text = "%d%%" % roundi(value)
+	if _syncing_options:
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_ambience_volume"):
+		game_settings.call("set_ambience_volume", value / 100.0)
+
+
+func _on_sfx_volume_changed(value: float) -> void:
+	if sfx_volume_value != null:
+		sfx_volume_value.text = "%d%%" % roundi(value)
+	if _syncing_options:
+		return
+	var game_settings := get_node_or_null("/root/GameSettings")
+	if game_settings != null and game_settings.has_method("set_sfx_volume"):
+		game_settings.call("set_sfx_volume", value / 100.0)
+		_play_ui_cue(&"ui.focus")
 
 
 func _on_fullscreen_toggled(enabled: bool) -> void:

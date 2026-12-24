@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+signal game_over_shown()
+signal game_over_hidden()
+
 const TITLE_FONT := preload("res://fonts/theme_showcase/AlegreyaSC-Bold.ttf")
 
 # Autoload that listens for the player's player_defeated signal and shows a
@@ -66,6 +69,7 @@ func show_game_over() -> void:
 	var initial_focus := continue_button if (continue_button != null and not continue_button.disabled) else title_button
 	if initial_focus != null:
 		initial_focus.grab_focus()
+	game_over_shown.emit()
 
 
 func _configure_focus_navigation() -> void:
@@ -94,6 +98,7 @@ func hide_game_over_and_continue() -> void:
 
 	is_showing = false
 	visible = false
+	game_over_hidden.emit()
 	# Unpause first: SaveSystem awaits process_frame during load, which never
 	# advances while the tree is paused.
 	_unpause_world()
@@ -103,6 +108,7 @@ func hide_game_over_and_continue() -> void:
 func hide_game_over_and_return_to_title() -> void:
 	is_showing = false
 	visible = false
+	game_over_hidden.emit()
 
 	# Drop the dead player's runtime state so a fresh Start behaves cleanly.
 	if has_node("/root/SaveSystem") and SaveSystem.has_method("clear_runtime_values"):

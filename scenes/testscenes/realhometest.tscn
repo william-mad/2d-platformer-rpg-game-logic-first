@@ -65,6 +65,13 @@
 [ext_resource type="Texture2D" path="res://images/backgrounds/realhouse1/layout_house2_door_zaxis_n.png" id="67_house_door_zaxis_n"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_magic_lesson_invite.tres" id="68_mom_magic_lesson_invite_dialogue"]
 [ext_resource type="Resource" path="res://data/npc_spots/maid_sweep.tres" id="69_maid_sweep_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_02.tres" id="72_maid_sweep_02_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_03.tres" id="73_maid_sweep_03_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_04.tres" id="74_maid_sweep_04_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_05.tres" id="75_maid_sweep_05_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_06.tres" id="76_maid_sweep_06_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_07.tres" id="77_maid_sweep_07_definition"]
+[ext_resource type="Resource" path="res://data/npc_spots/maid_sweep_08.tres" id="78_maid_sweep_08_definition"]
 [ext_resource type="Script" path="res://scripts/instances/bedroom_curfew_door_controller.gd" id="70_bedroom_curfew_door"]
 [ext_resource type="Script" path="res://scripts/instances/wardrobe_mirror_spot.gd" id="71_wardrobe_mirror_spot"]
 
@@ -1337,7 +1344,7 @@ interaction_area_path = NodePath("../HallBathroomInteriorDoor/RequestArea")
 [node name="BedroomClassroomInteriorDoor" parent="." unique_id=1911439747 instance=ExtResource("16_interior_door")]
 position = Vector2(-561.5, 374)
 door_id = &"bedroom_classroom"
-allowed_npc_ids = Array[StringName]([&"mom", &"dad"])
+allowed_npc_ids = Array[StringName]([&"mom", &"dad", &"maid"])
 
 [node name="BedroomCurfewDoorController" type="Node" parent="."]
 script = ExtResource("70_bedroom_curfew_door")
@@ -1510,10 +1517,66 @@ world_definition = ExtResource("40_table_cleanup")
 restrict_to_target_npc = false
 
 [node name="MaidSweepSpot" parent="." instance=ExtResource("32_mom_meal_spot")]
-position = Vector2(-140, 347)
+position = Vector2(605, 347)
 allow_player_work = false
 work_phase_label = "Sweep Floor"
 world_definition = ExtResource("69_maid_sweep_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot02" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(470, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("72_maid_sweep_02_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot03" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(315, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("73_maid_sweep_03_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot04" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(175, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("74_maid_sweep_04_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot05" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(15, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("75_maid_sweep_05_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot06" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(-140, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("76_maid_sweep_06_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot07" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(-355, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("77_maid_sweep_07_definition")
+restrict_to_target_npc = false
+show_debug_visual = false
+
+[node name="MaidSweepSpot08" parent="." instance=ExtResource("32_mom_meal_spot")]
+position = Vector2(-665, 347)
+allow_player_work = false
+work_phase_label = "Sweep Floor"
+world_definition = ExtResource("78_maid_sweep_08_definition")
 restrict_to_target_npc = false
 show_debug_visual = false
 
@@ -1572,6 +1635,7 @@ color = Color(0, 0, 0, 1)
 unique_name_in_owner = true
 stream = ExtResource("22_intro_birds")
 volume_db = -7.0
+bus = &"Ambience"
 
 [connection signal="area_entered" from="RoomVisibilityTriggers/Bedroom" to="RoomVisibilityAnimation" method="play" unbinds=1 binds= [&"bedroom"]]
 [connection signal="area_entered" from="RoomVisibilityTriggers/Classroom" to="RoomVisibilityAnimation" method="play" unbinds=1 binds= [&"classroom"]]

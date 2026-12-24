@@ -5716,6 +5716,9 @@ func _finish_activity(
 			var live_machine := live_npc.get_node_or_null("NpcStateMachine")
 			if live_machine != null and live_machine.has_method("resume_ordinary_planning_if_idle"):
 				live_machine.call("resume_ordinary_planning_if_idle")
+			# Immediately re-evaluate follow-up scheduled work (e.g. next split sweep spot)
+			# instead of waiting up to simulation_interval_seconds in Idle.
+			_decision_queue.request(String(npc_id))
 		activity_finished.emit(npc_id, spot_id)
 
 

@@ -74,7 +74,7 @@ func _run_tests() -> void:
 		test_world.queue_free()
 		return
 	await _step_frames(2)
-	await _test_player_palette_and_normal_maps(player, palette_sys)
+	_test_player_palette_and_normal_maps(player, palette_sys)
 
 	# 3. NPCs (Mom, Dad, Maid) & Mana Clone (PlayerVisualRig + ghost FX).
 	var mom := _instantiate_node(MOM_SCENE_PATH, test_world) as SocialNpc
@@ -82,16 +82,16 @@ func _run_tests() -> void:
 	var maid := _instantiate_node(MAID_SCENE_PATH, test_world) as SocialNpc
 	var clone := _instantiate_node(CLONE_SCENE_PATH, test_world)
 	await _step_frames(2)
-	await _test_npcs_and_clone(mom, dad, maid, clone, palette_sys)
+	_test_npcs_and_clone(mom, dad, maid, clone, palette_sys)
 
 	# 4. Persistence across GameSettings & SaveSystem save/load.
 	await _test_persistence_roundtrip(player, mom, maid, palette_sys, game_settings, save_system)
 
 	# 5. Unified Damage Flash preserving custom palette material & uniforms.
-	await _test_damage_flash_preserves_palette(player, mom, palette_sys)
+	_test_damage_flash_preserves_palette(player, mom, palette_sys)
 
 	# 6. Mana Charge Tier 1/2/3 aura, Spell Cast FX, and Awakening / Level-Up shimmer.
-	await _test_gameplay_fx_hooks(player, palette_sys, progression)
+	_test_gameplay_fx_hooks(player, palette_sys, progression)
 
 	# 7. Style / Palette UI open, edit, preview FX, reset, close + 754x496 fit.
 	await _test_style_ui(player, palette_sys, pause_system)
@@ -130,12 +130,23 @@ func _test_shader_compilation_and_lit_contract() -> void:
 	_expect(active_code.contains("shader_type canvas_item;"), "Shader uses canvas_item shader_type")
 	_expect(not active_code.contains("unshaded"), "Shader does NOT use render_mode unshaded (preserves 2D lighting)")
 	_expect(active_code.contains("NORMAL_MAP") and active_code.contains("NORMAL_TEXTURE"), "Shader preserves CanvasTexture NORMAL_TEXTURE lighting")
+	_expect(
+		active_code.contains("void light()")
+		and active_code.contains("LIGHT_DIRECTION")
+		and active_code.contains("LIGHT_COLOR")
+		and active_code.contains("resolve_shadow_color")
+		and active_code.contains("apply_outline_shadow_rule"),
+		"Shader implements lit void light() pass with light-consistent / player-controlled shadow and outline harmony"
+	)
 
 	var required_uniforms: Array[String] = [
 		"zone_tolerances",
 		"zone0_src0", "zone1_src0", "zone2_src0", "zone3_src0",
+		"zone0_ref", "zone1_ref", "zone2_ref", "zone3_ref",
+		"zone0_luma", "zone1_luma", "zone2_luma", "zone3_luma",
 		"zone0_hsv", "zone1_hsv", "zone2_hsv", "zone3_hsv",
 		"zone0_target", "zone1_target", "zone2_target", "zone3_target",
+		"shadow_mode", "shadow_color", "shadow_strength", "shadow_tuning", "light_key_color",
 		"flash_amount", "flash_color",
 		"fx_aura_amount", "fx_aura_color",
 		"fx_element_tint_amount", "fx_element_color",
@@ -157,13 +168,71 @@ func _test_player_palette_and_normal_maps(player: Player, palette_sys: Character
 	if ctrl == null:
 		return
 
-	# All 4 character profiles exist with 4 zones and >= 4 presets.
+	# All 4 character profiles exist with 4 zones organized Light -> Mid -> Shadow and >= 4 presets.
 	for cid: StringName in [&"player", &"mom", &"dad", &"maid"]:
 		var prof := palette_sys.get_profile(cid)
 		_expect(prof != null, "Profile exists for %s" % String(cid))
 		if prof != null:
 			_expect(prof.zones.size() == 4, "Profile %s defines 4 customizable zones (got %d)" % [String(cid), prof.zones.size()])
 			_expect(prof.presets.size() >= 4, "Profile %s defines >= 4 curated presets (got %d)" % [String(cid), prof.presets.size()])
+			for z_idx in range(prof.get_zone_count()):
+				var z_def := prof.get_zone_by_index(z_idx)
+				var srcs: Array = z_def.get("source_colors", [])
+				if srcs.size() >= 2:
+					var first_luma := CharacterPaletteProfile.get_color_luma(srcs[0] as Color)
+					var last_luma := CharacterPaletteProfile.get_color_luma(srcs[srcs.size() - 1] as Color)
+					_expect(
+						first_luma >= last_luma,
+						"%s zone '%s' source_colors organized Light -> Shadow (%.3f >= %.3f)" % [String(cid), String(z_def.get("id", "")), first_luma, last_luma]
+					)
+				var bounds := CharacterPaletteProfile.get_zone_luma_bounds(z_def)
+				_expect(bounds.y > bounds.x and bounds.w > 0.5, "%s zone '%s' produces valid luma bounds" % [String(cid), String(z_def.get("id", ""))])
+
+	# Verify Hero Tunic unifies all 4 shirt shades (#EBEBEB, #B2B2B2, #A2A2A2, #797979) in one area
+	# so neck/sleeve/hem shadows never take a brighter accent color than the lit shirt.
+	var hero_prof := palette_sys.get_profile(&"player")
+	var tunic_zone := hero_prof.get_zone_by_id(CharacterPaletteProfile.ZONE_OUTFIT_PRIMARY)
+	var tunic_srcs: Array = tunic_zone.get("source_colors", [])
+	_expect(
+		tunic_srcs.size() == 4
+		and (tunic_srcs[0] as Color).is_equal_approx(Color("#EBEBEB"))
+		and (tunic_srcs[2] as Color).is_equal_approx(Color("#A2A2A2"))
+		and (tunic_srcs[3] as Color).is_equal_approx(Color("#797979")),
+		"Hero Tunic unifies lit shirt and neck/sleeve/hem shadows into one ordered ramp"
+	)
+
+	# Verify strict monotonic darkness ordering (Light > Mid > Shadow > Outline) within the same area
+	# across bright, mid, and dark dyes AND across Light Sync and bright Custom Shadow colors!
+	var test_dyes := [Color("#E6E2D5"), Color("#3D67C9"), Color("#313542"), Color("#E8B931")]
+	var test_shadows := [
+		CharacterPaletteProfile.make_shadow_state(CharacterPaletteProfile.SHADOW_MODE_LIGHT_SYNC, Color("#2D274C"), 0.58),
+		CharacterPaletteProfile.make_shadow_state(CharacterPaletteProfile.SHADOW_MODE_CUSTOM, Color("#521E2E"), 1.0),
+	]
+	for dye_col: Color in test_dyes:
+		for shd_state: Dictionary in test_shadows:
+			var hair_zone := hero_prof.get_zone_by_id(CharacterPaletteProfile.ZONE_HAIR)
+			var z_state := CharacterPaletteProfile.make_target_zone_state(dye_col)
+			var hair_ramp := CharacterPaletteProfile.compute_zone_ramp_preview(hair_zone, z_state, shd_state)
+			var l_v := (hair_ramp["light"] as Color).v
+			var m_v := (hair_ramp["mid"] as Color).v
+			var s_v := (hair_ramp["shadow"] as Color).v
+			_expect(
+				l_v > m_v and m_v > s_v,
+				"Hair area maintains strict Light > Mid > Shadow brightness (%.3f > %.3f > %.3f for dye %s)" % [l_v, m_v, s_v, dye_col.to_html(false)]
+			)
+			var tunic_ramp := CharacterPaletteProfile.compute_zone_ramp_preview(tunic_zone, z_state, shd_state)
+			var tl_v := (tunic_ramp["light"] as Color).v
+			var ts_v := (tunic_ramp["shadow"] as Color).v
+			_expect(
+				tl_v > ts_v + 0.04,
+				"Tunic area maintains crisp Light > Shadow contrast (%.3f > %.3f for dye %s)" % [tl_v, ts_v, dye_col.to_html(false)]
+			)
+			# Dark ink outlines follow the shadow hue rule while remaining strictly darker than zone shadows.
+			var ink_col := CharacterPaletteProfile.compute_harmonized_outline_color(0.047, shd_state)
+			_expect(
+				ink_col.v < s_v and ink_col.v < 0.17 and ink_col.s > 0.08,
+				"Outline maintains consistent shadow hue while staying strictly darker than shadow (ink_v=%.3f < shd_v=%.3f)" % [ink_col.v, s_v]
+			)
 
 	# Default idle player keeps material == null (zero overhead + preserves damage-flash test contract).
 	var idle_sprite := player.get_node_or_null("IdleSprite") as Sprite2D
@@ -194,13 +263,36 @@ func _test_player_palette_and_normal_maps(player: Player, palette_sys: Character
 
 	_expect(effect_sprite == null or effect_sprite.material == null, "Special1EffectSprite stays excluded from character palette swap")
 
-	# Verify zone source colors and target uniforms were uploaded.
+	# Verify zone source colors, organized luma bounds, shadow harmony, and target uniforms were uploaded.
 	var z0_src0: Color = shared_mat.get_shader_parameter(&"zone0_src0") as Color
+	var z0_luma: Vector4 = shared_mat.get_shader_parameter(&"zone0_luma") as Vector4
 	var z0_hsv: Vector4 = shared_mat.get_shader_parameter(&"zone0_hsv") as Vector4
 	var z1_target: Color = shared_mat.get_shader_parameter(&"zone1_target") as Color
+	var s_mode := float(shared_mat.get_shader_parameter(&"shadow_mode"))
+	var s_strength := float(shared_mat.get_shader_parameter(&"shadow_strength"))
 	_expect(z0_src0.a > 0.5, "Zone 0 source color uploaded (alpha > 0.5)")
+	_expect(z0_luma.y > z0_luma.x and z0_luma.w > 0.5, "Zone 0 Light->Shadow luma bounds uploaded cleanly")
 	_expect(z0_hsv.w > 1.5, "Preset sets Zone 0 mode to target recolor (got %s)" % str(z0_hsv.w))
 	_expect(z1_target.a > 0.5, "Preset sets Zone 1 tunic target color (got %s)" % str(z1_target))
+	_expect(is_equal_approx(s_mode, float(CharacterPaletteProfile.SHADOW_MODE_LIGHT_SYNC)) and s_strength > 0.4, "Curated preset activates consistent Light-Synced shadow harmony")
+
+	# Verify WorldTime light sync updates light_key_color cleanly across Day -> Dusk -> Night.
+	var world_time := root.get_node_or_null("WorldTime")
+	if world_time != null and world_time.has_method("set_time"):
+		world_time.call("set_time", 0, 12.0)
+		var day_key: Color = shared_mat.get_shader_parameter(&"light_key_color") as Color
+		world_time.call("set_time", 0, 18.0)
+		var dusk_key: Color = shared_mat.get_shader_parameter(&"light_key_color") as Color
+		world_time.call("set_time", 0, 23.0)
+		var night_key: Color = shared_mat.get_shader_parameter(&"light_key_color") as Color
+		_expect(
+			not day_key.is_equal_approx(dusk_key) and not dusk_key.is_equal_approx(night_key),
+			"CharacterPaletteController syncs light_key_color with WorldTime (day=%s dusk=%s night=%s)" % [str(day_key), str(dusk_key), str(night_key)]
+		)
+		var day_shd := CharacterPaletteProfile.compute_consistent_shadow_color(day_key)
+		var night_shd := CharacterPaletteProfile.compute_consistent_shadow_color(night_key)
+		_expect(not day_shd.is_equal_approx(night_shd), "Light-consistent shadow color adapts smoothly between Day and Night lights")
+		world_time.call("set_time", 0, 12.0)
 
 	# Verify CanvasTexture normal maps are completely preserved after palette swap.
 	for tex_sprite in [idle_sprite, move_sprite]:
@@ -279,6 +371,8 @@ func _test_persistence_roundtrip(
 	palette_sys.reset_all(true)
 	_expect(palette_sys.set_zone_hsv(&"player", &"hair", 0.25, 0.35, -0.15, true), "Setting custom Hero hair HSV succeeds")
 	_expect(palette_sys.set_zone_target_color(&"player", &"outfit_primary", Color("#2E8F5B"), 1.0, true), "Setting custom Hero tunic swatch succeeds")
+	_expect(palette_sys.set_shadow_color(&"player", Color("#521E2E"), true, true), "Setting player-controlled Custom Shadow color succeeds")
+	_expect(palette_sys.set_shadow_tuning(&"player", 0.10, 0.20, 0.80, true), "Setting Custom Shadow Hue/Sat/Strength tuning succeeds")
 	_expect(palette_sys.apply_preset(&"mom", &"moonlit_plum", true), "Setting Mom &'moonlit_plum' preset succeeds")
 	_expect(palette_sys.apply_preset(&"maid", &"sakura_tea", true), "Setting Maid &'sakura_tea' preset succeeds")
 
@@ -290,11 +384,19 @@ func _test_persistence_roundtrip(
 	palette_sys.call("_load_from_game_settings")
 	var reloaded_hero := palette_sys.get_character_state(&"player")
 	var hero_hair: Dictionary = (reloaded_hero.get("zones", {}) as Dictionary).get("hair", {})
+	var hero_shadow := palette_sys.get_shadow_state(&"player")
 	_expect(
 		is_equal_approx(float(hero_hair.get("hue", 0.0)), 0.25)
 		and is_equal_approx(float(hero_hair.get("saturation", 0.0)), 0.35)
 		and is_equal_approx(float(hero_hair.get("brightness", 0.0)), -0.15),
 		"GameSettings round-trip preserves exact Hero hair HSV (got %s)" % str(hero_hair)
+	)
+	_expect(
+		int(hero_shadow.get("mode", -1)) == CharacterPaletteProfile.SHADOW_MODE_CUSTOM
+		and (hero_shadow.get("color", Color.BLACK) as Color).is_equal_approx(Color("#521E2E"))
+		and is_equal_approx(float(hero_shadow.get("strength", 0.0)), 0.80)
+		and is_equal_approx(float(hero_shadow.get("hue", 0.0)), 0.10),
+		"GameSettings round-trip preserves exact player-controlled Custom Shadow (got %s)" % str(hero_shadow)
 	)
 	_expect(palette_sys.get_active_preset_id(&"mom") == &"moonlit_plum", "GameSettings round-trip preserves Mom preset")
 	_expect(palette_sys.get_active_preset_id(&"maid") == &"sakura_tea", "GameSettings round-trip preserves Maid preset")
@@ -318,11 +420,24 @@ func _test_persistence_roundtrip(
 
 	var after_load_hero := palette_sys.get_character_state(&"player")
 	var after_hair: Dictionary = (after_load_hero.get("zones", {}) as Dictionary).get("hair", {})
+	var after_shadow := palette_sys.get_shadow_state(&"player")
 	_expect(
 		is_equal_approx(float(after_hair.get("hue", 0.0)), 0.25)
 		and is_equal_approx(float(after_hair.get("saturation", 0.0)), 0.35)
 		and is_equal_approx(float(after_hair.get("brightness", 0.0)), -0.15),
 		"SaveSystem load_game restores exact Hero hair HSV"
+	)
+	_expect(
+		int(after_shadow.get("mode", -1)) == CharacterPaletteProfile.SHADOW_MODE_CUSTOM
+		and (after_shadow.get("color", Color.BLACK) as Color).is_equal_approx(Color("#521E2E"))
+		and is_equal_approx(float(after_shadow.get("strength", 0.0)), 0.80),
+		"SaveSystem load_game restores exact Custom Shadow color & strength"
+	)
+	var restored_mat := player.get_palette_controller().get_shader_material()
+	_expect(
+		is_equal_approx(float(restored_mat.get_shader_parameter(&"shadow_mode")), float(CharacterPaletteProfile.SHADOW_MODE_CUSTOM))
+		and is_equal_approx(float(restored_mat.get_shader_parameter(&"shadow_strength")), 0.80),
+		"SaveSystem load_game pushes restored shadow uniforms live to Hero ShaderMaterial"
 	)
 	_expect(palette_sys.get_active_preset_id(&"mom") == &"moonlit_plum", "SaveSystem load_game restores Mom preset")
 	_expect(palette_sys.get_active_preset_id(&"maid") == &"sakura_tea", "SaveSystem load_game restores Maid preset")
@@ -544,6 +659,20 @@ func _test_style_ui(
 		"Style UI fits comfortably inside 754x496 viewport (rect=%s)" % str(panel_rect)
 	)
 
+	# Classic / Default palette consistency check: Mirror preview shader must be a 100%
+	# lossless identity pass (matching in-game unmodified Classic sprite identically).
+	var classic_preview_ctrl := panel.get_preview_controller()
+	var classic_mat := classic_preview_ctrl.get_shader_material() if classic_preview_ctrl != null else null
+	_expect(
+		classic_mat != null
+		and is_zero_approx(float(classic_mat.get_shader_parameter(&"shadow_mode")))
+		and is_zero_approx((classic_mat.get_shader_parameter(&"zone0_hsv") as Vector4).w)
+		and is_zero_approx((classic_mat.get_shader_parameter(&"zone1_hsv") as Vector4).w)
+		and is_zero_approx((classic_mat.get_shader_parameter(&"zone2_hsv") as Vector4).w)
+		and is_zero_approx((classic_mat.get_shader_parameter(&"zone3_hsv") as Vector4).w),
+		"Classic palette in Mirror preview matches in-game sprite identically (identity shader pass)"
+	)
+
 	# Switch characters & poses and confirm preview updates.
 	for cid: StringName in [&"mom", &"dad", &"maid", &"player"]:
 		panel.select_character(cid)
@@ -585,6 +714,50 @@ func _test_style_ui(
 		var hair: Dictionary = (state.get("zones", {}) as Dictionary).get("hair", {})
 		_expect(String(state.get("preset_id", "")) == "custom", "Moving HSV sliders switches preset state to 'custom'")
 		_expect(is_equal_approx(float(hair.get("hue", 0.0)), 0.25), "Hue slider (+90 deg) writes +0.25 hue shift")
+
+	# Test Shadow Harmony tab, Light Preview switcher, and 754x496 fit with Shadow row expanded.
+	panel.select_zone(CharacterPalettePanel.ZONE_SHADOW)
+	await _step_frames(1)
+	var shadow_rect := panel.get_global_rect()
+	_expect(
+		shadow_rect.end.x <= 754.0 and shadow_rect.end.y <= 496.0,
+		"Style UI stays strictly inside 754x496 viewport when Shadow tab is open (rect=%s)" % str(shadow_rect)
+	)
+	var light_btns := panel.get_light_preview_buttons()
+	_expect(light_btns.size() == 4, "Style UI exposes 4 lighting preview buttons (Sun/Dusk/Moon/Fire)")
+	panel.select_preview_light(&"night")
+	var night_ramp := panel.get_ramp_preview_colors()
+	panel.select_preview_light(&"day")
+	var day_ramp := panel.get_ramp_preview_colors()
+	_expect(
+		not (night_ramp["shadow"] as Color).is_equal_approx(day_ramp["shadow"] as Color),
+		"Switching Preview Light updates live consistent shadow color in ramp strip"
+	)
+	var shd_swatches := panel.get_shadow_swatch_buttons()
+	_expect(shd_swatches.size() == 8, "Shadow tab exposes 8 curated shadow swatches")
+	if not shd_swatches.is_empty():
+		shd_swatches[5].pressed.emit() # Crimson Shade
+		await _step_frames(1)
+		var shd_state := palette_sys.get_shadow_state(&"player")
+		_expect(
+			int(shd_state.get("mode", -1)) == CharacterPaletteProfile.SHADOW_MODE_CUSTOM,
+			"Clicking a Shadow swatch switches character to Custom Shadow mode live"
+		)
+	if val_slider != null:
+		val_slider.value = 84.0
+		await _step_frames(1)
+		var shd_after := palette_sys.get_shadow_state(&"player")
+		_expect(
+			is_equal_approx(float(shd_after.get("strength", 0.0)), 0.84),
+			"Shadow Strength slider updates shadow_strength live (got %.2f)" % float(shd_after.get("strength", 0.0))
+		)
+	panel.set_shadow_mode(CharacterPaletteProfile.SHADOW_MODE_LIGHT_SYNC)
+	await _step_frames(1)
+	_expect(
+		int(palette_sys.get_shadow_state(&"player").get("mode", -1)) == CharacterPaletteProfile.SHADOW_MODE_LIGHT_SYNC,
+		"Light Sync mode button switches back to consistent light-synced shadow"
+	)
+	panel.select_zone(&"hair")
 
 	# Test Spell FX preview sequence.
 	var preview_ctrl := panel.get_preview_controller()

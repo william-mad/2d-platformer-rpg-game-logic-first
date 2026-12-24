@@ -342,8 +342,8 @@ func get_clone_task_id() -> StringName:
 
 
 func get_clone_task_label() -> String:
-	var label := work_phase_label.strip_edges()
-	return label if not label.is_empty() else "House Chore"
+	var task_label := work_phase_label.strip_edges()
+	return task_label if not task_label.is_empty() else "House Chore"
 
 
 func can_clone_perform(clone: Node2D = null) -> bool:

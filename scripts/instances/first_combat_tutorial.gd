@@ -37,6 +37,7 @@ var _refresh_elapsed := 0.0
 var _reward_remaining := 0.0
 var _exiting := false
 var _conclusion_auto_started := false
+var _pushed_tutorial_music := false
 
 
 func _ready() -> void:
@@ -125,6 +126,7 @@ func _process(delta: float) -> void:
 			_conclusion_auto_started = false
 	if _phase() == REPORT and not _conclusion_auto_started:
 		_try_auto_start_conclusion()
+	_sync_tutorial_music_layer()
 	_refresh_presentation()
 
 
@@ -320,6 +322,7 @@ func _on_load_finished(success: bool, _path: String) -> void:
 
 
 func _release() -> void:
+	_pop_tutorial_music_layer()
 	var clock := get_node_or_null("/root/WorldTime")
 	if clock != null:
 		clock.release_clock_hold(_clock_token, self)
@@ -349,3 +352,35 @@ func _exit_tree() -> void:
 	if dialogue != null and _session_id != &"" and dialogue.current_session_id == _session_id:
 		dialogue.cancel_dialogue("combat_tutorial_scene_exit")
 	_release()
+
+
+func _is_within_dad_training_hours() -> bool:
+	var world_time := get_node_or_null("/root/WorldTime")
+	if world_time == null or not world_time.has_method("get_total_hours"):
+		return false
+	return DadTrainingSpot.TRAINING_DEFINITION.is_active_at(float(world_time.call("get_total_hours")))
+
+
+func _sync_tutorial_music_layer() -> void:
+	var wants_music := (
+		is_active()
+		and is_instance_valid(_dummy)
+		and _phase() in [HITS, SPACE]
+		and _is_within_dad_training_hours()
+	)
+	if wants_music and not _pushed_tutorial_music:
+		var audio_director := get_node_or_null("/root/AudioDirector")
+		if audio_director != null and audio_director.has_method("push_music_layer"):
+			audio_director.call("push_music_layer", &"activity_minigame", &"music.combat")
+			_pushed_tutorial_music = true
+	elif not wants_music and _pushed_tutorial_music:
+		_pop_tutorial_music_layer()
+
+
+func _pop_tutorial_music_layer() -> void:
+	if not _pushed_tutorial_music:
+		return
+	_pushed_tutorial_music = false
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("pop_music_layer"):
+		audio_director.call("pop_music_layer", &"activity_minigame")

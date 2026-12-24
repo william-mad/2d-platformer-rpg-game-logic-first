@@ -4,6 +4,12 @@ const SOCIAL_NPC_SCENE := preload("res://scenes/creatures/social_npc.tscn")
 const MOM_NPC_SCENE := preload("res://scenes/creatures/mom_npc.tscn")
 
 
+func before_each() -> void:
+	var palette_sys := root.get_node_or_null("CharacterPaletteSystem")
+	if palette_sys != null and palette_sys.has_method("reset_all"):
+		palette_sys.call("reset_all", false)
+
+
 func test_base_npc_damage_flashes_polygon_visual() -> void:
 	var npc := SOCIAL_NPC_SCENE.instantiate() as SocialNpc
 	npc.use_npc_location_tracking = false

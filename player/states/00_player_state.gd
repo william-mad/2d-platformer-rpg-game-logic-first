@@ -72,9 +72,14 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 
 
 func can_hide() -> bool:
+	var spot := get_current_hidden_spot()
+	if spot == null:
+		return false
+	if spot.has_method("bypasses_hide_skill_requirement") and bool(spot.call("bypasses_hide_skill_requirement")):
+		return true
 	if player != null and not player.is_player_ability_unlocked(ProgressionIds.ABILITY_HIDE_IN_BUSHES):
 		return false
-	return get_current_hidden_spot() != null
+	return true
 
 
 func can_hide_airborne() -> bool:

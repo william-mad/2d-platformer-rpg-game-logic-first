@@ -229,6 +229,7 @@ func _play_snap_sound(world_midpoint: Vector2) -> void:
 	audio.name = "RopeSnapAudio"
 	audio.top_level = true
 	audio.stream = _rope.snap_sound
+	audio.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
 	_rope.add_child(audio)
 	audio.global_position = world_midpoint
 	audio.finished.connect(Callable(audio, "queue_free"), CONNECT_ONE_SHOT)

@@ -302,7 +302,7 @@ func _draw_left_stabilization_column(accent: Color) -> void:
 	)
 
 
-func _draw_right_resonance_column(accent: Color) -> void:
+func _draw_right_resonance_column(_accent: Color) -> void:
 	var left_x := basin_rect.end.x + 10.0
 	var col_rect := Rect2(left_x, basin_rect.position.y, size.x - 14.0 - left_x, basin_rect.size.y)
 	if col_rect.size.x < 34.0:

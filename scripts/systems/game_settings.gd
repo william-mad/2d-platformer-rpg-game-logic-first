@@ -1,6 +1,9 @@
 class_name GameSettingsSystem extends Node
 
 signal master_volume_changed(linear_value: float)
+signal music_volume_changed(linear_value: float)
+signal ambience_volume_changed(linear_value: float)
+signal sfx_volume_changed(linear_value: float)
 signal fullscreen_changed(enabled: bool)
 signal sfw_mode_changed(enabled: bool)
 signal clean_mode_changed(enabled: bool)
@@ -13,6 +16,9 @@ const CONTENT_SECTION := "content"
 const INPUT_BINDINGS_SECTION := "input_bindings"
 const CHARACTER_PALETTES_SECTION := "character_palettes"
 const MASTER_VOLUME_KEY := "master_volume"
+const MUSIC_VOLUME_KEY := "music_volume"
+const AMBIENCE_VOLUME_KEY := "ambience_volume"
+const SFX_VOLUME_KEY := "sfx_volume"
 const FULLSCREEN_KEY := "fullscreen"
 const SFW_MODE_KEY := "sfw_mode"
 const CLEAN_MODE_KEY := "clean_mode"
@@ -29,6 +35,8 @@ const REBINDABLE_ACTION_CATALOG: Array[Dictionary] = [
 	{"action": &"jump", "label": "Jump", "category": "Movement"},
 	{"action": &"attack", "label": "Attack / Select", "category": "Combat & Magic"},
 	{"action": &"cast_mana_clone", "label": "Mana Clone", "category": "Combat & Magic"},
+	{"action": &"swap_mana_clone", "label": "Clone Swap", "category": "Combat & Magic"},
+	{"action": &"use_smoke_bomb", "label": "Smoke Bomb", "category": "Combat & Magic"},
 	{"action": &"cycle_magic_loadout", "label": "Cycle Magic Slot", "category": "Combat & Magic"},
 	{"action": &"magic_loadout_1", "label": "Magic Slot 1", "category": "Combat & Magic"},
 	{"action": &"magic_loadout_2", "label": "Magic Slot 2", "category": "Combat & Magic"},
@@ -46,6 +54,9 @@ const REBINDABLE_ACTION_CATALOG: Array[Dictionary] = [
 @export var settings_path: String = "user://game_settings.cfg"
 
 var master_volume: float = 1.0
+var music_volume: float = 1.0
+var ambience_volume: float = 1.0
+var sfx_volume: float = 1.0
 var fullscreen: bool = false
 var sfw_mode: bool = false
 var clean_mode: bool = false
@@ -85,6 +96,21 @@ func load_settings() -> void:
 		0.0,
 		1.0
 	)
+	music_volume = clampf(
+		float(config.get_value(AUDIO_SECTION, MUSIC_VOLUME_KEY, music_volume)),
+		0.0,
+		1.0
+	)
+	ambience_volume = clampf(
+		float(config.get_value(AUDIO_SECTION, AMBIENCE_VOLUME_KEY, ambience_volume)),
+		0.0,
+		1.0
+	)
+	sfx_volume = clampf(
+		float(config.get_value(AUDIO_SECTION, SFX_VOLUME_KEY, sfx_volume)),
+		0.0,
+		1.0
+	)
 	fullscreen = bool(config.get_value(
 		DISPLAY_SECTION,
 		FULLSCREEN_KEY,
@@ -102,13 +128,16 @@ func load_settings() -> void:
 	))
 	_load_input_bindings(config)
 	_load_character_palettes(config)
-	_apply_master_volume()
+	_apply_all_audio_volumes()
 	_apply_fullscreen()
 
 
 func save_settings() -> bool:
 	var config := ConfigFile.new()
 	config.set_value(AUDIO_SECTION, MASTER_VOLUME_KEY, master_volume)
+	config.set_value(AUDIO_SECTION, MUSIC_VOLUME_KEY, music_volume)
+	config.set_value(AUDIO_SECTION, AMBIENCE_VOLUME_KEY, ambience_volume)
+	config.set_value(AUDIO_SECTION, SFX_VOLUME_KEY, sfx_volume)
 	config.set_value(DISPLAY_SECTION, FULLSCREEN_KEY, fullscreen)
 	config.set_value(CONTENT_SECTION, SFW_MODE_KEY, sfw_mode)
 	config.set_value(DISPLAY_SECTION, CLEAN_MODE_KEY, clean_mode)
@@ -1076,6 +1105,71 @@ func get_master_volume() -> float:
 	return master_volume
 
 
+func set_music_volume(linear_value: float, persist: bool = true) -> void:
+	var next_value := clampf(linear_value, 0.0, 1.0)
+	if is_equal_approx(music_volume, next_value):
+		if persist:
+			save_settings()
+		return
+	music_volume = next_value
+	_apply_music_volume()
+	music_volume_changed.emit(music_volume)
+	if persist:
+		save_settings()
+
+
+func get_music_volume() -> float:
+	return music_volume
+
+
+func set_ambience_volume(linear_value: float, persist: bool = true) -> void:
+	var next_value := clampf(linear_value, 0.0, 1.0)
+	if is_equal_approx(ambience_volume, next_value):
+		if persist:
+			save_settings()
+		return
+	ambience_volume = next_value
+	_apply_ambience_volume()
+	ambience_volume_changed.emit(ambience_volume)
+	if persist:
+		save_settings()
+
+
+func get_ambience_volume() -> float:
+	return ambience_volume
+
+
+func set_sfx_volume(linear_value: float, persist: bool = true) -> void:
+	var next_value := clampf(linear_value, 0.0, 1.0)
+	if is_equal_approx(sfx_volume, next_value):
+		if persist:
+			save_settings()
+		return
+	sfx_volume = next_value
+	_apply_sfx_volume()
+	sfx_volume_changed.emit(sfx_volume)
+	if persist:
+		save_settings()
+
+
+func get_sfx_volume() -> float:
+	return sfx_volume
+
+
+func get_bus_volume(bus_name: StringName) -> float:
+	match bus_name:
+		&"Master":
+			return master_volume
+		&"Music":
+			return music_volume
+		&"Ambience":
+			return ambience_volume
+		&"SFX", &"UI":
+			return sfx_volume
+		_:
+			return master_volume
+
+
 func set_fullscreen(enabled: bool, persist: bool = true) -> void:
 	if fullscreen == enabled:
 		if persist:
@@ -1147,14 +1241,54 @@ func _load_character_palettes(config: ConfigFile) -> void:
 				_character_palettes_data[key] = (json.data as Dictionary).duplicate(true)
 
 
+func _apply_all_audio_volumes() -> void:
+	_apply_master_volume()
+	_apply_music_volume()
+	_apply_ambience_volume()
+	_apply_sfx_volume()
+
+
 func _apply_master_volume() -> void:
-	var master_bus := AudioServer.get_bus_index("Master")
-	if master_bus < 0:
+	_apply_bus_volume_db(&"Master", master_volume)
+
+
+func _apply_music_volume() -> void:
+	var duck_db := 0.0
+	if get_node_or_null("/root/GameSettings") == self:
+		var audio_director := get_node_or_null("/root/AudioDirector")
+		if audio_director != null and audio_director.has_method("get_music_duck_db"):
+			duck_db = float(audio_director.call("get_music_duck_db"))
+	_apply_bus_volume_db(&"Music", music_volume, duck_db)
+
+
+func _apply_ambience_volume() -> void:
+	var duck_db := 0.0
+	if get_node_or_null("/root/GameSettings") == self:
+		var audio_director := get_node_or_null("/root/AudioDirector")
+		if audio_director != null and audio_director.has_method("get_ambience_duck_db"):
+			duck_db = float(audio_director.call("get_ambience_duck_db"))
+	_apply_bus_volume_db(&"Ambience", ambience_volume, duck_db)
+
+
+func _apply_sfx_volume() -> void:
+	_apply_bus_volume_db(&"SFX", sfx_volume)
+	_apply_bus_volume_db(&"UI", sfx_volume)
+
+
+func _apply_bus_volume_db(
+	bus_name: StringName,
+	linear_value: float,
+	attenuation_db: float = 0.0
+) -> void:
+	var bus_index := AudioServer.get_bus_index(bus_name)
+	if bus_index < 0:
 		return
-	AudioServer.set_bus_volume_db(
-		master_bus,
-		linear_to_db(master_volume) if master_volume > 0.0 else SILENT_DB
-	)
+	var clamped := clampf(linear_value, 0.0, 1.0)
+	if clamped <= 0.0:
+		AudioServer.set_bus_volume_db(bus_index, SILENT_DB)
+		return
+	var target_db := clampf(linear_to_db(clamped) + attenuation_db, SILENT_DB, 6.0)
+	AudioServer.set_bus_volume_db(bus_index, target_db)
 
 
 func _apply_fullscreen() -> void:

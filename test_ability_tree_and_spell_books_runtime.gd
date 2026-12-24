@@ -176,8 +176,8 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 	menu.abilities_button.pressed.emit()
 	await process_frame
 	_expect(menu.get_current_page() == PauseMenu.PAGE_ABILITIES, "Abilities nav button switches to Ability Tree page")
-	_expect(menu.ability_tree_canvas.get_node_count() == 28, "Ability Tree renders all 28 compact icon skill nodes (got %d)" % menu.ability_tree_canvas.get_node_count())
-	_expect(menu.ability_tree_canvas.get_connector_count() >= 19, "Ability Tree builds prerequisite connectors across all branches")
+	_expect(menu.ability_tree_canvas.get_node_count() == 30, "Ability Tree renders all 30 compact icon skill nodes (got %d)" % menu.ability_tree_canvas.get_node_count())
+	_expect(menu.ability_tree_canvas.get_connector_count() >= 21, "Ability Tree builds prerequisite connectors across all branches")
 	_expect(menu.ability_tree_canvas.get_max_scroll_y() > 0.0, "Full ALL tree view scrolls vertically inside compact Pause Menu")
 
 	var shell := menu.get_node("PauseRoot/Center/MenuShell") as Control
@@ -185,13 +185,13 @@ func _test_book_discovery_shrouding_and_ui(progression: GameProgressionSystem, h
 
 	# Verify realm filter tabs cleanly partition the icon tree.
 	menu.select_ability_realm(&"magic")
-	_expect(menu.ability_tree_canvas.get_node_count() == 14, "MAGIC realm tab shows 14 arcane/mana/earth/fire/clone icon nodes")
+	_expect(menu.ability_tree_canvas.get_node_count() == 15, "MAGIC realm tab shows 15 arcane/mana/earth/fire/clone icon nodes")
 	menu.select_ability_realm(&"field")
-	_expect(menu.ability_tree_canvas.get_node_count() == 9, "FIELD realm tab shows 9 agility/stealth/rope icon nodes")
+	_expect(menu.ability_tree_canvas.get_node_count() == 10, "FIELD realm tab shows 10 agility/stealth/rope icon nodes")
 	menu.select_ability_realm(&"social")
 	_expect(menu.ability_tree_canvas.get_node_count() == 5, "SOCIAL realm tab shows 5 trade/social/work icon nodes")
 	menu.select_ability_realm(&"all")
-	_expect(menu.ability_tree_canvas.get_node_count() == 28, "ALL realm tab restores all 28 icon nodes")
+	_expect(menu.ability_tree_canvas.get_node_count() == 30, "ALL realm tab restores all 30 icon nodes")
 
 	menu.select_ability_node(ProgressionIds.ABILITY_SPELL_EARTH_PROJECTILE)
 	var shrouded_snapshot := menu.get_ability_inspector_snapshot()
@@ -434,7 +434,7 @@ func _test_expanded_skill_tree_icons_mana_vessels_field_and_trade(
 
 	# 1. Every tree node has a valid crisp 32x32 pixel icon texture.
 	var all_defs := progression.get_ability_tree_definitions()
-	_expect(all_defs.size() == 28, "all 28 tree skills are registered")
+	_expect(all_defs.size() == 30, "all 30 tree skills are registered")
 	for def: AbilityDefinition in all_defs:
 		_expect(def.icon != null, "skill '%s' has a valid icon texture" % String(def.id))
 		if def.icon != null:

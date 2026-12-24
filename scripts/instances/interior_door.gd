@@ -407,6 +407,7 @@ func _open_door() -> void:
 	if animation_player.has_animation(&"open"):
 		animation_player.play(&"open")
 	_door_is_open = true
+	_play_door_sfx(&"sfx.door_open")
 	door_opened.emit(door_id)
 
 
@@ -426,10 +427,19 @@ func _finish_close_delay(close_serial: int) -> void:
 	if _is_exiting or close_serial != _close_serial or not _grants.is_empty():
 		return
 	_active_close_serial = close_serial
+	_play_door_sfx(&"sfx.door_close")
 	if animation_player.has_animation(&"close"):
 		animation_player.play(&"close")
 	else:
 		_mark_door_closed(close_serial)
+
+
+func _play_door_sfx(cue_id: StringName) -> void:
+	if _is_exiting or not is_inside_tree():
+		return
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("play_sfx_2d"):
+		audio_director.call("play_sfx_2d", cue_id, global_position, 0.05, 0.0)
 
 
 func _on_animation_finished(animation_name: StringName) -> void:

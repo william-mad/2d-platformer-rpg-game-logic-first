@@ -974,6 +974,22 @@ couch_pose_sprite_offsets = {
 &"rest_couch_1": Vector2(0, -14)
 }
 
+[node name="Work" parent="NpcStateMachine"]
+work_progress_tick_seconds = 0.5
+
+[node name="Roped" parent="NpcStateMachine"]
+struggle_speed_multiplier = 0.45
+struggle_acceleration = 180.0
+reaction_delay_seconds = 1.5
+wait_for_drag_before_reaction = true
+defer_opinions_until_reaction = true
+trigger_delayed_reaction_after_detach = true
+follow_pull_movement = true
+reaction_feedback_cue_code = &"rope_pulled_delayed"
+attached_opinion_delta = {}
+dragged_opinion_delta = {}
+continued_drag_opinion_delta = {}
+
 [node name="CharacterPaletteController" type="Node" parent="."]
 script = ExtResource("10_palette_controller")
 character_id = &"maid"

@@ -235,6 +235,18 @@ func play_disperse_flourish(duration: float = 0.35, on_finished: Callable = Call
 	queue_redraw()
 
 
+func play_swap_flourish(duration: float = 0.30) -> void:
+	_flourish_mode = &"swap"
+	_flourish_elapsed = 0.0
+	_flourish_duration = maxf(duration, 0.05)
+	_flourish_callback = Callable()
+	_spawn_arcane_motes(16, true)
+	if palette_controller != null and is_instance_valid(palette_controller):
+		palette_controller.pulse_element_tint(Color(0.46, 0.94, 1.0, 1.0), 0.72, 0.08, 0.28)
+		palette_controller.trigger_shimmer_sweep(0.92, maxf(duration, 0.32), 5.4)
+	queue_redraw()
+
+
 func is_flourish_active() -> bool:
 	return _flourish_mode != &""
 

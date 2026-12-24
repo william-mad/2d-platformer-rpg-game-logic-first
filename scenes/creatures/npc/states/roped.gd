@@ -2,6 +2,8 @@ class_name NpcStateRoped extends NpcState
 
 ## Emitted once per uninterrupted rope session after attached/dragged are synced.
 signal rope_reaction_started(session_id: int)
+## Emitted once per pull when a delayed pull reaction finishes its delay window.
+signal rope_delayed_reaction_triggered(session_id: int)
 
 enum RopedPhase {
 	REACTION,
@@ -13,6 +15,9 @@ enum RopedPhase {
 
 const NpcBehaviorIntentModel = preload(
 	"res://scripts/systems/npc_behavior/npc_behavior_intent.gd"
+)
+const NpcFeedbackCatalogModel = preload(
+	"res://scripts/systems/npc_behavior/feedback/npc_feedback_catalog.gd"
 )
 
 const ATTACHED_REASON := "rope_attached_by_player"
@@ -42,12 +47,32 @@ const HARD_OVERRIDE_MINIMUM_PRIORITIES := {
 ## Small displacement is accepted so the NPC does not jitter around the held point.
 @export_range(0.0, 64.0, 0.5, "suffix:px") var hold_position_deadzone := 6.0
 ## A short grounded reaction window before voluntary struggle begins.
-@export_range(0.0, 3.0, 0.05, "suffix:s") var reaction_delay_seconds := 0.35
+@export_range(0.0, 10.0, 0.05, "suffix:s") var reaction_delay_seconds := 0.35
 @export var reaction_animation_name: StringName = &"idle"
 ## Walk is a restrained in-place stand-in until a dedicated bracing pose exists.
 @export var dragged_animation_name: StringName = &"walk"
 ## Idle is a safe stand-in; Mom's airborne controller supplies jump/fall poses.
 @export var airborne_dangle_animation_name: StringName = &"idle"
+
+@export_group("Delayed Pull Reaction")
+## When true, slack rope attachment stays unobtrusive until the NPC is actually
+## pulled, and the reaction delay counts down from the first pull instead of
+## initial attachment.
+@export var wait_for_drag_before_reaction: bool = false
+## When true, attachment and first-drag directed opinions wait until the
+## reaction delay finishes.
+@export var defer_opinions_until_reaction: bool = false
+## When true, pulling and detaching before the reaction delay expires still
+## completes the delayed reaction after detach.
+@export var trigger_delayed_reaction_after_detach: bool = false
+## When true, once the reaction delay finishes she accepts the pull and walks
+## in the direction of the rope instead of bracing back toward the held spot,
+## while preserving her full rope_weight.
+@export var follow_pull_movement: bool = false
+## Optional NpcFeedbackCatalog cue code submitted once when the delayed reaction
+## actually triggers (e.g. &"rope_pulled_delayed").
+@export var reaction_feedback_cue_code: StringName = &""
+@export_range(0, 1000, 1) var detached_reaction_priority: int = 85
 
 @export_group("Hard Air Drag Landing")
 @export var down_on_hard_air_drag_landing: bool = true
@@ -72,6 +97,11 @@ var _attached_opinion_sent: bool = false
 var _first_drag_opinion_sent: bool = false
 var _continued_drag_timer: float = 0.0
 var _reaction_delay_remaining: float = 0.0
+var _pull_reaction_armed: bool = false
+var _pull_reaction_triggered: bool = false
+var _detached_reaction_pending: bool = false
+var _detached_reaction_remaining: float = 0.0
+var _detached_reaction_session_id: int = 0
 var _request_queued: bool = false
 var _idle_request_queued: bool = false
 var _initialized: bool = false
@@ -114,7 +144,7 @@ func init() -> void:
 		machine.state_changed.connect(state_callback)
 
 	_sync_initial_rope_status()
-	set_physics_process(attached)
+	set_physics_process(attached or _detached_reaction_pending)
 
 
 func enter() -> void:
@@ -142,10 +172,13 @@ func physics_process(delta: float) -> NpcState:
 		if attached:
 			_end_rope_session()
 		return get_state(&"Idle")
+	if not _should_own_roped_state():
+		return get_state(&"Idle")
 
 	_sample_pre_state_air_motion(delta)
 	if not dragged and is_grounded_for_rope_behavior():
-		_capture_hold_position()
+		if not wait_for_drag_before_reaction or not _pull_reaction_armed:
+			_capture_hold_position()
 	var phase := get_roped_phase()
 	_update_roped_phase(phase)
 	_refresh_struggle_animation()
@@ -162,7 +195,7 @@ func physics_process(delta: float) -> NpcState:
 
 
 func can_exit_to(new_state: NpcState, outgoing_priority: int) -> bool:
-	if not attached:
+	if not _should_own_roped_state():
 		return true
 	if new_state != null:
 		var new_state_name := StringName(new_state.name)
@@ -174,7 +207,7 @@ func can_exit_to(new_state: NpcState, outgoing_priority: int) -> bool:
 
 
 func get_player_interaction_block_reason(_actor: Node2D = null) -> String:
-	return "npc_roped" if attached else ""
+	return "npc_roped" if _should_own_roped_state() else ""
 
 
 func can_attempt_break_free() -> bool:
@@ -262,6 +295,30 @@ func on_rope_reaction_started() -> void:
 	pass
 
 
+func on_rope_delayed_reaction_triggered() -> void:
+	pass
+
+
+func is_waiting_for_delayed_pull_reaction() -> bool:
+	return (
+		_pull_reaction_armed
+		and not _pull_reaction_triggered
+		and _reaction_delay_remaining > 0.0
+	)
+
+
+func has_pending_detached_reaction() -> bool:
+	return _detached_reaction_pending and _detached_reaction_remaining > 0.0
+
+
+func get_reaction_delay_remaining() -> float:
+	if attached:
+		return _reaction_delay_remaining
+	if _detached_reaction_pending:
+		return _detached_reaction_remaining
+	return 0.0
+
+
 func measure_air_drag_acceleration(
 	previous_velocity: Vector2,
 	current_velocity: Vector2,
@@ -307,31 +364,52 @@ func should_down_after_hard_air_drag(
 
 
 func get_struggle_direction() -> float:
-	return signf(_get_hold_target_velocity_x())
+	return signf(_get_grounded_movement_target_velocity_x())
 
 
 func _physics_process(delta: float) -> void:
-	if not _initialized or not attached:
+	if not _initialized:
 		return
 
-	_try_send_initial_opinions()
-	if dragged:
-		_continued_drag_timer -= maxf(delta, 0.0)
-		if _continued_drag_timer <= 0.0:
-			_send_opinion(
-				continued_drag_opinion_delta,
-				CONTINUED_DRAG_REASON,
-				&"continued_drag"
-			)
+	if not attached:
+		if _detached_reaction_pending:
+			_update_detached_reaction(delta)
+		else:
+			set_physics_process(false)
+		return
+
+	if wait_for_drag_before_reaction and not _pull_reaction_armed:
+		if is_grounded_for_rope_behavior():
+			_capture_hold_position()
+		if machine != null and machine.is_primary_state(&"Roped"):
+			_update_airborne_drag_episode(delta)
+		if _should_own_roped_state():
+			_queue_roped_request(&"rope_reacquire")
+		return
+
+	_update_reaction_delay(delta)
+
+	if _can_send_opinions_now():
+		_try_send_initial_opinions()
+		if dragged:
+			_continued_drag_timer -= maxf(delta, 0.0)
+			if _continued_drag_timer <= 0.0:
+				_send_opinion(
+					continued_drag_opinion_delta,
+					CONTINUED_DRAG_REASON,
+					&"continued_drag"
+				)
+				_reset_continued_drag_timer()
+		else:
 			_reset_continued_drag_timer()
 	else:
 		_reset_continued_drag_timer()
 
-	_update_reaction_delay(delta)
 	if machine != null and machine.is_primary_state(&"Roped"):
 		_update_airborne_drag_episode(delta)
 
-	_queue_roped_request(&"rope_reacquire")
+	if _should_own_roped_state():
+		_queue_roped_request(&"rope_reacquire")
 
 
 func _on_rope_status_changed(is_roped: bool, is_being_dragged: bool) -> void:
@@ -344,24 +422,29 @@ func _on_rope_status_changed(is_roped: bool, is_being_dragged: bool) -> void:
 		_begin_rope_session(is_being_dragged)
 	else:
 		_set_dragged(is_being_dragged)
-	_try_send_initial_opinions()
-	_queue_roped_request(&"rope_attached")
+	if _can_send_opinions_now():
+		_try_send_initial_opinions()
+	if _should_own_roped_state():
+		_queue_roped_request(&"rope_attached")
 
 
 func _on_machine_state_changed(
 	_new_state_name: StringName,
 	_previous_state_name: StringName
 ) -> void:
-	if attached:
+	if _should_own_roped_state():
 		_queue_roped_request(&"rope_reacquire")
 
 
 func _begin_rope_session(initially_dragged: bool = false) -> void:
+	_clear_detached_reaction()
 	attached = true
 	dragged = initially_dragged
 	set_physics_process(true)
 	_session_serial += 1
-	_reaction_delay_remaining = get_reaction_delay_seconds()
+	_pull_reaction_armed = false
+	_pull_reaction_triggered = false
+	_reaction_delay_remaining = 0.0
 	_capture_hold_position()
 	_struggle_intent_initialized = false
 	_initialize_struggle_intent()
@@ -375,15 +458,32 @@ func _begin_rope_session(initially_dragged: bool = false) -> void:
 	_attached_opinion_sent = false
 	_first_drag_opinion_sent = false
 	_reset_continued_drag_timer()
+	if not wait_for_drag_before_reaction:
+		_pull_reaction_armed = true
+		_reaction_delay_remaining = get_reaction_delay_seconds()
+		if _reaction_delay_remaining <= 0.0:
+			_pull_reaction_triggered = true
+	elif initially_dragged:
+		_arm_pull_reaction()
 	rope_reaction_started.emit(_session_serial)
 	on_rope_reaction_started()
 
 
 func _end_rope_session() -> void:
+	var should_finish_reaction_after_detach := (
+		trigger_delayed_reaction_after_detach
+		and _pull_reaction_armed
+		and not _pull_reaction_triggered
+		and _reaction_delay_remaining > 0.0
+	)
+	var remaining_after_detach := _reaction_delay_remaining
+	var session_after_detach := _session_serial
+
 	attached = false
 	dragged = false
-	set_physics_process(false)
 	_reaction_delay_remaining = 0.0
+	_pull_reaction_armed = false
+	_pull_reaction_triggered = false
 	_hold_position_x = 0.0
 	_hold_position_initialized = false
 	_struggle_intent_velocity_x = 0.0
@@ -395,6 +495,14 @@ func _end_rope_session() -> void:
 	_first_drag_opinion_sent = false
 	_reset_continued_drag_timer()
 
+	if should_finish_reaction_after_detach:
+		_detached_reaction_pending = true
+		_detached_reaction_remaining = remaining_after_detach
+		_detached_reaction_session_id = session_after_detach
+		set_physics_process(true)
+	else:
+		set_physics_process(false)
+
 	if machine != null and machine.is_primary_state(&"Roped"):
 		_queue_idle_after_detach()
 
@@ -404,11 +512,48 @@ func _set_dragged(is_being_dragged: bool) -> void:
 		return
 	dragged = is_being_dragged
 	_reset_continued_drag_timer()
-	if not dragged:
-		_capture_hold_position()
+	if dragged and wait_for_drag_before_reaction and not _pull_reaction_armed:
+		_arm_pull_reaction()
+	elif not dragged:
+		if not wait_for_drag_before_reaction or not _pull_reaction_armed:
+			_capture_hold_position()
 	if machine != null and machine.is_primary_state(&"Roped"):
 		_update_roped_phase()
 		_refresh_struggle_animation()
+
+
+func _arm_pull_reaction() -> void:
+	_pull_reaction_armed = true
+	_pull_reaction_triggered = false
+	_reaction_delay_remaining = get_reaction_delay_seconds()
+	if is_grounded_for_rope_behavior():
+		_capture_hold_position()
+	if _reaction_delay_remaining <= 0.0:
+		_fire_delayed_pull_reaction()
+
+
+func _should_own_roped_state() -> bool:
+	if not attached:
+		return false
+	if not wait_for_drag_before_reaction:
+		return true
+	return _pull_reaction_armed or dragged or not is_grounded_for_rope_behavior()
+
+
+func _can_send_opinions_now() -> bool:
+	if not attached:
+		return false
+	if wait_for_drag_before_reaction and not _pull_reaction_armed:
+		return false
+	if defer_opinions_until_reaction and _reaction_delay_remaining > 0.0:
+		return false
+	return true
+
+
+func _clear_detached_reaction() -> void:
+	_detached_reaction_pending = false
+	_detached_reaction_remaining = 0.0
+	_detached_reaction_session_id = 0
 
 
 func _update_roped_phase(resolved_phase: int = -1) -> void:
@@ -441,9 +586,117 @@ func _update_reaction_delay(delta: float) -> void:
 	if not is_grounded_for_rope_behavior():
 		return
 	_reaction_delay_remaining = maxf(_reaction_delay_remaining - delta, 0.0)
-	if _reaction_delay_remaining <= 0.0 and machine != null and machine.is_primary_state(&"Roped"):
+	if _reaction_delay_remaining <= 0.0:
+		_fire_delayed_pull_reaction()
+
+
+func _fire_delayed_pull_reaction() -> void:
+	if _pull_reaction_triggered:
+		return
+	_pull_reaction_triggered = true
+	if _can_send_opinions_now():
+		_try_send_initial_opinions()
+	_reset_continued_drag_timer()
+	_submit_reaction_feedback_cue(_session_serial)
+	if wait_for_drag_before_reaction and not dragged:
+		_face_player()
+	rope_delayed_reaction_triggered.emit(_session_serial)
+	on_rope_delayed_reaction_triggered()
+	if machine != null and machine.is_primary_state(&"Roped"):
 		_update_roped_phase()
 		_refresh_struggle_animation()
+
+
+func _update_detached_reaction(delta: float) -> void:
+	if not _detached_reaction_pending or delta <= 0.0:
+		return
+	if _hard_override_is_active() or _scripted_control_is_active():
+		_clear_detached_reaction()
+		set_physics_process(false)
+		return
+	if not is_grounded_for_rope_behavior():
+		return
+	_detached_reaction_remaining = maxf(_detached_reaction_remaining - delta, 0.0)
+	if _detached_reaction_remaining > 0.0:
+		return
+
+	var session_id := _detached_reaction_session_id
+	_clear_detached_reaction()
+	set_physics_process(false)
+	_fire_detached_delayed_pull_reaction(session_id)
+
+
+func _fire_detached_delayed_pull_reaction(session_id: int) -> void:
+	_send_opinion(
+		attached_opinion_delta,
+		ATTACHED_REASON,
+		&"attached",
+		session_id,
+		true
+	)
+	_send_opinion(
+		dragged_opinion_delta,
+		FIRST_DRAG_REASON,
+		&"first_drag",
+		session_id,
+		true
+	)
+	_submit_reaction_feedback_cue(session_id)
+	_face_player()
+	if (
+		machine != null
+		and machine.active
+		and not _hard_override_is_active()
+		and not _scripted_control_is_active()
+	):
+		var current_name := (
+			StringName(machine.current_state.name)
+			if machine.current_state != null
+			else &""
+		)
+		if current_name not in [&"Fight", &"Flee", &"Talk", &"Roped"]:
+			var player := _get_player()
+			if (
+				player != null
+				and machine.can_transition_to_state(
+					&"ReactToEvent",
+					detached_reaction_priority
+				)
+			):
+				machine.request_state(
+					&"ReactToEvent",
+					player,
+					"rope_delayed_pull_reaction",
+					detached_reaction_priority
+				)
+	rope_delayed_reaction_triggered.emit(session_id)
+	on_rope_delayed_reaction_triggered()
+
+
+func _submit_reaction_feedback_cue(session_id: int) -> void:
+	if reaction_feedback_cue_code == &"" or machine == null:
+		return
+	var presenter := machine.get_node_or_null("NpcFeedbackPresenter")
+	if presenter == null or not presenter.has_method(&"submit_cue"):
+		return
+	var cue := NpcFeedbackCatalogModel.create_cue(reaction_feedback_cue_code, {
+		"metadata": {
+			"identity_key": "%s:%d" % [String(reaction_feedback_cue_code), session_id],
+			"cooldown_key": String(reaction_feedback_cue_code),
+			"rope_session_id": session_id,
+		},
+	})
+	if cue != null:
+		presenter.call(&"submit_cue", cue)
+
+
+func _face_player() -> void:
+	var player := _get_player()
+	if player == null or npc == null:
+		return
+	var x_delta := player.global_position.x - npc.global_position.x
+	if not is_zero_approx(x_delta):
+		face_x_direction(signf(x_delta))
 
 
 func _update_airborne_drag_episode(delta: float) -> void:
@@ -622,9 +875,7 @@ func _apply_struggle_movement(delta: float) -> void:
 
 	_initialize_struggle_intent()
 	var acceleration_step := maxf(struggle_acceleration, 0.0) * delta
-	var target_velocity := (
-		_get_hold_target_velocity_x() if struggle_enabled else 0.0
-	)
+	var target_velocity := _get_grounded_movement_target_velocity_x()
 	var direction := signf(target_velocity)
 	if not is_zero_approx(direction):
 		face_x_direction(direction)
@@ -641,6 +892,58 @@ func _initialize_struggle_intent() -> void:
 		return
 	_struggle_intent_initialized = true
 	_struggle_intent_velocity_x = 0.0
+
+
+func _get_grounded_movement_target_velocity_x() -> float:
+	if not struggle_enabled:
+		return 0.0
+	if follow_pull_movement:
+		return _get_follow_pull_target_velocity_x()
+	return _get_hold_target_velocity_x()
+
+
+func _get_follow_pull_target_velocity_x() -> float:
+	if npc == null or not dragged:
+		return 0.0
+	var pull_direction := _get_rope_pull_direction_x()
+	if is_zero_approx(pull_direction):
+		return 0.0
+	var speed_limit := maxf(get_struggle_speed(), 0.0)
+	return pull_direction * speed_limit
+
+
+func _get_rope_pull_direction_x() -> float:
+	if npc == null:
+		return 0.0
+	var net_dx := 0.0
+	var found_rope_endpoint := false
+	if npc.has_method(&"get_attached_ropes"):
+		var ropes = npc.call(&"get_attached_ropes")
+		if ropes is Array:
+			for require_load_bearing in [true, false]:
+				for rope_value in ropes:
+					var rope := rope_value as Rope
+					if rope == null or not is_instance_valid(rope) or not rope.active:
+						continue
+					if require_load_bearing and not rope.is_load_bearing():
+						continue
+					var other_body: Node2D = null
+					if rope.start_body == npc:
+						other_body = rope.end_body
+					elif rope.end_body == npc:
+						other_body = rope.start_body
+					if other_body != null and is_instance_valid(other_body):
+						net_dx += other_body.global_position.x - npc.global_position.x
+						found_rope_endpoint = true
+				if found_rope_endpoint:
+					break
+	if not found_rope_endpoint:
+		var player := _get_player()
+		if player != null and is_instance_valid(player):
+			net_dx = player.global_position.x - npc.global_position.x
+	if absf(net_dx) <= maxf(hold_position_deadzone, 0.0):
+		return 0.0
+	return signf(net_dx)
 
 
 func _get_hold_target_velocity_x() -> float:
@@ -687,7 +990,7 @@ func _refresh_struggle_animation(force: bool = false) -> void:
 
 
 func _try_send_initial_opinions() -> void:
-	if not attached:
+	if not _can_send_opinions_now():
 		return
 	if not _attached_opinion_sent:
 		_attached_opinion_sent = _send_opinion(
@@ -695,7 +998,10 @@ func _try_send_initial_opinions() -> void:
 			ATTACHED_REASON,
 			&"attached"
 		)
-	if dragged and not _first_drag_opinion_sent:
+	var should_send_first_drag := dragged or (
+		wait_for_drag_before_reaction and _pull_reaction_armed
+	)
+	if should_send_first_drag and not _first_drag_opinion_sent:
 		_first_drag_opinion_sent = _send_opinion(
 			dragged_opinion_delta,
 			FIRST_DRAG_REASON,
@@ -706,7 +1012,9 @@ func _try_send_initial_opinions() -> void:
 func _send_opinion(
 	opinion_delta: Dictionary,
 	reason: String,
-	phase: StringName
+	phase: StringName,
+	session_id_override: int = -1,
+	is_dragged_override: Variant = null
 ) -> bool:
 	if opinion_delta.is_empty():
 		return true
@@ -714,6 +1022,12 @@ func _send_opinion(
 	if player == null or machine == null:
 		return false
 
+	var resolved_session_id := (
+		session_id_override if session_id_override >= 0 else _session_serial
+	)
+	var resolved_dragged := (
+		bool(is_dragged_override) if is_dragged_override is bool else dragged
+	)
 	machine.apply_explicit_directed_social_event(
 		{},
 		opinion_delta,
@@ -722,9 +1036,9 @@ func _send_opinion(
 		reason,
 		{
 			"source": "roped_state",
-			"rope_session_id": _session_serial,
+			"rope_session_id": resolved_session_id,
 			"rope_phase": String(phase),
-			"is_being_dragged": dragged,
+			"is_being_dragged": resolved_dragged,
 			"attached_rope_count": _get_attached_rope_count(),
 		}
 	)
@@ -736,7 +1050,7 @@ func _send_opinion(
 func _queue_roped_request(reason: StringName) -> void:
 	if (
 		_request_queued
-		or not attached
+		or not _should_own_roped_state()
 		or machine == null
 		or not machine.active
 		or machine.is_primary_state(&"Roped")
@@ -751,7 +1065,7 @@ func _queue_roped_request(reason: StringName) -> void:
 func _request_roped_if_needed(reason: StringName) -> void:
 	_request_queued = false
 	if (
-		not attached
+		not _should_own_roped_state()
 		or machine == null
 		or not machine.active
 		or machine.is_primary_state(&"Roped")
@@ -771,6 +1085,10 @@ func _request_roped_if_needed(reason: StringName) -> void:
 	intent.reason_code = reason
 	intent.feedback_text = "Roped"
 	intent.metadata = {"rope_session_id": _session_serial}
+	if wait_for_drag_before_reaction and is_waiting_for_delayed_pull_reaction():
+		# Suppress the generic immediate emergency bubble while the delayed pull
+		# reaction window is still counting down.
+		intent.lifecycle_only = true
 	machine.request_behavior_intent(intent, _get_player())
 
 

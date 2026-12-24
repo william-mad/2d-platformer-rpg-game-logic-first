@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dy3uhjtj8v6eq"
+path="res://.godot/imported/Forgotten Realities.ogg-07198c7ca428f2d40cd2494bff5e4813.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Forgotten Realities.ogg"
+dest_files=["res://.godot/imported/Forgotten Realities.ogg-07198c7ca428f2d40cd2494bff5e4813.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

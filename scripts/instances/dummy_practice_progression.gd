@@ -401,9 +401,9 @@ func _update_day1_overtime() -> void:
 		):
 			_release_day1_overtime()
 			return
-		var machine := _dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
-		if machine != null and is_instance_valid(_dummy):
-			machine.face_x_direction(_dummy.global_position.x - _dad.global_position.x)
+		var active_machine := _dad.get_node_or_null("NpcStateMachine") as NpcStateMachine
+		if active_machine != null and is_instance_valid(_dummy):
+			active_machine.face_x_direction(_dummy.global_position.x - _dad.global_position.x)
 		return
 
 	if (

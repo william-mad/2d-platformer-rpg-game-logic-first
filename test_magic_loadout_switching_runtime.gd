@@ -42,7 +42,7 @@ func _run() -> void:
 	await _test_mana_clone_loadout_equip_and_cast(progression)
 	await _test_abilities_tab_loadout_editor_and_badges(progression)
 	await _test_abilities_menu_full_arrow_reachability(progression)
-	await _test_save_load_round_trip_and_legacy_backfill(progression, saves)
+	_test_save_load_round_trip_and_legacy_backfill(progression, saves)
 
 	saves.delete_save(TEST_SAVE_SLOT)
 	progression.reset_progression(false)
@@ -463,7 +463,7 @@ func _test_abilities_menu_full_arrow_reachability(progression: GameProgressionSy
 
 func _test_save_load_round_trip_and_legacy_backfill(
 	progression: GameProgressionSystem,
-	saves: GameSaveSystem
+	_saves: GameSaveSystem
 ) -> void:
 	# Active slot = 2 (Hybrid: Fire I + Earth II).
 	progression.set_active_magic_loadout(2)

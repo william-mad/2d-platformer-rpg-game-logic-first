@@ -164,6 +164,28 @@ func apply_facing_left(is_left: bool) -> void:
 		visual_rig.apply_facing_left(is_left)
 
 
+func on_swapped_to_position(new_pos: Vector2, play_fx: bool = true) -> void:
+	global_position = new_pos
+	velocity = Vector2.ZERO
+	# Preserve active task assignment so the clone smoothly resumes walking back
+	# to its chore or Mom from the player's old position.
+	if ai_state == State.PERFORM_TASK:
+		if _active_task_target != null and is_instance_valid(_active_task_target):
+			if _active_task_target.has_method("end_clone_work"):
+				_active_task_target.call("end_clone_work", self)
+			elif _active_task_target.has_method("unregister_active_worker"):
+				_active_task_target.call("unregister_active_worker", self)
+			ai_state = State.MOVE_TO_TASK
+		else:
+			ai_state = State.FOLLOW_OR_ASSIST_MOM
+	_position_sync_elapsed = 0.0
+	var clone_sys := get_node_or_null(PLAYER_CLONE_SYSTEM_PATH)
+	if clone_sys != null and clone_sys.has_method("update_live_clone_pose"):
+		clone_sys.call("update_live_clone_pose", self, global_position, _facing_left)
+	if play_fx and visual_rig != null:
+		visual_rig.play_swap_flourish(0.30)
+
+
 func _physics_process(delta: float) -> void:
 	var safe_delta := clampf(delta, 0.0, 0.05)
 	if not is_on_floor():

@@ -12,20 +12,45 @@ signal clone_expired(snapshot: Dictionary)
 signal clone_state_changed(snapshot: Dictionary)
 signal clone_task_assigned(task_id: StringName, snapshot: Dictionary)
 signal clone_task_completed(task_id: StringName, work_done: float, snapshot: Dictionary)
+signal clone_swapped(player_old_pos: Vector2, clone_old_pos: Vector2, snapshot: Dictionary)
+signal clone_swap_rejected(reason: StringName, message: String, snapshot: Dictionary)
 
 const CLONE_SCENE_PATH: String = "res://scenes/creatures/player_clone.tscn"
 const WORLD_TIME_PATH: String = "/root/WorldTime"
 const SCENE_LOADER_PATH: String = "/root/SceneLoader"
 const PROGRESSION_PATH: String = "/root/ProgressionSystem"
 const MOTHER_CARE_PATH: String = "/root/MotherCareSystem"
+const DIALOGUE_CONTROLLER_PATH: String = "/root/DialogueController"
+const PLAYER_HUD_PATH: String = "/root/PlayerHud"
 const DEFAULT_HOME_SCENE_PATH: String = "res://scenes/testscenes/realhometest.tscn"
+
+const MANA_SLOT_VALUE: float = 100.0
+const BASE_CLONE_MANA_SLOTS: int = 1
+const SWAP_UPGRADE_MANA_SLOTS: int = 2
 
 const DEFAULT_DURATION_GAME_HOURS: float = 4.0
 const DEFAULT_MANA_RESERVE_COST: float = 100.0
-const DEFAULT_MIN_REMAINING_MAX_MANA: float = 50.0
+const DEFAULT_MIN_REMAINING_MAX_MANA: float = 100.0
 const DEFAULT_OFFSCREEN_WORK_RATE_PER_GAME_HOUR: float = 50.0
 const DEFAULT_WORK_XP_PER_WORK_UNIT: float = 0.25
 const MAX_FRAME_DELTA_SECONDS: float = 0.05
+
+const SWAP_COOLDOWN_SECONDS: float = 1.5
+const SWAP_INVULNERABILITY_SECONDS: float = 0.25
+const SWAP_TEST_CAPSULE_RADIUS: float = 9.5
+const SWAP_TEST_CAPSULE_HEIGHT: float = 58.0
+const SWAP_TEST_CAPSULE_CENTER_OFFSET := Vector2(0.0, -31.0)
+const SWAP_TERRAIN_COLLISION_MASK: int = 1
+const SWAP_FLOOR_SNAP_MASK: int = 513
+const SWAP_FLOOR_SNAP_DISTANCE: float = 14.0
+const SWAP_CLEARANCE_OFFSETS: Array[Vector2] = [
+	Vector2.ZERO,
+	Vector2(0.0, -6.0),
+	Vector2(0.0, -14.0),
+	Vector2(-10.0, -4.0),
+	Vector2(10.0, -4.0),
+	Vector2(0.0, -24.0),
+]
 
 var active: bool = false
 var home_scene_path: String = DEFAULT_HOME_SCENE_PATH
@@ -49,6 +74,8 @@ var _live_clone: WeakRef = null
 var _last_observed_scene_key: String = ""
 var _pending_offscreen_xp_remainder: float = 0.0
 var _is_applying_save_data: bool = false
+var _swap_cooldown_remaining: float = 0.0
+var _swap_cooldown_hud_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -58,12 +85,21 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_external_systems()
+	CloneSwapVfx.clear_cached_audio()
 
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	var safe_delta := clampf(delta, 0.0, MAX_FRAME_DELTA_SECONDS)
+	if _swap_cooldown_remaining > 0.0:
+		_swap_cooldown_remaining = maxf(_swap_cooldown_remaining - safe_delta, 0.0)
+		_swap_cooldown_hud_accum += safe_delta
+		if _swap_cooldown_remaining <= 0.001 or _swap_cooldown_hud_accum >= 0.1:
+			_swap_cooldown_hud_accum = 0.0
+			if active:
+				clone_state_changed.emit(get_snapshot())
+
 	var observed_scene := _resolve_current_scene_key()
 	if observed_scene != _last_observed_scene_key:
 		_on_active_scene_changed(observed_scene)
@@ -86,6 +122,38 @@ func is_active() -> bool:
 	return active and remaining_duration_game_hours > 0.0
 
 
+func has_clone_swap_upgrade() -> bool:
+	var progression := get_node_or_null(PROGRESSION_PATH) as GameProgressionSystem
+	if progression == null:
+		return false
+	return progression.is_ability_unlocked(ProgressionIds.ABILITY_CLONE_SWAP)
+
+
+func get_required_mana_slots() -> int:
+	return SWAP_UPGRADE_MANA_SLOTS if has_clone_swap_upgrade() else BASE_CLONE_MANA_SLOTS
+
+
+func get_required_mana_reserve_cost() -> float:
+	return float(get_required_mana_slots()) * MANA_SLOT_VALUE
+
+
+func get_active_mana_reserve_slots() -> int:
+	if not active:
+		return 0
+	var cost := get_active_mana_reserve_cost()
+	if cost <= 0.0:
+		return 0
+	return maxi(int(round(cost / MANA_SLOT_VALUE)), 1)
+
+
+func get_swap_cooldown_remaining() -> float:
+	return maxf(_swap_cooldown_remaining, 0.0)
+
+
+func is_swap_on_cooldown() -> bool:
+	return _swap_cooldown_remaining > 0.001
+
+
 func get_live_clone() -> PlayerClone:
 	if _live_clone == null:
 		return null
@@ -100,22 +168,69 @@ func get_active_mana_reserve_cost() -> float:
 	return maxf(mana_reserve_cost, 0.0) if active else 0.0
 
 
+func sync_mana_reservation_with_progression(notify_on_change: bool = false) -> void:
+	var required_cost := get_required_mana_reserve_cost()
+	if not active:
+		mana_reserve_cost = required_cost
+		return
+
+	var resolved_player := _find_live_player()
+	var previous_cost := mana_reserve_cost
+	if is_equal_approx(previous_cost, required_cost):
+		_sync_live_player_stats(resolved_player)
+		clone_state_changed.emit(get_snapshot())
+		return
+
+	var unreserved_max := -1.0
+	if resolved_player != null and resolved_player.has_method("get_effective_max_mana"):
+		unreserved_max = float(resolved_player.call("get_effective_max_mana")) + maxf(previous_cost, 0.0)
+
+	mana_reserve_cost = required_cost
+	if unreserved_max >= 0.0 and unreserved_max - mana_reserve_cost < DEFAULT_MIN_REMAINING_MAX_MANA:
+		var needed_total := int(round(mana_reserve_cost + DEFAULT_MIN_REMAINING_MAX_MANA))
+		var msg := "Clone dispersed — need %d max mana for 2-slot tether." % needed_total
+		if notify_on_change:
+			if resolved_player != null:
+				FloatingPlayerFeedback.show(resolved_player, msg, Vector2(0.0, -142.0), Vector2(260.0, 32.0))
+			_show_hud_notice("MANA CLONE DISPERSED", msg, Color(0.95, 0.56, 0.44, 1.0), 3.0)
+		dismiss_clone(&"insufficient_mana", false)
+		return
+
+	_sync_live_player_stats(resolved_player)
+	var snap := get_snapshot()
+	clone_state_changed.emit(snap)
+	if notify_on_change:
+		var slots := get_active_mana_reserve_slots()
+		_show_hud_notice(
+			"CLONE TETHER UPGRADED",
+			"Active clone now holds %d mana slots (-%d MP). Press F to swap." % [slots, int(round(mana_reserve_cost))],
+			Color(0.36, 0.90, 1.0, 1.0),
+			3.2
+		)
+
+
 func can_summon_clone(player: Node2D = null, reserve_cost_override: float = -1.0) -> Dictionary:
 	var progression := get_node_or_null(PROGRESSION_PATH) as GameProgressionSystem
 	if progression != null:
 		if not progression.is_mana_awakened():
-			return {"allowed": false, "reason": "Mana is sealed."}
+			return {"allowed": false, "reason": "Mana is sealed.", "code": &"mana_sealed"}
 		if not progression.is_ability_unlocked(ProgressionIds.ABILITY_MANA_CLONE):
-			return {"allowed": false, "reason": "Unlock Mana Clone in the Ability Tree first."}
+			return {"allowed": false, "reason": "Unlock Mana Clone in the Ability Tree first.", "code": &"ability_locked"}
 
-	var cost := mana_reserve_cost if reserve_cost_override < 0.0 else maxf(reserve_cost_override, 0.0)
+	var cost := get_required_mana_reserve_cost() if reserve_cost_override < 0.0 else maxf(reserve_cost_override, 0.0)
+	var slots := maxi(int(round(cost / MANA_SLOT_VALUE)), 1) if cost > 0.0 else 0
 	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
 	if resolved_player != null and resolved_player.has_method("get_effective_max_mana"):
 		var current_effective := float(resolved_player.call("get_effective_max_mana"))
 		var unreserved_max := current_effective + get_active_mana_reserve_cost()
 		if unreserved_max - cost < DEFAULT_MIN_REMAINING_MAX_MANA:
-			return {"allowed": false, "reason": "Not enough maximum mana to sustain a Mana Clone."}
-	return {"allowed": true, "reason": ""}
+			var required_total := int(round(cost + DEFAULT_MIN_REMAINING_MAX_MANA))
+			return {
+				"allowed": false,
+				"reason": "Need %d max mana to sustain a %d-slot Mana Clone." % [required_total, slots],
+				"code": &"insufficient_max_mana",
+			}
+	return {"allowed": true, "reason": "", "code": &""}
 
 
 func toggle_or_cast_clone(player: Node2D = null, reposition_if_active: bool = false, options: Dictionary = {}) -> bool:
@@ -127,16 +242,31 @@ func toggle_or_cast_clone(player: Node2D = null, reposition_if_active: bool = fa
 
 
 func summon_clone(player: Node2D = null, options: Dictionary = {}) -> bool:
-	var reserve_cost := float(options.get("mana_reserve_cost", DEFAULT_MANA_RESERVE_COST))
+	var reserve_cost := float(options.get("mana_reserve_cost", get_required_mana_reserve_cost()))
 	var duration_hours := float(options.get("duration_game_hours", DEFAULT_DURATION_GAME_HOURS))
-	var check := can_summon_clone(player, reserve_cost)
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var check := can_summon_clone(resolved_player, reserve_cost)
 	if not bool(check.get("allowed", false)):
+		if bool(options.get("show_feedback", true)):
+			var reason_text := String(check.get("reason", ""))
+			var code := StringName(check.get("code", &""))
+			if resolved_player != null and not reason_text.is_empty():
+				FloatingPlayerFeedback.show(
+					resolved_player,
+					reason_text,
+					Vector2(0.0, -142.0),
+					Vector2(260.0, 32.0),
+					Color(1.0, 0.72, 0.44, 1.0),
+					1.25,
+					0.35,
+					26.0
+				)
+			if code == &"insufficient_max_mana":
+				_show_hud_notice("NOT ENOUGH MAX MANA", reason_text, Color(0.96, 0.56, 0.44, 1.0), 2.8)
 		return false
 
 	if active:
 		dismiss_clone(&"repositioned", true)
-
-	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
 	var current_scene_key := _resolve_current_scene_key()
 	var override_scene := String(options.get("scene_path", "")).strip_edges()
 	var target_scene := override_scene if not override_scene.is_empty() else current_scene_key
@@ -232,6 +362,172 @@ func dismiss_clone(reason: StringName = &"manual", immediate_visual: bool = fals
 	clone_dismissed.emit(reason, snap)
 	clone_state_changed.emit(snap)
 	return true
+
+
+func can_swap_with_clone(player: Node2D = null) -> Dictionary:
+	if not has_clone_swap_upgrade():
+		return {
+			"allowed": false,
+			"reason": &"not_unlocked",
+			"message": "Unlock Clone Swap in the Ability Tree first.",
+		}
+	if not is_active():
+		return {
+			"allowed": false,
+			"reason": &"no_active_clone",
+			"message": "No active Mana Clone to swap with.",
+		}
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	if resolved_player == null or not resolved_player.is_inside_tree():
+		return {
+			"allowed": false,
+			"reason": &"no_player",
+			"message": "",
+		}
+	if bool(resolved_player.get("dead")) or bool(resolved_player.get("is_downed")):
+		return {
+			"allowed": false,
+			"reason": &"player_incapacitated",
+			"message": "Cannot swap right now.",
+		}
+	if _is_dialogue_active():
+		return {
+			"allowed": false,
+			"reason": &"dialogue_active",
+			"message": "Cannot swap during dialogue.",
+		}
+	if _is_scene_transition_in_progress():
+		return {
+			"allowed": false,
+			"reason": &"scene_transition",
+			"message": "Cannot swap during scene transition.",
+		}
+	if (
+		(resolved_player.has_method("is_gameplay_control_claimed") and bool(resolved_player.call("is_gameplay_control_claimed")))
+		or (resolved_player.has_method("is_movement_locked") and bool(resolved_player.call("is_movement_locked")))
+		or StringName(resolved_player.get("active_spot_action")) != &""
+		or resolved_player.get("active_spot") != null
+	):
+		return {
+			"allowed": false,
+			"reason": &"player_busy",
+			"message": "Cannot swap right now.",
+		}
+
+	var current_scene_key := _resolve_current_scene_key()
+	var live_clone := get_live_clone()
+	var current_scene_root := get_tree().current_scene if is_inside_tree() else null
+	var clone_in_current_scene := (
+		_is_in_clone_scene(current_scene_key)
+		and live_clone != null
+		and (current_scene_root == null or current_scene_root.is_ancestor_of(live_clone))
+	)
+	if not clone_in_current_scene:
+		return {
+			"allowed": false,
+			"reason": &"different_scene",
+			"message": "Clone is in another area — cannot swap",
+		}
+
+	var curfew_blocker := _find_curfew_blocking_controller(resolved_player.global_position, live_clone.global_position)
+	if curfew_blocker != null:
+		return {
+			"allowed": false,
+			"reason": &"curfew_bedroom_lock",
+			"message": "Curfew lock blocks swapping outside!",
+			"controller": curfew_blocker,
+		}
+
+	if is_swap_on_cooldown():
+		return {
+			"allowed": false,
+			"reason": &"cooldown",
+			"message": "Clone Swap recharging (%.1fs)" % _swap_cooldown_remaining,
+		}
+
+	var player_dest_info := _resolve_safe_swap_position(resolved_player, live_clone.global_position, [resolved_player, live_clone])
+	var clone_dest_info := _resolve_safe_swap_position(live_clone, resolved_player.global_position, [resolved_player, live_clone])
+	if not bool(player_dest_info.get("safe", false)) or not bool(clone_dest_info.get("safe", false)):
+		return {
+			"allowed": false,
+			"reason": &"unsafe_destination",
+			"message": "Swap destination is blocked!",
+		}
+
+	return {
+		"allowed": true,
+		"reason": &"",
+		"message": "",
+		"player": resolved_player,
+		"clone": live_clone,
+		"player_dest": player_dest_info["position"],
+		"clone_dest": clone_dest_info["position"],
+	}
+
+
+func try_swap_with_clone(player: Node2D = null, options: Dictionary = {}) -> Dictionary:
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var check := can_swap_with_clone(resolved_player)
+	var show_feedback := bool(options.get("show_feedback", true))
+	if not bool(check.get("allowed", false)):
+		var reason := StringName(check.get("reason", &"blocked"))
+		var message := String(check.get("message", ""))
+		if show_feedback:
+			_present_swap_rejection_feedback(resolved_player, reason, message, check.get("controller"))
+		clone_swap_rejected.emit(reason, message, get_snapshot())
+		return {
+			"swapped": false,
+			"reason": reason,
+			"message": message,
+			"player_old_pos": Vector2.ZERO,
+			"clone_old_pos": Vector2.ZERO,
+		}
+
+	var target_player := check["player"] as Node2D
+	var live_clone := check["clone"] as PlayerClone
+	var player_old_pos := target_player.global_position
+	var clone_old_pos := live_clone.global_position
+	var player_dest := Vector2(check["player_dest"])
+	var clone_dest := Vector2(check["clone_dest"])
+
+	# Detach any active rope cleanly so swapping never snaps or stretches the tether.
+	var player_rope = target_player.get("rope")
+	if player_rope != null and is_instance_valid(player_rope):
+		if player_rope.has_method("cancel_pending_throw"):
+			player_rope.call("cancel_pending_throw")
+		if bool(player_rope.get("active")) and player_rope.has_method("detach"):
+			player_rope.call("detach")
+
+	target_player.global_position = player_dest
+	if target_player is CharacterBody2D:
+		var body := target_player as CharacterBody2D
+		# Clamp horizontal carryover and zero vertical fall speed so mid-air swaps land cleanly.
+		body.velocity = Vector2(clampf(body.velocity.x * 0.35, -180.0, 180.0), 0.0)
+	if target_player.has_method("start_damage_invulnerability"):
+		target_player.call("start_damage_invulnerability", SWAP_INVULNERABILITY_SECONDS)
+
+	live_clone.on_swapped_to_position(clone_dest, true)
+	spawn_position = live_clone.global_position
+	_swap_cooldown_remaining = SWAP_COOLDOWN_SECONDS
+	_swap_cooldown_hud_accum = 0.0
+
+	var vfx_host := _get_spawn_parent()
+	if vfx_host != null:
+		CloneSwapVfx.spawn_swap_effect(vfx_host, player_old_pos, clone_old_pos)
+	_play_player_swap_pulse(target_player, true)
+
+	var snap := get_snapshot()
+	clone_swapped.emit(player_old_pos, clone_old_pos, snap)
+	clone_state_changed.emit(snap)
+	return {
+		"swapped": true,
+		"reason": &"",
+		"message": "",
+		"player_old_pos": player_old_pos,
+		"clone_old_pos": clone_old_pos,
+		"player_new_pos": target_player.global_position,
+		"clone_new_pos": live_clone.global_position,
+	}
 
 
 func assign_task(task_id: StringName, task_meta: Dictionary = {}) -> bool:
@@ -424,7 +720,7 @@ func reset_state(emit_changes: bool = false) -> void:
 	spawn_position = Vector2.ZERO
 	remaining_duration_game_hours = 0.0
 	max_duration_game_hours = DEFAULT_DURATION_GAME_HOURS
-	mana_reserve_cost = DEFAULT_MANA_RESERVE_COST
+	mana_reserve_cost = get_required_mana_reserve_cost()
 	assigned_task_id = &""
 	assigned_task_label = ""
 	task_progress = 0.0
@@ -436,6 +732,8 @@ func reset_state(emit_changes: bool = false) -> void:
 	total_work_completed = 0.0
 	total_tasks_completed = 0
 	_pending_offscreen_xp_remainder = 0.0
+	_swap_cooldown_remaining = 0.0
+	_swap_cooldown_hud_accum = 0.0
 	_sync_live_player_stats()
 	if emit_changes and was_active:
 		var snap := get_snapshot()
@@ -457,7 +755,11 @@ func get_snapshot() -> Dictionary:
 		"max_duration_game_hours": max_duration_game_hours,
 		"duration_ratio": clampf(remaining_duration_game_hours / maxf(max_duration_game_hours, 0.001), 0.0, 1.0) if active else 0.0,
 		"mana_reserve_cost": get_active_mana_reserve_cost(),
+		"mana_reserve_slots": get_active_mana_reserve_slots(),
+		"required_mana_slots": get_required_mana_slots(),
 		"configured_mana_reserve_cost": mana_reserve_cost,
+		"swap_unlocked": has_clone_swap_upgrade(),
+		"swap_cooldown_remaining": get_swap_cooldown_remaining(),
 		"assigned_task_id": assigned_task_id,
 		"assigned_task_label": assigned_task_label,
 		"task_progress": task_progress,
@@ -473,7 +775,7 @@ func get_save_data() -> Dictionary:
 	if live != null:
 		spawn_position = live.global_position
 	return {
-		"version": 1,
+		"version": 2,
 		"active": active,
 		"home_scene_path": home_scene_path,
 		"last_known_scene": last_known_scene,
@@ -482,6 +784,7 @@ func get_save_data() -> Dictionary:
 		"remaining_duration_game_hours": remaining_duration_game_hours,
 		"max_duration_game_hours": max_duration_game_hours,
 		"mana_reserve_cost": mana_reserve_cost,
+		"mana_reserve_slots": get_active_mana_reserve_slots(),
 		"assigned_task_id": String(assigned_task_id),
 		"assigned_task_label": assigned_task_label,
 		"task_progress": task_progress,
@@ -514,7 +817,9 @@ func apply_save_data(data: Dictionary) -> void:
 	facing_left = bool(data.get("facing_left", false))
 	max_duration_game_hours = maxf(float(data.get("max_duration_game_hours", DEFAULT_DURATION_GAME_HOURS)), 0.1)
 	remaining_duration_game_hours = clampf(float(data.get("remaining_duration_game_hours", 0.0)), 0.0, max_duration_game_hours)
-	mana_reserve_cost = maxf(float(data.get("mana_reserve_cost", DEFAULT_MANA_RESERVE_COST)), 0.0)
+	mana_reserve_cost = maxf(float(data.get("mana_reserve_cost", get_required_mana_reserve_cost())), 0.0)
+	if active and has_clone_swap_upgrade() and mana_reserve_cost < get_required_mana_reserve_cost():
+		mana_reserve_cost = get_required_mana_reserve_cost()
 	assigned_task_id = StringName(String(data.get("assigned_task_id", "")).strip_edges())
 	assigned_task_label = String(data.get("assigned_task_label", ""))
 	task_progress = maxf(float(data.get("task_progress", 0.0)), 0.0)
@@ -533,6 +838,8 @@ func apply_save_data(data: Dictionary) -> void:
 	total_work_completed = maxf(float(data.get("total_work_completed", 0.0)), 0.0)
 	total_tasks_completed = maxi(int(data.get("total_tasks_completed", 0)), 0)
 	_pending_offscreen_xp_remainder = 0.0
+	_swap_cooldown_remaining = 0.0
+	_swap_cooldown_hud_accum = 0.0
 	if active and remaining_duration_game_hours <= 0.0:
 		active = false
 	_is_applying_save_data = false
@@ -615,6 +922,16 @@ func _connect_external_systems() -> void:
 		var cb := Callable(self, "_on_scene_load_finished")
 		if not scene_loader.is_connected(&"scene_load_finished", cb):
 			scene_loader.connect(&"scene_load_finished", cb)
+	var progression := get_node_or_null(PROGRESSION_PATH)
+	if progression != null:
+		if progression.has_signal(&"ability_unlocked"):
+			var unlock_cb := Callable(self, "_on_progression_ability_unlocked")
+			if not progression.is_connected(&"ability_unlocked", unlock_cb):
+				progression.connect(&"ability_unlocked", unlock_cb)
+		if progression.has_signal(&"progression_restored"):
+			var restore_cb := Callable(self, "_on_progression_restored")
+			if not progression.is_connected(&"progression_restored", restore_cb):
+				progression.connect(&"progression_restored", restore_cb)
 
 
 func _disconnect_external_systems() -> void:
@@ -623,6 +940,27 @@ func _disconnect_external_systems() -> void:
 		var cb := Callable(self, "_on_scene_load_finished")
 		if scene_loader.is_connected(&"scene_load_finished", cb):
 			scene_loader.disconnect(&"scene_load_finished", cb)
+	var progression := get_node_or_null(PROGRESSION_PATH)
+	if progression != null:
+		if progression.has_signal(&"ability_unlocked"):
+			var unlock_cb := Callable(self, "_on_progression_ability_unlocked")
+			if progression.is_connected(&"ability_unlocked", unlock_cb):
+				progression.disconnect(&"ability_unlocked", unlock_cb)
+		if progression.has_signal(&"progression_restored"):
+			var restore_cb := Callable(self, "_on_progression_restored")
+			if progression.is_connected(&"progression_restored", restore_cb):
+				progression.disconnect(&"progression_restored", restore_cb)
+
+
+func _on_progression_ability_unlocked(ability_id: StringName, _definition: Resource) -> void:
+	if ability_id == ProgressionIds.ABILITY_CLONE_SWAP:
+		sync_mana_reservation_with_progression(true)
+
+
+func _on_progression_restored() -> void:
+	if _is_applying_save_data:
+		return
+	sync_mana_reservation_with_progression(false)
 
 
 func _on_scene_load_finished(success: bool, scene_path: String) -> void:
@@ -801,3 +1139,154 @@ func _extract_spot_hourly_work_rate(node: Node) -> float:
 		if hours > 0.0 and cap > 0.0:
 			return cap / hours
 	return -1.0
+
+
+func _is_dialogue_active() -> bool:
+	var dialogue := get_node_or_null(DIALOGUE_CONTROLLER_PATH)
+	return (
+		dialogue != null
+		and dialogue.has_method("is_dialogue_active")
+		and bool(dialogue.call("is_dialogue_active"))
+	)
+
+
+func _is_scene_transition_in_progress() -> bool:
+	var scene_loader := get_node_or_null(SCENE_LOADER_PATH)
+	if scene_loader == null:
+		return false
+	if scene_loader.has_method("is_scene_transition_in_progress"):
+		return bool(scene_loader.call("is_scene_transition_in_progress"))
+	return bool(scene_loader.get("loading_in_progress"))
+
+
+func _find_curfew_blocking_controller(from_pos: Vector2, to_pos: Vector2) -> Node:
+	if not is_inside_tree():
+		return null
+	var current_scene_root := get_tree().current_scene
+	for node in get_tree().get_nodes_in_group("bedroom_curfew_door_controller"):
+		if node == null or not is_instance_valid(node):
+			continue
+		if current_scene_root != null and not current_scene_root.is_ancestor_of(node):
+			continue
+		if node.has_method("would_teleport_bypass_curfew_lock") and bool(node.call("would_teleport_bypass_curfew_lock", from_pos, to_pos)):
+			return node
+	return null
+
+
+func _resolve_safe_swap_position(actor: Node2D, desired_pos: Vector2, exclude_nodes: Array = []) -> Dictionary:
+	if actor == null or not is_instance_valid(actor) or not actor.is_inside_tree():
+		return {"safe": true, "position": desired_pos}
+	var world_2d := actor.get_world_2d()
+	if world_2d == null:
+		return {"safe": true, "position": desired_pos}
+	var space := world_2d.direct_space_state
+	if space == null:
+		return {"safe": true, "position": desired_pos}
+
+	var exclude_rids: Array[RID] = []
+	for node_var in exclude_nodes:
+		if node_var is CollisionObject2D and is_instance_valid(node_var):
+			exclude_rids.append((node_var as CollisionObject2D).get_rid())
+
+	var capsule := CapsuleShape2D.new()
+	capsule.radius = SWAP_TEST_CAPSULE_RADIUS
+	capsule.height = SWAP_TEST_CAPSULE_HEIGHT
+
+	for offset: Vector2 in SWAP_CLEARANCE_OFFSETS:
+		var candidate := desired_pos + offset
+		if not _is_capsule_clear_of_terrain(space, capsule, candidate, exclude_rids):
+			continue
+		# Gentle downward snap onto nearby floor/platform so swapped actor never hovers awkwardly.
+		var ray_from := candidate + Vector2(0.0, -4.0)
+		var ray_to := candidate + Vector2(0.0, SWAP_FLOOR_SNAP_DISTANCE)
+		var ray := PhysicsRayQueryParameters2D.create(ray_from, ray_to, SWAP_FLOOR_SNAP_MASK)
+		ray.exclude = exclude_rids
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			var snapped_pos := Vector2(candidate.x, float(hit["position"].y))
+			if _is_capsule_clear_of_terrain(space, capsule, snapped_pos, exclude_rids):
+				candidate = snapped_pos
+		return {"safe": true, "position": candidate}
+
+	return {"safe": false, "position": desired_pos}
+
+
+func _is_capsule_clear_of_terrain(
+	space: PhysicsDirectSpaceState2D,
+	capsule: CapsuleShape2D,
+	feet_pos: Vector2,
+	exclude_rids: Array[RID]
+) -> bool:
+	var params := PhysicsShapeQueryParameters2D.new()
+	params.shape = capsule
+	params.transform = Transform2D(0.0, feet_pos + SWAP_TEST_CAPSULE_CENTER_OFFSET)
+	params.collision_mask = SWAP_TERRAIN_COLLISION_MASK
+	params.exclude = exclude_rids
+	params.collide_with_areas = false
+	params.collide_with_bodies = true
+	return space.intersect_shape(params, 1).is_empty()
+
+
+func _present_swap_rejection_feedback(
+	player: Node2D,
+	reason: StringName,
+	message: String,
+	blocker_controller: Variant = null
+) -> void:
+	if reason == &"different_scene" or reason == &"curfew_bedroom_lock" or reason == &"unsafe_destination":
+		if player != null and is_instance_valid(player):
+			var host := _get_spawn_parent()
+			if host != null:
+				CloneSwapVfx.spawn_fizzle_effect(host, player.global_position)
+			_play_player_swap_pulse(player, false)
+			if not message.is_empty():
+				FloatingPlayerFeedback.show(
+					player,
+					message,
+					Vector2(0.0, -142.0),
+					Vector2(270.0, 32.0),
+					Color(1.0, 0.62, 0.66, 1.0),
+					1.35,
+					0.45,
+					28.0
+				)
+		if reason == &"curfew_bedroom_lock" and blocker_controller is Object and is_instance_valid(blocker_controller):
+			if blocker_controller.has_method("bump_curfew_cue"):
+				blocker_controller.call("bump_curfew_cue")
+		if reason == &"different_scene" or reason == &"curfew_bedroom_lock":
+			_show_hud_notice("CLONE SWAP BLOCKED", message, Color(0.96, 0.52, 0.56, 1.0), 2.4)
+	elif reason == &"cooldown" or reason == &"no_active_clone":
+		if player != null and is_instance_valid(player) and not message.is_empty():
+			FloatingPlayerFeedback.show(
+				player,
+				message,
+				Vector2(0.0, -138.0),
+				Vector2(230.0, 28.0),
+				Color(0.68, 0.88, 1.0, 1.0),
+				0.85,
+				0.20,
+				22.0
+			)
+
+
+func _play_player_swap_pulse(player: Node2D, succeeded: bool) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var palette = player.get("palette_controller")
+	if palette == null and player.has_method("get_palette_controller"):
+		palette = player.call("get_palette_controller")
+	if palette != null and is_instance_valid(palette):
+		if succeeded:
+			if palette.has_method("pulse_element_tint"):
+				palette.call("pulse_element_tint", Color(0.38, 0.92, 1.0, 1.0), 0.82, 0.05, 0.28)
+			if palette.has_method("trigger_shimmer_sweep"):
+				palette.call("trigger_shimmer_sweep", 0.88, 0.42, 5.4)
+		else:
+			if palette.has_method("pulse_element_tint"):
+				palette.call("pulse_element_tint", Color(0.95, 0.44, 0.52, 1.0), 0.56, 0.05, 0.22)
+
+
+func _show_hud_notice(heading: String, detail: String, accent: Color, duration: float = 2.8) -> void:
+	var hud := get_node_or_null(PLAYER_HUD_PATH)
+	if hud != null and hud.has_method("show_progression_notice"):
+		hud.call("show_progression_notice", heading, detail, accent, duration)

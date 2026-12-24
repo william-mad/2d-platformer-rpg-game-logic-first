@@ -2,8 +2,9 @@ class_name CharacterPaletteManager
 extends Node
 
 ## Lightweight autoload managing data-driven CharacterPaletteProfiles, active
-## custom palettes per character, live signal broadcasts to CharacterPaletteControllers,
-## and persistence through both GameSettings and SaveSystem.
+## custom palettes & consistent/player-controlled shadow settings per character,
+## live signal broadcasts to CharacterPaletteControllers, and persistence
+## through both GameSettings and SaveSystem.
 
 signal palette_changed(character_id: StringName, state: Dictionary)
 signal palettes_restored()
@@ -58,13 +59,22 @@ func get_character_state(character_id: StringName) -> Dictionary:
 	return (_states[key] as Dictionary).duplicate(true)
 
 
+func get_shadow_state(character_id: StringName) -> Dictionary:
+	var state := get_character_state(character_id)
+	var raw_shadow = state.get("shadow", {})
+	return CharacterPaletteProfile.normalize_shadow_state(
+		raw_shadow if raw_shadow is Dictionary else {}
+	)
+
+
 func is_character_customized(character_id: StringName) -> bool:
 	var state := get_character_state(character_id)
 	var zones: Dictionary = state.get("zones", {})
-	for raw_key in zones.keys():
-		var zone_data = zones[raw_key]
-		if zone_data is Dictionary and CharacterPaletteProfile.is_zone_state_modified(zone_data as Dictionary):
-			return true
+	if _has_any_modified_zone(zones):
+		return true
+	var raw_shadow = state.get("shadow", {})
+	if raw_shadow is Dictionary and CharacterPaletteProfile.is_shadow_state_modified(raw_shadow as Dictionary):
+		return true
 	return false
 
 
@@ -118,7 +128,7 @@ func set_zone_hsv(
 	else:
 		zones[zone_key] = CharacterPaletteProfile.make_hsv_zone_state(h, s, v)
 	state["zones"] = zones
-	state["preset_id"] = "custom" if _has_any_modified_zone(zones) else "default"
+	state["preset_id"] = "custom" if _is_state_modified(state) else "default"
 	_states[key] = state
 	if persist:
 		_save_to_game_settings()
@@ -142,12 +152,109 @@ func set_zone_target_color(
 	var zones: Dictionary = state.get("zones", {})
 	zones[String(zone_id)] = CharacterPaletteProfile.make_target_zone_state(color, strength)
 	state["zones"] = zones
-	state["preset_id"] = "custom" if _has_any_modified_zone(zones) else "default"
+	state["preset_id"] = "custom" if _is_state_modified(state) else "default"
 	_states[key] = state
 	if persist:
 		_save_to_game_settings()
 	palette_changed.emit(key, get_character_state(key))
 	return true
+
+
+func set_shadow_mode(
+	character_id: StringName,
+	mode: int,
+	persist: bool = true
+) -> bool:
+	_ensure_initialized()
+	var key := _normalize_character_id(character_id)
+	var profile := get_profile(key)
+	if profile == null:
+		return false
+	var state := get_character_state(key)
+	var shadow := CharacterPaletteProfile.normalize_shadow_state(
+		state.get("shadow", {}) as Dictionary if state.get("shadow", {}) is Dictionary else {}
+	)
+	shadow["mode"] = clampi(mode, CharacterPaletteProfile.SHADOW_MODE_OFF, CharacterPaletteProfile.SHADOW_MODE_CUSTOM)
+	state["shadow"] = shadow
+	state["preset_id"] = "custom" if _is_state_modified(state) else "default"
+	_states[key] = state
+	if persist:
+		_save_to_game_settings()
+	palette_changed.emit(key, get_character_state(key))
+	return true
+
+
+func set_shadow_color(
+	character_id: StringName,
+	color: Color,
+	switch_to_custom: bool = true,
+	persist: bool = true
+) -> bool:
+	_ensure_initialized()
+	var key := _normalize_character_id(character_id)
+	var profile := get_profile(key)
+	if profile == null:
+		return false
+	var state := get_character_state(key)
+	var shadow := CharacterPaletteProfile.normalize_shadow_state(
+		state.get("shadow", {}) as Dictionary if state.get("shadow", {}) is Dictionary else {}
+	)
+	shadow["color"] = Color(color.r, color.g, color.b, 1.0)
+	shadow["hue"] = 0.0
+	shadow["saturation"] = 0.0
+	if switch_to_custom:
+		shadow["mode"] = CharacterPaletteProfile.SHADOW_MODE_CUSTOM
+	state["shadow"] = shadow
+	state["preset_id"] = "custom" if _is_state_modified(state) else "default"
+	_states[key] = state
+	if persist:
+		_save_to_game_settings()
+	palette_changed.emit(key, get_character_state(key))
+	return true
+
+
+func set_shadow_tuning(
+	character_id: StringName,
+	hue: float,
+	saturation: float,
+	strength: float,
+	persist: bool = true
+) -> bool:
+	_ensure_initialized()
+	var key := _normalize_character_id(character_id)
+	var profile := get_profile(key)
+	if profile == null:
+		return false
+	var state := get_character_state(key)
+	var shadow := CharacterPaletteProfile.normalize_shadow_state(
+		state.get("shadow", {}) as Dictionary if state.get("shadow", {}) is Dictionary else {}
+	)
+	shadow["hue"] = clampf(hue, -0.5, 0.5)
+	shadow["saturation"] = clampf(saturation, -1.0, 1.0)
+	shadow["strength"] = clampf(strength, 0.0, 1.0)
+	state["shadow"] = shadow
+	state["preset_id"] = "custom" if _is_state_modified(state) else "default"
+	_states[key] = state
+	if persist:
+		_save_to_game_settings()
+	palette_changed.emit(key, get_character_state(key))
+	return true
+
+
+func reset_shadow(character_id: StringName, persist: bool = true) -> void:
+	_ensure_initialized()
+	var key := _normalize_character_id(character_id)
+	var profile := get_profile(key)
+	if profile == null:
+		return
+	var state := get_character_state(key)
+	state["shadow"] = CharacterPaletteProfile.make_default_shadow_state()
+	if not _is_state_modified(state):
+		state["preset_id"] = "default"
+	_states[key] = state
+	if persist:
+		_save_to_game_settings()
+	palette_changed.emit(key, get_character_state(key))
 
 
 func reset_character(character_id: StringName, persist: bool = true) -> void:
@@ -182,7 +289,7 @@ func get_save_data() -> Dictionary:
 		var state := get_character_state(char_id)
 		characters_data[String(char_id)] = _serialize_character_state(state)
 	return {
-		"version": 1,
+		"version": 2,
 		"characters": characters_data,
 	}
 
@@ -251,9 +358,21 @@ func _serialize_character_state(state: Dictionary) -> Dictionary:
 			"brightness": float(norm.get("brightness", 0.0)),
 			"target_color": tc.to_html(true) if tc.a > 0.001 else "",
 		}
+	var raw_shadow = state.get("shadow", {})
+	var norm_shadow := CharacterPaletteProfile.normalize_shadow_state(
+		raw_shadow if raw_shadow is Dictionary else {}
+	)
+	var scol: Color = norm_shadow.get("color", CharacterPaletteProfile.DEFAULT_SHADOW_COLOR) as Color
 	return {
 		"preset_id": String(state.get("preset_id", "default")),
 		"zones": out_zones,
+		"shadow": {
+			"mode": int(norm_shadow.get("mode", CharacterPaletteProfile.SHADOW_MODE_LIGHT_SYNC)),
+			"color": scol.to_html(false),
+			"strength": float(norm_shadow.get("strength", CharacterPaletteProfile.DEFAULT_SHADOW_STRENGTH)),
+			"hue": float(norm_shadow.get("hue", 0.0)),
+			"saturation": float(norm_shadow.get("saturation", 0.0)),
+		},
 	}
 
 
@@ -271,9 +390,22 @@ func _deserialize_character_state(profile: CharacterPaletteProfile, raw: Diction
 			if rz[raw_key] is Dictionary:
 				target_zones[z_key] = CharacterPaletteProfile.normalize_zone_state(rz[raw_key] as Dictionary)
 	state["zones"] = target_zones
-	if not _has_any_modified_zone(target_zones):
+	var raw_shadow = raw.get("shadow", null)
+	if raw_shadow is Dictionary:
+		state["shadow"] = CharacterPaletteProfile.normalize_shadow_state(raw_shadow as Dictionary)
+	if not _is_state_modified(state):
 		state["preset_id"] = "default"
 	return state
+
+
+func _is_state_modified(state: Dictionary) -> bool:
+	var zones: Dictionary = state.get("zones", {})
+	if _has_any_modified_zone(zones):
+		return true
+	var raw_shadow = state.get("shadow", {})
+	if raw_shadow is Dictionary and CharacterPaletteProfile.is_shadow_state_modified(raw_shadow as Dictionary):
+		return true
+	return false
 
 
 func _has_any_modified_zone(zones: Dictionary) -> bool:

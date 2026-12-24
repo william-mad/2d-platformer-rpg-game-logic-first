@@ -91,9 +91,9 @@ func _run() -> void:
 	var player := yard.get_node_or_null("Player") as Node2D
 	var dad := yard.get_node_or_null("DadNpc") as CharacterBody2D
 	if dad == null:
-		var locations := root.get_node_or_null("NpcLocations")
-		if locations != null and locations.has_method("get_live_npc"):
-			dad = locations.call("get_live_npc", "dad") as CharacterBody2D
+		var yard_locations := root.get_node_or_null("NpcLocations")
+		if yard_locations != null and yard_locations.has_method("get_live_npc"):
+			dad = yard_locations.call("get_live_npc", "dad") as CharacterBody2D
 	if dad == null:
 		dad = load("res://scenes/creatures/dad_npc.tscn").instantiate() as CharacterBody2D
 		dad.position = Vector2(-650.0, 384.0)

@@ -3,6 +3,7 @@ class_name Player extends CharacterBody2D
 # Emitted when hp hits 0. GameOverScreen (autoload) listens and shows the game-over flow.
 signal player_defeated
 signal hunger_changed(current_hunger: float, changed_by: float)
+signal smoke_bomb_deployed(cloud: SmokeCloudHiddenSpot)
 
 const MOVEMENT_ANIMATIONS: Array[StringName] = [
 	&"walk",
@@ -17,6 +18,8 @@ const MOVEMENT_ANIMATIONS: Array[StringName] = [
 const GAMEPLAY_CONTROL_UI_ONLY: StringName = &"ui_only"
 const DamageFlash := preload("res://scripts/visual/character_damage_flash.gd")
 const PaletteControllerScript := preload("res://scripts/visual/character_palette_controller.gd")
+const SMOKE_CLOUD_SCENE: PackedScene = preload("res://scenes/things/smoke_cloud_hidden_spot.tscn")
+const SMOKE_BOMB_ITEM_ID: StringName = &"smoke_bomb"
 const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 	&"attack",
 	&"jump",
@@ -132,6 +135,14 @@ var mana_2_amount: float = 0.0
 @export_range(0.0, 100.0, 0.1) var sleep_need: float = 10.0
 @export_range(0.0, 100.0, 0.1, "suffix:/h") var hunger_growth_per_game_hour: float = 7.0
 @export_range(0.0, 100.0, 0.1, "suffix:/h") var sleep_need_growth_per_game_hour: float = 5.1
+@export_group("Smoke Bomb")
+@export_range(0.0, 60.0, 0.5, "suffix:s") var smoke_bomb_cooldown_seconds: float = 9.0
+@export_range(0.0, 300.0, 5.0) var smoke_bomb_mana_cost: float = 0.0
+@export_range(0.5, 20.0, 0.5, "suffix:s") var smoke_bomb_duration_seconds: float = 5.0
+@export_range(36.0, 160.0, 4.0) var smoke_bomb_cloud_radius: float = 84.0
+@export_range(0.2, 5.0, 0.1, "suffix:s") var smoke_bomb_fade_out_seconds: float = 1.0
+@export var smoke_bomb_allow_airborne_hide: bool = false
+var _smoke_bomb_cooldown_remaining: float = 0.0
 var dash: bool = false
 var double_jump: bool = false
 var ground_slam: bool = false
@@ -184,6 +195,8 @@ var gameplay_control_mode: StringName = &""
 var _gameplay_input_resume_frame: int = 0
 var _claim_suppressed_actions: Dictionary = {}
 var _mana_charge_input_active: bool = false
+var _last_mana_charge_audio_tier: int = 0
+var _mana_charge_start_audio_played: bool = false
 var _damage_flash := DamageFlash.new()
 var _defer_collider_changes: bool = false
 var _camera_smooth_initialized: bool = false
@@ -365,6 +378,7 @@ func apply_save_data(data: Dictionary) -> void:
 
 	velocity = Vector2.ZERO
 	knockback_timer = 0.0
+	_smoke_bomb_cooldown_remaining = 0.0
 	knockout_amount = 0.0
 	knockout_active = false
 	is_downed = false
@@ -461,6 +475,13 @@ func get_active_clone_mana_reserve_cost() -> float:
 	return 0.0
 
 
+func get_active_clone_mana_reserve_slots() -> int:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys != null and clone_sys.has_method("get_active_mana_reserve_slots"):
+		return maxi(int(clone_sys.call("get_active_mana_reserve_slots")), 0)
+	return 0
+
+
 func get_effective_max_mana() -> float:
 	var equipment_bonus := float(get_equipment_stat_bonuses().get("max_mana_bonus", 0.0))
 	var progression := _get_progression_system()
@@ -486,6 +507,22 @@ func try_cast_or_dismiss_mana_clone(reposition_if_active: bool = false, options:
 	if succeeded:
 		trigger_spell_cast_fx(ProgressionIds.MAGIC_ELEMENT_ARCANE, 1, true)
 	return succeeded
+
+
+func can_swap_with_mana_clone() -> bool:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("can_swap_with_clone"):
+		return false
+	var result: Dictionary = clone_sys.call("can_swap_with_clone", self)
+	return bool(result.get("allowed", false))
+
+
+func try_swap_with_mana_clone(options: Dictionary = {}) -> Dictionary:
+	var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+	if clone_sys == null or not clone_sys.has_method("try_swap_with_clone"):
+		return {"swapped": false, "reason": &"missing_system", "message": ""}
+	var result: Dictionary = clone_sys.call("try_swap_with_clone", self, options)
+	return result
 
 
 func get_effective_mana_charge_rate() -> float:
@@ -665,6 +702,8 @@ func _on_progression_ability_unlocked(ability_id: StringName, _definition: Abili
 		trigger_celebration_shimmer(Color(0.28, 0.92, 0.80, 1.0), 1.15)
 	elif ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_2 or ability_id == ProgressionIds.ABILITY_MANA_UNLOCK_3:
 		trigger_celebration_shimmer(Color(0.36, 0.84, 1.0, 1.0), 0.95)
+	elif ability_id == ProgressionIds.ABILITY_CLONE_SWAP:
+		trigger_celebration_shimmer(Color(0.42, 0.94, 1.0, 1.0), 1.0)
 	sync_stats_to_hud()
 
 
@@ -816,7 +855,14 @@ func sync_stats_to_hud() -> void:
 	player_hud.setup_hp(effective_max_hp, hp)
 	if player_hud.has_method("set_mana_locked"):
 		player_hud.call("set_mana_locked", not awakened, false)
-	player_hud.setup_mana(charge_max_mana, mana_amount, mana_2_amount, effective_max_mana)
+	player_hud.setup_mana(
+		charge_max_mana,
+		mana_amount,
+		mana_2_amount,
+		effective_max_mana,
+		get_active_clone_mana_reserve_cost(),
+		get_active_clone_mana_reserve_slots()
+	)
 	if player_hud.has_method("setup_knockout"):
 		player_hud.call(
 			"setup_knockout",
@@ -872,6 +918,9 @@ func _unhandled_input( event: InputEvent) -> void:
 	if _handle_mana_clone_input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if _handle_smoke_bomb_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if _handle_magic_loadout_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -884,6 +933,7 @@ func _unhandled_input( event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	# Keep protection on the same gameplay clock as roll and hit reactions.
 	damage_invulnerability_timer = maxf(damage_invulnerability_timer - _delta, 0.0)
+	_smoke_bomb_cooldown_remaining = maxf(_smoke_bomb_cooldown_remaining - _delta, 0.0)
 	_update_damage_blink(_delta)
 	if is_gameplay_control_claimed() or _gameplay_input_release_is_pending():
 		if _mana_charge_input_active:
@@ -1510,14 +1560,239 @@ func _handle_rope_input(event: InputEvent) -> bool:
 
 
 func _handle_mana_clone_input(event: InputEvent) -> bool:
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return false
+	if dead or is_downed:
+		return false
+	if InputMap.has_action(&"swap_mana_clone") and event.is_action_pressed(&"swap_mana_clone"):
+		var clone_sys := get_node_or_null("/root/PlayerCloneSystem")
+		if clone_sys == null:
+			return false
+		if clone_sys.has_method("has_clone_swap_upgrade") and not bool(clone_sys.call("has_clone_swap_upgrade")):
+			return false
+		var swap_result := try_swap_with_mana_clone()
+		return bool(swap_result.get("swapped", false)) or StringName(swap_result.get("reason", &"")) in [
+			&"different_scene",
+			&"curfew_bedroom_lock",
+			&"cooldown",
+			&"unsafe_destination",
+			&"no_active_clone",
+		]
 	if not InputMap.has_action(&"cast_mana_clone") or not event.is_action_pressed(&"cast_mana_clone"):
+		return false
+	var shift_held := event is InputEventKey and (event as InputEventKey).shift_pressed
+	return try_cast_or_dismiss_mana_clone(shift_held)
+
+
+func get_smoke_bomb_cooldown_remaining() -> float:
+	return maxf(_smoke_bomb_cooldown_remaining, 0.0)
+
+
+func is_smoke_bomb_on_cooldown() -> bool:
+	return _smoke_bomb_cooldown_remaining > 0.001
+
+
+func reset_smoke_bomb_cooldown() -> void:
+	_smoke_bomb_cooldown_remaining = 0.0
+
+
+func get_active_hidden_spot() -> Node2D:
+	if states.is_empty() or not (current_state is PlayerStateHidden):
+		return null
+	var hidden_state := current_state as PlayerStateHidden
+	return hidden_state.get_active_hidden_spot()
+
+
+func is_hiding_in_smoke_cloud() -> bool:
+	return get_active_hidden_spot() is SmokeCloudHiddenSpot
+
+
+func enter_hidden_in_spot(spot: Node2D) -> bool:
+	if spot == null or not is_instance_valid(spot) or states.is_empty():
+		return false
+	if dead or is_downed:
+		return false
+	var hidden_state := get_node_or_null("States/Hidden") as PlayerStateHidden
+	if hidden_state == null:
+		return false
+	hidden_state.pending_hidden_spot = spot
+	change_state(hidden_state)
+	if current_state != hidden_state:
+		hidden_state.pending_hidden_spot = null
+		return false
+	_notify_mother_care_hide_update()
+	return true
+
+
+func exit_hidden_state_from_spot(spot: Node2D = null) -> bool:
+	if states.is_empty() or not (current_state is PlayerStateHidden):
+		return false
+	var hidden_state := current_state as PlayerStateHidden
+	if spot != null and hidden_state.hidden_spot != spot:
+		return false
+	var exit_state: PlayerState = hidden_state.get_floor_exit_state() if _has_ground_support_below_feet() else hidden_state.fall
+	if exit_state == null:
+		exit_state = get_node_or_null("States/Idle") as PlayerState
+	if exit_state == null:
+		return false
+	change_state(exit_state)
+	_notify_mother_care_hide_update()
+	return not (current_state is PlayerStateHidden)
+
+
+func can_use_smoke_bomb(allow_consumable_item: bool = true, prefer_consumable_item: bool = false) -> Dictionary:
+	if dead or is_downed:
+		return {"allowed": false, "source": &"", "reason": &"player_incapacitated", "message": "Cannot use Smoke Bomb right now."}
+	if _is_dialogue_active():
+		return {"allowed": false, "source": &"", "reason": &"dialogue_active", "message": "Cannot use Smoke Bomb during dialogue."}
+	if _is_scene_transition_in_progress():
+		return {"allowed": false, "source": &"", "reason": &"scene_transition", "message": "Cannot use Smoke Bomb during scene transition."}
+	if is_gameplay_control_claimed() or is_movement_locked() or active_spot_action != &"" or active_spot != null or _is_talk_interaction_menu_open():
+		return {"allowed": false, "source": &"", "reason": &"player_busy", "message": "Cannot use Smoke Bomb right now."}
+	if is_hiding_in_smoke_cloud():
+		return {"allowed": false, "source": &"", "reason": &"already_in_smoke", "message": "Already concealed in smoke!"}
+
+	var has_ability := is_player_ability_unlocked(ProgressionIds.ABILITY_SMOKE_BOMB)
+	var inv := get_inventory()
+	var has_item := allow_consumable_item and inv != null and inv.get_available_quantity(SMOKE_BOMB_ITEM_ID) > 0
+	var source: StringName = &""
+	if prefer_consumable_item and has_item:
+		source = &"item"
+	elif has_ability:
+		source = &"ability"
+	elif has_item:
+		source = &"item"
+	else:
+		return {"allowed": false, "source": &"", "reason": &"not_unlocked", "message": "Unlock Smoke Bomb in Abilities or carry a Smoke Bomb."}
+
+	if is_smoke_bomb_on_cooldown():
+		return {
+			"allowed": false,
+			"source": source,
+			"reason": &"cooldown",
+			"message": "Smoke Bomb recharging (%.1fs)" % _smoke_bomb_cooldown_remaining,
+		}
+
+	if source == &"ability" and smoke_bomb_mana_cost > 0.0:
+		if not is_mana_awakened():
+			return {"allowed": false, "source": source, "reason": &"mana_sealed", "message": "Mana is sealed."}
+		if mana_2_amount + 0.001 < smoke_bomb_mana_cost:
+			return {
+				"allowed": false,
+				"source": source,
+				"reason": &"insufficient_mana",
+				"message": "Need %d mana for Smoke Bomb." % int(ceil(smoke_bomb_mana_cost)),
+			}
+
+	return {"allowed": true, "source": source, "reason": &"", "message": ""}
+
+
+func try_use_smoke_bomb(options: Dictionary = {}) -> Dictionary:
+	var allow_item := bool(options.get("allow_consumable_item", true))
+	var prefer_item := bool(options.get("prefer_consumable_item", false))
+	var show_feedback := bool(options.get("show_feedback", true))
+	var check := can_use_smoke_bomb(allow_item, prefer_item)
+	if not bool(check.get("allowed", false)):
+		var reason := StringName(check.get("reason", &"blocked"))
+		var message := String(check.get("message", ""))
+		if show_feedback and not message.is_empty() and reason in [&"cooldown", &"insufficient_mana", &"mana_sealed", &"already_in_smoke"]:
+			FloatingPlayerFeedback.show(
+				self,
+				message,
+				Vector2(0.0, -138.0),
+				Vector2(240.0, 28.0),
+				Color(0.82, 0.84, 0.96, 1.0),
+				0.95,
+				0.25,
+				22.0
+			)
+		return {"used": false, "cloud": null, "source": &"", "auto_hidden": false, "reason": reason, "message": message}
+
+	var host: Node = get_parent()
+	if host == null and is_inside_tree():
+		host = get_tree().current_scene
+	if host == null:
+		return {"used": false, "cloud": null, "source": &"", "auto_hidden": false, "reason": &"no_host", "message": ""}
+
+	var source := StringName(check.get("source", &"ability"))
+	if source == &"item":
+		var inv := get_inventory()
+		if inv == null or not inv.remove(SMOKE_BOMB_ITEM_ID, 1).success:
+			return {"used": false, "cloud": null, "source": &"", "auto_hidden": false, "reason": &"item_consume_failed", "message": ""}
+	elif smoke_bomb_mana_cost > 0.0:
+		spend_mana_2(smoke_bomb_mana_cost)
+
+	clear_mana_charge()
+	var cloud := SMOKE_CLOUD_SCENE.instantiate() as SmokeCloudHiddenSpot
+	if cloud == null:
+		return {"used": false, "cloud": null, "source": source, "auto_hidden": false, "reason": &"spawn_failed", "message": ""}
+
+	var dur := float(options.get("duration_seconds", smoke_bomb_duration_seconds))
+	var rad := float(options.get("cloud_radius", smoke_bomb_cloud_radius))
+	var fade := float(options.get("fade_out_seconds", smoke_bomb_fade_out_seconds))
+	var airborne := bool(options.get("allow_airborne_hide", smoke_bomb_allow_airborne_hide))
+	cloud.configure(dur, rad, fade, airborne)
+	cloud.global_position = global_position
+	host.add_child(cloud)
+
+	_smoke_bomb_cooldown_remaining = maxf(smoke_bomb_cooldown_seconds, 0.0)
+	var auto_hidden := false
+	if _has_ground_support_below_feet() or cloud.allows_airborne_hide():
+		auto_hidden = enter_hidden_in_spot(cloud)
+
+	if palette_controller != null and is_instance_valid(palette_controller):
+		palette_controller.pulse_element_tint(Color(0.62, 0.66, 0.80, 1.0), 0.52, 0.05, 0.24)
+
+	smoke_bomb_deployed.emit(cloud)
+	return {
+		"used": true,
+		"cloud": cloud,
+		"source": source,
+		"auto_hidden": auto_hidden,
+		"reason": &"",
+		"message": "",
+	}
+
+
+func _handle_smoke_bomb_input(event: InputEvent) -> bool:
+	if not InputMap.has_action(&"use_smoke_bomb") or not event.is_action_pressed(&"use_smoke_bomb"):
 		return false
 	if event is InputEventKey and (event as InputEventKey).echo:
 		return false
 	if dead or is_downed:
 		return false
-	var shift_held := event is InputEventKey and (event as InputEventKey).shift_pressed
-	return try_cast_or_dismiss_mana_clone(shift_held)
+	var res := try_use_smoke_bomb()
+	return bool(res.get("used", false)) or StringName(res.get("reason", &"")) in [
+		&"cooldown",
+		&"insufficient_mana",
+		&"mana_sealed",
+		&"already_in_smoke",
+	]
+
+
+func _has_ground_support_below_feet() -> bool:
+	if is_on_floor():
+		return true
+	if ongrounddetection != null and is_instance_valid(ongrounddetection) and ongrounddetection.is_colliding():
+		return true
+	if not is_inside_tree():
+		return false
+	var world_2d := get_world_2d()
+	if world_2d == null or world_2d.direct_space_state == null:
+		return false
+	var ray := PhysicsRayQueryParameters2D.create(
+		global_position + Vector2(0.0, -4.0),
+		global_position + Vector2(0.0, 8.0),
+		513
+	)
+	ray.exclude = [get_rid()]
+	return not world_2d.direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _notify_mother_care_hide_update() -> void:
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care != null and mother_care.has_method("update_hide_tracking"):
+		mother_care.call("update_hide_tracking", self)
 
 
 func _handle_magic_loadout_input(event: InputEvent) -> bool:
@@ -1763,9 +2038,10 @@ func trigger_spell_cast_fx(
 	tier: int = 1,
 	is_release: bool = false
 ) -> void:
+	var clamped_tier := clampi(tier, 1, 3)
+	_play_spell_cast_audio(element, clamped_tier, is_release)
 	if palette_controller == null or not is_instance_valid(palette_controller):
 		return
-	var clamped_tier := clampi(tier, 1, 3)
 	var elem_color := _resolve_spell_fx_color(element, clamped_tier)
 	if is_release:
 		var tint_peak := lerpf(0.74, 0.94, float(clamped_tier - 1) * 0.5)
@@ -1775,6 +2051,25 @@ func trigger_spell_cast_fx(
 	else:
 		var windup_peak := lerpf(0.46, 0.70, float(clamped_tier - 1) * 0.5)
 		palette_controller.pulse_element_tint(elem_color, windup_peak, 0.14, 0.24)
+
+
+func _play_spell_cast_audio(
+	element: StringName,
+	clamped_tier: int,
+	is_release: bool
+) -> void:
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director == null or not audio_director.has_method("play_sfx_2d"):
+		return
+	if not is_release:
+		audio_director.call("play_sfx_2d", &"sfx.spell_cast", global_position, 0.05, 0.0)
+		return
+	var cue_id := &"sfx.spell_release_earth"
+	if element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		cue_id = &"sfx.spell_release_fire"
+	elif element == ProgressionIds.MAGIC_ELEMENT_ARCANE:
+		cue_id = &"sfx.spell_release_arcane"
+	audio_director.call("play_sfx_2d", cue_id, global_position, 0.06, float(clamped_tier - 1) * 1.0)
 
 
 func trigger_celebration_shimmer(
@@ -2549,11 +2844,36 @@ func update_mana_charge(delta: float) -> void:
 func charge_mana(amount: float) -> void:
 	if not is_mana_awakened():
 		return
+	var previous_mana := mana_amount
 	var charge_cap := minf(get_max_chargeable_mana(), mana_2_amount)
 	mana_amount = minf(mana_amount + maxf(amount, 0.0), charge_cap)
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)
+	_sync_mana_charge_audio(previous_mana)
 	_sync_mana_charge_shader_fx()
+
+
+func _sync_mana_charge_audio(previous_mana: float) -> void:
+	var charge_max := get_mana_charge_max()
+	if charge_max <= 0.0 or mana_amount <= 0.01:
+		return
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director == null or not audio_director.has_method("play_sfx_2d"):
+		return
+	if previous_mana <= 0.01 and not _mana_charge_start_audio_played:
+		_mana_charge_start_audio_played = true
+		audio_director.call("play_sfx_2d", &"sfx.spell_charge_start", global_position, 0.04, 0.0)
+	var ratio := clampf(mana_amount / charge_max, 0.0, 1.0)
+	var tier := 0
+	if ratio >= 0.999:
+		tier = 3
+	elif ratio >= (2.0 / 3.0) - 0.0001:
+		tier = 2
+	elif ratio >= (1.0 / 3.0) - 0.0001:
+		tier = 1
+	if tier > _last_mana_charge_audio_tier:
+		_last_mana_charge_audio_tier = tier
+		audio_director.call("play_sfx_2d", &"sfx.spell_charge_tier", global_position, 0.02, float(tier - 1) * 0.8)
 
 
 func update_mana_2_charge(delta: float) -> void:
@@ -2594,6 +2914,8 @@ func spend_mana_2(amount: float) -> void:
 
 func clear_mana_charge() -> void:
 	_mana_charge_input_active = false
+	_last_mana_charge_audio_tier = 0
+	_mana_charge_start_audio_played = false
 	mana_amount = 0.0
 	if player_hud != null:
 		player_hud.set_mana(mana_amount)

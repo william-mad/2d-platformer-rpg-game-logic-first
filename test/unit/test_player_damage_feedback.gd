@@ -6,6 +6,9 @@ var player: Player
 
 
 func before_each() -> void:
+	var palette_sys := root.get_node_or_null("CharacterPaletteSystem")
+	if palette_sys != null and palette_sys.has_method("reset_all"):
+		palette_sys.call("reset_all", false)
 	player = PLAYER_SCENE.instantiate() as Player
 	add_child_autofree(player)
 

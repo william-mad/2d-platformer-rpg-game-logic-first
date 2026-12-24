@@ -413,13 +413,19 @@ func _compute_layout() -> void:
 			var rect := Rect2(Vector2(x, roundf(node_y)), Vector2(NODE_SIZE, NODE_SIZE))
 			_node_world_rects[String(definition.id)] = rect
 		var row_label_x := row_min_x if row_min_x < INF else start_x
-		if (r == 1 or r == 2) and max_col > min_col:
+		var label_branch := first_def.branch_id
+		if (r == 1 or r == 2 or r == 3) and max_col > min_col:
 			row_label_x = roundf(start_x + step_x)
+			for raw_def in defs_in_row:
+				var d := raw_def as AbilityDefinition
+				if d != null and d.tree_position.x >= min_col + 1:
+					label_branch = d.branch_id
+					break
 		_row_labels.append({
-			"text": _get_row_lane_label(r, first_def.branch_id),
+			"text": _get_row_lane_label(r, label_branch),
 			"x": row_label_x,
 			"y": row_label_y,
-			"color": _get_branch_accent(first_def.branch_id),
+			"color": _get_branch_accent(label_branch),
 		})
 		cursor_y += ROW_STEP
 
@@ -434,11 +440,21 @@ func _rebuild_connectors() -> void:
 			continue
 		var child_rect: Rect2 = _node_world_rects[child_key]
 		var child_state := StringName(_node_states.get(child_key, &"locked"))
+		var has_forward_or_vertical_parent := false
+		for prereq_check: StringName in definition.prerequisite_ability_ids:
+			var check_key := String(prereq_check)
+			if _node_world_rects.has(check_key):
+				var check_rect: Rect2 = _node_world_rects[check_key]
+				if check_rect.position.x <= child_rect.position.x + 1.0:
+					has_forward_or_vertical_parent = true
+					break
 		for prereq_id: StringName in definition.prerequisite_ability_ids:
 			var parent_key := String(prereq_id)
 			if not _node_world_rects.has(parent_key):
 				continue
 			var parent_rect: Rect2 = _node_world_rects[parent_key]
+			if has_forward_or_vertical_parent and parent_rect.position.x > child_rect.position.x + 1.0:
+				continue
 			var parent_state := StringName(_node_states.get(parent_key, &"locked"))
 			var is_vertical := is_equal_approx(parent_rect.position.x, child_rect.position.x)
 			var from_pt := Vector2(parent_rect.end.x, parent_rect.get_center().y)

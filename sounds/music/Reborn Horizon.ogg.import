@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cd6gl8hww16t5"
+path="res://.godot/imported/Reborn Horizon.ogg-a6b2adcd90e88f322886bb2f98ed6bb1.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Reborn Horizon.ogg"
+dest_files=["res://.godot/imported/Reborn Horizon.ogg-a6b2adcd90e88f322886bb2f98ed6bb1.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

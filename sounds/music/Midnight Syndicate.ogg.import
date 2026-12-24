@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b42c1aajk8d5k"
+path="res://.godot/imported/Midnight Syndicate.ogg-580eb1a1e6e3cb73527d327e4c2a04c3.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Midnight Syndicate.ogg"
+dest_files=["res://.godot/imported/Midnight Syndicate.ogg-580eb1a1e6e3cb73527d327e4c2a04c3.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

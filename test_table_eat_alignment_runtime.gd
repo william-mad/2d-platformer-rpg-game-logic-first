@@ -54,6 +54,7 @@ func _run() -> void:
 	var norm_img := Image.load_from_file(ProjectSettings.globalize_path("res://images/sprites/characters/mom/mom_actions_1_n.png"))
 	_expect(diff_img != null and norm_img != null, "mom_actions_1.png and mom_actions_1_n.png load")
 	if diff_img != null and norm_img != null:
+		@warning_ignore("integer_division")
 		var r := 42 / 8
 		var c := 42 % 8
 		var diff_px := 0

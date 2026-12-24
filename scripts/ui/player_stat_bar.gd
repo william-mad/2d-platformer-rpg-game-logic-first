@@ -95,6 +95,31 @@ class_name PlayerStatBar extends Range
 	set(next):
 		ambient_reserve_color = next
 		queue_redraw()
+@export_group("Reserved Clone Mana")
+@export var reserved_clone_amount: float = 0.0:
+	set(next):
+		reserved_clone_amount = maxf(next, 0.0)
+		_refresh()
+@export var reserved_clone_slots: int = 0:
+	set(next):
+		reserved_clone_slots = maxi(next, 0)
+		_refresh()
+@export var reserved_clone_total_max: float = 0.0:
+	set(next):
+		reserved_clone_total_max = maxf(next, 0.0)
+		_refresh()
+@export var reserved_clone_color := Color(0.14, 0.46, 0.60, 0.84):
+	set(next):
+		reserved_clone_color = next
+		queue_redraw()
+@export var reserved_clone_hatch_color := Color(0.48, 0.92, 1.0, 0.56):
+	set(next):
+		reserved_clone_hatch_color = next
+		queue_redraw()
+@export var reserved_clone_border_color := Color(0.56, 0.96, 1.0, 0.96):
+	set(next):
+		reserved_clone_border_color = next
+		queue_redraw()
 @export_group("Locked State")
 @export var locked := false:
 	set(next):
@@ -216,6 +241,42 @@ func has_locked_portion() -> bool:
 	return locked or unlocked_ratio < 0.999
 
 
+func set_reserved_clone_mana(amount: float, slots: int, total_unreserved_max: float = 0.0) -> void:
+	reserved_clone_amount = maxf(amount, 0.0)
+	reserved_clone_slots = maxi(slots, 0)
+	reserved_clone_total_max = maxf(total_unreserved_max, 0.0)
+	_refresh()
+
+
+func get_reserved_clone_slots() -> int:
+	return reserved_clone_slots if reserved_clone_amount > 0.01 else 0
+
+
+func get_reserved_clone_amount() -> float:
+	return reserved_clone_amount
+
+
+func get_reserved_clone_ratio() -> float:
+	if is_fully_locked() or reserved_clone_amount <= 0.01:
+		return 0.0
+	var reserve_max := reserve.max_value if is_instance_valid(reserve) else max_value
+	var denom := maxf(reserved_clone_total_max, reserve_max + reserved_clone_amount)
+	if denom <= 0.0:
+		denom = maxf(max_value, 1.0)
+	return clampf(reserved_clone_amount / denom, 0.0, 0.92)
+
+
+func get_reserved_clone_track_rect() -> Rect2:
+	var clone_ratio := get_reserved_clone_ratio()
+	if clone_ratio <= 0.001:
+		return Rect2()
+	var open_rect := get_unlocked_track_rect()
+	var w := floorf(open_rect.size.x * clone_ratio)
+	if w < 1.0:
+		return Rect2()
+	return Rect2(Vector2(open_rect.end.x - w, open_rect.position.y), Vector2(w, open_rect.size.y))
+
+
 func set_unlocked_ratio(next_ratio: float, animate_expansion: bool = false) -> void:
 	var target := clampf(next_ratio, 0.0, 1.0)
 	if is_equal_approx(unlocked_ratio, target):
@@ -244,8 +305,8 @@ func _set_display_unlocked_ratio(next_ratio: float) -> void:
 
 func get_unlocked_track_rect() -> Rect2:
 	var track := get_track_rect()
-	var ratio := 0.0 if locked else clampf(unlocked_ratio, 0.0, 1.0)
-	return Rect2(track.position, Vector2(floorf(track.size.x * ratio), track.size.y))
+	var open_ratio := 0.0 if locked else clampf(unlocked_ratio, 0.0, 1.0)
+	return Rect2(track.position, Vector2(floorf(track.size.x * open_ratio), track.size.y))
 
 
 func get_locked_track_rect() -> Rect2:
@@ -388,6 +449,9 @@ func _refresh() -> void:
 		tooltip_text = "%s: %s / %s" % [title, _format_number(value), _format_number(max_value)]
 		if reserve_enabled:
 			tooltip_text += " charged; reserve: %s / %s" % [_format_number(reserve.value), _format_number(reserve.max_value)]
+			if reserved_clone_amount > 0.01:
+				var slot_word := "slot" if reserved_clone_slots == 1 else "slots"
+				tooltip_text += " (Mana Clone reserving %s MP / %d %s)" % [_format_number(reserved_clone_amount), reserved_clone_slots, slot_word]
 		if has_locked_portion():
 			tooltip_text += " (bar unlocked to %d%% — unlock higher spells in Abilities to expand)" % roundi(unlocked_ratio * 100.0)
 	queue_redraw()
@@ -453,15 +517,25 @@ func _draw() -> void:
 
 	# When reserve_enabled (ManaBar), render the player's available stored mana pool
 	# right inside the unlocked portion so current mana is immediately legible at a glance.
+	var clone_res_ratio := get_reserved_clone_ratio() if reserve_enabled else 0.0
+	var clone_res_w := floorf(open_width * clone_res_ratio) if clone_res_ratio > 0.001 else 0.0
+	var usable_open_width := maxf(0.0, open_width - clone_res_w)
+	var usable_open_track := Rect2(open_track.position, Vector2(usable_open_width, open_track.size.y))
+
 	if reserve_enabled:
 		var reserve_ratio := get_reserve_ratio()
-		_draw_fill(open_track, reserve_ratio, ambient_reserve_color)
+		_draw_fill(usable_open_track, reserve_ratio, ambient_reserve_color)
 
-	# Draw active fill (HP or live Z-charge), clamped cleanly to the unlocked boundary.
+	# Draw active fill (HP or live Z-charge), clamped cleanly to the usable unlocked boundary.
 	var charge_width := minf(floorf(track.size.x * amount), open_width)
 	if charge_width >= 1.0:
 		var charge_ratio_in_open := clampf(charge_width / maxf(open_width, 1.0), 0.0, 1.0)
 		_draw_fill(open_track, charge_ratio_in_open, active_color)
+
+	# Overlay arcane-tinted reserved clone mana segments on the right side of the open track.
+	if reserve_enabled and clone_res_w >= 2.0:
+		var clone_track := Rect2(Vector2(open_track.end.x - clone_res_w, open_track.position.y), Vector2(clone_res_w, open_track.size.y))
+		_draw_reserved_clone_track(clone_track, reserved_clone_slots)
 
 	for marker: float in marker_ratios:
 		if marker <= 0.0 or marker >= 1.0:
@@ -483,7 +557,18 @@ func _draw() -> void:
 			draw_rect(Rect2(rail.position.x - 1.0, rail.position.y - 1.0, rail.size.x + 2.0, 1.0), Color(0.55, 0.44, 0.24, 0.75))
 		draw_rect(rail, empty_color)
 		var open_rail := Rect2(rail.position, Vector2(open_width, rail.size.y))
-		_draw_fill(open_rail, get_reserve_ratio(), reserve_color)
+		if clone_res_w >= 2.0:
+			var usable_rail := Rect2(open_rail.position, Vector2(usable_open_width, open_rail.size.y))
+			_draw_fill(usable_rail, get_reserve_ratio(), reserve_color)
+			var clone_rail := Rect2(Vector2(open_rail.end.x - clone_res_w, open_rail.position.y), Vector2(clone_res_w, open_rail.size.y))
+			draw_rect(clone_rail, reserved_clone_color.lightened(0.18))
+			draw_rect(Rect2(clone_rail.position, Vector2(clone_rail.size.x, 1.0)), reserved_clone_border_color)
+			draw_rect(Rect2(clone_rail.position.x, clone_rail.position.y, 1.0, clone_rail.size.y), reserved_clone_border_color)
+			if reserved_clone_slots >= 2:
+				var mid_x := floorf(clone_rail.position.x + clone_rail.size.x * 0.5)
+				draw_rect(Rect2(mid_x, clone_rail.position.y, 1.0, clone_rail.size.y), Color(0.06, 0.14, 0.20, 0.85))
+		else:
+			_draw_fill(open_rail, get_reserve_ratio(), reserve_color)
 		if locked_track.size.x >= 1.0:
 			var locked_rail := Rect2(Vector2(open_rail.end.x, rail.position.y), Vector2(maxf(0.0, rail.end.x - open_rail.end.x), rail.size.y))
 			draw_rect(locked_rail, locked_track_color)
@@ -533,17 +618,38 @@ func _draw_frame_three_slice(frame_h: float, modulate_color: Color) -> void:
 		draw_texture_rect_region(frame_texture, Rect2(left_w + mid_dest_w, 0.0, right_w, frame_h), src_right, modulate_color)
 
 
+func _draw_reserved_clone_track(track: Rect2, slots: int) -> void:
+	if track.size.x < 2.0 or track.size.y < 1.0:
+		return
+	draw_rect(track, reserved_clone_color)
+	draw_rect(Rect2(track.position, Vector2(track.size.x, 1.0)), reserved_clone_border_color.darkened(0.15))
+	var hatch_step := 7.0
+	var x := track.position.x - track.size.y
+	while x < track.end.x:
+		var p1 := Vector2(maxf(x, track.position.x), track.end.y)
+		var p2 := Vector2(minf(x + track.size.y, track.end.x), track.position.y)
+		if p2.x > p1.x:
+			draw_line(p1, p2, reserved_clone_hatch_color, 1.0)
+		x += hatch_step
+	# Crisp left arcane tether barrier separating usable mana from clone-held slots.
+	draw_rect(Rect2(track.position.x, track.position.y, 2.0, track.size.y), reserved_clone_border_color)
+	# Subdivide 2-slot reservation clearly so the player reads 1 vs 2 slots at a glance.
+	if slots >= 2 and track.size.x >= 16.0:
+		var mid_x := floorf(track.position.x + track.size.x * 0.5)
+		draw_rect(Rect2(mid_x, track.position.y, 1.0, track.size.y), reserved_clone_border_color.darkened(0.22))
+
+
 func _draw_locked_track(track: Rect2) -> void:
 	if track.size.x <= 2.0 or track.size.y <= 1.0:
 		return
-	var step := 10.0
+	var hatch_step := 10.0
 	var x := track.position.x - track.size.y
 	while x < track.end.x:
 		var p1 := Vector2(maxf(x, track.position.x), track.end.y)
 		var p2 := Vector2(minf(x + track.size.y, track.end.x), track.position.y)
 		if p2.x > p1.x:
 			draw_line(p1, p2, locked_hatch_color, 1.0)
-		x += step
+		x += hatch_step
 	# Subtle horizontal seal bar through the center of the locked track.
 	var mid_y := floorf(track.position.y + track.size.y * 0.5)
 	draw_rect(Rect2(track.position.x, mid_y, track.size.x, 1.0), locked_border_color.darkened(0.2))

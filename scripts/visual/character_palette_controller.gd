@@ -1,14 +1,15 @@
 class_name CharacterPaletteController
 extends Node
 
-## Reusable palette & animated color-FX controller component.
-## Owns a single shared ShaderMaterial using character_palette_fx.gdshader,
-## binds it cleanly across all character Sprite2D/AnimatedSprite2D layers,
-## reacts live to CharacterPaletteSystem edits, and exposes animatable FX
-## properties/helpers for Mana Charge, Spell Casts, Awakening, Ghosts, and Damage Flash.
+## Reusable palette, light-consistent shadow harmony, & animated color-FX
+## controller component. Owns a single shared ShaderMaterial using
+## character_palette_fx.gdshader, binds it cleanly across all character
+## Sprite2D/AnimatedSprite2D layers, reacts live to CharacterPaletteSystem edits
+## and WorldTime lighting shifts, and exposes animatable FX properties/helpers.
 
 const PALETTE_FX_SHADER: Shader = preload("res://scripts/visual/character_palette_fx.gdshader")
 const PALETTE_SYSTEM_PATH := "/root/CharacterPaletteSystem"
+const WORLD_TIME_PATH := "/root/WorldTime"
 const DEFAULT_EXCLUDED_NAMES: Array[StringName] = [
 	&"Special1EffectSprite",
 	&"CenterGradient",
@@ -26,12 +27,21 @@ const DEFAULT_EXCLUDED_NAMES: Array[StringName] = [
 @export var target_sprite_paths: Array[NodePath] = []
 @export var excluded_sprite_names: Array[StringName] = []
 ## Keep false on world characters so unmodified idle characters carry zero shader
-## overhead and keep material == null until a custom palette or FX activates.
+## overhead and keep material == null until a custom palette, custom shadow, or FX activates.
 ## Set true on UI preview rigs if you want the material permanently attached.
 @export var always_attach_material: bool = false:
 	set(value):
 		always_attach_material = value
 		_sync_material_attachment()
+
+@export_group("Light & Shadow Harmony")
+## When true, syncs light_key_color automatically with WorldTime (day/dusk/night)
+## so Light-Synced shadows stay consistent with the world's lighting at all hours.
+@export var sync_light_with_world_time: bool = true
+@export var light_key_color: Color = CharacterPaletteProfile.DEFAULT_LIGHT_KEY_COLOR:
+	set(value):
+		light_key_color = Color(value.r, value.g, value.b, 1.0)
+		_push_fx_uniform(&"light_key_color", light_key_color)
 
 @export_group("Animated Color-FX Uniforms")
 @export_range(0.0, 1.0, 0.01) var flash_amount: float = 0.0:
@@ -95,6 +105,7 @@ var _palette_state: Dictionary = {}
 var _has_custom_palette: bool = false
 var _bound_sprites: Array[WeakRef] = []
 var _connected_system: WeakRef = null
+var _connected_world_time: WeakRef = null
 
 # Active timed FX pulses (stepped cleanly in _process without orphan Tweens).
 var _element_pulse_peak: float = 0.0
@@ -114,11 +125,15 @@ func _ready() -> void:
 	_ensure_shader_material()
 	refresh_sprite_targets()
 	_connect_palette_system()
+	if sync_light_with_world_time:
+		_connect_world_time()
+		_sync_light_from_world_time()
 	_sync_profile_and_state()
 
 
 func _exit_tree() -> void:
 	_disconnect_palette_system()
+	_disconnect_world_time()
 	_element_pulse_active = false
 	_shimmer_pulse_active = false
 	set_process(false)
@@ -238,6 +253,10 @@ func apply_profile_and_state(profile: CharacterPaletteProfile, state: Dictionary
 	_sync_material_attachment()
 
 
+func set_light_key_color(color: Color) -> void:
+	light_key_color = color
+
+
 func set_damage_flash(amount: float, color: Color) -> void:
 	flash_color = color
 	flash_amount = amount
@@ -307,6 +326,22 @@ func clear_all_fx() -> void:
 	fx_ghost_amount = 0.0
 
 
+static func compute_world_key_light_for_hour(hour: float) -> Color:
+	var h := fposmod(hour, 24.0)
+	var day_col := Color("#FFF6E2")
+	var dusk_col := Color("#FFB27A")
+	var night_col := Color("#8AB2FF")
+	if h >= 8.0 and h <= 16.5:
+		return day_col
+	if h > 16.5 and h < 19.5:
+		var t := clampf((h - 16.5) / 3.0, 0.0, 1.0)
+		return day_col.lerp(dusk_col, t) if t < 0.5 else dusk_col.lerp(night_col, (t - 0.5) * 2.0)
+	if h >= 5.0 and h < 8.0:
+		var t := clampf((h - 5.0) / 3.0, 0.0, 1.0)
+		return night_col.lerp(dusk_col, t * 2.0) if t < 0.5 else dusk_col.lerp(day_col, (t - 0.5) * 2.0)
+	return night_col
+
+
 func _ensure_shader_material() -> void:
 	if _shader_material != null:
 		return
@@ -318,6 +353,7 @@ func _ensure_shader_material() -> void:
 func _push_all_fx_uniforms() -> void:
 	if _shader_material == null:
 		return
+	_shader_material.set_shader_parameter(&"light_key_color", light_key_color)
 	_shader_material.set_shader_parameter(&"flash_amount", flash_amount)
 	_shader_material.set_shader_parameter(&"flash_color", flash_color)
 	_shader_material.set_shader_parameter(&"fx_aura_amount", fx_aura_amount)
@@ -354,7 +390,7 @@ func _upload_palette_uniforms() -> void:
 	if _shader_material == null:
 		return
 	var tolerances := Vector4(0.068, 0.068, 0.068, 0.058)
-	var any_modified := false
+	var any_zone_modified := false
 	var state_zones: Dictionary = _palette_state.get("zones", {})
 
 	for z_idx in range(CharacterPaletteProfile.MAX_ZONES):
@@ -379,12 +415,17 @@ func _upload_palette_uniforms() -> void:
 			else:
 				_shader_material.set_shader_parameter(param_name, Color(0.0, 0.0, 0.0, 0.0))
 
+		var ref_col := CharacterPaletteProfile.get_zone_ref_color(zone_def)
+		var luma_bounds := CharacterPaletteProfile.get_zone_luma_bounds(zone_def)
+		_shader_material.set_shader_parameter(StringName("zone%d_ref" % z_idx), Color(ref_col.r, ref_col.g, ref_col.b, 1.0))
+		_shader_material.set_shader_parameter(StringName("zone%d_luma" % z_idx), luma_bounds)
+
 		var zone_id := String(zone_def.get("id", ""))
 		var raw_zone = state_zones.get(zone_id, {})
 		var norm := CharacterPaletteProfile.normalize_zone_state(raw_zone if raw_zone is Dictionary else {})
 		var mode := int(norm.get("mode", CharacterPaletteProfile.MODE_OFF))
 		if mode != CharacterPaletteProfile.MODE_OFF:
-			any_modified = true
+			any_zone_modified = true
 
 		var hsv_vec := Vector4(
 			float(norm.get("hue", 0.0)),
@@ -397,7 +438,30 @@ func _upload_palette_uniforms() -> void:
 		_shader_material.set_shader_parameter(StringName("zone%d_target" % z_idx), target_col)
 
 	_shader_material.set_shader_parameter(&"zone_tolerances", tolerances)
-	_has_custom_palette = any_modified
+
+	# Upload consistent / player-controlled shadow uniforms.
+	var raw_shadow = _palette_state.get("shadow", {})
+	var norm_shadow := CharacterPaletteProfile.normalize_shadow_state(
+		raw_shadow if raw_shadow is Dictionary else {}
+	)
+	var shadow_modified := CharacterPaletteProfile.is_shadow_state_modified(norm_shadow)
+	var s_mode := int(norm_shadow.get("mode", CharacterPaletteProfile.SHADOW_MODE_LIGHT_SYNC))
+	var s_col: Color = norm_shadow.get("color", CharacterPaletteProfile.DEFAULT_SHADOW_COLOR) as Color
+	var s_strength := float(norm_shadow.get("strength", CharacterPaletteProfile.DEFAULT_SHADOW_STRENGTH))
+	var s_tuning := Vector2(
+		float(norm_shadow.get("hue", 0.0)),
+		float(norm_shadow.get("saturation", 0.0))
+	)
+	_has_custom_palette = any_zone_modified or shadow_modified
+	# On unmodified Classic/Default palettes, keep shadow_mode=OFF so the shader
+	# is a 100% lossless identity pass (Mirror preview, FX pulses, and in-game
+	# sprites look pixel-identical on Classic).
+	var effective_shadow_mode := s_mode if _has_custom_palette else CharacterPaletteProfile.SHADOW_MODE_OFF
+	_shader_material.set_shader_parameter(&"shadow_mode", float(effective_shadow_mode))
+	_shader_material.set_shader_parameter(&"shadow_color", Color(s_col.r, s_col.g, s_col.b, 1.0))
+	_shader_material.set_shader_parameter(&"shadow_strength", s_strength)
+	_shader_material.set_shader_parameter(&"shadow_tuning", s_tuning)
+	_shader_material.set_shader_parameter(&"light_key_color", light_key_color)
 
 
 func _sync_material_attachment() -> void:
@@ -493,6 +557,71 @@ func _disconnect_palette_system() -> void:
 	var restored_cb := Callable(self, "_on_palettes_restored")
 	if sys.has_signal(&"palettes_restored") and sys.is_connected(&"palettes_restored", restored_cb):
 		sys.disconnect(&"palettes_restored", restored_cb)
+
+
+func _connect_world_time() -> void:
+	if not is_inside_tree():
+		return
+	var wt := get_node_or_null(WORLD_TIME_PATH)
+	if wt == null:
+		return
+	_connected_world_time = weakref(wt)
+	var cb := Callable(self, "_on_world_time_changed")
+	if wt.has_signal(&"time_changed") and not wt.is_connected(&"time_changed", cb):
+		wt.connect(&"time_changed", cb)
+	var hour_cb := Callable(self, "_on_world_hour_changed")
+	if wt.has_signal(&"hour_changed") and not wt.is_connected(&"hour_changed", hour_cb):
+		wt.connect(&"hour_changed", hour_cb)
+	var period_cb := Callable(self, "_on_world_period_changed")
+	if wt.has_signal(&"period_changed") and not wt.is_connected(&"period_changed", period_cb):
+		wt.connect(&"period_changed", period_cb)
+
+
+func _disconnect_world_time() -> void:
+	var wt: Node = null
+	if _connected_world_time != null:
+		wt = _connected_world_time.get_ref() as Node
+	if wt == null or not is_instance_valid(wt):
+		wt = get_node_or_null(WORLD_TIME_PATH) if is_inside_tree() else null
+	_connected_world_time = null
+	if wt == null or not is_instance_valid(wt):
+		return
+	var cb := Callable(self, "_on_world_time_changed")
+	if wt.has_signal(&"time_changed") and wt.is_connected(&"time_changed", cb):
+		wt.disconnect(&"time_changed", cb)
+	var hour_cb := Callable(self, "_on_world_hour_changed")
+	if wt.has_signal(&"hour_changed") and wt.is_connected(&"hour_changed", hour_cb):
+		wt.disconnect(&"hour_changed", hour_cb)
+	var period_cb := Callable(self, "_on_world_period_changed")
+	if wt.has_signal(&"period_changed") and wt.is_connected(&"period_changed", period_cb):
+		wt.disconnect(&"period_changed", period_cb)
+
+
+func _sync_light_from_world_time() -> void:
+	if not sync_light_with_world_time or not is_inside_tree():
+		return
+	var wt := get_node_or_null(WORLD_TIME_PATH)
+	if wt == null or not wt.has_method("get_snapshot"):
+		return
+	var snap: Variant = wt.call("get_snapshot")
+	if snap is Dictionary:
+		var hour := float((snap as Dictionary).get("time_of_day_hours", 12.0))
+		light_key_color = compute_world_key_light_for_hour(hour)
+
+
+func _on_world_time_changed(snapshot: Dictionary) -> void:
+	if not sync_light_with_world_time:
+		return
+	var hour := float(snapshot.get("time_of_day_hours", 12.0))
+	light_key_color = compute_world_key_light_for_hour(hour)
+
+
+func _on_world_hour_changed(_hour: int, snapshot: Dictionary) -> void:
+	_on_world_time_changed(snapshot)
+
+
+func _on_world_period_changed(_period: StringName, snapshot: Dictionary) -> void:
+	_on_world_time_changed(snapshot)
 
 
 func _on_palette_changed(changed_id: StringName, new_state: Dictionary) -> void:

@@ -1499,6 +1499,16 @@ func _reset_hide_tracking() -> void:
 func _did_mom_see_player_hide(player: Node2D, live_mom: Node2D) -> bool:
 	if player == null or live_mom == null or not is_instance_valid(live_mom):
 		return false
+	var current_state = player.get("current_state")
+	if current_state != null and current_state.has_method("get_active_hidden_spot"):
+		var active_spot = current_state.call("get_active_hidden_spot")
+		if (
+			active_spot != null
+			and is_instance_valid(active_spot)
+			and active_spot.has_method("breaks_line_of_sight_on_enter")
+			and bool(active_spot.call("breaks_line_of_sight_on_enter"))
+		):
+			return false
 	var to_player := player.global_position - live_mom.global_position
 	if to_player.length() > maxf(get_config().hide_spotted_distance, 0.0):
 		return false

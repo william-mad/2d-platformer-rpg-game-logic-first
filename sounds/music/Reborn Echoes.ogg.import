@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://fla03jkttofm"
+path="res://.godot/imported/Reborn Echoes.ogg-0c60f31b271f47e944db735e326b8305.oggvorbisstr"
+
+[deps]
+
+source_file="res://sounds/music/Reborn Echoes.ogg"
+dest_files=["res://.godot/imported/Reborn Echoes.ogg-0c60f31b271f47e944db735e326b8305.oggvorbisstr"]
+
+[params]
+
+loop=true
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

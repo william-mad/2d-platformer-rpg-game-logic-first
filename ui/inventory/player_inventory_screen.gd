@@ -174,16 +174,22 @@ func is_bound_to(inventory: InventoryModel) -> bool:
 func open_screen() -> void:
 	if _inventory == null:
 		return
+	var was_open := visible
 	visible = true
 	_set_feedback("", false)
 	_refresh_hero_badge()
 	if _display_dirty:
 		_refresh_items()
 	_focus_selected_or_first()
+	if not was_open:
+		_play_ui_cue(&"ui.pause_open")
 
 
 func close_screen() -> void:
+	var was_open := visible
 	visible = false
+	if was_open:
+		_play_ui_cue(&"ui.pause_close")
 
 
 func is_open() -> bool:
@@ -361,9 +367,12 @@ func _refresh_details(slot: InventoryItemSlot) -> void:
 	var food_text := ""
 	var equipment_text := ""
 	var is_food := definition != null and definition.edible and definition.hunger_reduction > 0.0
+	var is_smoke_bomb := definition != null and definition.has_tag(&"smoke_bomb")
 	if is_food:
 		var current_hunger := float(_player_owner.get("hunger")) if _player_owner != null else 0.0
 		food_text = "\nFood benefit: -%.0f hunger | Current hunger: %.0f" % [definition.hunger_reduction, current_hunger]
+	elif is_smoke_bomb:
+		food_text = "\nField gadget: Pop for instant 5s smoke cover (or press G)."
 	var profile := definition.equipment_profile if definition != null else null
 	var is_equipment := profile != null
 	var is_equipped := is_equipment and _equipment != null and _equipment.is_equipped(slot.item_id)
@@ -403,8 +412,19 @@ func _refresh_details(slot: InventoryItemSlot) -> void:
 	_refresh_delta_chips(deltas, is_equipment, is_equipped)
 
 	details_label.text = "%s\nTotal: %d | Available: %d | Reserved: %d\nType: %s | Base value: %d gold%s%s%s" % [description, slot.total_quantity, slot.available_quantity, slot.reserved_quantity, category, base_value, food_text, equipment_text, book_text]
-	consume_button.visible = is_food
-	consume_button.disabled = not is_food or slot.available_quantity <= 0 or _player_owner == null or float(_player_owner.get("hunger")) <= 0.0
+	consume_button.visible = is_food or is_smoke_bomb
+	if is_smoke_bomb:
+		consume_button.text = "Use"
+		var can_pop := (
+			slot.available_quantity > 0
+			and _player_owner != null
+			and _player_owner.has_method("can_use_smoke_bomb")
+			and bool(_player_owner.call("can_use_smoke_bomb", true).get("allowed", false))
+		)
+		consume_button.disabled = not can_pop
+	else:
+		consume_button.text = "Eat"
+		consume_button.disabled = not is_food or slot.available_quantity <= 0 or _player_owner == null or float(_player_owner.get("hunger")) <= 0.0
 	equipment_button.visible = is_equipment
 	equipment_button.text = "Unequip" if is_equipped else "Equip"
 	equipment_button.disabled = not is_equipment or _equipment == null or (not is_equipped and slot.available_quantity <= 0)
@@ -654,7 +674,18 @@ func _set_feedback(text: String, positive: bool = false) -> void:
 func _on_consume_pressed() -> void:
 	var slot := _get_selected_slot()
 	if slot == null or _inventory == null or _player_owner == null:
-		_set_feedback("Select an available food item.", false)
+		_set_feedback("Select an available consumable item.", false)
+		return
+	if slot.definition != null and slot.definition.has_tag(&"smoke_bomb"):
+		if _player_owner.has_method("try_use_smoke_bomb"):
+			var hud := get_node_or_null("/root/PlayerHud")
+			if hud != null and hud.has_method("close_inventory"):
+				hud.call("close_inventory")
+			else:
+				close_screen()
+			var res: Dictionary = _player_owner.call("try_use_smoke_bomb", {"prefer_consumable_item": true})
+			if not bool(res.get("used", false)):
+				_set_feedback(String(res.get("message", "Cannot use Smoke Bomb right now.")), false)
 		return
 	var result := _food_service.consume_for_player(_inventory, _player_owner, slot.item_id)
 	var msg := "You are not hungry." if result.code == InventoryResult.Code.NEED_ALREADY_SATISFIED else result.message
@@ -748,9 +779,16 @@ func _change_equipment(item_id: StringName, slot_id: StringName, remove: bool) -
 	_set_feedback(String(result.get("message", "Equipment could not be changed.")), succeeded)
 	_refresh_items()
 	if succeeded:
+		_play_ui_cue(&"sfx.inventory_unequip" if remove else &"sfx.inventory_equip")
 		var slot_control := get_equipment_slot_control(slot_id)
 		if slot_control != null:
 			slot_control.play_equip_feedback(not remove)
+
+
+func _play_ui_cue(cue_id: StringName) -> void:
+	var audio_director := get_node_or_null("/root/AudioDirector")
+	if audio_director != null and audio_director.has_method("play_ui"):
+		audio_director.call("play_ui", cue_id)
 
 
 func _refresh_equipment_slots() -> void:

@@ -501,34 +501,41 @@ position_smoothing_enabled = false
 unique_name_in_owner = true
 stream = ExtResource("3_city_muffled")
 volume_db = -8.0
+bus = &"Ambience"
 
 [node name="CityLoud" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("4_city_loud")
 volume_db = -3.0
+bus = &"Ambience"
 
 [node name="DoorOpening" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("5_door_open")
+bus = &"SFX"
 
 [node name="DoorClosing" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("6_door_close")
+bus = &"SFX"
 
 [node name="Horn" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("8_horn")
 volume_db = 2.0
+bus = &"SFX"
 
 [node name="Hum" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("9_hum")
 volume_db = -14.0
+bus = &"Ambience"
 
 [node name="Birds" type="AudioStreamPlayer" parent="Audio"]
 unique_name_in_owner = true
 stream = ExtResource("10_birds")
 volume_db = -7.0
+bus = &"Ambience"
 
 [node name="DoorCloseTimer" type="Timer" parent="."]
 unique_name_in_owner = true

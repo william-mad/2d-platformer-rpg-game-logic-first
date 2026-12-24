@@ -13,6 +13,8 @@ extends SceneTree
 const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
 const WORK_SPOT_SCENE: PackedScene = preload("res://scenes/things/npc_work_spot.tscn")
 const MOM_SCENE: PackedScene = preload("res://scenes/creatures/mom_npc.tscn")
+const INTERIOR_DOOR_SCENE: PackedScene = preload("res://scenes/things/interior_door.tscn")
+const CURFEW_DOOR_CONTROLLER_SCRIPT: Script = preload("res://scripts/instances/bedroom_curfew_door_controller.gd")
 const REALHOMETEST_SCENE := "res://scenes/testscenes/realhometest.tscn"
 const REALTEST1_SCENE := "res://scenes/testscenes/realtest1.tscn"
 const PATH_TO_JUNGLE_SCENE := "res://scenes/testscenes/path_to_jungle.tscn"
@@ -51,11 +53,16 @@ func _run() -> void:
 
 	_test_decoupling_and_ability_definition(progression)
 	await _test_gating_summon_mana_reserve_and_rig_isolation(progression, clone_sys, hud)
+	await _test_clone_swap_upgrade_mana_slots_and_same_scene_swap(progression, clone_sys, hud)
+	await _test_clone_swap_different_scene_and_curfew_anti_bypass(progression, clone_sys, mother_care, hud, world_time)
 	await _test_mom_relax_radius_and_offscreen_anxiety_cover(progression, clone_sys, mother_care, hud, world_time)
 	await _test_work_spot_onscreen_and_offscreen_chores(progression, clone_sys, world_time)
 	await _test_save_and_load_round_trip(progression, clone_sys, mother_care, hud, saves, world_time)
 
 	saves.delete_save(TEST_SAVE_SLOT)
+	var dialogue := root.get_node_or_null("DialogueController")
+	if dialogue != null and dialogue.has_method("cancel_dialogue"):
+		dialogue.call("cancel_dialogue", "test_cleanup")
 	clone_sys.reset_state(false)
 	mother_care.reset_state(false)
 	progression.reset_progression(false)
@@ -83,6 +90,18 @@ func _test_decoupling_and_ability_definition(progression: GameProgressionSystem)
 			_expect(clone_def.icon.get_width() == 32 and clone_def.icon.get_height() == 32, "Mana Clone icon is crisp 32x32")
 		_expect(clone_def.prerequisite_ability_ids.has(ProgressionIds.ABILITY_BASIC_MAGIC), "Mana Clone requires Mana Awakening")
 		_expect(clone_def.is_in_ability_tree(), "Mana Clone appears in the Ability Tree")
+
+	var swap_def := progression.get_ability_definition(ProgressionIds.ABILITY_CLONE_SWAP)
+	_expect(swap_def != null, "Clone Swap ability definition is loaded in ProgressionSystem")
+	if swap_def != null:
+		_expect(swap_def.icon != null, "Clone Swap has a loaded icon texture")
+		if swap_def.icon != null:
+			_expect(swap_def.icon.get_width() == 32 and swap_def.icon.get_height() == 32, "Clone Swap icon is crisp 32x32")
+		_expect(swap_def.prerequisite_ability_ids.has(ProgressionIds.ABILITY_MANA_CLONE), "Clone Swap requires Mana Clone")
+		_expect(swap_def.prerequisite_ability_ids.has(ProgressionIds.ABILITY_MANA_UNLOCK_2), "Clone Swap requires Mana Unlock II")
+		_expect(swap_def.tree_position == Vector2i(0, 3), "Clone Swap is positioned below Mana Clone at (0, 3)")
+		_expect(swap_def.action_id == &"swap_mana_clone", "Clone Swap declares swap_mana_clone action")
+		_expect("200" in swap_def.description and "same" in swap_def.description.to_lower(), "Clone Swap description explains 2-slot cost and same-scene rule")
 
 
 func _test_gating_summon_mana_reserve_and_rig_isolation(
@@ -124,9 +143,14 @@ func _test_gating_summon_mana_reserve_and_rig_isolation(
 	await process_frame
 
 	_expect(clone_sys.is_active(), "PlayerCloneSystem activates on summon")
-	_expect(is_equal_approx(player.get_effective_max_mana(), base_max_mana - clone_sys.mana_reserve_cost), "summoning reserves configured max mana chunk")
+	_expect(clone_sys.get_active_mana_reserve_slots() == 1 and is_equal_approx(clone_sys.get_active_mana_reserve_cost(), 100.0), "base Mana Clone reserves exactly 1 mana slot (100 MP)")
+	_expect(is_equal_approx(player.get_effective_max_mana(), base_max_mana - 100.0), "summoning base clone deducts exactly 100 max mana")
+	var hud_reserved: Dictionary = hud.call("get_mana_bar_reserved_state")
+	_expect(int(hud_reserved.get("slots", 0)) == 1 and is_equal_approx(float(hud_reserved.get("amount", 0.0)), 100.0), "PlayerHud mana bar tracks 1 reserved clone slot (100 MP)")
+	_expect((hud_reserved.get("rect", Rect2()) as Rect2).size.x > 0.0, "PlayerHud mana bar renders visible reserved clone segment")
 	var hud_state: Dictionary = hud.call("get_mana_clone_hud_state")
 	_expect(bool(hud_state.get("visible", false)) and bool(hud_state.get("active", false)), "PlayerHud displays active Mana Clone status pill")
+	_expect(int(hud_state.get("mana_reserve_slots", 0)) == 1, "clone HUD widget reports 1 reserved slot")
 	_expect(bool(hud_state.get("covering_home", false)), "HUD shows clone covering home")
 
 	# 3. Verify live PlayerClone isolation, non-blocking physics, and shared visual rig.
@@ -156,10 +180,301 @@ func _test_gating_summon_mana_reserve_and_rig_isolation(
 	# 4. Re-pressing V dismisses clone and refunds reserved mana.
 	_expect(player._handle_mana_clone_input(cast_event), "re-pressing cast_mana_clone dismisses active clone")
 	_expect(not clone_sys.is_active(), "PlayerCloneSystem becomes inactive on dismiss")
+	_expect(clone_sys.get_active_mana_reserve_slots() == 0, "dismissing clone clears active reserved slots")
 	_expect(is_equal_approx(player.get_effective_max_mana(), base_max_mana), "dismissing clone refunds reserved max mana")
+	var cleared_reserved: Dictionary = hud.call("get_mana_bar_reserved_state")
+	_expect(int(cleared_reserved.get("slots", -1)) == 0 and is_zero_approx(float(cleared_reserved.get("amount", 1.0))), "dismissing clone clears HUD reserved mana bar segment")
 	_expect(not bool(hud.call("get_mana_clone_hud_state").get("visible", true)), "HUD clone status pill hides on dismiss")
 
+	# 5. Insufficient max mana check blocks summon cleanly with feedback.
+	var original_max_mana := player.max_mana
+	player.max_mana = 150.0 # 150 - 100 < 100 free slot minimum
+	_expect(not player.can_cast_mana_clone(), "cannot summon clone when base max mana cannot leave 1 free combat slot")
+	_expect(not clone_sys.summon_clone(player), "summon_clone rejects when max mana is too low")
+	var low_mana_label := player.get_node_or_null("FloatingPlayerFeedback") as Label
+	_expect(low_mana_label != null and "max mana" in low_mana_label.text.to_lower(), "insufficient max mana summon rejection displays floating feedback")
+	_expect(String(hud.call("get_last_progression_notice").get("heading", "")) == "NOT ENOUGH MAX MANA", "insufficient max mana shows HUD notice")
+	player.max_mana = original_max_mana
+
 	_free_test_world(world)
+	await process_frame
+
+
+func _test_clone_swap_upgrade_mana_slots_and_same_scene_swap(
+	progression: GameProgressionSystem,
+	clone_sys: PlayerCloneManager,
+	hud: Node
+) -> void:
+	progression.reset_progression(false)
+	clone_sys.reset_state(false)
+
+	var world := _make_test_world(REALHOMETEST_SCENE)
+	var work_spot := WORK_SPOT_SCENE.instantiate() as NpcWorkSpot
+	work_spot.name = "SwapChoreSpot"
+	work_spot.spot_id = &"swap_chore_spot"
+	work_spot.allow_player_work = true
+	work_spot.allow_clone_work = true
+	work_spot.work_needed = 100.0
+	work_spot.work_phase_label = "Laundry Fold"
+	work_spot.position = Vector2(280.0, 320.0)
+	world.add_child(work_spot)
+
+	var player := PLAYER_SCENE.instantiate() as Player
+	player.position = Vector2(90.0, 320.0)
+	world.add_child(player)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+	await physics_frame
+	await process_frame
+
+	# Unlock Mana Awakening + Mana Unlock II + Mana Clone, leaving Clone Swap LOCKED.
+	progression.add_time_xp(ProgressionIds.REWARD_MAGIC_CLASS_TIME, 60.0) # +1 AP
+	progression.add_ability_points(3, &"test.swap_ap")
+	progression.add_skill_xp(ProgressionIds.DOMAIN_MANA, 160)
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_MANA_CLONE), "Mana Clone unlocks before Clone Swap")
+	_expect(not progression.unlock_ability(ProgressionIds.ABILITY_CLONE_SWAP), "Clone Swap cannot unlock before Mana Unlock II")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_MANA_UNLOCK_2), "Mana Unlock II unlocks")
+
+	var unreserved_max := player.get_effective_max_mana() # 300 + 60 = 360
+	_expect(clone_sys.summon_clone(player, {
+		"scene_path": REALHOMETEST_SCENE,
+		"spawn_position": Vector2(276.0, 320.0),
+		"duration_game_hours": 4.0,
+	}), "summon base clone before unlocking Clone Swap")
+	await physics_frame
+	await process_frame
+
+	_expect(clone_sys.get_active_mana_reserve_slots() == 1, "active clone holds 1 mana slot before Clone Swap unlock")
+	_expect(is_equal_approx(player.get_effective_max_mana(), unreserved_max - 100.0), "base clone deducts 100 MP")
+	var one_slot_hud: Dictionary = hud.call("get_mana_bar_reserved_state")
+	var one_slot_w: float = (one_slot_hud.get("rect", Rect2()) as Rect2).size.x
+	_expect(int(one_slot_hud.get("slots", 0)) == 1 and one_slot_w > 0.0, "HUD mana bar shows 1-slot reserved width (%.1fpx)" % one_slot_w)
+
+	# Pressing swap hotkey F while Clone Swap is locked does nothing and never dismisses clone.
+	var swap_event := InputEventAction.new()
+	swap_event.action = &"swap_mana_clone"
+	swap_event.pressed = true
+	_expect(not player._handle_mana_clone_input(swap_event), "swap_mana_clone (F) ignores input before Clone Swap is unlocked")
+	_expect(clone_sys.is_active(), "pressing swap while locked never dismisses active clone")
+
+	# LIVE UPGRADE: Unlock Clone Swap while clone is already active -> immediately upgrades to 2 slots (200 MP)!
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_CLONE_SWAP), "Clone Swap unlocks once prerequisites & Mana XP are met")
+	await process_frame
+
+	_expect(clone_sys.is_active(), "active clone remains active after upgrading to Clone Swap when player has enough max mana")
+	_expect(clone_sys.get_active_mana_reserve_slots() == 2 and is_equal_approx(clone_sys.get_active_mana_reserve_cost(), 200.0), "unlocking Clone Swap immediately increases active clone reservation to 2 slots (200 MP)")
+	_expect(is_equal_approx(player.get_effective_max_mana(), unreserved_max - 200.0), "player effective max mana recalculates immediately to -200 MP (got %.1f vs %.1f)" % [player.get_effective_max_mana(), unreserved_max - 200.0])
+	var two_slot_hud: Dictionary = hud.call("get_mana_bar_reserved_state")
+	var two_slot_w: float = (two_slot_hud.get("rect", Rect2()) as Rect2).size.x
+	_expect(int(two_slot_hud.get("slots", 0)) == 2 and is_equal_approx(float(two_slot_hud.get("amount", 0.0)), 200.0), "PlayerHud mana bar immediately updates to 2 reserved slots (200 MP)")
+	_expect(two_slot_w > one_slot_w, "2-slot reserved HUD bar segment (%.1fpx) is visibly wider than 1-slot segment (%.1fpx)" % [two_slot_w, one_slot_w])
+	var widget_state: Dictionary = hud.call("get_mana_clone_hud_state")
+	_expect(int(widget_state.get("mana_reserve_slots", 0)) == 2 and bool(widget_state.get("swap_unlocked", false)), "ManaCloneHudWidget displays 2-slot upgraded state and swap prompt")
+
+	# Assign chore so live clone is performing a task when swapped.
+	var live_clone := clone_sys.get_live_clone()
+	_expect(live_clone != null, "live clone exists before swap")
+	clone_sys.assign_task_node(work_spot)
+	for _step in range(30):
+		live_clone._physics_process(1.0 / 60.0)
+	_expect(live_clone.get_ai_state() == PlayerClone.State.PERFORM_TASK, "clone enters PERFORM_TASK at chore before swap")
+
+	# Prepare player mid-fall with unsafe downward speed and trigger real swap_mana_clone (F) input!
+	player.global_position = Vector2(90.0, 290.0)
+	player.velocity = Vector2(320.0, 540.0)
+	var player_pos_before := player.global_position
+	var clone_pos_before := live_clone.global_position
+
+	var swapped_events := [0]
+	var on_swapped := func(_p_old: Vector2, _c_old: Vector2, _snap: Dictionary) -> void: swapped_events[0] = int(swapped_events[0]) + 1
+	clone_sys.clone_swapped.connect(on_swapped)
+
+	_expect(player._handle_mana_clone_input(swap_event), "pressing swap_mana_clone (F) executes same-scene transposition")
+	var clone_pos_immediately_after := live_clone.global_position
+	await process_frame
+
+	_expect(int(swapped_events[0]) == 1, "clone_swapped signal fired once")
+	_expect(player.global_position.distance_to(clone_pos_before) <= 18.0, "player swapped cleanly to clone's position (got %s vs %s)" % [str(player.global_position), str(clone_pos_before)])
+	_expect(absf(clone_pos_immediately_after.x - player_pos_before.x) <= 16.0, "clone swapped cleanly to player's X position (got %s vs %s)" % [str(clone_pos_immediately_after), str(player_pos_before)])
+	_expect(is_zero_approx(player.velocity.y) and absf(player.velocity.x) <= 180.01, "swap zeroes unsafe fall velocity and clamps horizontal momentum")
+	_expect(player.damage_invulnerability_timer >= 0.2, "swap grants brief grace/i-frame window (got %.2fs)" % player.damage_invulnerability_timer)
+	_expect(clone_sys.is_swap_on_cooldown() and clone_sys.get_swap_cooldown_remaining() >= 1.4, "swap starts 1.5s cooldown")
+	_expect(world.get_node_or_null("CloneSwapTetherVfx") != null, "swap spawns diegetic CloneSwapTetherVfx")
+	_expect(clone_sys.is_active() and clone_sys.get_live_clone() == live_clone, "clone remains alive and valid after swap")
+	_expect(clone_sys.assigned_task_id == &"swap_chore_spot", "clone keeps its assigned chore after swap")
+	_expect(live_clone.get_ai_state() == PlayerClone.State.MOVE_TO_TASK, "swapped clone smoothly transitions to MOVE_TO_TASK to walk back to its chore")
+
+	# Immediate second swap is blocked by cooldown and leaves positions unchanged.
+	var player_pos_after := player.global_position
+	var clone_pos_after := live_clone.global_position
+	var rejected_reasons: Array[StringName] = []
+	var on_rejected := func(reason: StringName, _msg: String, _snap: Dictionary) -> void: rejected_reasons.append(reason)
+	clone_sys.clone_swap_rejected.connect(on_rejected)
+
+	var cd_result := clone_sys.try_swap_with_clone(player)
+	_expect(not bool(cd_result.get("swapped", true)) and StringName(cd_result.get("reason", &"")) == &"cooldown", "immediate second swap rejected by cooldown")
+	_expect(player.global_position == player_pos_after and live_clone.global_position == clone_pos_after, "cooldown rejection preserves player and clone positions")
+	_expect(rejected_reasons.has(&"cooldown"), "clone_swap_rejected emits &'cooldown'")
+
+	# Advance cooldown timer past 1.5s and confirm swap becomes ready again.
+	for _tick in range(40):
+		clone_sys._process(0.05)
+	_expect(not clone_sys.is_swap_on_cooldown(), "swap cooldown clears cleanly after 1.5s")
+
+	clone_sys.clone_swapped.disconnect(on_swapped)
+	clone_sys.clone_swap_rejected.disconnect(on_rejected)
+	_free_test_world(world)
+	await process_frame
+
+
+func _test_clone_swap_different_scene_and_curfew_anti_bypass(
+	progression: GameProgressionSystem,
+	clone_sys: PlayerCloneManager,
+	mother_care: MotherCareManager,
+	hud: Node,
+	world_time: Node
+) -> void:
+	progression.reset_progression(false)
+	clone_sys.reset_state(false)
+	mother_care.reset_state(false)
+	world_time.call("set_time", 0, 14.0)
+
+	# Unlock Mana Awakening + Mana Unlock II + Mana Clone + Clone Swap.
+	progression.add_time_xp(ProgressionIds.REWARD_MAGIC_CLASS_TIME, 60.0)
+	progression.add_ability_points(4, &"test.cross_scene_swap")
+	progression.add_skill_xp(ProgressionIds.DOMAIN_MANA, 160)
+	progression.unlock_ability(ProgressionIds.ABILITY_MANA_UNLOCK_2)
+	progression.unlock_ability(ProgressionIds.ABILITY_MANA_CLONE)
+	progression.unlock_ability(ProgressionIds.ABILITY_CLONE_SWAP)
+
+	# Part A: Different-scene swap is cleanly rejected with unmistakable feedback and NO dismissal/cooldown burn.
+	var home_world := _make_test_world(REALHOMETEST_SCENE)
+	var home_player := PLAYER_SCENE.instantiate() as Player
+	home_player.position = Vector2(140.0, 320.0)
+	home_world.add_child(home_player)
+	home_player.set_process(false)
+	home_player.set_physics_process(false)
+	home_player.set_process_unhandled_input(false)
+	await physics_frame
+	await process_frame
+
+	_expect(clone_sys.summon_clone(home_player, {
+		"scene_path": REALHOMETEST_SCENE,
+		"spawn_position": Vector2(210.0, 320.0),
+		"duration_game_hours": 4.0,
+	}), "summon 2-slot clone at home before leaving")
+	_expect(clone_sys.get_active_mana_reserve_slots() == 2, "fresh summon with Clone Swap unlocked starts at 2 reserved slots (200 MP)")
+	var clone_home_pos := clone_sys.spawn_position
+
+	# Leave home for Village (realtest1.tscn).
+	_free_test_world(home_world)
+	await process_frame
+
+	var village_world := _make_test_world(REALTEST1_SCENE)
+	var village_player := PLAYER_SCENE.instantiate() as Player
+	village_player.position = Vector2(360.0, 320.0)
+	village_world.add_child(village_player)
+	village_player.set_process(false)
+	village_player.set_physics_process(false)
+	village_player.set_process_unhandled_input(false)
+	await process_frame
+
+	var village_pos_before := village_player.global_position
+	var reject_log: Array[Dictionary] = []
+	var on_reject := func(reason: StringName, message: String, _snap: Dictionary) -> void:
+		reject_log.append({"reason": reason, "message": message})
+	clone_sys.clone_swap_rejected.connect(on_reject)
+
+	var swap_event := InputEventAction.new()
+	swap_event.action = &"swap_mana_clone"
+	swap_event.pressed = true
+	_expect(village_player._handle_mana_clone_input(swap_event), "swap input is handled cleanly even when rejected across scenes")
+	await process_frame
+
+	_expect(not reject_log.is_empty() and StringName(reject_log[-1]["reason"]) == &"different_scene", "cross-scene swap emits &'different_scene' rejection")
+	_expect("another area" in String(reject_log[-1]["message"]).to_lower(), "cross-scene rejection message clearly tells player clone is in another area")
+	_expect(clone_sys.is_active(), "cross-scene rejection does NOT dismiss the active clone")
+	_expect(not clone_sys.is_swap_on_cooldown(), "cross-scene rejection does NOT consume swap cooldown")
+	_expect(village_player.global_position == village_pos_before, "cross-scene rejection preserves player position")
+	_expect(clone_sys.spawn_position == clone_home_pos, "cross-scene rejection preserves off-screen clone position")
+	var fb_label := village_player.get_node_or_null("FloatingPlayerFeedback") as Label
+	_expect(fb_label != null and "another area" in fb_label.text.to_lower(), "cross-scene rejection displays FloatingPlayerFeedback on player")
+	_expect(String(hud.call("get_last_progression_notice").get("heading", "")) == "CLONE SWAP BLOCKED", "cross-scene rejection shows HUD feedback notice")
+	_expect(village_world.get_node_or_null("CloneSwapFizzleVfx") != null, "cross-scene rejection spawns fizzle VFX on player")
+
+	_free_test_world(village_world)
+	await process_frame
+
+	# Part B: Curfew-locked bedroom boundary CANNOT be bypassed via Clone Swap!
+	clone_sys.reset_state(false)
+	var curfew_world := _make_test_world(REALHOMETEST_SCENE)
+	var bedroom_door := INTERIOR_DOOR_SCENE.instantiate() as InteriorDoor
+	bedroom_door.name = "BedroomClassroomInteriorDoor"
+	bedroom_door.door_id = &"bedroom_curfew_swap_door"
+	bedroom_door.position = Vector2(180.0, 320.0)
+	curfew_world.add_child(bedroom_door)
+
+	var curfew_ctrl := CURFEW_DOOR_CONTROLLER_SCRIPT.new() as BedroomCurfewDoorController
+	curfew_ctrl.name = "BedroomCurfewDoorController"
+	curfew_ctrl.bedroom_door_path = NodePath("../BedroomClassroomInteriorDoor")
+	curfew_ctrl.bedroom_is_negative_x = true
+	curfew_world.add_child(curfew_ctrl)
+
+	var bed_player := PLAYER_SCENE.instantiate() as Player
+	bed_player.position = Vector2(80.0, 320.0) # Inside bedroom (x < 180)
+	curfew_world.add_child(bed_player)
+	bed_player.set_process(false)
+	bed_player.set_physics_process(false)
+	bed_player.set_process_unhandled_input(false)
+	await physics_frame
+	await process_frame
+
+	_expect(clone_sys.summon_clone(bed_player, {
+		"scene_path": REALHOMETEST_SCENE,
+		"spawn_position": Vector2(280.0, 320.0), # Outside bedroom (x > 180)
+		"duration_game_hours": 4.0,
+	}), "summon clone outside bedroom door")
+	await physics_frame
+	await process_frame
+
+	# Activate bedtime curfew (22:30).
+	world_time.call("set_time", 0, 22.5)
+	mother_care.step_simulation(0.05, 0.0, REALHOMETEST_SCENE, 22.5, true)
+	curfew_ctrl.reconcile_lock_state()
+	_expect(mother_care.is_curfew_active(), "curfew is active at 22:30")
+	_expect(not bedroom_door.allow_player, "bedroom door is locked for player inside during curfew")
+
+	# Verify active modal dialogue blocks swap cleanly, then dismiss the bedtime reminder dialogue.
+	var dialogue := root.get_node_or_null("DialogueController")
+	if dialogue != null and dialogue.has_method("is_dialogue_active") and bool(dialogue.call("is_dialogue_active")):
+		var dlg_swap_res := clone_sys.try_swap_with_clone(bed_player)
+		_expect(not bool(dlg_swap_res.get("swapped", true)) and StringName(dlg_swap_res.get("reason", &"")) == &"dialogue_active", "active dialogue blocks clone swap cleanly")
+		dialogue.call("cancel_dialogue", "test_cleanup")
+		await process_frame
+
+	var live_outside_clone := clone_sys.get_live_clone()
+	_expect(live_outside_clone != null, "live clone positioned outside bedroom")
+	var curfew_swap_res := clone_sys.try_swap_with_clone(bed_player)
+	_expect(not bool(curfew_swap_res.get("swapped", true)) and StringName(curfew_swap_res.get("reason", &"")) == &"curfew_bedroom_lock", "curfew bedroom lock blocks swapping out of locked bedroom")
+	_expect(bed_player.global_position.x < bedroom_door.global_position.x, "blocked curfew swap keeps player inside bedroom")
+	_expect(live_outside_clone.global_position.x > bedroom_door.global_position.x, "blocked curfew swap keeps clone outside bedroom")
+	_expect(not clone_sys.is_swap_on_cooldown(), "blocked curfew swap does not consume cooldown")
+	var curfew_fb := bed_player.get_node_or_null("FloatingPlayerFeedback") as Label
+	_expect(curfew_fb != null and "curfew" in curfew_fb.text.to_lower(), "blocked curfew swap shows clear curfew feedback")
+
+	# Clear curfew (morning 10:00) -> same swap across the bedroom door now succeeds!
+	world_time.call("set_time", 0, 10.0)
+	mother_care.step_simulation(0.05, 0.0, REALHOMETEST_SCENE, 10.0, true)
+	curfew_ctrl.reconcile_lock_state()
+	_expect(not mother_care.is_curfew_active(), "curfew clears at 10:00")
+	var morning_swap_res := clone_sys.try_swap_with_clone(bed_player)
+	_expect(bool(morning_swap_res.get("swapped", false)), "clone swap across bedroom boundary succeeds once curfew ends")
+	_expect(bed_player.global_position.x > bedroom_door.global_position.x, "player swapped cleanly outside bedroom after curfew ended")
+	_expect(live_outside_clone.global_position.x < bedroom_door.global_position.x, "clone swapped cleanly inside bedroom after curfew ended")
+
+	clone_sys.clone_swap_rejected.disconnect(on_reject)
+	_free_test_world(curfew_world)
 	await process_frame
 
 
@@ -433,10 +748,33 @@ func _test_save_and_load_round_trip(
 	_expect(is_equal_approx(clone_sys.remaining_duration_game_hours, expected_remaining), "load restores exact remaining duration")
 	_expect(clone_sys.assigned_task_id == &"save_chore_id", "load restores assigned task ID")
 	_expect(clone_sys.last_known_scene == REALHOMETEST_SCENE, "load restores clone scene path")
-	_expect(is_equal_approx(clone_sys.get_active_mana_reserve_cost(), 100.0), "load restores mana reserve cost")
+	_expect(is_equal_approx(clone_sys.get_active_mana_reserve_cost(), 100.0), "load restores 1-slot mana reserve cost")
+	_expect(clone_sys.get_active_mana_reserve_slots() == 1, "load restores 1 reserved clone slot")
 	_expect(is_equal_approx(player.get_effective_max_mana(), expected_max_mana), "load reapplies mana reserve deduction on Player")
 	_expect(clone_sys.get_live_clone() != null, "load respawns live PlayerClone when in its scene")
 	_expect(bool(hud.call("get_mana_clone_hud_state").get("visible", false)), "load restores active clone HUD widget")
+
+	# Also verify 2-slot Clone Swap persistence across Save/Load!
+	progression.add_ability_points(3, &"test.save_swap")
+	progression.add_skill_xp(ProgressionIds.DOMAIN_MANA, 160)
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_MANA_UNLOCK_2), "unlock Mana Unlock II before 2-slot save")
+	_expect(progression.unlock_ability(ProgressionIds.ABILITY_CLONE_SWAP), "unlock Clone Swap before 2-slot save")
+	var expected_two_slot_max := player.get_effective_max_mana()
+	_expect(clone_sys.get_active_mana_reserve_slots() == 2, "2 slots reserved prior to upgraded save")
+	_expect(saves.save_game(TEST_SAVE_SLOT), "SaveSystem saves 2-slot upgraded clone state")
+
+	clone_sys.reset_state(false)
+	progression.reset_progression(false)
+	_expect(saves.load_game(TEST_SAVE_SLOT), "SaveSystem loads 2-slot upgraded clone state")
+	await process_frame
+	await process_frame
+	await process_frame
+
+	_expect(progression.is_ability_unlocked(ProgressionIds.ABILITY_CLONE_SWAP), "load restores Clone Swap ability unlock")
+	_expect(clone_sys.is_active() and clone_sys.get_active_mana_reserve_slots() == 2, "load restores active 2-slot Mana Clone")
+	_expect(is_equal_approx(clone_sys.get_active_mana_reserve_cost(), 200.0), "load restores 200 MP reservation")
+	_expect(is_equal_approx(player.get_effective_max_mana(), expected_two_slot_max), "load reapplies 2-slot max mana deduction")
+	_expect(int(hud.call("get_mana_bar_reserved_state").get("slots", 0)) == 2, "load restores 2-slot reserved HUD mana bar state")
 
 	_free_test_world(world)
 	await process_frame

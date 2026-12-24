@@ -211,6 +211,7 @@ func _setup_ring_audio() -> void:
 	_ring_audio = AudioStreamPlayer2D.new()
 	_ring_audio.name = "BellAudio"
 	_ring_audio.stream = generator
+	_ring_audio.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
 	_ring_audio.max_distance = event_emitter.radius if event_emitter != null else 1200.0
 	add_child(_ring_audio)
 

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="NpcSpotDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/npc_spot_definition.gd" id="1_spot_definition"]
+
+[resource]
+resource_name = "Maid Sweep Floor (Living West)"
+script = ExtResource("1_spot_definition")
+spot_id = &"maid_sweep_07"
+scene_path = "res://scenes/testscenes/realhometest.tscn"
+position = Vector2(-355, 347)
+state_name = &"Work"
+value_name = &"boredom"
+need_threshold = 61.0
+value_delta_per_game_hour = -13.333333
+priority = 55
+require_npc_value_threshold = false
+finish_when_npc_value_sated = false
+routine_animation_name = &"work_sweep"
+spot_value_name = &"work_needed"
+spot_value_initial = 100.0
+spot_value_done_threshold = 0.0
+spot_value_delta_per_game_hour = -600.0
+spot_value_daily_growth = 100.0
+need_threshold_at_spot_value_maximum = 40.0
+owner_ids = Array[StringName]([&"maid"])
+called_npc_ids = Array[StringName]([&"maid"])
+capacity = 1
+active_time_windows = Array[Dictionary]([{
+"completion_policy": "finish_current",
+"end_hour": 11.0,
+"grace_game_minutes": 30.0,
+"late_priority_bonus": 10,
+"maximum_overtime_game_minutes": 30.0,
+"start_hour": 9.5,
+"start_policy": "flexible"
+}, {
+"completion_policy": "finish_current",
+"end_hour": 16.5,
+"grace_game_minutes": 30.0,
+"late_priority_bonus": 10,
+"maximum_overtime_game_minutes": 30.0,
+"start_hour": 15.0,
+"start_policy": "flexible"
+}])

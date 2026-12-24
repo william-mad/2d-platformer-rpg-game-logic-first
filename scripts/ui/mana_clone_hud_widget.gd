@@ -17,7 +17,7 @@ const COLOR_ACCENT_WARNING := Color(0.92, 0.56, 0.24, 1.0)
 const COLOR_TEXT_LIGHT := Color(0.95, 0.97, 0.98, 1.0)
 const COLOR_TEXT_MUTED := Color(0.76, 0.86, 0.90, 0.92)
 
-const WIDGET_WIDTH: float = 212.0
+const WIDGET_WIDTH: float = 236.0
 const WIDGET_HEIGHT: float = 34.0
 
 var _panel: PanelContainer
@@ -82,6 +82,9 @@ func get_hud_state() -> Dictionary:
 		"covering_home": bool(_last_snapshot.get("covering_home", false)),
 		"remaining_duration_game_hours": float(_last_snapshot.get("remaining_duration_game_hours", 0.0)),
 		"mana_reserve_cost": float(_last_snapshot.get("mana_reserve_cost", 0.0)),
+		"mana_reserve_slots": int(_last_snapshot.get("mana_reserve_slots", 0)),
+		"swap_unlocked": bool(_last_snapshot.get("swap_unlocked", false)),
+		"swap_cooldown_remaining": float(_last_snapshot.get("swap_cooldown_remaining", 0.0)),
 		"title_text": _title_label.text if _title_label != null else "",
 		"detail_text": _detail_label.text if _detail_label != null else "",
 	}
@@ -202,6 +205,10 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	var rem_h := maxf(float(snapshot.get("remaining_duration_game_hours", 0.0)), 0.0)
 	var ratio := clampf(float(snapshot.get("duration_ratio", 0.0)), 0.0, 1.0)
 	var reserve := roundi(float(snapshot.get("mana_reserve_cost", 0.0)))
+	var slots := int(snapshot.get("mana_reserve_slots", 1))
+	var swap_unlocked := bool(snapshot.get("swap_unlocked", false))
+	var swap_cd := maxf(float(snapshot.get("swap_cooldown_remaining", 0.0)), 0.0)
+	var is_live := bool(snapshot.get("is_live", false))
 	var covering := bool(snapshot.get("covering_home", false))
 	var task_label := String(snapshot.get("assigned_task_label", "")).strip_edges()
 
@@ -221,19 +228,39 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		_duration_fill.offset_right = 0.0
 
 	if _title_label != null:
-		_title_label.text = "CLONE · %.1fh · -%d MP" % [rem_h, reserve]
+		var slot_tag := "%d Slot" % slots if slots == 1 else "%d Slots" % slots
+		_title_label.text = "CLONE · %.1fh · -%d MP (%s)" % [rem_h, reserve, slot_tag]
 	if _detail_label != null:
+		var swap_prefix := ""
+		if swap_unlocked:
+			var swap_key := _resolve_swap_key_label()
+			if not is_live:
+				swap_prefix = "Other Area · "
+			elif swap_cd > 0.05:
+				swap_prefix = "Swap %.1fs · " % swap_cd
+			else:
+				swap_prefix = "[%s] Swap · " % swap_key
 		if curfew_blocking:
-			_detail_label.text = "Curfew — Mom won't be fooled!"
+			_detail_label.text = "%sCurfew — Mom won't be fooled!" % swap_prefix
 		elif covering:
 			_detail_label.text = (
-				"Covering Home · %s" % task_label
+				"%sCovering Home · %s" % [swap_prefix, task_label]
 				if not task_label.is_empty()
-				else "Covering Home · Assisting Mom"
+				else "%sCovering Home · Assisting Mom" % swap_prefix
 			)
 		else:
 			_detail_label.text = (
-				"Active · %s" % task_label
+				"%sActive · %s" % [swap_prefix, task_label]
 				if not task_label.is_empty()
-				else "Active · Away from Home"
+				else "%sActive · Away from Home" % swap_prefix
 			)
+
+
+func _resolve_swap_key_label() -> String:
+	if InputMap.has_action(&"swap_mana_clone"):
+		var events := InputMap.action_get_events(&"swap_mana_clone")
+		if not events.is_empty():
+			var label := GameSettingsSystem.format_event_short_label_static(events[0])
+			if not label.is_empty():
+				return label
+	return "F"

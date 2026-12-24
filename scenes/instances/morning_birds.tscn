@@ -5,6 +5,7 @@
 
 [node name="MorningBirds" type="AudioStreamPlayer"]
 stream = ExtResource("2_birds")
+bus = &"Ambience"
 script = ExtResource("1_ambient")
 start_hour = 6.0
 end_hour = 13.0

@@ -369,10 +369,18 @@ func setup_mana(
 	max_mana: float,
 	current_mana: float,
 	current_mana_2: float,
-	max_reserve: float = -1.0
+	max_reserve: float = -1.0,
+	reserved_clone_mana: float = 0.0,
+	reserved_clone_slots: int = 0
 ) -> void:
 	mana_bar.max_value = max_mana
-	mana_2_bar.max_value = max_reserve if max_reserve >= 0.0 else max_mana
+	var effective_reserve_max := max_reserve if max_reserve >= 0.0 else max_mana
+	mana_2_bar.max_value = effective_reserve_max
+	set_mana_clone_reserved(
+		reserved_clone_mana,
+		reserved_clone_slots,
+		effective_reserve_max + maxf(reserved_clone_mana, 0.0)
+	)
 	if is_mana_locked():
 		mana_bar.value = 0.0
 		mana_2_bar.value = 0.0
@@ -381,6 +389,22 @@ func setup_mana(
 	set_mana(current_mana)
 	set_mana_2(current_mana_2)
 	_update_mana_attack_color(mana_bar.value)
+
+
+func set_mana_clone_reserved(amount: float, slots: int, total_unreserved_max: float = 0.0) -> void:
+	if mana_bar != null and mana_bar.has_method("set_reserved_clone_mana"):
+		mana_bar.call("set_reserved_clone_mana", amount, slots, total_unreserved_max)
+
+
+func get_mana_bar_reserved_state() -> Dictionary:
+	if mana_bar == null:
+		return {"amount": 0.0, "slots": 0, "ratio": 0.0, "rect": Rect2()}
+	return {
+		"amount": mana_bar.get_reserved_clone_amount() if mana_bar.has_method("get_reserved_clone_amount") else 0.0,
+		"slots": mana_bar.get_reserved_clone_slots() if mana_bar.has_method("get_reserved_clone_slots") else 0,
+		"ratio": mana_bar.get_reserved_clone_ratio() if mana_bar.has_method("get_reserved_clone_ratio") else 0.0,
+		"rect": mana_bar.get_reserved_clone_track_rect() if mana_bar.has_method("get_reserved_clone_track_rect") else Rect2(),
+	}
 
 
 func set_mana(current_mana: float) -> void:
@@ -732,6 +756,17 @@ func _connect_player_clone_system() -> void:
 	var expired_cb := Callable(self, "_on_player_clone_expired")
 	if clone_sys.has_signal(&"clone_expired") and not clone_sys.is_connected(&"clone_expired", expired_cb):
 		clone_sys.connect(&"clone_expired", expired_cb)
+	var state_cb := Callable(self, "_on_player_clone_state_changed")
+	if clone_sys.has_signal(&"clone_state_changed") and not clone_sys.is_connected(&"clone_state_changed", state_cb):
+		clone_sys.connect(&"clone_state_changed", state_cb)
+
+
+func _on_player_clone_state_changed(snapshot: Dictionary) -> void:
+	var is_active := bool(snapshot.get("active", false))
+	var reserved := maxf(float(snapshot.get("mana_reserve_cost", 0.0)), 0.0) if is_active else 0.0
+	var slots := int(snapshot.get("mana_reserve_slots", 0)) if is_active else 0
+	var total_unreserved := (mana_2_bar.max_value + reserved) if mana_2_bar != null else (300.0 + reserved)
+	set_mana_clone_reserved(reserved, slots, total_unreserved)
 
 
 func _on_player_clone_expired(_snapshot: Dictionary) -> void:

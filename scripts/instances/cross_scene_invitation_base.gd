@@ -1,8 +1,11 @@
 class_name CrossSceneInvitationBase
 extends Node2D
 
+@warning_ignore("unused_signal")
 signal invitation_started(npc: Node2D, player: Node2D)
+@warning_ignore("unused_signal")
 signal invitation_declined(npc: Node2D, player: Node2D)
+@warning_ignore("unused_signal")
 signal interaction_cancelled(reason: StringName)
 
 const STATE_IDLE := &"idle"

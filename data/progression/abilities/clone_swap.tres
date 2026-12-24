@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/progression/ability_definition.gd" id="1_ability"]
+[ext_resource type="Texture2D" path="res://images/system/ui/skill_icons/clone_swap.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"clone_swap"
+display_name = "Clone Swap"
+description = "Weave a spatial tether into your Mana Clone (Press F to swap places instantly while in the same area). Deepening the tether increases active Mana Clone reservation from 1 mana slot (100 MP) to 2 mana slots (200 MP)."
+category = &"magic"
+tags = Array[StringName]([&"magic", &"mana", &"clone", &"swap"])
+icon = ExtResource("2_icon")
+branch_id = &"mana_core"
+tree_position = Vector2i(0, 3)
+required_book_id = &""
+required_book_hint = ""
+ability_point_cost = 1
+show_in_ability_tree = true
+required_global_level = 1
+required_global_xp = 0
+required_skill_xp = {
+"mana": 90
+}
+prerequisite_ability_ids = Array[StringName]([&"mana_clone", &"mana_unlock_2"])
+auto_unlock = false
+action_id = &"swap_mana_clone"
+player_state_name = &""
+passive_bonuses = {}
+spell_id = &"clone_swap"
+spell_tier = 0

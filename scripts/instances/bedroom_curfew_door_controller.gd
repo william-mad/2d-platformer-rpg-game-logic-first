@@ -34,6 +34,8 @@ var _last_locked_state: bool = false
 
 
 func _ready() -> void:
+	if not is_in_group(&"bedroom_curfew_door_controller"):
+		add_to_group(&"bedroom_curfew_door_controller")
 	_scene_root = get_parent()
 	_bedroom_door = get_node_or_null(bedroom_door_path) as InteriorDoor
 	if _bedroom_door == null:
@@ -151,6 +153,31 @@ func get_interaction_prompt_position(actor: Node) -> Vector2:
 
 func is_curfew_cue_visible() -> bool:
 	return _cue_root != null and is_instance_valid(_cue_root) and _cue_root.visible
+
+
+func bump_curfew_cue() -> void:
+	_cue_bump_remaining = 0.55
+
+
+func would_teleport_bypass_curfew_lock(from_pos: Vector2, to_pos: Vector2) -> bool:
+	if _bedroom_door == null or not is_instance_valid(_bedroom_door):
+		return false
+	if _bedroom_door.is_open():
+		return false
+	if not _is_curfew_active():
+		return false
+	var from_inside := _is_position_on_bedroom_side(from_pos)
+	var to_inside := _is_position_on_bedroom_side(to_pos)
+	# Block escaping out of the locked bedroom during curfew via clone transposition.
+	return from_inside and not to_inside
+
+
+func _is_position_on_bedroom_side(world_pos: Vector2) -> bool:
+	if _bedroom_door == null or not is_instance_valid(_bedroom_door):
+		return false
+	if bedroom_is_negative_x:
+		return world_pos.x < _bedroom_door.global_position.x
+	return world_pos.x > _bedroom_door.global_position.x
 
 
 func get_curfew_door_state() -> Dictionary:
