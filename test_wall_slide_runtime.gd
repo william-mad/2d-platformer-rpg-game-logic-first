@@ -212,6 +212,36 @@ func _initialize() -> void:
 	Input.action_release("left")
 	await _wait_for_floor()
 
+	# 9) Falling into a CharacterBody2D monster/actor never latches a wall slide.
+	var monster_body := CharacterBody2D.new()
+	monster_body.position = Vector2(20, -340)
+	monster_body.collision_layer = 1
+	monster_body.add_to_group(&"monster")
+	var monster_shape := CollisionShape2D.new()
+	var monster_rect := RectangleShape2D.new()
+	monster_rect.size = Vector2(40, 720)
+	monster_shape.shape = monster_rect
+	monster_body.add_child(monster_shape)
+	world.add_child(monster_body)
+	await physics_frame
+
+	player.position = Vector2(-40, -600)
+	player.velocity = Vector2.ZERO
+	player.change_state(fall_state)
+	Input.action_press("right")
+	var monster_latched := false
+	for step in range(240):
+		await physics_frame
+		await process_frame
+		if player.current_state == wall_slide:
+			monster_latched = true
+			break
+		if player.is_on_floor():
+			break
+	Input.action_release("right")
+	_expect(not monster_latched, "falling into a CharacterBody2D monster never latches WallSlide")
+	monster_body.queue_free()
+
 	world.queue_free()
 	await process_frame
 	if failures.is_empty():

@@ -88,14 +88,14 @@ func physics_update_before_move(_delta: float) -> void:
 		return
 	# Keep pressing toward the grabbed wall so the slide stays in real contact
 	# with it, even while the player is not holding any movement input.
-	if player.direction.x == -wall_side:
+	if signf(player.direction.x) == -wall_side:
 		player.velocity.x = 0.0
 	else:
 		player.velocity.x = wall_side * wall_press_speed
 	player.velocity.y = minf(player.velocity.y, max_slide_fall_speed)
 
 
-func physics_update_after_move(_delta: float) -> void:
+func physics_update_after_move(_delta: float) -> PlayerState:
 	if player.is_on_floor():
 		if (
 			Input.is_action_pressed("crouch")
@@ -116,11 +116,11 @@ func try_enter_from_fall() -> PlayerState:
 		return null
 	if player.is_on_floor() or player.velocity.y <= 0.0:
 		return null
-	var press := player.direction.x
+	var press := signf(player.direction.x)
 	if press == 0.0:
 		return null
 	# Latch on real contact with the pressed side; reject monsters/NPCs/characters.
-	if not player.is_on_wall() or player.get_wall_normal().x * press >= 0.0:
+	if not player.is_on_wall():
 		return null
 	if not _has_slideable_wall_collision(press):
 		return null
@@ -133,16 +133,19 @@ func _slide_still_valid() -> bool:
 	if player.velocity.y < 0.0:
 		return false
 	# Neutral input stays attached; only actively steering away lets go.
-	if player.direction.x == -wall_side:
+	if signf(player.direction.x) == -wall_side:
 		return false
-	return _wall_is_at(wall_side)
+	return _has_slideable_wall_collision(wall_side) or _wall_is_at(wall_side)
 
 
 func _wall_is_at(side: float) -> bool:
+	var dir := signf(side)
+	if dir == 0.0:
+		return false
 	var collision := KinematicCollision2D.new()
 	if not player.test_move(
 		player.global_transform,
-		Vector2.RIGHT * side * wall_probe_distance,
+		Vector2.RIGHT * dir * wall_probe_distance,
 		collision
 	):
 		return false
@@ -150,11 +153,14 @@ func _wall_is_at(side: float) -> bool:
 
 
 func _has_slideable_wall_collision(side: float) -> bool:
+	var dir := signf(side)
+	if dir == 0.0:
+		return false
 	for i in range(player.get_slide_collision_count()):
 		var col := player.get_slide_collision(i)
 		if col == null:
 			continue
-		if col.get_normal().x * side < -0.5 and _is_slideable_wall_collider(col.get_collider()):
+		if col.get_normal().x * dir < -0.5 and _is_slideable_wall_collider(col.get_collider()):
 			return true
 	return false
 
@@ -167,12 +173,15 @@ func _is_slideable_wall_collider(collider: Object) -> bool:
 	if collider is Node:
 		var node := collider as Node
 		var actor := CombatLayers.resolve_combat_actor(node)
-		for candidate in [node, actor]:
-			if candidate == null or not is_instance_valid(candidate):
+		var candidates: Array[Node] = [node]
+		if actor != null and actor != node:
+			candidates.append(actor)
+		for candidate: Node in candidates:
+			if not is_instance_valid(candidate):
 				continue
 			if candidate is CharacterBody2D:
 				return false
-			for group_name in _NON_WALL_SLIDE_GROUPS:
+			for group_name: StringName in _NON_WALL_SLIDE_GROUPS:
 				if candidate.is_in_group(group_name):
 					return false
 	return true
