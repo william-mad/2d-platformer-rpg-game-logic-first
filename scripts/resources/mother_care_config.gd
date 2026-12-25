@@ -46,6 +46,7 @@ const ZONE_DANGER: StringName = &"danger"
 	"res://scenes/testscenes/realtest1.tscn": "village_safe",
 	"res://scenes/testscenes/realtest2.tscn": "village_safe",
 	"res://scenes/testscenes/path_to_jungle.tscn": "outskirts",
+	"res://scenes/levels/procedural_expedition.tscn": "outskirts",
 }
 ## Case-insensitive substring fallback rules matched against the scene path.
 @export var scene_path_keyword_zones: Dictionary = {
@@ -53,6 +54,7 @@ const ZONE_DANGER: StringName = &"danger"
 	"bedroom": "home",
 	"house": "home",
 	"jungle": "outskirts",
+	"expedition": "outskirts",
 	"forest": "outskirts",
 	"woods": "outskirts",
 	"cave": "danger",

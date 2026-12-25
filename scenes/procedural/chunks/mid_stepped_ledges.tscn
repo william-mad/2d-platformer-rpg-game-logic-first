@@ -1,0 +1,284 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+[ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="3_rope_anchor"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_stepped_ledges"
+display_name = "Stepped Ledges"
+chunk_role = 1
+weight = 1.3
+difficulty_tier = 1
+tags = Array[StringName]([&"platforming", &"stepped"])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(192, 192)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
+size = Vector2(160, 256)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_3"]
+size = Vector2(160, 320)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
+size = Vector2(176, 256)
+
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_5"]
+size = Vector2(112, 14)
+
+[node name="MidSteppedLedges" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_stepped_ledges"
+display_name = "Stepped Ledges"
+chunk_role = 1
+weight = 1.3
+difficulty_tier = 1
+tags = Array[StringName]([&"platforming", &"stepped"])
+local_bounds = Rect2(0, -400, 1024, 592)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1024, -64)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="EntryLedge" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/EntryLedge"]
+position = Vector2(96, 96)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/EntryLedge"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 192, 0, 192, 192, 0, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/EntryLedge"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 120, 190, 120, 190, 190, 2, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/EntryLedge"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(0, 0, 192, 0, 192, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/EntryLedge"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(0, 0, 192, 0, 192, 3, 0, 3)
+
+[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/EntryLedge"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(164, 0, 192, 0, 192, 8, 164, 8)
+
+[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/EntryLedge"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(172, 2, 186, 2, 186, 6, 172, 6)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/EntryLedge"]
+points = PackedVector2Array(0, 0, 192, 0, 192, 192, 0, 192, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="StepTerrace1" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+position = Vector2(384, 64)
+shape = SubResource("RectShape_solid_2")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(304, -64, 464, -64, 464, 192, 304, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(306, 120, 462, 120, 462, 190, 306, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(304, -64, 464, -64, 464, -54, 304, -54)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(304, -64, 464, -64, 464, -61, 304, -61)
+
+[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(304, -64, 332, -64, 332, -56, 304, -56)
+
+[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(310, -62, 324, -62, 324, -58, 310, -58)
+
+[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(436, -64, 464, -64, 464, -56, 436, -56)
+
+[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(444, -62, 458, -62, 458, -58, 444, -58)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/StepTerrace1"]
+points = PackedVector2Array(304, -64, 464, -64, 464, 192, 304, 192, 304, -64)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="PeakTerrace" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+position = Vector2(656, 32)
+shape = SubResource("RectShape_solid_3")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(576, -128, 736, -128, 736, 192, 576, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(578, 120, 734, 120, 734, 190, 578, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(576, -128, 736, -128, 736, -118, 576, -118)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(576, -128, 736, -128, 736, -125, 576, -125)
+
+[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(576, -128, 604, -128, 604, -120, 576, -120)
+
+[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(582, -126, 596, -126, 596, -122, 582, -122)
+
+[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(708, -128, 736, -128, 736, -120, 708, -120)
+
+[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(716, -126, 730, -126, 730, -122, 716, -122)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/PeakTerrace"]
+points = PackedVector2Array(576, -128, 736, -128, 736, 192, 576, 192, 576, -128)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="ExitTerrace" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+position = Vector2(936, 64)
+shape = SubResource("RectShape_solid_4")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(848, -64, 1024, -64, 1024, 192, 848, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(850, 120, 1022, 120, 1022, 190, 850, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(848, -64, 1024, -64, 1024, -54, 848, -54)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(848, -64, 1024, -64, 1024, -61, 848, -61)
+
+[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(848, -64, 876, -64, 876, -56, 848, -56)
+
+[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(854, -62, 868, -62, 868, -58, 854, -58)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ExitTerrace"]
+points = PackedVector2Array(848, -64, 1024, -64, 1024, 192, 848, 192, 848, -64)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="HighBonusPlank" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
+position = Vector2(656, -205)
+shape = SubResource("RectShape_oneway_5")
+one_way_collision = true
+one_way_collision_margin = 8.0
+
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
+color = Color(0.76, 0.51, 0.24, 1)
+polygon = PackedVector2Array(600, -212, 712, -212, 712, -198, 600, -198)
+
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
+color = Color(0.94, 0.76, 0.44, 1)
+polygon = PackedVector2Array(600, -212, 712, -212, 712, -209, 600, -209)
+
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
+color = Color(0.45, 0.28, 0.13, 1)
+polygon = PackedVector2Array(600, -201, 712, -201, 712, -198, 600, -198)
+
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(600, -212, 606, -212, 606, -198, 600, -198)
+
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(706, -212, 712, -212, 712, -198, 706, -198)
+
+[node name="OverheadRopeAnchor1" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
+position = Vector2(520, -236)
+
+[node name="RopeOrVineAnchorOpt" type="Marker2D" parent="Markers/RopeAnchors" groups=["chunk_rope_anchor"]]
+position = Vector2(248, -172)
+
+[node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(384, -66)
+
+[node name="MonsterSpawn2" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(928, -66)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(656, -216)
+
+[node name="SafeRespawnEntry" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(96, -8)
+
+[node name="SafeRespawnPeak" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(656, -136)
+
+[node name="SafeRespawnExit" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(936, -72)
+

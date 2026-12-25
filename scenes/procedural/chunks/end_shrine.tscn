@@ -1,0 +1,231 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+[ext_resource type="Script" path="res://scripts/procedural/expedition_portal.gd" id="3_portal"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"end_shrine"
+display_name = "End Shrine"
+chunk_role = 2
+weight = 1
+difficulty_tier = 1
+tags = Array[StringName]([&"end", &"shrine", &"reward"])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(832, 192)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
+size = Vector2(336, 32)
+
+[sub_resource type="RectangleShape2D" id="RectShape_portal_3"]
+size = Vector2(72, 108)
+
+[node name="EndShrine" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"end_shrine"
+display_name = "End Shrine"
+chunk_role = 2
+weight = 1
+difficulty_tier = 1
+tags = Array[StringName]([&"end", &"shrine", &"reward"])
+local_bounds = Rect2(0, -384, 832, 576)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(832, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="ShrineFloor" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ShrineFloor"]
+position = Vector2(416, 96)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ShrineFloor"]
+color = Color(0.24, 0.27, 0.31, 1)
+polygon = PackedVector2Array(0, 0, 832, 0, 832, 192, 0, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/ShrineFloor"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 120, 830, 120, 830, 190, 2, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ShrineFloor"]
+color = Color(0.46, 0.62, 0.58, 1)
+polygon = PackedVector2Array(0, 0, 832, 0, 832, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ShrineFloor"]
+color = Color(0.76, 0.86, 0.74, 1)
+polygon = PackedVector2Array(0, 0, 832, 0, 832, 3, 0, 3)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ShrineFloor"]
+points = PackedVector2Array(0, 0, 832, 0, 832, 192, 0, 192, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="AltarDais" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/AltarDais"]
+position = Vector2(408, -16)
+shape = SubResource("RectShape_solid_2")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/AltarDais"]
+color = Color(0.24, 0.27, 0.31, 1)
+polygon = PackedVector2Array(240, -32, 576, -32, 576, 0, 240, 0)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/AltarDais"]
+color = Color(0.46, 0.62, 0.58, 1)
+polygon = PackedVector2Array(240, -32, 576, -32, 576, -22, 240, -22)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/AltarDais"]
+color = Color(0.76, 0.86, 0.74, 1)
+polygon = PackedVector2Array(240, -32, 576, -32, 576, -29, 240, -29)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/AltarDais"]
+points = PackedVector2Array(240, -32, 576, -32, 576, 0, 240, 0, 240, -32)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="ShrinePillarL" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.32, 0.38, 0.42, 0.92)
+polygon = PackedVector2Array(260, -188, 284, -188, 284, -32, 260, -32)
+
+[node name="ShrinePillarR" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.32, 0.38, 0.42, 0.92)
+polygon = PackedVector2Array(532, -188, 556, -188, 556, -32, 532, -32)
+
+[node name="ShrineLintel" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.38, 0.48, 0.48, 0.96)
+polygon = PackedVector2Array(244, -206, 572, -206, 572, -186, 244, -186)
+
+[node name="ShrineGoldTrim" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.95, 0.80, 0.36, 0.95)
+polygon = PackedVector2Array(252, -196, 564, -196, 564, -192, 252, -192)
+
+[node name="ShrineHeader" type="Label" parent="Visuals"]
+offset_left = 298
+offset_top = -236
+offset_right = 518
+offset_bottom = -212
+theme_override_colors/font_color = Color(0.96, 0.86, 0.48, 0.96)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 12
+text = "SANCTUARY SHRINE"
+horizontal_alignment = 1
+
+[node name="NextDepthPortal" type="Area2D" parent="."]
+position = Vector2(468, -32)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_portal")
+portal_mode = 0
+interaction_prompt = "Descend Deeper (New Seed)"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="NextDepthPortal"]
+position = Vector2(0, -54)
+shape = SubResource("RectShape_portal_3")
+
+[node name="PortalVisual" type="Node2D" parent="NextDepthPortal"]
+[node name="Frame" type="Polygon2D" parent="NextDepthPortal/PortalVisual"]
+color = Color(0.20, 0.32, 0.34, 1)
+polygon = PackedVector2Array(-32, 0, -32, -92, -18, -108, 18, -108, 32, -92, 32, 0)
+[node name="PortalCore" type="Polygon2D" parent="NextDepthPortal/PortalVisual"]
+color = Color(0.22, 0.84, 0.72, 0.88)
+polygon = PackedVector2Array(-22, -4, -22, -84, -12, -96, 12, -96, 22, -84, 22, -4)
+[node name="InnerGlow" type="Polygon2D" parent="NextDepthPortal/PortalVisual"]
+color = Color(0.84, 0.98, 0.88, 0.75)
+polygon = PackedVector2Array(-10, -14, -10, -76, 0, -84, 10, -76, 10, -14)
+
+[node name="NextDepthLabel" type="Label" parent="Visuals"]
+offset_left = 358
+offset_top = -158
+offset_right = 578
+offset_bottom = -134
+theme_override_colors/font_color = Color(0.56, 0.96, 0.86, 0.95)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 12
+text = "C: NEXT DEPTH"
+horizontal_alignment = 1
+
+[node name="ReturnJunglePortal" type="Area2D" parent="."]
+position = Vector2(704, 0)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_portal")
+portal_mode = 1
+return_scene_path = "res://scenes/testscenes/path_to_jungle.tscn"
+return_spawn_id = &"from_jungle"
+interaction_prompt = "Return to Path to Jungle"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ReturnJunglePortal"]
+position = Vector2(0, -54)
+shape = SubResource("RectShape_portal_3")
+
+[node name="PortalVisual" type="Node2D" parent="ReturnJunglePortal"]
+[node name="Frame" type="Polygon2D" parent="ReturnJunglePortal/PortalVisual"]
+color = Color(0.32, 0.25, 0.20, 1)
+polygon = PackedVector2Array(-28, 0, -28, -84, -14, -98, 14, -98, 28, -84, 28, 0)
+[node name="PortalCore" type="Polygon2D" parent="ReturnJunglePortal/PortalVisual"]
+color = Color(0.92, 0.72, 0.34, 0.82)
+polygon = PackedVector2Array(-18, -4, -18, -76, -9, -86, 9, -86, 18, -76, 18, -4)
+
+[node name="ReturnLabel" type="Label" parent="Visuals"]
+offset_left = 594
+offset_top = -124
+offset_right = 814
+offset_bottom = -100
+theme_override_colors/font_color = Color(0.98, 0.84, 0.48, 0.92)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 12
+text = "C: RETURN"
+horizontal_alignment = 1
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(348, -36)
+metadata/guaranteed = true
+metadata/prefer_book = true
+
+[node name="SafeRespawnEntry" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(128, -8)
+
+[node name="SafeRespawnAltar" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(360, -40)
+

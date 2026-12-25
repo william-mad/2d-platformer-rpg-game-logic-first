@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/procedural/procedural_expedition_scene.gd" id="1_scene"]
+[ext_resource type="PackedScene" path="res://scenes/art/realtest1_background.tscn" id="2_background"]
+[ext_resource type="Script" path="res://scripts/procedural/chunk_level_generator.gd" id="3_generator"]
+[ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="4_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/character_stats_overlay.tscn" id="5_stats_overlay"]
+[ext_resource type="Script" path="res://scripts/procedural/playtest_seed_bar.gd" id="6_seed_bar"]
+
+[node name="ProceduralExpedition" type="Node2D" groups=["mother_care_zone:outskirts"]]
+script = ExtResource("1_scene")
+gradient_overlay_path = NodePath("")
+mother_care_zone_tag = &"outskirts"
+
+[node name="HandmadeBackground" parent="." instance=ExtResource("2_background")]
+
+[node name="ChunkLevelGenerator" type="Node2D" parent="."]
+script = ExtResource("3_generator")
+run_seed = 0
+mid_chunk_count = 6
+depth = 1
+auto_generate_on_ready = true
+player_path = NodePath("../Player")
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+z_index = 2
+position = Vector2(268, -8)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+limit_left = -256
+limit_top = -600
+limit_right = 8192
+limit_bottom = 600
+
+[node name="CharacterStatsOverlay" parent="." instance=ExtResource("5_stats_overlay")]
+
+[node name="PlaytestSeedBar" type="CanvasLayer" parent="."]
+script = ExtResource("6_seed_bar")
+generator_path = NodePath("../ChunkLevelGenerator")

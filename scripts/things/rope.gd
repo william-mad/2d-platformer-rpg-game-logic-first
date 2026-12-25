@@ -282,6 +282,31 @@ func toggle_closest_endpoint(end_id: StringName) -> bool:
 			"resolve_rope_attach_world_position",
 			get_throw_origin()
 		)
+		if target.has_method("prepare_rope_attachment"):
+			var throw_origin := get_throw_origin()
+			var prepared_point = target.call(
+				"prepare_rope_attachment",
+				self,
+				end_id,
+				throw_origin
+			)
+			var resolved_point := (
+				prepared_point as Node2D
+				if prepared_point is Node2D and _node_is_valid(prepared_point)
+				else _resolve_attach_point(target)
+			)
+			var rest_override := _resolve_initial_rest_length(
+				target,
+				end_id,
+				throw_origin,
+				-1.0
+			)
+			return _attach_controlled_endpoint(
+				end_id,
+				target,
+				resolved_point,
+				rest_override
+			)
 		var anchor_point := Marker2D.new()
 		anchor_point.name = "DynamicRopeAnchor_%s" % String(end_id)
 		anchor_point.top_level = true
@@ -394,7 +419,43 @@ func complete_thrown_end(
 		return false
 
 	var attached := false
-	if end_id == END_X:
+	if hit_body.has_method("prepare_rope_attachment"):
+		var throw_origin := get_throw_origin()
+		var prepared_point = hit_body.call(
+			"prepare_rope_attachment",
+			self,
+			end_id,
+			throw_origin
+		)
+		var resolved_point := (
+			prepared_point as Node2D
+			if prepared_point is Node2D and _node_is_valid(prepared_point)
+			else _resolve_attach_point(hit_body)
+		)
+		var fallback_rest := -1.0
+		if end_id == END_X:
+			var resolved_pos := _get_visual_position(resolved_point, hit_body)
+			fallback_rest = clampf(
+				maxf(
+					throw_origin.distance_to(resolved_pos),
+					minf(minimum_rope_length, max_length)
+				),
+				1.0,
+				maxf(max_length, 1.0)
+			)
+		var rest_override := _resolve_initial_rest_length(
+			hit_body,
+			end_id,
+			throw_origin,
+			fallback_rest
+		)
+		attached = _attach_controlled_endpoint(
+			end_id,
+			hit_body,
+			resolved_point,
+			rest_override
+		)
+	elif end_id == END_X:
 		var anchor_point := Marker2D.new()
 		anchor_point.name = "TerrainRopeAnchor"
 		anchor_point.top_level = true
@@ -438,6 +499,14 @@ func is_valid_throw_target(end_id: StringName, candidate: Node2D) -> bool:
 		or candidate == _get_other_endpoint_body(end_id)
 	):
 		return false
+	if candidate.has_method("accepts_rope_throw_from"):
+		return bool(candidate.call(
+			"accepts_rope_throw_from",
+			end_id,
+			get_throw_origin()
+		))
+	if candidate.has_method("accepts_rope_throw_end"):
+		return bool(candidate.call("accepts_rope_throw_end", end_id))
 	if end_id == END_X:
 		return _is_rope_immovable(candidate)
 	if end_id == END_S:
@@ -490,16 +559,18 @@ func adjust_length(
 	):
 		return
 
+	var effective_max_length := _get_effective_max_length()
 	if pull_in:
 		_constraint_length = maxf(
-			minf(minimum_rope_length, max_length),
+			minf(minimum_rope_length, effective_max_length),
 			_constraint_length - maxf(reel_in_speed, 0.0) * delta
 		)
 	elif effective_pay_out:
-		_constraint_length = minf(
-			maxf(max_length, 1.0),
-			_constraint_length + maxf(pay_out_speed, 0.0) * delta
-		)
+		if _constraint_length < effective_max_length:
+			_constraint_length = minf(
+				effective_max_length,
+				_constraint_length + maxf(pay_out_speed, 0.0) * delta
+			)
 
 
 func attach(
@@ -754,11 +825,12 @@ func _bind_constraint(
 		else new_end_body
 	)
 
+	var effective_max_length := _get_effective_max_length()
 	if preserve_length and previous_length > 0.0:
 		_constraint_length = clampf(
 			previous_length,
 			1.0,
-			maxf(max_length, 1.0)
+			maxf(effective_max_length, previous_length)
 		)
 	else:
 		var initial_distance := _get_start_position().distance_to(
@@ -769,10 +841,15 @@ func _bind_constraint(
 			if rest_length_override > 0.0
 			else initial_distance + maxf(extra_length, 0.0)
 		)
+		var initial_cap := (
+			maxf(effective_max_length, minf(rest_length_override, maxf(max_length, 1.0)))
+			if rest_length_override > 0.0
+			else effective_max_length
+		)
 		_constraint_length = clampf(
 			requested_rest_length,
 			1.0,
-			maxf(max_length, 1.0)
+			initial_cap
 		)
 
 	active = true
@@ -790,7 +867,10 @@ func _bind_constraint(
 		_tension_controller.refresh_measurement(measurement_delta)
 	)
 	if line != null:
-		line.visible = true
+		var hide_line := _should_hide_rope_line()
+		line.visible = not hide_line
+		if hide_line:
+			line.clear_points()
 	refresh_processing()
 	_status_notifier.reconcile_topology(
 		previous_rope_status,
@@ -980,7 +1060,10 @@ func apply_anchored_swing_control(
 		return proposed_velocity
 
 	var other_body := end_body if body == start_body else start_body
-	if not _is_rope_immovable(other_body):
+	if (
+		not _is_rope_immovable(other_body)
+		and not _supports_anchored_swing(other_body)
+	):
 		return proposed_velocity
 
 	var body_position := (
@@ -1251,15 +1334,18 @@ func _calculate_constraint_response(
 	var coupling := smoothstep(0.0, 1.0, response_ratio)
 	var speed_limit := INF
 
+	var effective_return_speed := _get_effective_elastic_return_speed()
+	var effective_recovery_speed := _get_effective_overstretch_recovery_speed()
+
 	var actual_stretch_ratio := clampf(
 		(distance - _constraint_length) / give,
 		0.0,
 		1.0
 	)
 	if actual_stretch_ratio > 0.0:
-		speed_limit = -maxf(elastic_return_speed, 0.0) * actual_stretch_ratio
+		speed_limit = -effective_return_speed * actual_stretch_ratio
 
-	if projected_distance > hard_length:
+	if distance <= hard_length and projected_distance > hard_length:
 		var boundary_speed := (hard_length - distance) / delta
 		speed_limit = minf(speed_limit, boundary_speed)
 		coupling = 1.0
@@ -1267,8 +1353,8 @@ func _calculate_constraint_response(
 	if distance > hard_length:
 		var overstretch := distance - hard_length
 		var recovery_speed := minf(
-			maxf(overstretch_recovery_speed, 0.0),
-			maxf(elastic_return_speed, 0.0) + overstretch * 8.0
+			effective_recovery_speed,
+			effective_return_speed + overstretch * 8.0
 		)
 		speed_limit = minf(speed_limit, -recovery_speed)
 		coupling = 1.0
@@ -1529,6 +1615,14 @@ static func _is_rope_immovable(body: Node2D) -> bool:
 	return not (body is CharacterBody2D or body is RigidBody2D)
 
 
+static func _supports_anchored_swing(body: Node2D) -> bool:
+	return (
+		_node_is_valid(body)
+		and body.has_method("supports_rope_anchored_swing")
+		and bool(body.call("supports_rope_anchored_swing"))
+	)
+
+
 static func _read_body_velocity(body: Node2D) -> Vector2:
 	if not _node_is_valid(body):
 		return Vector2.ZERO
@@ -1569,6 +1663,11 @@ func _get_end_position() -> Vector2:
 func _update_rope_visual() -> void:
 	if line == null:
 		return
+	if _should_hide_rope_line():
+		line.visible = false
+		line.clear_points()
+		return
+	line.visible = true
 	var start_position := _get_start_position()
 	var end_position := _get_end_position()
 	var distance := start_position.distance_to(end_position)
@@ -1584,6 +1683,58 @@ func _update_rope_visual() -> void:
 		var point := start_position.lerp(end_position, progress)
 		point += Vector2.DOWN * sag * sin(progress * PI)
 		line.add_point(line.to_local(point))
+
+
+func _should_hide_rope_line() -> bool:
+	return (
+		(_node_is_valid(start_body) and start_body.has_method("replaces_rope_visual") and bool(start_body.call("replaces_rope_visual")))
+		or (_node_is_valid(end_body) and end_body.has_method("replaces_rope_visual") and bool(end_body.call("replaces_rope_visual")))
+	)
+
+
+func _get_effective_max_length() -> float:
+	var limit := maxf(max_length, 1.0)
+	if _node_is_valid(start_body) and start_body.has_method("get_rope_max_length"):
+		limit = minf(limit, maxf(float(start_body.call("get_rope_max_length")), 1.0))
+	if _node_is_valid(end_body) and end_body.has_method("get_rope_max_length"):
+		limit = minf(limit, maxf(float(end_body.call("get_rope_max_length")), 1.0))
+	return limit
+
+
+func _get_effective_elastic_return_speed() -> float:
+	var speed := maxf(elastic_return_speed, 0.0)
+	if _node_is_valid(start_body) and start_body.has_method("get_rope_elastic_return_speed"):
+		speed = minf(speed, maxf(float(start_body.call("get_rope_elastic_return_speed")), 0.0))
+	if _node_is_valid(end_body) and end_body.has_method("get_rope_elastic_return_speed"):
+		speed = minf(speed, maxf(float(end_body.call("get_rope_elastic_return_speed")), 0.0))
+	return speed
+
+
+func _get_effective_overstretch_recovery_speed() -> float:
+	var speed := maxf(overstretch_recovery_speed, 0.0)
+	if _node_is_valid(start_body) and start_body.has_method("get_rope_overstretch_recovery_speed"):
+		speed = minf(speed, maxf(float(start_body.call("get_rope_overstretch_recovery_speed")), 0.0))
+	if _node_is_valid(end_body) and end_body.has_method("get_rope_overstretch_recovery_speed"):
+		speed = minf(speed, maxf(float(end_body.call("get_rope_overstretch_recovery_speed")), 0.0))
+	return speed
+
+
+func _resolve_initial_rest_length(
+	target: Node2D,
+	end_id: StringName,
+	reference_position: Vector2,
+	fallback_override: float
+) -> float:
+	if _node_is_valid(target) and target.has_method("get_rope_initial_rest_length"):
+		var custom_length := float(target.call(
+			"get_rope_initial_rest_length",
+			self,
+			end_id,
+			reference_position
+		))
+		if custom_length > 0.0:
+			return custom_length
+	return fallback_override
 
 
 func _get_visual_position(visual_point: Node2D, fallback_body: Node2D) -> Vector2:

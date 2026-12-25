@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://scenes/things/scene_boundary.tscn" id="9_scene_boundary"]
 [ext_resource type="Resource" path="res://data/npc_routes/edges/path_to_jungle_to_realtest1.tres" id="10_route_to_realtest1"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="11_hide_bush"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="12_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/save_spot.tscn" id="13_save_spot"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
 texture = ExtResource("5_tileset")
@@ -84,11 +86,90 @@ position = Vector2(-3480, 375)
 script = ExtResource("8_player_spawn")
 spawn_id = &"from_jungle"
 
+[node name="ProceduralExpeditionBoundary" parent="." instance=ExtResource("9_scene_boundary")]
+position = Vector2(-3720, 384)
+target_scene_path = "res://scenes/levels/procedural_expedition.tscn"
+target_spawn_id = &"from_path_to_jungle"
+interaction_prompt = "To Jungle Expedition"
+auto_trigger_for_player = true
+hide_door_visual = true
+player_travel_enabled = true
+owner_ids = Array[StringName]([&"player"])
+
+[node name="ExpeditionTrailheadSign" type="Node2D" parent="."]
+z_index = -6
+position = Vector2(-3596, 384)
+
+[node name="Post" type="Polygon2D" parent="ExpeditionTrailheadSign"]
+color = Color(0.28, 0.23, 0.17, 1)
+polygon = PackedVector2Array(-8, -112, 8, -112, 8, 0, -8, 0)
+
+[node name="SignBoard" type="Polygon2D" parent="ExpeditionTrailheadSign"]
+color = Color(0.22, 0.36, 0.30, 0.95)
+polygon = PackedVector2Array(-72, -108, 44, -108, 44, -76, -72, -76, -86, -92)
+
+[node name="SignTrim" type="Polygon2D" parent="ExpeditionTrailheadSign"]
+color = Color(0.86, 0.72, 0.34, 0.95)
+polygon = PackedVector2Array(-68, -106, 40, -106, 40, -102, -68, -102)
+
+[node name="SignLabel" type="Label" parent="ExpeditionTrailheadSign"]
+offset_left = -96.0
+offset_top = -136.0
+offset_right = 68.0
+offset_bottom = -112.0
+theme_override_colors/font_color = Color(0.82, 0.96, 0.80, 0.96)
+theme_override_colors/font_shadow_color = Color(0.06, 0.08, 0.1, 0.92)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 12
+text = "<- JUNGLE EXPEDITION"
+horizontal_alignment = 1
+
 [node name="JungleHideBushEast" parent="." instance=ExtResource("11_hide_bush")]
 position = Vector2(1500, 385)
 
+[node name="SaveSpot" parent="." instance=ExtResource("13_save_spot")]
+z_index = -5
+position = Vector2(2140, 384)
+spawn_offset = Vector2(-260, 0)
+
 [node name="JungleHideBushWest" parent="." instance=ExtResource("11_hide_bush")]
 position = Vector2(-2600, 385)
+
+[node name="SwingingVineEastTrail" parent="." instance=ExtResource("12_swinging_vine")]
+z_index = -5
+position = Vector2(1140, 84)
+vine_length = 240.0
+segment_count = 12
+vine_width = 7.0
+leaf_count = 6
+
+[node name="SwingingVineGapEast" parent="." instance=ExtResource("12_swinging_vine")]
+z_index = -5
+position = Vector2(16, -24)
+vine_length = 224.0
+segment_count = 12
+vine_width = 8.0
+leaf_count = 7
+tint_color = Color(0.95, 1, 0.92, 1)
+
+[node name="SwingingVineGapMid" parent="." instance=ExtResource("12_swinging_vine")]
+z_index = -5
+position = Vector2(-256, -36)
+vine_length = 220.0
+segment_count = 11
+vine_width = 7.0
+leaf_count = 6
+tint_color = Color(0.92, 0.99, 0.9, 1)
+
+[node name="SwingingVineGapWest" parent="." instance=ExtResource("12_swinging_vine")]
+z_index = -5
+position = Vector2(-512, -40)
+vine_length = 212.0
+segment_count = 11
+vine_width = 7.0
+leaf_count = 6
+tint_color = Color(0.9, 0.98, 0.88, 1)
 
 [node name="Player" parent="." instance=ExtResource("6_player")]
 z_index = -5

@@ -375,7 +375,21 @@ func _build_path(
 
 			var hit_position: Vector2 = hit.get("position", points[index])
 			if _end_id == _rope.END_S:
-				hit_position = _rope.get_attachment_world_position(hit_body)
+				if hit_body.has_method("resolve_rope_attach_world_position"):
+					hit_position = hit_body.call(
+						"resolve_rope_attach_world_position",
+						hit_position
+					)
+				else:
+					hit_position = _rope.get_attachment_world_position(hit_body)
+			elif (
+				hit_body.has_method("prepare_rope_attachment")
+				and hit_body.has_method("resolve_rope_attach_world_position")
+			):
+				hit_position = hit_body.call(
+					"resolve_rope_attach_world_position",
+					hit_position
+				)
 			points.resize(index)
 			points.append(hit_position)
 			result["points"] = points

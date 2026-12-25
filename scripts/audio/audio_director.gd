@@ -60,9 +60,11 @@ const OUTDOOR_SCENE_PATHS := [
 	"res://scenes/testscenes/realtest1.tscn",
 	"res://scenes/testscenes/realtest2.tscn",
 	"res://scenes/testscenes/path_to_jungle.tscn",
+	"res://scenes/levels/procedural_expedition.tscn",
 ]
 const OUTSKIRTS_SCENE_PATHS := [
 	"res://scenes/testscenes/path_to_jungle.tscn",
+	"res://scenes/levels/procedural_expedition.tscn",
 ]
 ## Safe home & village scenes keep their steady exploration soundtrack rather than
 ## auto-switching to battle music whenever ambient yard pests spawn or skirmish.

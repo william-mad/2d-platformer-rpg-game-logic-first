@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/visual/tree_rope_anchor.gd" id="1_anchor"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_anchor"]
+radius = 30.0
+
+[node name="OverheadRopeAnchor" type="StaticBody2D" groups=["rope_anchor_only", "rope_attachable", "rope_immovable"]]
+collision_layer = 256
+collision_mask = 0
+script = ExtResource("1_anchor")
+tree_path = NodePath("")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_anchor")
+debug_color = Color(0.18, 0.85, 0.56, 0.35)
+
+[node name="RopeAttachPoint" type="Marker2D" parent="."]
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="VineStem" type="Polygon2D" parent="Visual"]
+color = Color(0.19, 0.48, 0.31, 0.92)
+polygon = PackedVector2Array(-4, -56, 4, -56, 3, -12, -3, -12)
+
+[node name="OuterRing" type="Polygon2D" parent="Visual"]
+color = Color(0.16, 0.62, 0.42, 0.95)
+polygon = PackedVector2Array(-18, -8, -8, -18, 8, -18, 18, -8, 18, 8, 8, 18, -8, 18, -18, 8)
+
+[node name="GoldCore" type="Polygon2D" parent="Visual"]
+color = Color(0.95, 0.80, 0.34, 1)
+polygon = PackedVector2Array(-10, -4, -4, -10, 4, -10, 10, -4, 10, 4, 4, 10, -4, 10, -10, 4)
+
+[node name="CenterPin" type="Polygon2D" parent="Visual"]
+color = Color(0.18, 0.24, 0.22, 1)
+polygon = PackedVector2Array(-4, -4, 4, -4, 4, 4, -4, 4)
+
+[node name="VineTail" type="Polygon2D" parent="Visual"]
+color = Color(0.24, 0.58, 0.36, 0.85)
+polygon = PackedVector2Array(-3, 14, 3, 14, 1, 36, -2, 34)

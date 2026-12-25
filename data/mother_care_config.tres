@@ -33,6 +33,7 @@ zone_labels = {
 scene_zone_overrides = {
 "res://scenes/testscenes/mom_bedroom.tscn": "home",
 "res://scenes/testscenes/path_to_jungle.tscn": "outskirts",
+"res://scenes/levels/procedural_expedition.tscn": "outskirts",
 "res://scenes/testscenes/realhometest.tscn": "home",
 "res://scenes/testscenes/realtest1.tscn": "village_safe",
 "res://scenes/testscenes/realtest2.tscn": "village_safe"
@@ -43,6 +44,7 @@ scene_path_keyword_zones = {
 "cave": "danger",
 "combat": "danger",
 "dungeon": "danger",
+"expedition": "outskirts",
 "forest": "outskirts",
 "home": "home",
 "house": "home",

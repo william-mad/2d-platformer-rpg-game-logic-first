@@ -36,6 +36,13 @@ const SCENE_CATALOG: Array[Dictionary] = [
 		"gameplay": true,
 	},
 	{
+		"id": &"procedural_expedition",
+		"label": "Jungle Expedition",
+		"path": "res://scenes/levels/procedural_expedition.tscn",
+		"spawns": [&"", &"from_path_to_jungle"],
+		"gameplay": true,
+	},
+	{
 		"id": &"mom_bedroom",
 		"label": "Mom's Bedroom",
 		"path": "res://scenes/testscenes/mom_bedroom.tscn",
@@ -324,10 +331,13 @@ func _build_scene_warper_card() -> Control:
 	_warp_button.pressed.connect(warp_to_selected_scene)
 	picker_row.add_child(_warp_button)
 
-	# Quick one-click jump buttons for key test scenes
-	var quick_row := HBoxContainer.new()
+	# Quick one-click jump buttons for key gameplay scenes
+	var quick_row := GridContainer.new()
 	quick_row.name = "QuickWarpRow"
-	quick_row.add_theme_constant_override("separation", 4)
+	quick_row.columns = 3
+	quick_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quick_row.add_theme_constant_override("h_separation", 4)
+	quick_row.add_theme_constant_override("v_separation", 4)
 	body.add_child(quick_row)
 
 	for entry: Dictionary in _available_scenes:
