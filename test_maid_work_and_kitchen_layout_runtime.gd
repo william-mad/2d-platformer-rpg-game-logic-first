@@ -90,12 +90,12 @@ func _run() -> void:
 
 	# 3. Verify authored Maid clips, frames, loop modes, unflipped protection, and bound normal map indoors.
 	var expected_clips := {
-		&"work_stand": {"frames": [12], "loop": Animation.LOOP_LINEAR},
-		&"work_stand_cycle": {"frames": [12, 13, 14, 15], "loop": Animation.LOOP_NONE},
-		&"work_kneel_down": {"frames": [0, 1, 2, 3, 4, 5, 6, 7], "loop": Animation.LOOP_NONE},
-		&"work_kneel": {"frames": [8], "loop": Animation.LOOP_LINEAR},
-		&"work_kneel_cycle": {"frames": [8, 9, 10, 11], "loop": Animation.LOOP_NONE},
-		&"work_stand_up": {"frames": [7, 6, 5, 4, 3, 2, 1, 0], "loop": Animation.LOOP_NONE},
+		&"work_stand": {"frames": [12, 13, 14, 15], "loop": Animation.LOOP_LINEAR, "length": 0.56},
+		&"work_stand_cycle": {"frames": [12, 13, 14, 15], "loop": Animation.LOOP_NONE, "length": 0.56},
+		&"work_kneel_down": {"frames": [0, 1, 2, 3, 4, 5, 6, 7], "loop": Animation.LOOP_NONE, "length": 1.12},
+		&"work_kneel": {"frames": [8, 9, 10, 11], "loop": Animation.LOOP_LINEAR, "length": 0.56},
+		&"work_kneel_cycle": {"frames": [8, 9, 10, 11], "loop": Animation.LOOP_NONE, "length": 0.56},
+		&"work_stand_up": {"frames": [7, 6, 5, 4, 3, 2, 1, 0], "loop": Animation.LOOP_NONE, "length": 1.12},
 	}
 	for clip_name in expected_clips.keys():
 		var spec: Dictionary = expected_clips[clip_name]
@@ -104,6 +104,7 @@ func _run() -> void:
 		if maid_anim.has_animation(clip_name):
 			var clip := maid_anim.get_animation(clip_name)
 			_expect(clip.loop_mode == int(spec["loop"]), "%s has expected loop mode" % clip_name)
+			_expect(is_equal_approx(clip.length, float(spec["length"])), "%s has expected length %.2f (got %.2f)" % [clip_name, float(spec["length"]), clip.length])
 			_expect(_extract_frame_values(clip) == spec["frames"], "%s has expected frames %s (got %s)" % [clip_name, spec["frames"], _extract_frame_values(clip)])
 			_expect(_animation_has_bound_normal_map(clip), "%s binds maid_actions_1_n.png CanvasTexture indoors" % clip_name)
 
@@ -158,13 +159,12 @@ func _run() -> void:
 	_expect(kitchen_spot.get_worker_slot_name(maid) == &"middle", "Solo Maid takes middle slot")
 	_expect(is_equal_approx(maid.global_position.x, roundf(kitchen_spot.global_position.x)), "Solo Maid centers on x=327 (got %.1f)" % maid.global_position.x)
 
-	# Step through standing sparse cycle -> hold -> kneel_down (frames 0..7) -> kneeling (frame 8) -> kneeling sparse cycle -> stand_up -> standing.
-	var saw_stand_cycle := false
-	var saw_stand_hold_after_cycle := false
+	# Step through fast standing work loop (frames 12..15) -> kneel_down (0..7) -> fast kneeling work loop (8..11) -> stand_up (7..0) -> standing.
+	var stand_frames_seen: Dictionary = {}
+	var kneel_frames_seen: Dictionary = {}
 	var saw_kneel_down := false
 	var kneel_down_happened_before_kneel := false
-	var saw_kneel_hold := false
-	var saw_kneel_cycle := false
+	var saw_kneel := false
 	var saw_stand_up := false
 	var saw_return_to_stand := false
 
@@ -177,31 +177,25 @@ func _run() -> void:
 		maid_anim.advance(0.05)
 		var phase := maid_work.get_work_pose_phase_name()
 		var cur_anim := maid_anim.current_animation
-		if phase == &"standing" and cur_anim == &"work_stand_cycle":
-			saw_stand_cycle = true
-		elif saw_stand_cycle and not saw_kneel_down and phase == &"standing" and cur_anim == &"work_stand":
-			saw_stand_hold_after_cycle = true
+		if phase == &"standing" and cur_anim == &"work_stand":
+			stand_frames_seen[maid_sprite.frame] = true
+			if saw_stand_up:
+				saw_return_to_stand = true
+				break
 		elif phase == &"kneeling_down" and cur_anim == &"work_kneel_down":
 			saw_kneel_down = true
-		elif phase == &"kneeling":
-			if not saw_kneel_hold:
+		elif phase == &"kneeling" and cur_anim == &"work_kneel":
+			if not saw_kneel:
 				kneel_down_happened_before_kneel = saw_kneel_down
-			if cur_anim == &"work_kneel":
-				saw_kneel_hold = true
-			elif cur_anim == &"work_kneel_cycle":
-				saw_kneel_cycle = true
+			saw_kneel = true
+			kneel_frames_seen[maid_sprite.frame] = true
 		elif phase == &"standing_up" and cur_anim == &"work_stand_up":
 			saw_stand_up = true
-		elif saw_stand_up and phase == &"standing" and cur_anim == &"work_stand":
-			saw_return_to_stand = true
-			break
 
-	_expect(saw_stand_cycle, "Standing work plays sparse slow cycle (sprites 13-16)")
-	_expect(saw_stand_hold_after_cycle, "Standing work returns to holding sprite 13 after cycle")
+	_expect(stand_frames_seen.has_all([12, 13, 14, 15]), "Standing work loops through sprites 13-16 (seen=%s)" % [str(stand_frames_seen.keys())])
 	_expect(saw_kneel_down, "Maid plays kneeling transition (sprites 1-8)")
-	_expect(kneel_down_happened_before_kneel, "Kneeling transition (1-8) happens before kneeling work (9)")
-	_expect(saw_kneel_hold, "Maid enters kneeling work hold (sprite 9)")
-	_expect(saw_kneel_cycle, "Kneeling work plays sparse slow cycle (sprites 9-12)")
+	_expect(kneel_down_happened_before_kneel, "Kneeling transition (1-8) happens before kneeling work")
+	_expect(saw_kneel and kneel_frames_seen.has_all([8, 9, 10, 11]), "Kneeling work loops through sprites 9-12 (seen=%s)" % [str(kneel_frames_seen.keys())])
 	_expect(saw_stand_up and saw_return_to_stand, "Maid stands back up smoothly to resume standing work")
 
 	# Verify Talk overlay preserves Maid's active work phase & slot.

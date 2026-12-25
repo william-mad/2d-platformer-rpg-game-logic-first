@@ -41,13 +41,13 @@ func _sprite_visual_center(sprite: Sprite2D) -> Vector2:
 
 
 func _run() -> void:
-	# 1. Verify alpha parity across all 20 frames (0..19) of maid_actions_1_n.png vs maid_actions_1.png.
+	# 1. Verify alpha parity across all 21 frames (0..20) of maid_actions_1_n.png vs maid_actions_1.png.
 	var diff_img := Image.load_from_file(ProjectSettings.globalize_path("res://images/sprites/characters/maid/maid_actions_1.png"))
 	var norm_img := Image.load_from_file(ProjectSettings.globalize_path("res://images/sprites/characters/maid/maid_actions_1_n.png"))
 	_expect(diff_img != null and norm_img != null, "maid_actions_1.png and maid_actions_1_n.png load")
 	if diff_img != null and norm_img != null:
 		_expect(diff_img.get_size() == norm_img.get_size(), "maid_actions_1_n.png matches diffuse size")
-		for idx in range(20):
+		for idx in range(21):
 			@warning_ignore("integer_division")
 			var r := idx / 8
 			var c := idx % 8
@@ -125,16 +125,20 @@ func _run() -> void:
 	var layers := home.get_node_or_null("HouseLayerController") as RealHomeHouseLayers
 	_expect(layers != null, "HouseLayerController exists in realhometest")
 
-	_expect(anim_player.has_animation(&"sit") and anim_player.has_animation(&"eat"), "Maid has authored sit and eat animations")
+	_expect(anim_player.has_animation(&"sit") and anim_player.has_animation(&"sit_occasional") and anim_player.has_animation(&"eat"), "Maid has authored sit, sit_occasional, and eat animations")
 	if anim_player.has_animation(&"sit"):
 		var sit_clip := anim_player.get_animation(&"sit")
-		_expect(sit_clip.loop_mode == Animation.LOOP_LINEAR and _extract_frame_values(sit_clip) == [16, 17, 18, 19], "Maid sit clip loops frames 16..19")
+		_expect(sit_clip.loop_mode == Animation.LOOP_LINEAR and _extract_frame_values(sit_clip) == [20], "Maid sit clip holds new static frame 20")
 		_expect(_animation_has_bound_normal_map(sit_clip), "Maid sit clip binds maid_actions_1_n.png CanvasTexture")
+	if anim_player.has_animation(&"sit_occasional"):
+		var occ_clip := anim_player.get_animation(&"sit_occasional")
+		_expect(occ_clip.loop_mode == Animation.LOOP_NONE and _extract_frame_values(occ_clip) == [16, 17, 18, 19], "Maid sit_occasional clip plays frames 16..19 one-shot")
+		_expect(_animation_has_bound_normal_map(occ_clip), "Maid sit_occasional clip binds maid_actions_1_n.png CanvasTexture")
 	if anim_player.has_animation(&"eat"):
 		var eat_clip := anim_player.get_animation(&"eat")
-		_expect(eat_clip.loop_mode == Animation.LOOP_LINEAR and _extract_frame_values(eat_clip) == [16, 17, 18, 19], "Maid eat clip loops frames 16..19")
+		_expect(eat_clip.loop_mode == Animation.LOOP_LINEAR and _extract_frame_values(eat_clip) == [20, 16, 17, 18, 19, 20], "Maid eat clip holds frame 20 and occasionally plays 16..19")
 		_expect(_animation_has_bound_normal_map(eat_clip), "Maid eat clip binds maid_actions_1_n.png CanvasTexture")
-	for protected in ["sit", "eat", "rest_sit", "rest_couch_1"]:
+	for protected in ["sit", "sit_occasional", "eat", "rest_sit", "rest_couch_1"]:
 		_expect(anim_ctrl.force_unflipped_animation_names.has(protected), "%s is unflipped-protected" % protected)
 
 	# Verify clock-held scene load alignment (e.g. FirstCombatTutorial holding WorldTime while NPCs spawn at y=347 and fall to floor y=373).
@@ -171,7 +175,7 @@ func _run() -> void:
 
 	var chair_center := _sprite_visual_center(sprite)
 	_expect(machine.current_state != null and machine.current_state.name == &"Eat", "Maid enters Eat state at MaidMealSeat")
-	_expect(anim_player.current_animation == &"eat" and sprite.frame in [16, 17, 18, 19], "Maid plays eat sitting animation on chair (anim=%s frame=%d)" % [anim_player.current_animation, sprite.frame])
+	_expect(anim_player.current_animation == &"eat" and sprite.frame in [16, 17, 18, 19, 20], "Maid plays eat sitting animation on chair (anim=%s frame=%d)" % [anim_player.current_animation, sprite.frame])
 	anim_ctrl.face_x_direction(-1.0)
 	_expect(not sprite.flip_h, "Maid stays unflipped on dining chair")
 	_expect(chair_center.distance_to(Vector2(169.0, 300.0)) <= 0.5, "Maid aligns -47px on dining chair (169, 300) (got %s)" % chair_center)
@@ -196,7 +200,7 @@ func _run() -> void:
 			await process_frame
 		layers.refresh_oc1_now()
 		var scripted_center := _sprite_visual_center(sprite)
-		_expect(anim_player.current_animation == &"eat" and sprite.frame in [16, 17, 18, 19], "FirstBreakfast ScriptedHold plays Maid eat animation")
+		_expect(anim_player.current_animation == &"eat" and sprite.frame in [16, 17, 18, 19, 20], "FirstBreakfast ScriptedHold plays Maid eat animation")
 		_expect(scripted_center.distance_to(Vector2(169.0, 300.0)) <= 0.5, "FirstBreakfast ScriptedHold aligns Maid to (169, 300) (got %s)" % scripted_center)
 		_expect(maid.z_index == -7, "FirstBreakfast ScriptedHold layers Maid behind table oc1 at z=-7")
 		flow.call("release_npc_control_claim", hold_token, home)
@@ -219,7 +223,22 @@ func _run() -> void:
 
 	var sofa_center := _sprite_visual_center(sprite)
 	_expect(machine.current_state == rest_state and rest_state.is_couch_resting(), "Maid enters couch Rest mode on HomeRestSpot")
-	_expect(anim_player.current_animation == &"sit" and sprite.frame in [16, 17, 18, 19], "Maid plays sitting pose on sofa (anim=%s frame=%d)" % [anim_player.current_animation, sprite.frame])
+	_expect(anim_player.current_animation == &"sit" and sprite.frame == 20, "Maid plays static sitting frame 20 on sofa (anim=%s frame=%d)" % [anim_player.current_animation, sprite.frame])
+	# Verify occasional sitting animation triggers on sofa and returns to static frame 20.
+	rest_state.couch_occasional_min_interval = 0.2
+	rest_state.couch_occasional_max_interval = 0.2
+	rest_state._occasional_timer = 0.1
+	var saw_sofa_occasional := false
+	var returned_to_sofa_static := false
+	for _occ_step in range(80):
+		rest_state.physics_process(0.05)
+		anim_player.advance(0.05)
+		if anim_player.current_animation == &"sit_occasional":
+			saw_sofa_occasional = true
+		elif saw_sofa_occasional and anim_player.current_animation == &"sit" and sprite.frame == 20:
+			returned_to_sofa_static = true
+			break
+	_expect(saw_sofa_occasional and returned_to_sofa_static, "Sofa sitting occasionally plays sit_occasional (16..19) and returns to static frame 20")
 	anim_ctrl.face_x_direction(-1.0)
 	_expect(not sprite.flip_h, "Maid stays unflipped on sofa")
 	_expect(sofa_center.distance_to(Vector2(-383.0, 302.0)) <= 0.5, "Maid aligns sofa -14 at (-383, 302) (got %s)" % sofa_center)
@@ -285,7 +304,7 @@ func _run() -> void:
 		var expected_bench_center := Vector2(roundf(seat.global_position.x), roundf(seat.get_bench_sprite_center_y() - 10.0))
 		var bench_center := _sprite_visual_center(y_sprite)
 		_expect(y_machine.current_state == y_rest and y_rest.is_bench_sitting(), "Maid enters bench sitting mode")
-		_expect(y_anim.current_animation == &"sit" and y_sprite.frame in [16, 17, 18, 19], "Maid plays sitting animation on bench")
+		_expect(y_anim.current_animation == &"sit" and y_sprite.frame == 20, "Maid plays static sitting frame 20 on bench")
 		_expect(bench_center.distance_to(expected_bench_center) <= 0.5, "Maid aligns cleanly on bench seat %s (got %s)" % [expected_bench_center, bench_center])
 		_expect(yard_maid.z_index == -7 and yard_maid.z_index > bench.z_index, "Bench-sitting Maid layers behind walking characters at z=-7")
 		y_machine.set_value(&"tired", 10.0, null, false)

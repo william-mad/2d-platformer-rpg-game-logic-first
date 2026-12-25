@@ -26,6 +26,14 @@ func _ready() -> void:
 	_ensure_collision_shape()
 
 
+func _physics_process(_delta: float) -> void:
+	if not _active or active_definition == null or not monitoring:
+		return
+	for area in get_overlapping_areas():
+		if area != null and is_instance_valid(area) and area.has_method("try_cut_with_attack"):
+			_try_hit(area)
+
+
 func activate(definition: AttackDefinition, attack_source: Node, facing_x: float, auto_expire: bool = true) -> void:
 	cancel()
 	if definition == null:
@@ -110,6 +118,23 @@ func _try_hit(hit_node: Node) -> void:
 	if hit_node == null or not is_instance_valid(hit_node):
 		return
 	if _is_source_or_child(hit_node):
+		return
+
+	if hit_node.has_method("try_cut_with_attack"):
+		var shape_node := _ensure_collision_shape()
+		var attack_rect := Rect2(
+			shape_node.global_position - Vector2(16.0, 16.0),
+			Vector2(32.0, 32.0)
+		)
+		if shape_node.shape != null:
+			attack_rect = shape_node.global_transform * shape_node.shape.get_rect()
+		hit_node.call(
+			"try_cut_with_attack",
+			active_definition,
+			attack_rect,
+			_strike_facing_x,
+			get_damage_source()
+		)
 		return
 
 	var victim := _get_hit_victim(hit_node)

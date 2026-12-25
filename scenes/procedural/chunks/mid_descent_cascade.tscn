@@ -1,48 +1,52 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="3_rope_anchor"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
 script = ExtResource("2_meta")
 chunk_id = &"mid_descent_cascade"
-display_name = "Descent Cascade"
+display_name = "Waterfall Cascade"
 chunk_role = 1
-weight = 1.15
+weight = 1.1
 difficulty_tier = 1
-tags = Array[StringName]([&"vertical", &"platforming", &"descent"])
+tags = Array[StringName]([&"vertical", &"platforming", &"descent", &"skill_route_rope"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
 size = Vector2(224, 384)
 
 [sub_resource type="RectangleShape2D" id="RectShape_oneway_2"]
-size = Vector2(152, 14)
+size = Vector2(152, 2)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_3"]
 size = Vector2(176, 256)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
-size = Vector2(288, 192)
+size = Vector2(336, 192)
 
-[sub_resource type="RectangleShape2D" id="RectShape_oneway_5"]
-size = Vector2(128, 14)
+[sub_resource type="RectangleShape2D" id="RectShape_solid_5"]
+size = Vector2(160, 28)
 
 [node name="MidDescentCascade" type="Node2D"]
 script = ExtResource("1_chunk")
 metadata = SubResource("Metadata_chunk")
 chunk_id = &"mid_descent_cascade"
-display_name = "Descent Cascade"
+display_name = "Waterfall Cascade"
 chunk_role = 1
-weight = 1.15
+weight = 1.1
 difficulty_tier = 1
-tags = Array[StringName]([&"vertical", &"platforming", &"descent"])
-local_bounds = Rect2(0, -352, 1024, 736)
+tags = Array[StringName]([&"vertical", &"platforming", &"descent", &"skill_route_rope"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+local_bounds = Rect2(0, -416, 1088, 800)
 
 [node name="EntrySocket" type="Marker2D" parent="."]
 position = Vector2(0, 0)
 
 [node name="ExitSocket" type="Marker2D" parent="."]
-position = Vector2(1024, 192)
+position = Vector2(1088, 192)
 
 [node name="Visuals" type="Node2D" parent="."]
 
@@ -57,6 +61,12 @@ position = Vector2(1024, 192)
 [node name="Markers" type="Node2D" parent="."]
 
 [node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
 
 [node name="LootSpawns" type="Node2D" parent="Markers"]
 
@@ -106,30 +116,33 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/CascadePlank1"]
-position = Vector2(340, 71)
+position = Vector2(340, 65)
 shape = SubResource("RectShape_oneway_2")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0
 
 [node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/CascadePlank1"]
 color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(264, 64, 416, 64, 416, 78, 264, 78)
+polygon = PackedVector2Array(264, 64, 416, 64, 416, 70, 264, 70)
 
 [node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/CascadePlank1"]
 color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(264, 64, 416, 64, 416, 67, 264, 67)
+polygon = PackedVector2Array(264, 64, 416, 64, 416, 66, 264, 66)
 
 [node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/CascadePlank1"]
 color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(264, 75, 416, 75, 416, 78, 264, 78)
+polygon = PackedVector2Array(264, 68, 416, 68, 416, 70, 264, 70)
 
 [node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/CascadePlank1"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(264, 64, 270, 64, 270, 78, 264, 78)
+polygon = PackedVector2Array(264, 64, 269, 64, 269, 70, 264, 70)
 
 [node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/CascadePlank1"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(410, 64, 416, 64, 416, 78, 410, 78)
+polygon = PackedVector2Array(411, 64, 416, 64, 416, 70, 411, 70)
+
+[node name="BatRoostCascade" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(340, 82)
 
 [node name="MidCascadeIsland" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1
@@ -181,79 +194,93 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
-position = Vector2(880, 288)
+position = Vector2(920, 288)
 shape = SubResource("RectShape_solid_4")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
 color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(736, 192, 1024, 192, 1024, 384, 736, 384)
+polygon = PackedVector2Array(752, 192, 1088, 192, 1088, 384, 752, 384)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(738, 312, 1022, 312, 1022, 382, 738, 382)
+polygon = PackedVector2Array(754, 312, 1086, 312, 1086, 382, 754, 382)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
 color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(736, 192, 1024, 192, 1024, 202, 736, 202)
+polygon = PackedVector2Array(752, 192, 1088, 192, 1088, 202, 752, 202)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
 color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(736, 192, 1024, 192, 1024, 195, 736, 195)
+polygon = PackedVector2Array(752, 192, 1088, 192, 1088, 195, 752, 195)
 
 [node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
 color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(736, 192, 764, 192, 764, 200, 736, 200)
+polygon = PackedVector2Array(752, 192, 780, 192, 780, 200, 752, 200)
 
 [node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
 color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(742, 194, 756, 194, 756, 198, 742, 198)
+polygon = PackedVector2Array(758, 194, 772, 194, 772, 198, 758, 198)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/LowerExitTerrace"]
-points = PackedVector2Array(736, 192, 1024, 192, 1024, 384, 736, 384, 736, 192)
+points = PackedVector2Array(752, 192, 1088, 192, 1088, 384, 752, 384, 752, 192)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="HighCascadePerch" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+[node name="HighWaterfallPerch" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/HighCascadePerch"]
-position = Vector2(536, -41)
-shape = SubResource("RectShape_oneway_5")
-one_way_collision = true
-one_way_collision_margin = 8.0
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/HighWaterfallPerch"]
+position = Vector2(704, -186)
+shape = SubResource("RectShape_solid_5")
 
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighCascadePerch"]
-color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(472, -48, 600, -48, 600, -34, 472, -34)
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/HighWaterfallPerch"]
+color = Color(0.24, 0.28, 0.32, 1)
+polygon = PackedVector2Array(624, -200, 784, -200, 784, -172, 624, -172)
 
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighCascadePerch"]
-color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(472, -48, 600, -48, 600, -45, 472, -45)
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/HighWaterfallPerch"]
+color = Color(0.46, 0.64, 0.58, 1)
+polygon = PackedVector2Array(624, -200, 784, -200, 784, -190.2, 624, -190.2)
 
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighCascadePerch"]
-color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(472, -37, 600, -37, 600, -34, 472, -34)
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/HighWaterfallPerch"]
+color = Color(0.76, 0.88, 0.74, 1)
+polygon = PackedVector2Array(624, -200, 784, -200, 784, -197, 624, -197)
 
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighCascadePerch"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(472, -48, 478, -48, 478, -34, 472, -34)
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/HighWaterfallPerch"]
+points = PackedVector2Array(624, -200, 784, -200, 784, -172, 624, -172, 624, -200)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighCascadePerch"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(594, -48, 600, -48, 600, -34, 594, -34)
+[node name="WaterfallSwingVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+position = Vector2(424, -340)
+vine_length = 184
 
-[node name="CascadeRopeAnchor" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
-position = Vector2(352, -148)
+[node name="WaterfallSign" type="Label" parent="Visuals"]
+offset_left = 495
+offset_top = -252
+offset_right = 785
+offset_bottom = -228
+theme_override_colors/font_color = Color(0.56, 0.94, 0.72, 0.92)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "[ROPE SWING] FALLS PERCH"
+horizontal_alignment = 1
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(980, 190)
 
 [node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
 position = Vector2(536, 126)
 
 [node name="MonsterSpawn2" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
-position = Vector2(880, 190)
+position = Vector2(912, 190)
 
 [node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
-position = Vector2(536, -52)
+position = Vector2(704, -204)
+metadata/guaranteed = true
+metadata/prefer_book = true
 
 [node name="SafeRespawnTop" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
 position = Vector2(112, -8)
@@ -262,5 +289,5 @@ position = Vector2(112, -8)
 position = Vector2(536, 120)
 
 [node name="SafeRespawnExit" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
-position = Vector2(848, 184)
+position = Vector2(880, 184)
 

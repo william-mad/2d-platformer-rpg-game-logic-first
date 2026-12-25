@@ -242,12 +242,12 @@ func _test_monsters_tab(save_spot: SaveSpot, yard: Node) -> void:
 
 	var wave := monsters_tab.summon_wave()
 	await process_frame
-	_expect(wave.size() == 4, "Summon Wave spawns all 4 core monsters")
-	_expect(monsters_tab.get_live_summoned_count() == 6, "Live summoned monster count is 6 after wave")
+	_expect(wave.size() == 5, "Summon Wave spawns all 5 core monsters")
+	_expect(monsters_tab.get_live_summoned_count() == 7, "Live summoned monster count is 7 after wave")
 
 	var cleared := monsters_tab.clear_summoned_monsters()
 	await process_frame
-	_expect(cleared == 6 and monsters_tab.get_live_summoned_count() == 0, "Clear Summoned removes all 6 spawned monsters")
+	_expect(cleared == 7 and monsters_tab.get_live_summoned_count() == 0, "Clear Summoned removes all 7 spawned monsters")
 
 
 func _test_skills_mana_tab(

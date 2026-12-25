@@ -6,6 +6,7 @@
 radius = 7.0
 
 [node name="SporeProjectile" type="Area2D"]
+z_index = 14
 collision_layer = 0
 collision_mask = 131
 monitorable = false
@@ -17,9 +18,28 @@ shape = SubResource("CircleShape2D_spore")
 [node name="Visual" type="Node2D" parent="."]
 
 [node name="Glow" type="Polygon2D" parent="Visual"]
-color = Color(0.78, 0.86, 0.42, 0.4)
-polygon = PackedVector2Array(-9, 0, -5, -6, 2, -8, 8, -4, 9, 2, 4, 7, -3, 8, -8, 5)
+color = Color(0.96, 0.72, 0.36, 0.36)
+polygon = PackedVector2Array(-9, 0, -6, -6, 0, -9, 6, -6, 9, 0, 6, 6, 0, 9, -6, 6)
+
+[node name="Outline" type="Polygon2D" parent="Visual"]
+color = Color(0.28, 0.1, 0.16, 0.95)
+polygon = PackedVector2Array(-6, 0, -4, -5, 0, -6, 4, -5, 6, 0, 4, 5, 0, 6, -4, 5)
 
 [node name="Core" type="Polygon2D" parent="Visual"]
-color = Color(0.93, 0.87, 0.55, 1)
-polygon = PackedVector2Array(-4, 0, -2, -3, 2, -4, 4, -1, 3, 3, -1, 4, -3, 3)
+color = Color(0.98, 0.86, 0.44, 1)
+polygon = PackedVector2Array(-4.5, 0, -3, -3.5, 0, -4.5, 3, -3.5, 4.5, 0, 3, 3.5, 0, 4.5, -3, 3.5)
+
+[node name="InnerHighlight" type="Polygon2D" parent="Visual"]
+position = Vector2(-1, -1)
+color = Color(1, 0.98, 0.84, 0.95)
+polygon = PackedVector2Array(-2, 0, -1, -2, 1, -2, 2, 0, 1, 2, -1, 2)
+
+[node name="SporeDotA" type="Polygon2D" parent="Visual"]
+position = Vector2(5, -4)
+color = Color(1, 0.92, 0.62, 0.85)
+polygon = PackedVector2Array(-1.2, 0, 0, -1.2, 1.2, 0, 0, 1.2)
+
+[node name="SporeDotB" type="Polygon2D" parent="Visual"]
+position = Vector2(-5, 3.5)
+color = Color(0.98, 0.68, 0.78, 0.82)
+polygon = PackedVector2Array(-1.1, 0, 0, -1.1, 1.1, 0, 0, 1.1)

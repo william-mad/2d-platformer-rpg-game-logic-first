@@ -28,6 +28,17 @@ const CLAIM_SUPPRESSED_ACTIONS: Array[StringName] = [
 	&"attach_rope",
 	&"attach_rope_npc",
 ]
+const NON_CLIMB_SURFACE_GROUPS: Array[StringName] = [
+	&"monster",
+	&"monsters",
+	&"enemy",
+	&"enemies",
+	&"npc",
+	&"player",
+	&"player_clone",
+	&"attack_target",
+	&"training_dummy",
+]
 
 #region //onready variables:
 @onready var sprite_2d: Sprite2D = $Sprite2D
@@ -206,6 +217,12 @@ var _active_camera_smoothing_speed: float = 6.5
 var _debug_label_hidden_by_clean_mode: bool = false
 var _base_rope_max_throw_speed: float = -1.0
 var _base_rope_max_tension: float = -1.0
+var _wall_jump_dir: float = 0.0
+var _wall_jump_target_speed: float = 0.0
+var _wall_jump_forward_accel: float = 0.0
+var _wall_jump_lock_timer: float = 0.0
+var _wall_jump_blend_timer: float = 0.0
+var _wall_jump_blend_duration: float = 0.0
 var player_hud
 
 func _ready() -> void:
@@ -377,6 +394,7 @@ func apply_save_data(data: Dictionary) -> void:
 		_apply_extra_save_values(extra_values)
 
 	velocity = Vector2.ZERO
+	clear_wall_jump_momentum()
 	knockback_timer = 0.0
 	_smoke_bomb_cooldown_remaining = 0.0
 	knockout_amount = 0.0
@@ -1085,6 +1103,7 @@ func launch_from_trampoline(upward_speed: float) -> bool:
 
 	# An active rope limits the bounce through the normal rope solver; it should
 	# not silently cancel the mushroom's launch before that solver can respond.
+	clear_wall_jump_momentum()
 	velocity.y = -absf(upward_speed)
 	if not states.is_empty():
 		change_state(current_state.fall)
@@ -1280,11 +1299,109 @@ func change_state( new_state : PlayerState ) -> void:
 	if current_state:
 		current_state.exit()
 
+	if not (new_state is PlayerStateJump or new_state is PlayerStateFall):
+		clear_wall_jump_momentum()
+
 	states.push_front(new_state)
 	current_state.enter()
 	states.resize( 3 )
 	$Label.text = current_state.name
 	pass
+
+
+func is_valid_climb_surface_collider(collider: Object) -> bool:
+	if collider == null or not is_instance_valid(collider):
+		return false
+	if collider is CharacterBody2D:
+		return false
+	if collider is Node:
+		var node := collider as Node
+		var actor := CombatLayers.resolve_combat_actor(node)
+		var candidates: Array[Node] = []
+		var walker: Node = node
+		while walker != null and is_instance_valid(walker):
+			candidates.append(walker)
+			walker = walker.get_parent()
+		if actor != null and is_instance_valid(actor) and not candidates.has(actor):
+			candidates.append(actor)
+		for candidate: Node in candidates:
+			if not is_instance_valid(candidate):
+				continue
+			if candidate is CharacterBody2D:
+				return false
+			for group_name: StringName in NON_CLIMB_SURFACE_GROUPS:
+				if candidate.is_in_group(group_name):
+					return false
+	return true
+
+
+func start_wall_jump_momentum(
+	launch_dir: float,
+	target_speed: float,
+	forward_accel: float,
+	control_lock_time: float,
+	air_control_blend_time: float
+) -> void:
+	var dir := signf(launch_dir)
+	if is_zero_approx(dir):
+		clear_wall_jump_momentum()
+		return
+	_wall_jump_dir = dir
+	_wall_jump_target_speed = maxf(target_speed, 0.0)
+	_wall_jump_forward_accel = maxf(forward_accel, 0.0)
+	_wall_jump_lock_timer = maxf(control_lock_time, 0.0)
+	_wall_jump_blend_duration = maxf(air_control_blend_time, 0.0)
+	_wall_jump_blend_timer = _wall_jump_blend_duration
+
+
+func clear_wall_jump_momentum() -> void:
+	_wall_jump_dir = 0.0
+	_wall_jump_target_speed = 0.0
+	_wall_jump_forward_accel = 0.0
+	_wall_jump_lock_timer = 0.0
+	_wall_jump_blend_timer = 0.0
+	_wall_jump_blend_duration = 0.0
+
+
+func is_wall_jump_control_locked() -> bool:
+	return _wall_jump_lock_timer > 0.0 and not is_zero_approx(_wall_jump_dir)
+
+
+func get_wall_jump_dir() -> float:
+	return _wall_jump_dir
+
+
+func apply_air_horizontal_velocity(delta: float, air_movement_speed: float) -> void:
+	if rope != null and rope.active:
+		clear_wall_jump_momentum()
+		velocity.x = direction.x * air_movement_speed
+		return
+	if knockback_timer > 0.0:
+		clear_wall_jump_momentum()
+		return
+	var step_delta := maxf(delta, 0.0)
+	if _wall_jump_lock_timer > 0.0 and not is_zero_approx(_wall_jump_dir):
+		var target_speed := maxf(_wall_jump_target_speed, air_movement_speed * 1.15)
+		var desired_vx := _wall_jump_dir * target_speed
+		velocity.x = move_toward(
+			velocity.x,
+			desired_vx,
+			maxf(_wall_jump_forward_accel, 0.0) * step_delta
+		)
+		_wall_jump_lock_timer = maxf(_wall_jump_lock_timer - step_delta, 0.0)
+		if _wall_jump_lock_timer <= 0.0 and _wall_jump_blend_timer <= 0.0:
+			_wall_jump_dir = 0.0
+		return
+	if _wall_jump_blend_timer > 0.0 and not is_zero_approx(_wall_jump_dir):
+		var target_vx := direction.x * air_movement_speed
+		var blend_duration := maxf(_wall_jump_blend_duration, 0.001)
+		var blend_accel := (maxf(_wall_jump_target_speed, air_movement_speed) + air_movement_speed) / blend_duration
+		velocity.x = move_toward(velocity.x, target_vx, blend_accel * step_delta)
+		_wall_jump_blend_timer = maxf(_wall_jump_blend_timer - step_delta, 0.0)
+		if _wall_jump_blend_timer <= 0.0:
+			_wall_jump_dir = 0.0
+		return
+	velocity.x = direction.x * air_movement_speed
 		
 
 
@@ -1296,7 +1413,12 @@ func update_direction()->void:
 	var x_axis= Input.get_axis("left", "right")
 	var y_axis= Input.get_axis("jump", "crouch")
 	direction = Vector2(x_axis, y_axis)
-	if current_state is PlayerComboAttackState or current_state is PlayerSpecialAttack or current_state is PlayerStateLedgeGrab:
+	if (
+		current_state is PlayerComboAttackState
+		or current_state is PlayerSpecialAttack
+		or current_state is PlayerStateLedgeGrab
+		or is_wall_jump_control_locked()
+	):
 		return
 	
 	if previous_direction.x != direction.x or (direction.x != 0.0 and sprite_2d.flip_h != (direction.x < 0.0)):
@@ -1871,6 +1993,7 @@ func prepare_for_external_activity(_reason: StringName) -> Dictionary:
 	if rope != null and rope.active:
 		rope.detach()
 	clear_mana_charge()
+	clear_wall_jump_momentum()
 	direction = Vector2.ZERO
 	velocity.x = 0.0
 	return {"accepted": true, "reason": ""}
@@ -2191,6 +2314,7 @@ func _defeat() -> void:
 	if rope != null:
 		rope.cancel_pending_throw()
 	velocity = Vector2.ZERO
+	clear_wall_jump_momentum()
 	knockback_timer = 0.0
 	set_physics_process(false)
 	set_process(false)
@@ -2287,6 +2411,7 @@ func enter_downed_state() -> void:
 	is_downed = true
 	if rope != null:
 		rope.cancel_pending_throw()
+	clear_wall_jump_momentum()
 	knockback_timer = 0.0
 	velocity.x = 0.0
 	var downed_state := $States.get_node_or_null("Downed") as PlayerState
@@ -2994,6 +3119,7 @@ func apply_knockback(damage_source_position: Vector2) -> void:
 	if knockback_direction == 0.0:
 		knockback_direction = -1.0 if sprite_2d.flip_h else 1.0
 
+	clear_wall_jump_momentum()
 	velocity = Vector2(knockback_force.x * knockback_direction, knockback_force.y)
 	knockback_timer = knockback_time
 
@@ -3010,6 +3136,7 @@ func force_flee_from(threat: Node2D, duration: float = 1.2, speed: float = 700.0
 	if flee_direction == 0.0:
 		flee_direction = -1.0 if sprite_2d.flip_h else 1.0
 
+	clear_wall_jump_momentum()
 	apply_facing_left(flee_direction < 0.0)
 	velocity.x = flee_direction * maxf(speed, 0.0)
 	knockback_timer = maxf(knockback_timer, maxf(duration, 0.0))

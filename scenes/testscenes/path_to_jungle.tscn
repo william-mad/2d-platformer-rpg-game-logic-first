@@ -12,7 +12,16 @@
 [ext_resource type="Resource" path="res://data/npc_routes/edges/path_to_jungle_to_realtest1.tres" id="10_route_to_realtest1"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="11_hide_bush"]
 [ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="12_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_hibiscus.tscn" id="13_vine_hibiscus"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_prebent.tscn" id="14_vine_prebent"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_rotten_prebent.tscn" id="15_vine_rotten_prebent"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_orchid.tscn" id="16_vine_orchid"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_golden.tscn" id="17_vine_golden"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_rotten.tscn" id="18_vine_rotten"]
 [ext_resource type="PackedScene" path="res://scenes/things/save_spot.tscn" id="13_save_spot"]
+[ext_resource type="PackedScene" path="res://scenes/things/interactive_grass.tscn" id="14_interactive_grass"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/ambient_bird.tscn" id="15_ambient_bird"]
+[ext_resource type="PackedScene" path="res://scenes/monsters/bat.tscn" id="16_bat"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o4ojr"]
 texture = ExtResource("5_tileset")
@@ -138,38 +147,119 @@ position = Vector2(-2600, 385)
 
 [node name="SwingingVineEastTrail" parent="." instance=ExtResource("12_swinging_vine")]
 z_index = -5
-position = Vector2(1140, 84)
-vine_length = 240.0
-segment_count = 12
+position = Vector2(1140, 196)
+vine_length = 128.0
+segment_count = 8
 vine_width = 7.0
-leaf_count = 6
+leaf_count = 5
 
-[node name="SwingingVineGapEast" parent="." instance=ExtResource("12_swinging_vine")]
+[node name="SwingingVineHibiscusTrail" parent="." instance=ExtResource("13_vine_hibiscus")]
 z_index = -5
-position = Vector2(16, -24)
-vine_length = 224.0
-segment_count = 12
-vine_width = 8.0
-leaf_count = 7
-tint_color = Color(0.95, 1, 0.92, 1)
+position = Vector2(1320, 190)
 
-[node name="SwingingVineGapMid" parent="." instance=ExtResource("12_swinging_vine")]
+[node name="SwingingVineGapEast" parent="." instance=ExtResource("14_vine_prebent")]
 z_index = -5
-position = Vector2(-256, -36)
-vine_length = 220.0
-segment_count = 11
-vine_width = 7.0
-leaf_count = 6
-tint_color = Color(0.92, 0.99, 0.9, 1)
+position = Vector2(24, 58)
 
-[node name="SwingingVineGapWest" parent="." instance=ExtResource("12_swinging_vine")]
+[node name="SwingingVineGapMid" parent="." instance=ExtResource("15_vine_rotten_prebent")]
 z_index = -5
-position = Vector2(-512, -40)
-vine_length = 212.0
-segment_count = 11
-vine_width = 7.0
-leaf_count = 6
-tint_color = Color(0.9, 0.98, 0.88, 1)
+position = Vector2(-240, 26)
+
+[node name="SwingingVineGapWest" parent="." instance=ExtResource("16_vine_orchid")]
+z_index = -5
+position = Vector2(-504, 10)
+
+[node name="SwingingVineGap2East" parent="." instance=ExtResource("17_vine_golden")]
+z_index = -5
+position = Vector2(-1360, 16)
+pre_bend_angle_degrees = 28.0
+
+[node name="SwingingVineGap2West" parent="." instance=ExtResource("18_vine_rotten")]
+z_index = -5
+position = Vector2(-1630, 16)
+
+[node name="JungleGrassEastEntry" parent="." instance=ExtResource("14_interactive_grass")]
+z_index = -5
+position = Vector2(2305, 385)
+patch_width = 190.0
+flower_chance = 0.2
+biome_style = 1
+
+[node name="JungleGrassEastTrail" parent="." instance=ExtResource("14_interactive_grass")]
+z_index = -5
+position = Vector2(1790, 385)
+patch_width = 280.0
+flower_chance = 0.24
+biome_style = 1
+
+[node name="JungleGrassVineApproach" parent="." instance=ExtResource("14_interactive_grass")]
+z_index = -5
+position = Vector2(1150, 385)
+patch_width = 260.0
+flower_chance = 0.18
+biome_style = 1
+
+[node name="JungleGrassLedgeEast" parent="." instance=ExtResource("14_interactive_grass")]
+z_index = -5
+position = Vector2(320, 193)
+patch_width = 300.0
+flower_chance = 0.2
+biome_style = 1
+
+[node name="JungleGrassLedgeMid" parent="." instance=ExtResource("14_interactive_grass")]
+z_index = -5
+position = Vector2(-920, 129)
+patch_width = 380.0
+flower_chance = 0.25
+biome_style = 1
+
+[node name="JungleBluebirdTrail" parent="." instance=ExtResource("15_ambient_bird")]
+z_index = -6
+position = Vector2(1810, 385)
+
+[node name="JungleSparrowTrail" parent="." instance=ExtResource("15_ambient_bird")]
+z_index = -6
+position = Vector2(1852, 385)
+variant = 1
+
+[node name="JungleBluebirdLedge" parent="." instance=ExtResource("15_ambient_bird")]
+z_index = -6
+position = Vector2(310, 193)
+
+[node name="JungleSparrowMidLedge" parent="." instance=ExtResource("15_ambient_bird")]
+z_index = -6
+position = Vector2(-900, 129)
+variant = 1
+
+[node name="JungleBluebirdWestLedge" parent="." instance=ExtResource("15_ambient_bird")]
+z_index = -6
+position = Vector2(-2020, 129)
+
+[node name="NightBatUnderEastLedge" parent="." instance=ExtResource("16_bat")]
+z_index = -5
+position = Vector2(320, 268)
+variant = 1
+start_roosted = true
+nocturnal_only = true
+
+[node name="NightBatUnderMidLedgeWest" parent="." instance=ExtResource("16_bat")]
+z_index = -5
+position = Vector2(-980, 204)
+start_roosted = true
+nocturnal_only = true
+
+[node name="NightBatUnderMidLedgeEast" parent="." instance=ExtResource("16_bat")]
+z_index = -5
+position = Vector2(-810, 204)
+variant = 1
+start_roosted = true
+nocturnal_only = true
+
+[node name="NightBatUnderWestLedge" parent="." instance=ExtResource("16_bat")]
+z_index = -5
+position = Vector2(-2040, 204)
+start_roosted = true
+nocturnal_only = true
 
 [node name="Player" parent="." instance=ExtResource("6_player")]
 z_index = -5

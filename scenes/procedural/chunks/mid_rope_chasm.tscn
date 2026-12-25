@@ -1,52 +1,53 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="3_rope_anchor"]
-[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="4_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="4_rope_anchor"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
 script = ExtResource("2_meta")
 chunk_id = &"mid_rope_chasm"
-display_name = "Rope Chasm"
+display_name = "Bottomless Vine Gorge"
 chunk_role = 1
-weight = 1.2
+weight = 1.25
 difficulty_tier = 2
-tags = Array[StringName]([&"rope_gap", &"platforming"])
+tags = Array[StringName]([&"rope_gap", &"platforming", &"mandatory_rope"])
+required_abilities = Array[StringName]([&"rope_use"])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
-size = Vector2(256, 224)
+size = Vector2(224, 224)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
 size = Vector2(256, 224)
 
-[sub_resource type="RectangleShape2D" id="RectShape_oneway_3"]
-size = Vector2(96, 14)
+[sub_resource type="RectangleShape2D" id="RectShape_solid_3"]
+size = Vector2(116, 40)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
-size = Vector2(96, 168)
+size = Vector2(116, 40)
 
-[sub_resource type="RectangleShape2D" id="RectShape_solid_5"]
-size = Vector2(96, 184)
-
-[sub_resource type="RectangleShape2D" id="RectShape_oneway_6"]
-size = Vector2(88, 14)
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_5"]
+size = Vector2(96, 2)
 
 [node name="MidRopeChasm" type="Node2D"]
 script = ExtResource("1_chunk")
 metadata = SubResource("Metadata_chunk")
 chunk_id = &"mid_rope_chasm"
-display_name = "Rope Chasm"
+display_name = "Bottomless Vine Gorge"
 chunk_role = 1
-weight = 1.2
+weight = 1.25
 difficulty_tier = 2
-tags = Array[StringName]([&"rope_gap", &"platforming"])
-local_bounds = Rect2(0, -400, 1152, 624)
+tags = Array[StringName]([&"rope_gap", &"platforming", &"mandatory_rope"])
+required_abilities = Array[StringName]([&"rope_use"])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+local_bounds = Rect2(0, -448, 1216, 672)
 
 [node name="EntrySocket" type="Marker2D" parent="."]
 position = Vector2(0, 0)
 
 [node name="ExitSocket" type="Marker2D" parent="."]
-position = Vector2(1152, 0)
+position = Vector2(1216, 0)
 
 [node name="Visuals" type="Node2D" parent="."]
 
@@ -62,6 +63,12 @@ position = Vector2(1152, 0)
 
 [node name="MonsterSpawns" type="Node2D" parent="Markers"]
 
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
 [node name="LootSpawns" type="Node2D" parent="Markers"]
 
 [node name="RopeAnchors" type="Node2D" parent="Markers"]
@@ -73,35 +80,35 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WestCliff"]
-position = Vector2(128, 112)
+position = Vector2(112, 112)
 shape = SubResource("RectShape_solid_1")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliff"]
 color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(0, 0, 256, 0, 256, 224, 0, 224)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 224, 0, 224)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliff"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(2, 152, 254, 152, 254, 222, 2, 222)
+polygon = PackedVector2Array(2, 152, 222, 152, 222, 222, 2, 222)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliff"]
 color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(0, 0, 256, 0, 256, 10, 0, 10)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 10, 0, 10)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliff"]
 color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(0, 0, 256, 0, 256, 3, 0, 3)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 3, 0, 3)
 
 [node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliff"]
 color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(228, 0, 256, 0, 256, 8, 228, 8)
+polygon = PackedVector2Array(196, 0, 224, 0, 224, 8, 196, 8)
 
 [node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliff"]
 color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(236, 2, 250, 2, 250, 6, 236, 6)
+polygon = PackedVector2Array(204, 2, 218, 2, 218, 6, 204, 6)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WestCliff"]
-points = PackedVector2Array(0, 0, 256, 0, 256, 224, 0, 224, 0, 0)
+points = PackedVector2Array(0, 0, 224, 0, 224, 224, 0, 224, 0, 0)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
@@ -110,221 +117,164 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/EastCliff"]
-position = Vector2(1024, 112)
+position = Vector2(1088, 112)
 shape = SubResource("RectShape_solid_2")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliff"]
 color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(896, 0, 1152, 0, 1152, 224, 896, 224)
+polygon = PackedVector2Array(960, 0, 1216, 0, 1216, 224, 960, 224)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliff"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(898, 152, 1150, 152, 1150, 222, 898, 222)
+polygon = PackedVector2Array(962, 152, 1214, 152, 1214, 222, 962, 222)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliff"]
 color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(896, 0, 1152, 0, 1152, 10, 896, 10)
+polygon = PackedVector2Array(960, 0, 1216, 0, 1216, 10, 960, 10)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliff"]
 color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(896, 0, 1152, 0, 1152, 3, 896, 3)
+polygon = PackedVector2Array(960, 0, 1216, 0, 1216, 3, 960, 3)
 
 [node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliff"]
 color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(896, 0, 924, 0, 924, 8, 896, 8)
+polygon = PackedVector2Array(960, 0, 988, 0, 988, 8, 960, 8)
 
 [node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliff"]
 color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(902, 2, 916, 2, 916, 6, 902, 6)
+polygon = PackedVector2Array(966, 2, 980, 2, 980, 6, 966, 6)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/EastCliff"]
-points = PackedVector2Array(896, 0, 1152, 0, 1152, 224, 896, 224, 896, 0)
+points = PackedVector2Array(960, 0, 1216, 0, 1216, 224, 960, 224, 960, 0)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="ChasmAnchor1" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
-position = Vector2(392, -168)
+[node name="WestCliffArch" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
 
-[node name="ChasmSwingingVine" parent="Geometry/RopeAnchors" instance=ExtResource("4_swinging_vine")]
-position = Vector2(576, -288)
-vine_length = 140.0
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WestCliffArch"]
+position = Vector2(210, -152)
+shape = SubResource("RectShape_solid_3")
 
-[node name="ChasmAnchor3" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
-position = Vector2(760, -168)
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliffArch"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(152, -172, 268, -172, 268, -132, 152, -132)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliffArch"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(154, -150, 266, -150, 266, -134, 154, -134)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliffArch"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(152, -172, 268, -172, 268, -162, 152, -162)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WestCliffArch"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(152, -172, 268, -172, 268, -169, 152, -169)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WestCliffArch"]
+points = PackedVector2Array(152, -172, 268, -172, 268, -132, 152, -132, 152, -172)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="EastCliffArch" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/EastCliffArch"]
+position = Vector2(974, -152)
+shape = SubResource("RectShape_solid_4")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliffArch"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(916, -172, 1032, -172, 1032, -132, 916, -132)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliffArch"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(918, -150, 1030, -150, 1030, -134, 918, -134)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliffArch"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(916, -172, 1032, -172, 1032, -162, 916, -162)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/EastCliffArch"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(916, -172, 1032, -172, 1032, -169, 916, -169)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/EastCliffArch"]
+points = PackedVector2Array(916, -172, 1032, -172, 1032, -132, 916, -132, 916, -172)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="GorgeVineWest" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+position = Vector2(384, -328)
+vine_length = 184
+
+[node name="GorgeAnchorCenter" parent="Geometry/RopeAnchors" instance=ExtResource("4_rope_anchor")]
+position = Vector2(592, -304)
+
+[node name="GorgeVineEast" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+position = Vector2(800, -328)
+vine_length = 184
 
 [node name="SwingRewardPerch" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/SwingRewardPerch"]
-position = Vector2(576, -117)
-shape = SubResource("RectShape_oneway_3")
+position = Vector2(592, -183)
+shape = SubResource("RectShape_oneway_5")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0
 
 [node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwingRewardPerch"]
 color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(528, -124, 624, -124, 624, -110, 528, -110)
+polygon = PackedVector2Array(544, -184, 640, -184, 640, -178, 544, -178)
 
 [node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwingRewardPerch"]
 color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(528, -124, 624, -124, 624, -121, 528, -121)
+polygon = PackedVector2Array(544, -184, 640, -184, 640, -182, 544, -182)
 
 [node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwingRewardPerch"]
 color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(528, -113, 624, -113, 624, -110, 528, -110)
+polygon = PackedVector2Array(544, -180, 640, -180, 640, -178, 544, -178)
 
 [node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwingRewardPerch"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(528, -124, 534, -124, 534, -110, 528, -110)
+polygon = PackedVector2Array(544, -184, 549, -184, 549, -178, 544, -178)
 
 [node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwingRewardPerch"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(618, -124, 624, -124, 624, -110, 618, -110)
+polygon = PackedVector2Array(635, -184, 640, -184, 640, -178, 635, -178)
 
-[node name="RecoveryStoneA" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
-collision_layer = 1
-collision_mask = 0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-position = Vector2(432, 140)
-shape = SubResource("RectShape_solid_4")
-
-[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(384, 56, 480, 56, 480, 224, 384, 224)
-
-[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(386, 152, 478, 152, 478, 222, 386, 222)
-
-[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.39, 0.46, 0.52, 1)
-polygon = PackedVector2Array(384, 56, 480, 56, 480, 66, 384, 66)
-
-[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.58, 0.66, 0.72, 1)
-polygon = PackedVector2Array(384, 56, 480, 56, 480, 59, 384, 59)
-
-[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(384, 56, 412, 56, 412, 64, 384, 64)
-
-[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(390, 58, 404, 58, 404, 62, 390, 62)
-
-[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(452, 56, 480, 56, 480, 64, 452, 64)
-
-[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(460, 58, 474, 58, 474, 62, 460, 62)
-
-[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/RecoveryStoneA"]
-points = PackedVector2Array(384, 56, 480, 56, 480, 224, 384, 224, 384, 56)
-width = 2.0
-default_color = Color(0.10, 0.13, 0.16, 0.9)
-
-[node name="RecoveryStoneB" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
-collision_layer = 1
-collision_mask = 0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-position = Vector2(656, 132)
-shape = SubResource("RectShape_solid_5")
-
-[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(608, 40, 704, 40, 704, 224, 608, 224)
-
-[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(610, 152, 702, 152, 702, 222, 610, 222)
-
-[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.39, 0.46, 0.52, 1)
-polygon = PackedVector2Array(608, 40, 704, 40, 704, 50, 608, 50)
-
-[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.58, 0.66, 0.72, 1)
-polygon = PackedVector2Array(608, 40, 704, 40, 704, 43, 608, 43)
-
-[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(608, 40, 636, 40, 636, 48, 608, 48)
-
-[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(614, 42, 628, 42, 628, 46, 614, 46)
-
-[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.88, 0.31, 0.24, 0.95)
-polygon = PackedVector2Array(676, 40, 704, 40, 704, 48, 676, 48)
-
-[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-color = Color(0.96, 0.76, 0.26, 0.95)
-polygon = PackedVector2Array(684, 42, 698, 42, 698, 46, 684, 46)
-
-[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/RecoveryStoneB"]
-points = PackedVector2Array(608, 40, 704, 40, 704, 224, 608, 224, 608, 40)
-width = 2.0
-default_color = Color(0.10, 0.13, 0.16, 0.9)
-
-[node name="RecoveryHopPlank" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
-collision_layer = 1
-collision_mask = 0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/RecoveryHopPlank"]
-position = Vector2(796, -13)
-shape = SubResource("RectShape_oneway_6")
-one_way_collision = true
-one_way_collision_margin = 8.0
-
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/RecoveryHopPlank"]
-color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(752, -20, 840, -20, 840, -6, 752, -6)
-
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/RecoveryHopPlank"]
-color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(752, -20, 840, -20, 840, -17, 752, -17)
-
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/RecoveryHopPlank"]
-color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(752, -9, 840, -9, 840, -6, 752, -6)
-
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/RecoveryHopPlank"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(752, -20, 758, -20, 758, -6, 752, -6)
-
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/RecoveryHopPlank"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(834, -20, 840, -20, 840, -6, 834, -6)
+[node name="BatRoostPerch" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(592, -166)
 
 [node name="RopeHint" type="Label" parent="Visuals"]
-offset_left = 100
-offset_top = -112
-offset_right = 320
-offset_bottom = -88
-theme_override_colors/font_color = Color(0.56, 0.94, 0.72, 0.9)
+offset_left = 447
+offset_top = -372
+offset_right = 737
+offset_bottom = -348
+theme_override_colors/font_color = Color(0.56, 0.96, 0.74, 0.95)
 theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 12
-text = "HOLD X: SWING ->"
+theme_override_font_sizes/font_size = 11
+text = "[ROPE REQUIRED] CHAIN SWING ACROSS THE ABYSS"
 horizontal_alignment = 1
 
 [node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
-position = Vector2(1024, -2)
+position = Vector2(1088, -2)
 
 [node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
-position = Vector2(576, -128)
+position = Vector2(592, -188)
+metadata/guaranteed = true
 metadata/prefer_book = true
 
 [node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
-position = Vector2(128, -8)
+position = Vector2(112, -8)
 
 [node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
-position = Vector2(992, -8)
+position = Vector2(1056, -8)
 

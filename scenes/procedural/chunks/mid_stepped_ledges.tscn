@@ -8,9 +8,11 @@ script = ExtResource("2_meta")
 chunk_id = &"mid_stepped_ledges"
 display_name = "Stepped Ledges"
 chunk_role = 1
-weight = 1.3
+weight = 1.2
 difficulty_tier = 1
-tags = Array[StringName]([&"platforming", &"stepped"])
+tags = Array[StringName]([&"platforming", &"stepped", &"skill_route_rope_toss"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"rope_toss"])
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
 size = Vector2(192, 192)
@@ -24,8 +26,8 @@ size = Vector2(160, 320)
 [sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
 size = Vector2(176, 256)
 
-[sub_resource type="RectangleShape2D" id="RectShape_oneway_5"]
-size = Vector2(112, 14)
+[sub_resource type="RectangleShape2D" id="RectShape_solid_5"]
+size = Vector2(224, 28)
 
 [node name="MidSteppedLedges" type="Node2D"]
 script = ExtResource("1_chunk")
@@ -33,10 +35,12 @@ metadata = SubResource("Metadata_chunk")
 chunk_id = &"mid_stepped_ledges"
 display_name = "Stepped Ledges"
 chunk_role = 1
-weight = 1.3
+weight = 1.2
 difficulty_tier = 1
-tags = Array[StringName]([&"platforming", &"stepped"])
-local_bounds = Rect2(0, -400, 1024, 592)
+tags = Array[StringName]([&"platforming", &"stepped", &"skill_route_rope_toss"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"rope_toss"])
+local_bounds = Rect2(0, -528, 1024, 720)
 
 [node name="EntrySocket" type="Marker2D" parent="."]
 position = Vector2(0, 0)
@@ -57,6 +61,12 @@ position = Vector2(1024, -64)
 [node name="Markers" type="Node2D" parent="."]
 
 [node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
 
 [node name="LootSpawns" type="Node2D" parent="Markers"]
 
@@ -228,41 +238,52 @@ points = PackedVector2Array(848, -64, 1024, -64, 1024, 192, 848, 192, 848, -64)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="HighBonusPlank" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+[node name="SkySanctuary" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
-position = Vector2(656, -205)
-shape = SubResource("RectShape_oneway_5")
-one_way_collision = true
-one_way_collision_margin = 8.0
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/SkySanctuary"]
+position = Vector2(640, -370)
+shape = SubResource("RectShape_solid_5")
 
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
-color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(600, -212, 712, -212, 712, -198, 600, -198)
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/SkySanctuary"]
+color = Color(0.24, 0.28, 0.32, 1)
+polygon = PackedVector2Array(528, -384, 752, -384, 752, -356, 528, -356)
 
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
-color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(600, -212, 712, -212, 712, -209, 600, -209)
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/SkySanctuary"]
+color = Color(0.46, 0.64, 0.58, 1)
+polygon = PackedVector2Array(528, -384, 752, -384, 752, -374.2, 528, -374.2)
 
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
-color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(600, -201, 712, -201, 712, -198, 600, -198)
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/SkySanctuary"]
+color = Color(0.76, 0.88, 0.74, 1)
+polygon = PackedVector2Array(528, -384, 752, -384, 752, -381, 528, -381)
 
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(600, -212, 606, -212, 606, -198, 600, -198)
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/SkySanctuary"]
+points = PackedVector2Array(528, -384, 752, -384, 752, -356, 528, -356, 528, -384)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/HighBonusPlank"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(706, -212, 712, -212, 712, -198, 706, -198)
+[node name="SkySanctuaryAnchorWest" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
+position = Vector2(448, -404)
 
-[node name="OverheadRopeAnchor1" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
-position = Vector2(520, -236)
+[node name="SkySanctuaryAnchorEast" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
+position = Vector2(796, -384)
 
-[node name="RopeOrVineAnchorOpt" type="Marker2D" parent="Markers/RopeAnchors" groups=["chunk_rope_anchor"]]
-position = Vector2(248, -172)
+[node name="SkyRouteSign" type="Label" parent="Visuals"]
+offset_left = 495
+offset_top = -440
+offset_right = 785
+offset_bottom = -416
+theme_override_colors/font_color = Color(0.56, 0.94, 0.72, 0.92)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "[ROPE TOSS] SKY SANCTUARY"
+horizontal_alignment = 1
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(96, -2)
 
 [node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
 position = Vector2(384, -66)
@@ -271,7 +292,9 @@ position = Vector2(384, -66)
 position = Vector2(928, -66)
 
 [node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
-position = Vector2(656, -216)
+position = Vector2(640, -388)
+metadata/guaranteed = true
+metadata/prefer_book = true
 
 [node name="SafeRespawnEntry" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
 position = Vector2(96, -8)

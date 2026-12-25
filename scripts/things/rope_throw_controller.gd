@@ -125,6 +125,10 @@ func is_charging() -> bool:
 	return _state == State.TAP_PENDING or _state == State.SPINNING
 
 
+func is_tap_pending() -> bool:
+	return _state == State.TAP_PENDING
+
+
 func is_spinning() -> bool:
 	return _state == State.SPINNING
 

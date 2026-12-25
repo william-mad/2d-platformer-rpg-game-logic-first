@@ -2,7 +2,6 @@
 
 [ext_resource type="PackedScene" path="res://scenes/art/props/tree.tscn" id="1_tree"]
 [ext_resource type="PackedScene" path="res://scenes/things/fixed_flowering_bush_hidden_spot.tscn" id="2_bush"]
-[ext_resource type="PackedScene" path="res://scenes/art/props/weeds.tscn" id="3_weeds"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/barrel.tscn" id="4_barrel"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/boxes.tscn" id="5_boxes"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/box_small.tscn" id="6_box_small"]
@@ -68,21 +67,6 @@ position = Vector2(-970, 385)
 [node name="FloweringBushEastYard" parent="." instance=ExtResource("2_bush")]
 z_index = 0
 position = Vector2(405, 385)
-
-[node name="Weeds1" parent="." instance=ExtResource("3_weeds")]
-position = Vector2(-3940, 385)
-
-[node name="Weeds2" parent="." instance=ExtResource("3_weeds")]
-position = Vector2(-3280, 385)
-
-[node name="Weeds3" parent="." instance=ExtResource("3_weeds")]
-position = Vector2(-2540, 385)
-
-[node name="Weeds4" parent="." instance=ExtResource("3_weeds")]
-position = Vector2(-1710, 385)
-
-[node name="Weeds5" parent="." instance=ExtResource("3_weeds")]
-position = Vector2(555, 385)
 
 [node name="LampWestTrail" parent="." instance=ExtResource("7_lamp")]
 position = Vector2(-3100, 385)

@@ -1,6 +1,9 @@
 class_name Sporeling
 extends Monster
 
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
+const MUSHROOM_ELASTIC_SHADER: Shader = preload("res://shaders/mushroom_elastic.gdshader")
+
 ## Night-blooming mushroom monster. Closes in with cautious hops and fights with
 ## three readable patterns: a jumping cap slam with a landing shockwave, a
 ## mid-range spore fan, and a rarer upward spore rain. Recovery windows let the
@@ -183,6 +186,13 @@ var shockwave_origin: Vector2 = Vector2.ZERO
 var shockwave_targets: Array[Node2D] = []
 var shockwave_hit_target_ids: Dictionary = {}
 
+var _elastic_material: ShaderMaterial
+var _breath_phase: float = 0.0
+var _jiggle_phase: float = 0.0
+var _jiggle_amp: float = 0.0
+var _current_bend_x: float = 0.0
+var _spore_glow_level: float = 0.0
+
 
 func _ready() -> void:
 	rng.seed = Time.get_ticks_usec() + get_instance_id()
@@ -199,6 +209,8 @@ func _ready() -> void:
 	if mushroom_sprite != null:
 		mushroom_sprite.animation_finished.connect(_on_mushroom_animation_finished)
 		mushroom_sprite.play(&"idle")
+		_setup_elastic_shader()
+	_breath_phase = rng.randf_range(0.0, TAU)
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
 	_set_state(State.IDLE, true)
 	decision_timer = rng.randf_range(0.0, maxf(decision_interval_seconds, 0.05))
@@ -311,6 +323,7 @@ func _physics_process(delta: float) -> void:
 			_process_hop_state(delta)
 
 	_move_and_slide_with_rope(delta, velocity_after_gravity)
+	_update_elastic_visuals(delta)
 
 
 func _move_and_slide_with_rope(delta: float, velocity_after_gravity: Vector2) -> void:
@@ -346,6 +359,12 @@ func bounce_player_from_cap(player: Node) -> bool:
 	)
 	var bounced := bool(player.call("launch_from_trampoline", bounce_speed))
 	if bounced:
+		# Snap bend straight and play a springy vertical jelly jiggle so the
+		# trampoline cap always looks level and bouncy underfoot.
+		_current_bend_x = 0.0
+		_jiggle_amp = 0.16
+		_jiggle_phase = 0.0
+		_spawn_dust_puff(global_position + Vector2(0.0, -34.0 * size_scale), 0.36 * size_scale, Color(1.0, 0.94, 0.8, 0.72))
 		_play_state_animation(&"cap_bounce")
 	return bounced
 
@@ -564,6 +583,8 @@ func _release_attack() -> void:
 		# Release one volley immediately, then keep the cap glowing as spores
 		# continue in clearly spaced pulses during the active phase.
 		_fire_spore_fan()
+		_jiggle_amp = maxf(_jiggle_amp, 0.1)
+		_spawn_spore_crown_fx()
 		puff_release_timer = maxf(puff_release_interval_seconds, 0.08)
 		attack_phase = AttackPhase.ACTIVE
 		attack_phase_timer = maxf(puff_release_duration_seconds, 0.05)
@@ -575,6 +596,8 @@ func _release_attack() -> void:
 		# Gravity turns each one back into a spaced falling hazard.
 		spore_rain_shots_remaining = _get_spore_rain_shot_count()
 		_fire_spore_rain_spore()
+		_jiggle_amp = maxf(_jiggle_amp, 0.11)
+		_spawn_spore_crown_fx()
 		spore_rain_shots_remaining -= 1
 		puff_release_timer = maxf(spore_rain_release_interval_seconds, 0.05)
 		attack_phase = AttackPhase.ACTIVE
@@ -633,6 +656,8 @@ func _process_slam_charge(delta: float) -> void:
 func _burst_shockwave() -> void:
 	_collect_shockwave_targets()
 	_play_shockwave_visual()
+	_jiggle_amp = 0.15
+	_spawn_ground_slam_fx()
 	slam_cooldown_timer = _jittered_interval(slam_cooldown_seconds)
 	attack_phase = AttackPhase.RECOVER
 	attack_phase_timer = maxf(slam_recovery_seconds, 0.0)
@@ -884,6 +909,8 @@ func _process_hop_state(delta: float) -> void:
 		airborne_from_jump = false
 		velocity.x *= clampf(landing_horizontal_retention, 0.0, 1.0)
 		landing_recovery_timer = maxf(landing_recovery_seconds, 0.0)
+		_jiggle_amp = maxf(_jiggle_amp, 0.11)
+		_spawn_dust_puff(global_position + Vector2(0.0, 2.0), 0.34 * size_scale, Color(0.92, 0.88, 0.8, 0.55))
 		_play_state_animation(&"land")
 
 	if landing_recovery_timer > 0.0:
@@ -937,6 +964,8 @@ func _release_pending_jump() -> void:
 	airborne_from_jump = true
 	hop_timer = _jittered_interval(_get_hop_interval_for_state())
 	_face_jump_direction(pending_jump_velocity.x)
+	_jiggle_amp = maxf(_jiggle_amp, 0.08)
+	_spawn_dust_puff(global_position + Vector2(0.0, 2.0), 0.28 * size_scale, Color(0.92, 0.88, 0.8, 0.45))
 	_restore_visual_shape()
 	_play_state_animation(_get_jump_animation_name_for_state())
 
@@ -1160,7 +1189,146 @@ func _apply_visual_squish(scale_x: float, scale_y: float, _color: Color) -> void
 func _update_sprite_modulate() -> void:
 	if mushroom_sprite == null:
 		return
-	mushroom_sprite.modulate = damage_flash_color if damage_flash_timer > 0.0 else Color.WHITE
+	var flash_ratio := clampf(damage_flash_timer / maxf(damage_flash_seconds, 0.05), 0.0, 1.0)
+	if _elastic_material != null:
+		_elastic_material.set_shader_parameter(&"flash_amount", flash_ratio)
+		_elastic_material.set_shader_parameter(&"flash_color", damage_flash_color)
+		mushroom_sprite.modulate = Color.WHITE
+	else:
+		mushroom_sprite.modulate = damage_flash_color if damage_flash_timer > 0.0 else Color.WHITE
+
+
+func _setup_elastic_shader() -> void:
+	if mushroom_sprite == null or MUSHROOM_ELASTIC_SHADER == null:
+		return
+	_elastic_material = ShaderMaterial.new()
+	_elastic_material.shader = MUSHROOM_ELASTIC_SHADER
+	_elastic_material.set_shader_parameter(&"atlas_grid", Vector2(4.0, 4.0))
+	_elastic_material.set_shader_parameter(&"breath_amp", 0.032)
+	_elastic_material.set_shader_parameter(&"spore_glow_color", Color(1.0, 0.88, 0.54, 1.0))
+	mushroom_sprite.material = _elastic_material
+
+
+func _update_elastic_visuals(delta: float) -> void:
+	if _elastic_material == null:
+		return
+
+	var breath_speed := 2.8 if state == State.IDLE else 4.6
+	_breath_phase += delta * breath_speed
+	_jiggle_phase += delta * 26.0
+	_jiggle_amp = move_toward(_jiggle_amp, 0.0, delta * 0.42)
+
+	# Keep the lean subtle (capped at ±0.085) so the mushroom expresses direction
+	# when moving/charging without pulling the trampoline cap off its hitbox.
+	var target_bend := 0.0
+	if attack == Attack.SLAM and attack_phase == AttackPhase.CHARGE:
+		target_bend = 0.0
+	elif not is_on_floor() and absf(velocity.x) > 25.0:
+		target_bend = clampf(velocity.x / 520.0, -0.085, 0.085)
+	elif absf(velocity.x) > 10.0:
+		target_bend = clampf(velocity.x / 360.0, -0.06, 0.06)
+	elif state == State.IDLE:
+		target_bend = sin(_breath_phase * 0.5) * 0.022
+	elif focus_target != null and is_instance_valid(focus_target):
+		target_bend = signf(focus_target.global_position.x - global_position.x) * 0.035
+
+	_current_bend_x = lerpf(_current_bend_x, target_bend, clampf(delta * 12.0, 0.0, 1.0))
+
+	var target_glow := 0.0
+	if attack == Attack.PUFF or attack == Attack.SPORE_RAIN:
+		if attack_phase == AttackPhase.WINDUP or attack_phase == AttackPhase.ACTIVE:
+			target_glow = 0.55 + 0.35 * (0.5 + 0.5 * sin(_breath_phase * 4.0))
+	elif attack == Attack.SLAM and attack_phase == AttackPhase.CHARGE:
+		target_glow = 0.65
+	_spore_glow_level = move_toward(_spore_glow_level, target_glow, delta * 3.5)
+
+	_elastic_material.set_shader_parameter(&"bend_x", _current_bend_x)
+	_elastic_material.set_shader_parameter(&"breath_phase", _breath_phase)
+	_elastic_material.set_shader_parameter(&"jiggle_phase", _jiggle_phase)
+	_elastic_material.set_shader_parameter(&"jiggle_amp", _jiggle_amp)
+	_elastic_material.set_shader_parameter(&"spore_glow", _spore_glow_level)
+
+
+func _spawn_dust_puff(world_pos: Vector2, fx_scale: float, tint: Color) -> void:
+	if not is_inside_tree() or not PIXEL_FX_SCRIPT.has_effect(&"spawn/poof"):
+		return
+	var parent := _get_projectile_parent()
+	if parent == null:
+		return
+	PIXEL_FX_SCRIPT.spawn(parent, &"spawn/poof", world_pos, {
+		"loop": false,
+		"auto_free": true,
+		"scale": fx_scale,
+		"speed_scale": 1.6,
+		"unshaded": true,
+		"z_index": 8,
+		"modulate": tint,
+	})
+
+
+func _spawn_ground_slam_fx() -> void:
+	if not is_inside_tree() or not PIXEL_FX_SCRIPT.has_effect(&"impacts/ground-slam"):
+		return
+	var parent := _get_projectile_parent()
+	if parent == null:
+		return
+	PIXEL_FX_SCRIPT.spawn(parent, &"impacts/ground-slam", shockwave_origin + Vector2(0.0, 6.0), {
+		"loop": false,
+		"auto_free": true,
+		"scale": 0.72 * size_scale,
+		"speed_scale": 1.5,
+		"unshaded": true,
+		"z_index": 12,
+		"modulate": Color(1.0, 0.94, 0.82, 0.9),
+	})
+
+
+func _spawn_spore_crown_fx() -> void:
+	if not is_inside_tree():
+		return
+	var parent := _get_projectile_parent()
+	if parent == null:
+		return
+	var crown_pos := global_position + Vector2(0.0, -34.0 * size_scale)
+	# Soft cream-gold pollen puff straight from the cap vent (no extra mushroom sprite!).
+	if PIXEL_FX_SCRIPT.has_effect(&"spawn/poof"):
+		PIXEL_FX_SCRIPT.spawn(parent, &"spawn/poof", crown_pos, {
+			"loop": false,
+			"auto_free": true,
+			"scale": 0.34 * size_scale,
+			"speed_scale": 1.65,
+			"unshaded": true,
+			"z_index": 12,
+			"modulate": Color(1.0, 0.92, 0.68, 0.72),
+		})
+	var pollen := CPUParticles2D.new()
+	pollen.name = "SporeVentBurst"
+	pollen.position = crown_pos
+	pollen.z_index = 13
+	pollen.one_shot = true
+	pollen.explosiveness = 0.85
+	pollen.amount = 10
+	pollen.lifetime = 0.45
+	pollen.direction = Vector2(0.0, -1.0)
+	pollen.spread = 52.0
+	pollen.gravity = Vector2(0.0, 120.0)
+	pollen.initial_velocity_min = 45.0 * size_scale
+	pollen.initial_velocity_max = 105.0 * size_scale
+	pollen.scale_amount_min = 1.8 * size_scale
+	pollen.scale_amount_max = 3.2 * size_scale
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(1.0, 0.96, 0.72, 0.95),
+		Color(0.98, 0.76, 0.68, 0.6),
+		Color(0.92, 0.6, 0.65, 0.0),
+	])
+	pollen.color_ramp = ramp
+	parent.add_child(pollen)
+	pollen.emitting = true
+	var cleanup := pollen.create_tween()
+	cleanup.tween_interval(0.6)
+	cleanup.tween_callback(Callable(pollen, "queue_free"))
 
 
 func _get_state_name() -> String:

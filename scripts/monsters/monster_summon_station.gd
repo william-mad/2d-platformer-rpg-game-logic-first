@@ -13,6 +13,7 @@ const MONSTER_CATALOG: Array[Dictionary] = [
 	{"id": &"sporeling", "name": "Sporeling", "category": &"core", "scene_path": "res://scenes/monsters/sporeling.tscn"},
 	{"id": &"puffshroom", "name": "Puffshroom", "category": &"core", "scene_path": "res://scenes/monsters/puffshroom.tscn"},
 	{"id": &"spore_rocket", "name": "Spore Rocket", "category": &"core", "scene_path": "res://scenes/monsters/spore_rocket.tscn"},
+	{"id": &"bat", "name": "Bat", "category": &"core", "scene_path": "res://scenes/monsters/bat.tscn", "spawn_offset_y": -110.0},
 ]
 
 const ORB_IDLE_COLOR := Color(0.28, 0.82, 0.72, 0.92)
@@ -205,7 +206,7 @@ func summon_monster(monster_id: StringName) -> Node:
 		return null
 
 	parent.add_child(monster)
-	var spawn_pos := _get_spawn_position()
+	var spawn_pos := _get_spawn_position() + Vector2(0.0, float(entry.get("spawn_offset_y", 0.0)))
 	if monster is Node2D:
 		(monster as Node2D).global_position = spawn_pos
 

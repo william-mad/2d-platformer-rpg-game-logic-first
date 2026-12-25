@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="1_base_vine"]
+
+[node name="SwingingVineGolden" instance=ExtResource("1_base_vine")]
+vine_length = 132.0
+segment_count = 8
+leaf_count = 6
+vine_style = 4

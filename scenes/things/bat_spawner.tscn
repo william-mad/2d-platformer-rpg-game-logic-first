@@ -1,0 +1,63 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/manual_bat_spawner.gd" id="1_spawner"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_spawner"]
+size = Vector2(112, 84)
+
+[node name="BatSpawner" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("1_spawner")
+spawn_offset = Vector2(-420, -140)
+
+[node name="ZoneVisual" type="Polygon2D" parent="."]
+unique_name_in_owner = true
+color = Color(0.38, 0.34, 0.52, 0.38)
+polygon = PackedVector2Array(-56, -42, 56, -42, 56, 42, -56, 42)
+
+[node name="SpawnLink" type="Line2D" parent="."]
+unique_name_in_owner = true
+points = PackedVector2Array(0, 0, -420, -140)
+width = 3.0
+default_color = Color(0.56, 0.42, 0.72, 0.48)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_spawner")
+debug_color = Color(0.38, 0.34, 0.52, 0.25)
+
+[node name="Label" type="Label" parent="."]
+unique_name_in_owner = true
+offset_left = -82.0
+offset_top = -72.0
+offset_right = 82.0
+offset_bottom = -47.0
+text = "C: BAT"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(-420, -140)
+
+[node name="SpawnVisual" type="Polygon2D" parent="SpawnPoint"]
+color = Color(0.56, 0.42, 0.72, 0.5)
+polygon = PackedVector2Array(0, -24, 28, 0, 0, 24, -28, 0)
+
+[node name="SpawnLabel" type="Label" parent="SpawnPoint"]
+offset_left = -78.0
+offset_top = -62.0
+offset_right = 78.0
+offset_bottom = -37.0
+text = "BAT SPAWN"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1

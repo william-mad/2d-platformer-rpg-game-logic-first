@@ -212,6 +212,10 @@ func _damage_radius_once() -> void:
 		var collider := result.get("collider") as Node
 		if not is_instance_valid(collider) or _is_source_or_child(collider):
 			continue
+		if collider.has_method("try_ignite_with_fire") or collider.has_method("try_cut_with_attack"):
+			if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and collider.has_method("try_ignite_with_fire"):
+				collider.call("try_ignite_with_fire", global_position, radius * 0.85, get_damage_source())
+			continue
 		var victim := _get_hit_victim(collider)
 		if victim == null or damaged_victims.has(victim):
 			continue

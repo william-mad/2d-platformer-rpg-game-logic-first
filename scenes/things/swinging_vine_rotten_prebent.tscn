@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="1_base_vine"]
+
+[node name="SwingingVineRottenPreBent" instance=ExtResource("1_base_vine")]
+vine_length = 136.0
+segment_count = 9
+leaf_count = 4
+vine_style = 1
+rotten_enabled = true
+rotten_snap_seconds = 0.85
+rotten_regrow_seconds = 4.5
+pre_bend_angle_degrees = 32.0
+pre_bend_stiffness = 14.0
+momentum_boost_on_grab = 105.0

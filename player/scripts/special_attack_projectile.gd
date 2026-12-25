@@ -24,6 +24,7 @@ var _rock_sheet: Texture2D
 var spell_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
 var spell_id: StringName = &"earth_projectile"
 var _elemental_fx: PixelFxPlayer
+var _touched_foliage: Array[Node] = []
 
 
 func set_element(element: StringName, id_value: StringName = &"") -> void:
@@ -79,6 +80,7 @@ func launch(
 	launched = true
 	has_hit = false
 	visual_frame = 0
+	_touched_foliage.clear()
 
 	_ensure_collision_shape()
 	if sweep == null:
@@ -144,11 +146,12 @@ func _physics_process(delta: float) -> void:
 			moved = true
 			break
 
-		var excluded_immune := false
+		var excluded_pass_through := false
 		for index in range(sweep.get_collision_count()):
-			if _ignore_immune_collider(sweep.get_collider(index) as Node):
-				excluded_immune = true
-		if excluded_immune:
+			var col_node := sweep.get_collider(index) as Node
+			if _ignore_immune_collider(col_node) or _handle_foliage_pass_through(col_node):
+				excluded_pass_through = true
+		if excluded_pass_through:
 			continue
 
 		var fraction := sweep.get_closest_collision_safe_fraction()
@@ -162,6 +165,7 @@ func _physics_process(delta: float) -> void:
 		break
 	if not moved:
 		global_position += motion
+	_ignite_tracked_foliage(collision_radius + 18.0)
 	var next_frame := int(elapsed / 0.07) % 4
 	if next_frame != visual_frame:
 		visual_frame = next_frame
@@ -207,6 +211,8 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 			var damage_tags: Array[StringName] = [&"magic", spell_element]
 			hit_node.call("set_last_damage_tags", damage_tags)
 		hit_node.call("take_damage", damage, global_position, get_damage_source(), knockout_damage)
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		_ignite_tracked_foliage(collision_radius + 32.0, point)
 	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and PIXEL_FX_SCRIPT.has_effect(&"explosions/small-explosion"):
 		PIXEL_FX_SCRIPT.spawn(get_parent(), &"explosions/small-explosion", point, {
 			"scale": 0.9,
@@ -221,6 +227,33 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 	if damageable and damage > 0.0:
 		Impact.request_stop(self, source_player, 0.025)
 	queue_free()
+
+
+func _handle_foliage_pass_through(hit_node: Node) -> bool:
+	if hit_node == null or not is_instance_valid(hit_node):
+		return false
+	if not (hit_node.has_method("try_ignite_with_fire") or hit_node.has_method("try_cut_with_attack")):
+		return false
+	if hit_node is CollisionObject2D:
+		sweep.add_exception(hit_node)
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and hit_node.has_method("try_ignite_with_fire"):
+		if not _touched_foliage.has(hit_node):
+			_touched_foliage.append(hit_node)
+		hit_node.call("try_ignite_with_fire", global_position, collision_radius + 18.0, get_damage_source())
+	return true
+
+
+func _ignite_tracked_foliage(ignite_radius: float, pos_override: Vector2 = Vector2.INF) -> void:
+	if spell_element != ProgressionIds.MAGIC_ELEMENT_FIRE or _touched_foliage.is_empty():
+		return
+	var pos := pos_override if pos_override.is_finite() else global_position
+	var alive: Array[Node] = []
+	for area in _touched_foliage:
+		if area == null or not is_instance_valid(area):
+			continue
+		alive.append(area)
+		area.call("try_ignite_with_fire", pos, ignite_radius, get_damage_source())
+	_touched_foliage = alive
 
 
 func _ignore_immune_collider(hit_node: Node) -> bool:

@@ -117,6 +117,48 @@ func get_profile_movement_speed(_use_running_profile: bool) -> float:
 	return player.get_run_speed()
 
 
+func is_valid_climb_surface_collider(collider: Object) -> bool:
+	if player == null:
+		return false
+	return player.is_valid_climb_surface_collider(collider)
+
+
+func update_ledge_grab_collider() -> void:
+	if player == null or player.ledgegrabcolider == null:
+		return
+	var can_arm := (
+		player.ledgedetec != null
+		and player.ledgedetec.enabled
+		and player.ledgedetec.is_colliding()
+		and is_valid_climb_surface_collider(player.ledgedetec.get_collider())
+	)
+	var disable_grip := not can_arm
+	if player.ledgegrabcolider.disabled != disable_grip:
+		player.set_collider_disabled(player.ledgegrabcolider, disable_grip)
+
+
+func has_valid_ledge_floor_collision() -> bool:
+	if player == null:
+		return false
+	for i in range(player.get_slide_collision_count()):
+		var col := player.get_slide_collision(i)
+		if col == null:
+			continue
+		if col.get_normal().y < -0.5 and is_valid_climb_surface_collider(col.get_collider()):
+			return true
+	return false
+
+
+func can_enter_ledge_grab() -> bool:
+	if player == null or not player.is_on_floor():
+		return false
+	if player.ongrounddetection != null and player.ongrounddetection.is_colliding():
+		return false
+	if player.ledgegrabcolider == null or player.ledgegrabcolider.disabled:
+		return false
+	return has_valid_ledge_floor_collision()
+
+
 func get_attack_release_state() -> PlayerState:
 	var special_state := get_special_attack_release_state()
 

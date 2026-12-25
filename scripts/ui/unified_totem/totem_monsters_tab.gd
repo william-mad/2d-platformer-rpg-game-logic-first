@@ -73,7 +73,7 @@ func build(owner_host: Node) -> Control:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count_row.add_child(spacer)
 
-	var wave_btn := ThemeHelper.make_action_button("Summon Wave (All 4)", &"gold", Vector2(146.0, 26.0))
+	var wave_btn := ThemeHelper.make_action_button("Summon Wave (All %d)" % SUMMON_STATION_SCRIPT.MONSTER_CATALOG.size(), &"gold", Vector2(146.0, 26.0))
 	wave_btn.name = "SummonWaveButton"
 	wave_btn.pressed.connect(summon_wave)
 	count_row.add_child(wave_btn)
@@ -169,7 +169,8 @@ func summon_monster(monster_id: StringName, count_override: int = -1) -> Array[N
 			continue
 		parent.add_child(monster)
 		var offset_x := (float(idx) - float(total - 1) * 0.5) * SPAWN_SPREAD_X
-		var spawn_pos := base_pos + Vector2(offset_x, 0.0)
+		var offset_y := float(entry.get("spawn_offset_y", 0.0))
+		var spawn_pos := base_pos + Vector2(offset_x, offset_y)
 		if monster is Node2D:
 			(monster as Node2D).global_position = spawn_pos
 		if SUMMON_FX_ID != &"" and PIXEL_FX_SCRIPT.has_effect(SUMMON_FX_ID):
@@ -208,7 +209,8 @@ func summon_wave() -> Array[Node]:
 			continue
 		parent.add_child(monster)
 		var offset_x := (float(idx) - float(catalog.size() - 1) * 0.5) * 48.0
-		var spawn_pos := base_pos + Vector2(offset_x, 0.0)
+		var offset_y := float(entry.get("spawn_offset_y", 0.0))
+		var spawn_pos := base_pos + Vector2(offset_x, offset_y)
 		if monster is Node2D:
 			(monster as Node2D).global_position = spawn_pos
 		if SUMMON_FX_ID != &"" and PIXEL_FX_SCRIPT.has_effect(SUMMON_FX_ID):

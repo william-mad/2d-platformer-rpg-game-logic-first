@@ -1,57 +1,60 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="3_rope_anchor"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
 script = ExtResource("2_meta")
 chunk_id = &"mid_vertical_climb"
-display_name = "Vertical Shaft"
+display_name = "Wall-Jump Chimney"
 chunk_role = 1
 weight = 1.15
 difficulty_tier = 2
-tags = Array[StringName]([&"vertical", &"wall_jump", &"platforming"])
+tags = Array[StringName]([&"vertical", &"wall_jump", &"platforming", &"skill_route_wall_jump"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"wall_jump"])
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
-size = Vector2(512, 192)
+size = Vector2(864, 192)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
-size = Vector2(64, 208)
+size = Vector2(48, 408)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_3"]
-size = Vector2(128, 32)
+size = Vector2(48, 416)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
-size = Vector2(448, 448)
+size = Vector2(128, 32)
 
-[sub_resource type="RectangleShape2D" id="RectShape_oneway_5"]
-size = Vector2(108, 14)
+[sub_resource type="RectangleShape2D" id="RectShape_solid_5"]
+size = Vector2(224, 448)
 
 [sub_resource type="RectangleShape2D" id="RectShape_oneway_6"]
-size = Vector2(108, 14)
+size = Vector2(160, 2)
 
 [sub_resource type="RectangleShape2D" id="RectShape_oneway_7"]
-size = Vector2(108, 14)
+size = Vector2(168, 2)
 
 [sub_resource type="RectangleShape2D" id="RectShape_oneway_8"]
-size = Vector2(80, 14)
+size = Vector2(152, 2)
 
 [node name="MidVerticalClimb" type="Node2D"]
 script = ExtResource("1_chunk")
 metadata = SubResource("Metadata_chunk")
 chunk_id = &"mid_vertical_climb"
-display_name = "Vertical Shaft"
+display_name = "Wall-Jump Chimney"
 chunk_role = 1
 weight = 1.15
 difficulty_tier = 2
-tags = Array[StringName]([&"vertical", &"wall_jump", &"platforming"])
-local_bounds = Rect2(0, -544, 960, 736)
+tags = Array[StringName]([&"vertical", &"wall_jump", &"platforming", &"skill_route_wall_jump"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"wall_jump"])
+local_bounds = Rect2(0, -640, 1088, 832)
 
 [node name="EntrySocket" type="Marker2D" parent="."]
 position = Vector2(0, 0)
 
 [node name="ExitSocket" type="Marker2D" parent="."]
-position = Vector2(960, -256)
+position = Vector2(1088, -256)
 
 [node name="Visuals" type="Node2D" parent="."]
 
@@ -67,6 +70,12 @@ position = Vector2(960, -256)
 
 [node name="MonsterSpawns" type="Node2D" parent="Markers"]
 
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
 [node name="LootSpawns" type="Node2D" parent="Markers"]
 
 [node name="RopeAnchors" type="Node2D" parent="Markers"]
@@ -78,27 +87,27 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ShaftBaseFloor"]
-position = Vector2(256, 96)
+position = Vector2(432, 96)
 shape = SubResource("RectShape_solid_1")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ShaftBaseFloor"]
 color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(0, 0, 512, 0, 512, 192, 0, 192)
+polygon = PackedVector2Array(0, 0, 864, 0, 864, 192, 0, 192)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/ShaftBaseFloor"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(2, 120, 510, 120, 510, 190, 2, 190)
+polygon = PackedVector2Array(2, 120, 862, 120, 862, 190, 2, 190)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ShaftBaseFloor"]
 color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(0, 0, 512, 0, 512, 10, 0, 10)
+polygon = PackedVector2Array(0, 0, 864, 0, 864, 10, 0, 10)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ShaftBaseFloor"]
 color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(0, 0, 512, 0, 512, 3, 0, 3)
+polygon = PackedVector2Array(0, 0, 864, 0, 864, 3, 0, 3)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ShaftBaseFloor"]
-points = PackedVector2Array(0, 0, 512, 0, 512, 192, 0, 192, 0, 0)
+points = PackedVector2Array(0, 0, 864, 0, 864, 192, 0, 192, 0, 0)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
@@ -107,220 +116,262 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
-position = Vector2(272, -216)
+position = Vector2(216, -316)
 shape = SubResource("RectShape_solid_2")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
-color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(240, -320, 304, -320, 304, -112, 240, -112)
+color = Color(0.23, 0.26, 0.31, 1)
+polygon = PackedVector2Array(192, -520, 240, -520, 240, -112, 192, -112)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(242, -184, 302, -184, 302, -114, 242, -114)
+polygon = PackedVector2Array(194, -184, 238, -184, 238, -114, 194, -114)
+
+[node name="WallGripLeft" type="Polygon2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
+color = Color(0.46, 0.62, 0.72, 0.75)
+polygon = PackedVector2Array(192, -514, 196, -514, 196, -118, 192, -118)
+
+[node name="WallGripRight" type="Polygon2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
+color = Color(0.46, 0.62, 0.72, 0.75)
+polygon = PackedVector2Array(236, -514, 240, -514, 240, -118, 236, -118)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
-color = Color(0.39, 0.46, 0.52, 1)
-polygon = PackedVector2Array(240, -320, 304, -320, 304, -310, 240, -310)
+color = Color(0.38, 0.48, 0.58, 1)
+polygon = PackedVector2Array(192, -520, 240, -520, 240, -510, 192, -510)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
-color = Color(0.58, 0.66, 0.72, 1)
-polygon = PackedVector2Array(240, -320, 304, -320, 304, -317, 240, -317)
+color = Color(0.62, 0.76, 0.86, 1)
+polygon = PackedVector2Array(192, -520, 240, -520, 240, -517, 192, -517)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/LeftChimneyWall"]
-points = PackedVector2Array(240, -320, 304, -320, 304, -112, 240, -112, 240, -320)
+points = PackedVector2Array(192, -520, 240, -520, 240, -112, 192, -112, 192, -520)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="ParapetShelf" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+[node name="CenterDividerWall" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ParapetShelf"]
-position = Vector2(176, -304)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+position = Vector2(456, -312)
 shape = SubResource("RectShape_solid_3")
 
-[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ParapetShelf"]
-color = Color(0.24, 0.27, 0.31, 1)
-polygon = PackedVector2Array(112, -320, 240, -320, 240, -288, 112, -288)
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+color = Color(0.23, 0.26, 0.31, 1)
+polygon = PackedVector2Array(432, -520, 480, -520, 480, -104, 432, -104)
 
-[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ParapetShelf"]
-color = Color(0.46, 0.62, 0.58, 1)
-polygon = PackedVector2Array(112, -320, 240, -320, 240, -310, 112, -310)
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(434, -176, 478, -176, 478, -106, 434, -106)
 
-[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ParapetShelf"]
-color = Color(0.76, 0.86, 0.74, 1)
-polygon = PackedVector2Array(112, -320, 240, -320, 240, -317, 112, -317)
+[node name="WallGripLeft" type="Polygon2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+color = Color(0.46, 0.62, 0.72, 0.75)
+polygon = PackedVector2Array(432, -514, 436, -514, 436, -110, 432, -110)
 
-[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ParapetShelf"]
-points = PackedVector2Array(112, -320, 240, -320, 240, -288, 112, -288, 112, -320)
+[node name="WallGripRight" type="Polygon2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+color = Color(0.46, 0.62, 0.72, 0.75)
+polygon = PackedVector2Array(476, -514, 480, -514, 480, -110, 476, -110)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+color = Color(0.38, 0.48, 0.58, 1)
+polygon = PackedVector2Array(432, -520, 480, -520, 480, -510, 432, -510)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+color = Color(0.62, 0.76, 0.86, 1)
+polygon = PackedVector2Array(432, -520, 480, -520, 480, -517, 432, -517)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/CenterDividerWall"]
+points = PackedVector2Array(432, -520, 480, -520, 480, -104, 432, -104, 432, -520)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="RightUpperCliff" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+[node name="WallJumpSkyVault" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/RightUpperCliff"]
-position = Vector2(736, -32)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WallJumpSkyVault"]
+position = Vector2(128, -504)
 shape = SubResource("RectShape_solid_4")
 
-[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/RightUpperCliff"]
-color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(512, -256, 960, -256, 960, 192, 512, 192)
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WallJumpSkyVault"]
+color = Color(0.24, 0.28, 0.32, 1)
+polygon = PackedVector2Array(64, -520, 192, -520, 192, -488, 64, -488)
 
-[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/RightUpperCliff"]
-color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(514, 120, 958, 120, 958, 190, 514, 190)
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WallJumpSkyVault"]
+color = Color(0.46, 0.64, 0.58, 1)
+polygon = PackedVector2Array(64, -520, 192, -520, 192, -510, 64, -510)
 
-[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/RightUpperCliff"]
-color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(512, -256, 960, -256, 960, -246, 512, -246)
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WallJumpSkyVault"]
+color = Color(0.76, 0.88, 0.74, 1)
+polygon = PackedVector2Array(64, -520, 192, -520, 192, -517, 64, -517)
 
-[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/RightUpperCliff"]
-color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(512, -256, 960, -256, 960, -253, 512, -253)
-
-[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/RightUpperCliff"]
-points = PackedVector2Array(512, -256, 960, -256, 960, 192, 512, 192, 512, -256)
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WallJumpSkyVault"]
+points = PackedVector2Array(64, -520, 192, -520, 192, -488, 64, -488, 64, -520)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="ShaftStep1" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+[node name="RightExitCliff" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/ShaftStep1"]
-position = Vector2(450, -77)
-shape = SubResource("RectShape_oneway_5")
-one_way_collision = true
-one_way_collision_margin = 8.0
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/RightExitCliff"]
+position = Vector2(976, -32)
+shape = SubResource("RectShape_solid_5")
 
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep1"]
-color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(396, -84, 504, -84, 504, -70, 396, -70)
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/RightExitCliff"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(864, -256, 1088, -256, 1088, 192, 864, 192)
 
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep1"]
-color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(396, -84, 504, -84, 504, -81, 396, -81)
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/RightExitCliff"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(866, 120, 1086, 120, 1086, 190, 866, 190)
 
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep1"]
-color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(396, -73, 504, -73, 504, -70, 396, -70)
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/RightExitCliff"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(864, -256, 1088, -256, 1088, -246, 864, -246)
 
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep1"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(396, -84, 402, -84, 402, -70, 396, -70)
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/RightExitCliff"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(864, -256, 1088, -256, 1088, -253, 864, -253)
 
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep1"]
-color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(498, -84, 504, -84, 504, -70, 498, -70)
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/RightExitCliff"]
+points = PackedVector2Array(864, -256, 1088, -256, 1088, 192, 864, 192, 864, -256)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="ShaftStep2" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+[node name="SwitchbackStep1" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/ShaftStep2"]
-position = Vector2(366, -161)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/SwitchbackStep1"]
+position = Vector2(768, -83)
 shape = SubResource("RectShape_oneway_6")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0
 
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep2"]
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep1"]
 color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(312, -168, 420, -168, 420, -154, 312, -154)
+polygon = PackedVector2Array(688, -84, 848, -84, 848, -78, 688, -78)
 
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep2"]
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep1"]
 color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(312, -168, 420, -168, 420, -165, 312, -165)
+polygon = PackedVector2Array(688, -84, 848, -84, 848, -82, 688, -82)
 
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep2"]
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep1"]
 color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(312, -157, 420, -157, 420, -154, 312, -154)
+polygon = PackedVector2Array(688, -80, 848, -80, 848, -78, 688, -78)
 
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep2"]
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep1"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(312, -168, 318, -168, 318, -154, 312, -154)
+polygon = PackedVector2Array(688, -84, 693, -84, 693, -78, 688, -78)
 
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep2"]
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep1"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(414, -168, 420, -168, 420, -154, 414, -154)
+polygon = PackedVector2Array(843, -84, 848, -84, 848, -78, 843, -78)
 
-[node name="ShaftStep3" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+[node name="SwitchbackStep2" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/ShaftStep3"]
-position = Vector2(454, -245)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/SwitchbackStep2"]
+position = Vector2(588, -167)
 shape = SubResource("RectShape_oneway_7")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0
 
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep3"]
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep2"]
 color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(400, -252, 508, -252, 508, -238, 400, -238)
+polygon = PackedVector2Array(504, -168, 672, -168, 672, -162, 504, -162)
 
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep3"]
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep2"]
 color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(400, -252, 508, -252, 508, -249, 400, -249)
+polygon = PackedVector2Array(504, -168, 672, -168, 672, -166, 504, -166)
 
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep3"]
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep2"]
 color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(400, -241, 508, -241, 508, -238, 400, -238)
+polygon = PackedVector2Array(504, -164, 672, -164, 672, -162, 504, -162)
 
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep3"]
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep2"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(400, -252, 406, -252, 406, -238, 400, -238)
+polygon = PackedVector2Array(504, -168, 509, -168, 509, -162, 504, -162)
 
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ShaftStep3"]
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep2"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(502, -252, 508, -252, 508, -238, 502, -238)
+polygon = PackedVector2Array(667, -168, 672, -168, 672, -162, 667, -162)
 
-[node name="ParapetHopPlank" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+[node name="SwitchbackStep3" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/ParapetHopPlank"]
-position = Vector2(336, -313)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/SwitchbackStep3"]
+position = Vector2(780, -251)
 shape = SubResource("RectShape_oneway_8")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0
 
-[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/ParapetHopPlank"]
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep3"]
 color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(296, -320, 376, -320, 376, -306, 296, -306)
+polygon = PackedVector2Array(704, -252, 856, -252, 856, -246, 704, -246)
 
-[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/ParapetHopPlank"]
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep3"]
 color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(296, -320, 376, -320, 376, -317, 296, -317)
+polygon = PackedVector2Array(704, -252, 856, -252, 856, -250, 704, -250)
 
-[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/ParapetHopPlank"]
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep3"]
 color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(296, -309, 376, -309, 376, -306, 296, -306)
+polygon = PackedVector2Array(704, -248, 856, -248, 856, -246, 704, -246)
 
-[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ParapetHopPlank"]
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep3"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(296, -320, 302, -320, 302, -306, 296, -306)
+polygon = PackedVector2Array(704, -252, 709, -252, 709, -246, 704, -246)
 
-[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ParapetHopPlank"]
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/SwitchbackStep3"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(370, -320, 376, -320, 376, -306, 370, -306)
+polygon = PackedVector2Array(851, -252, 856, -252, 856, -246, 851, -246)
 
-[node name="ShaftTopAnchor" parent="Geometry/RopeAnchors" instance=ExtResource("3_rope_anchor")]
-position = Vector2(408, -368)
+[node name="BatRoostSwitchback" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(588, -150)
+
+[node name="WallJumpSign" type="Label" parent="Visuals"]
+offset_left = 191
+offset_top = -560
+offset_right = 481
+offset_bottom = -536
+theme_override_colors/font_color = Color(0.62, 0.84, 0.98, 0.95)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "[WALL JUMP] BARE CHIMNEY"
+horizontal_alignment = 1
+
+[node name="DetourSign" type="Label" parent="Visuals"]
+offset_left = 527
+offset_top = -32
+offset_right = 817
+offset_bottom = -8
+theme_override_colors/font_color = Color(0.92, 0.86, 0.72, 0.82)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "BASE SWITCHBACK ->"
+horizontal_alignment = 1
 
 [node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
-position = Vector2(176, -2)
+position = Vector2(616, -2)
 
 [node name="MonsterSpawn2" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
-position = Vector2(752, -258)
+position = Vector2(960, -258)
 
 [node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
-position = Vector2(176, -324)
+position = Vector2(128, -524)
+metadata/guaranteed = true
 metadata/prefer_book = true
 
 [node name="SafeRespawnBase" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
-position = Vector2(112, -8)
+position = Vector2(96, -8)
 
 [node name="SafeRespawnTop" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
-position = Vector2(624, -264)
+position = Vector2(944, -264)
 

@@ -1,11 +1,33 @@
-[gd_resource type="SpriteFrames" load_steps=30 format=3]
+[gd_resource type="SpriteFrames" load_steps=37 format=3]
 
 [ext_resource type="Texture2D" path="res://images/sprites/monsters/earthball_bombshroom.png" id="1_sheet"]
 [ext_resource type="Texture2D" path="res://images/sprites/monsters/earthball_bombshroom_n.png" id="2_sheet_n"]
+[ext_resource type="Texture2D" path="res://images/sprites/monsters/puffshroom_buried.png" id="3_buried"]
+[ext_resource type="Texture2D" path="res://images/sprites/monsters/puffshroom_buried_n.png" id="4_buried_n"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_sheet"]
 diffuse_texture = ExtResource("1_sheet")
 normal_texture = ExtResource("2_sheet_n")
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_buried"]
+diffuse_texture = ExtResource("3_buried")
+normal_texture = ExtResource("4_buried_n")
+
+[sub_resource type="AtlasTexture" id="Buried01"]
+atlas = SubResource("CanvasTexture_buried")
+region = Rect2(0, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Buried02"]
+atlas = SubResource("CanvasTexture_buried")
+region = Rect2(80, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Unearth01"]
+atlas = SubResource("CanvasTexture_buried")
+region = Rect2(160, 0, 80, 80)
+
+[sub_resource type="AtlasTexture" id="Unearth02"]
+atlas = SubResource("CanvasTexture_buried")
+region = Rect2(240, 0, 80, 80)
 
 [sub_resource type="AtlasTexture" id="Frame01"]
 atlas = SubResource("CanvasTexture_sheet")
@@ -113,6 +135,28 @@ region = Rect2(80, 320, 80, 80)
 
 [resource]
 animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Buried01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Buried02")
+}],
+"loop": true,
+"name": &"buried",
+"speed": 3.5
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Unearth01")
+}, {
+"duration": 1.0,
+"texture": SubResource("Unearth02")
+}],
+"loop": false,
+"name": &"unearth",
+"speed": 18.0
+}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("Frame01")

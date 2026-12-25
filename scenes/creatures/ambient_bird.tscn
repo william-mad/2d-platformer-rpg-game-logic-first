@@ -1,0 +1,28 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/ambient_bird.gd" id="1_bird"]
+[ext_resource type="SpriteFrames" path="res://images/sprites/creatures/ambient_bird_blue_frames.tres" id="2_bird_frames"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_spook"]
+radius = 84.0
+
+[node name="AmbientBird" type="Node2D" groups=["ambient_bird"]]
+z_index = 0
+script = ExtResource("1_bird")
+
+[node name="BirdSprite" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -10)
+texture_filter = 1
+sprite_frames = ExtResource("2_bird_frames")
+animation = &"perch"
+autoplay = "perch"
+centered = true
+
+[node name="SpookArea" type="Area2D" parent="."]
+position = Vector2(0, -10)
+collision_layer = 0
+collision_mask = 130
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SpookArea"]
+shape = SubResource("CircleShape2D_spook")

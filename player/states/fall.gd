@@ -17,6 +17,8 @@ func init() -> void:
 
 func enter() -> void:
 	_capture_air_profile()
+	if player.previous_state != jump:
+		player.clear_wall_jump_momentum()
 	if player.previous_state != crouch:
 		player.ledgedetec.enabled = true
 	player.animation_player.play("fall")
@@ -39,6 +41,7 @@ func enter() -> void:
 
 func exit() -> void:
 	player.ledgedetec.enabled = false
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 	player.gravity_multiplier = 1.0
 	pass
 
@@ -65,12 +68,10 @@ func process(_delta: float) -> PlayerState:
 	coyote_timer -= _delta 
 	return next_state
 
-func physics_update_before_move(_delta: float) -> void:
-	var disable_grip := not player.ledgedetec.is_colliding()
-	if player.ledgegrabcolider.disabled != disable_grip:
-		player.ledgegrabcolider.disabled = disable_grip
+func physics_update_before_move(delta: float) -> void:
+	update_ledge_grab_collider()
 	air_movement_speed = player.get_run_speed()
-	player.velocity.x = player.direction.x * air_movement_speed
+	player.apply_air_horizontal_velocity(delta, air_movement_speed)
 
 
 func physics_update_after_move(_delta: float) -> PlayerState:
@@ -82,10 +83,9 @@ func physics_update_after_move(_delta: float) -> PlayerState:
 	):
 		return crouch
 	elif player.is_on_floor():
-		if not player.ongrounddetection.is_colliding():
+		if can_enter_ledge_grab():
 			return ledge_grab
-		else:
-			return get_ground_movement_state_for_profile(using_running_profile)
+		return get_ground_movement_state_for_profile(using_running_profile)
 	# Optional wall slide (null-safe: absent without the WallSlide scene node).
 	if wall_slide != null:
 		var wall_slide_state := wall_slide.try_enter_from_fall()

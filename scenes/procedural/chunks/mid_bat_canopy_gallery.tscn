@@ -1,0 +1,288 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_bat_canopy_gallery"
+display_name = "Bat Roost Gallery"
+chunk_role = 1
+weight = 1.25
+difficulty_tier = 2
+tags = Array[StringName]([&"flat_ground", &"bat_roosts", &"combat", &"skill_route_rope"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(1408, 192)
+
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_2"]
+size = Vector2(224, 2)
+
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_3"]
+size = Vector2(288, 2)
+
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_4"]
+size = Vector2(224, 2)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_5"]
+size = Vector2(176, 28)
+
+[node name="MidBatCanopyGallery" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_bat_canopy_gallery"
+display_name = "Bat Roost Gallery"
+chunk_role = 1
+weight = 1.25
+difficulty_tier = 2
+tags = Array[StringName]([&"flat_ground", &"bat_roosts", &"combat", &"skill_route_rope"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+local_bounds = Rect2(0, -560, 1408, 752)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1408, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="GalleryFloor" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/GalleryFloor"]
+position = Vector2(704, 96)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/GalleryFloor"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 1408, 0, 1408, 192, 0, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/GalleryFloor"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 120, 1406, 120, 1406, 190, 2, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/GalleryFloor"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(0, 0, 1408, 0, 1408, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/GalleryFloor"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(0, 0, 1408, 0, 1408, 3, 0, 3)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/GalleryFloor"]
+points = PackedVector2Array(0, 0, 1408, 0, 1408, 192, 0, 192, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="WestBatRafter" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/WestBatRafter"]
+position = Vector2(336, -111)
+shape = SubResource("RectShape_oneway_2")
+one_way_collision = true
+one_way_collision_margin = 1.0
+
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/WestBatRafter"]
+color = Color(0.76, 0.51, 0.24, 1)
+polygon = PackedVector2Array(224, -112, 448, -112, 448, -106, 224, -106)
+
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/WestBatRafter"]
+color = Color(0.94, 0.76, 0.44, 1)
+polygon = PackedVector2Array(224, -112, 448, -112, 448, -110, 224, -110)
+
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/WestBatRafter"]
+color = Color(0.45, 0.28, 0.13, 1)
+polygon = PackedVector2Array(224, -108, 448, -108, 448, -106, 224, -106)
+
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/WestBatRafter"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(224, -112, 229, -112, 229, -106, 224, -106)
+
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/WestBatRafter"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(443, -112, 448, -112, 448, -106, 443, -106)
+
+[node name="CenterBatRafter" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/CenterBatRafter"]
+position = Vector2(704, -187)
+shape = SubResource("RectShape_oneway_3")
+one_way_collision = true
+one_way_collision_margin = 1.0
+
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/CenterBatRafter"]
+color = Color(0.76, 0.51, 0.24, 1)
+polygon = PackedVector2Array(560, -188, 848, -188, 848, -182, 560, -182)
+
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/CenterBatRafter"]
+color = Color(0.94, 0.76, 0.44, 1)
+polygon = PackedVector2Array(560, -188, 848, -188, 848, -186, 560, -186)
+
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/CenterBatRafter"]
+color = Color(0.45, 0.28, 0.13, 1)
+polygon = PackedVector2Array(560, -184, 848, -184, 848, -182, 560, -182)
+
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/CenterBatRafter"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(560, -188, 565, -188, 565, -182, 560, -182)
+
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/CenterBatRafter"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(843, -188, 848, -188, 848, -182, 843, -182)
+
+[node name="EastBatRafter" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/EastBatRafter"]
+position = Vector2(1072, -111)
+shape = SubResource("RectShape_oneway_4")
+one_way_collision = true
+one_way_collision_margin = 1.0
+
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/EastBatRafter"]
+color = Color(0.76, 0.51, 0.24, 1)
+polygon = PackedVector2Array(960, -112, 1184, -112, 1184, -106, 960, -106)
+
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/EastBatRafter"]
+color = Color(0.94, 0.76, 0.44, 1)
+polygon = PackedVector2Array(960, -112, 1184, -112, 1184, -110, 960, -110)
+
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/EastBatRafter"]
+color = Color(0.45, 0.28, 0.13, 1)
+polygon = PackedVector2Array(960, -108, 1184, -108, 1184, -106, 960, -106)
+
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/EastBatRafter"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(960, -112, 965, -112, 965, -106, 960, -106)
+
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/EastBatRafter"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(1179, -112, 1184, -112, 1184, -106, 1179, -106)
+
+[node name="BatRoostWest" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(336, -94)
+metadata/guaranteed = true
+
+[node name="BatRoostCenterL" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(640, -170)
+metadata/guaranteed = true
+
+[node name="BatRoostCenterR" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(768, -170)
+
+[node name="BatRoostEast" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(1072, -94)
+metadata/guaranteed = true
+
+[node name="GalleryCanopyVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+position = Vector2(488, -516)
+vine_length = 176
+
+[node name="BatGallerySkyNest" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/BatGallerySkyNest"]
+position = Vector2(712, -450)
+shape = SubResource("RectShape_solid_5")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/BatGallerySkyNest"]
+color = Color(0.24, 0.28, 0.32, 1)
+polygon = PackedVector2Array(624, -464, 800, -464, 800, -436, 624, -436)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/BatGallerySkyNest"]
+color = Color(0.46, 0.64, 0.58, 1)
+polygon = PackedVector2Array(624, -464, 800, -464, 800, -454.2, 624, -454.2)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/BatGallerySkyNest"]
+color = Color(0.76, 0.88, 0.74, 1)
+polygon = PackedVector2Array(624, -464, 800, -464, 800, -461, 624, -461)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/BatGallerySkyNest"]
+points = PackedVector2Array(624, -464, 800, -464, 800, -436, 624, -436, 624, -464)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="BatGallerySign" type="Label" parent="Visuals"]
+offset_left = 559
+offset_top = -240
+offset_right = 849
+offset_bottom = -216
+theme_override_colors/font_color = Color(0.84, 0.72, 0.98, 0.90)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "WATCH ABOVE: ROOSTING BATS"
+horizontal_alignment = 1
+
+[node name="SkyNestSign" type="Label" parent="Visuals"]
+offset_left = 567
+offset_top = -512
+offset_right = 857
+offset_bottom = -488
+theme_override_colors/font_color = Color(0.56, 0.94, 0.72, 0.92)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "[ROPE SWING] SKY NEST"
+horizontal_alignment = 1
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(336, -2)
+
+[node name="RewardOrTrapSpot2" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(704, -2)
+
+[node name="RewardOrTrapSpot3" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(1072, -2)
+
+[node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(704, -2)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(712, -468)
+metadata/guaranteed = true
+metadata/prefer_book = true
+
+[node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(112, -8)
+
+[node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(1296, -8)
+

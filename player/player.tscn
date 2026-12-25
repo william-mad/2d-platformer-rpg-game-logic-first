@@ -92,8 +92,8 @@ diffuse_texture = ExtResource("58_player_fall")
 normal_texture = ExtResource("59_player_fall_n")
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_wodsf"]
-radius = 35.0
-height = 70.0
+radius = 40.0
+height = 84.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_talk_interaction"]
 size = Vector2(120, 96)

@@ -1,0 +1,78 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/bat.gd" id="1_bat"]
+[ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="2_damage_area"]
+[ext_resource type="Script" path="res://scripts/instances/creature_hp_bar.gd" id="3_hp_bar"]
+[ext_resource type="Script" path="res://scripts/creatures/npc_inventory_component.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://scripts/creatures/npc_inventory_drop_component.gd" id="5_inventory_drop"]
+[ext_resource type="Script" path="res://scripts/creatures/monster_loot_component.gd" id="6_monster_loot"]
+[ext_resource type="Resource" path="res://data/loot_tables/bat_loot_table.tres" id="7_bat_loot"]
+[ext_resource type="SpriteFrames" path="res://images/sprites/monsters/bat_shadow_frames.tres" id="8_bat_frames"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 12.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_touch"]
+radius = 14.0
+
+[node name="Bat" type="CharacterBody2D" groups=["attack_target", "enemy", "enemies", "monster", "monsters", "rope_attachable", "bat"]]
+collision_layer = 4
+collision_mask = 161
+motion_mode = 1
+script = ExtResource("1_bat")
+max_hp = 5.0
+knockback_force = Vector2(240, -95)
+knockback_time = 0.16
+touch_damage = 1.0
+touch_knockout_damage = 12.0
+touch_damage_interval_seconds = 0.75
+rope_weight = 0.8
+
+[node name="NpcInventory" type="Node" parent="."]
+script = ExtResource("4_inventory")
+
+[node name="NpcInventoryDrop" type="Node" parent="."]
+script = ExtResource("5_inventory_drop")
+
+[node name="MonsterLoot" type="Node" parent="."]
+script = ExtResource("6_monster_loot")
+loot_table = ExtResource("7_bat_loot")
+
+[node name="BodyVisual" type="Node2D" parent="."]
+
+[node name="BatSprite" type="AnimatedSprite2D" parent="BodyVisual"]
+texture_filter = 1
+sprite_frames = ExtResource("8_bat_frames")
+animation = &"fly"
+autoplay = "fly"
+centered = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="RopeAttachPoint" type="Marker2D" parent="."]
+
+[node name="Damage_Area" type="Area2D" parent="."]
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("2_damage_area")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Damage_Area"]
+shape = SubResource("CircleShape2D_body")
+
+[node name="TouchDamageArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 134
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TouchDamageArea"]
+shape = SubResource("CircleShape2D_touch")
+debug_color = Color(1, 0.34, 0.16, 0.28)
+
+[node name="HPBar" type="ProgressBar" parent="."]
+offset_left = -18.0
+offset_top = -24.0
+offset_right = 18.0
+offset_bottom = -19.0
+show_percentage = false
+script = ExtResource("3_hp_bar")

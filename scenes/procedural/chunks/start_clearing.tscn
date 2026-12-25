@@ -11,16 +11,18 @@ display_name = "Start Clearing"
 chunk_role = 0
 weight = 1
 difficulty_tier = 1
-tags = Array[StringName]([&"start", &"safe_zone"])
+tags = Array[StringName]([&"start", &"safe_zone", &"flat_ground"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
-size = Vector2(768, 192)
+size = Vector2(896, 192)
 
 [sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
 size = Vector2(120, 56)
 
 [sub_resource type="RectangleShape2D" id="RectShape_oneway_3"]
-size = Vector2(112, 14)
+size = Vector2(112, 2)
 
 [node name="StartClearing" type="Node2D"]
 script = ExtResource("1_chunk")
@@ -30,14 +32,16 @@ display_name = "Start Clearing"
 chunk_role = 0
 weight = 1
 difficulty_tier = 1
-tags = Array[StringName]([&"start", &"safe_zone"])
-local_bounds = Rect2(0, -352, 768, 544)
+tags = Array[StringName]([&"start", &"safe_zone", &"flat_ground"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+local_bounds = Rect2(0, -352, 896, 544)
 
 [node name="EntrySocket" type="Marker2D" parent="."]
 position = Vector2(0, 0)
 
 [node name="ExitSocket" type="Marker2D" parent="."]
-position = Vector2(768, 0)
+position = Vector2(896, 0)
 
 [node name="Visuals" type="Node2D" parent="."]
 
@@ -53,6 +57,12 @@ position = Vector2(768, 0)
 
 [node name="MonsterSpawns" type="Node2D" parent="Markers"]
 
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
 [node name="LootSpawns" type="Node2D" parent="Markers"]
 
 [node name="RopeAnchors" type="Node2D" parent="Markers"]
@@ -64,27 +74,27 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ClearingFloor"]
-position = Vector2(384, 96)
+position = Vector2(448, 96)
 shape = SubResource("RectShape_solid_1")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingFloor"]
 color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(0, 0, 768, 0, 768, 192, 0, 192)
+polygon = PackedVector2Array(0, 0, 896, 0, 896, 192, 0, 192)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingFloor"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(2, 120, 766, 120, 766, 190, 2, 190)
+polygon = PackedVector2Array(2, 120, 894, 120, 894, 190, 2, 190)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingFloor"]
 color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(0, 0, 768, 0, 768, 10, 0, 10)
+polygon = PackedVector2Array(0, 0, 896, 0, 896, 10, 0, 10)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingFloor"]
 color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(0, 0, 768, 0, 768, 3, 0, 3)
+polygon = PackedVector2Array(0, 0, 896, 0, 896, 3, 0, 3)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ClearingFloor"]
-points = PackedVector2Array(0, 0, 768, 0, 768, 192, 0, 192, 0, 0)
+points = PackedVector2Array(0, 0, 896, 0, 896, 192, 0, 192, 0, 0)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
@@ -93,27 +103,27 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WarmupStep"]
-position = Vector2(524, -28)
+position = Vector2(588, -28)
 shape = SubResource("RectShape_solid_2")
 
 [node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WarmupStep"]
 color = Color(0.20, 0.24, 0.28, 1)
-polygon = PackedVector2Array(464, -56, 584, -56, 584, 0, 464, 0)
+polygon = PackedVector2Array(528, -56, 648, -56, 648, 0, 528, 0)
 
 [node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/WarmupStep"]
 color = Color(0.14, 0.17, 0.21, 0.72)
-polygon = PackedVector2Array(466, -25.2, 582, -25.2, 582, -2, 466, -2)
+polygon = PackedVector2Array(530, -25.2, 646, -25.2, 646, -2, 530, -2)
 
 [node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WarmupStep"]
 color = Color(0.35, 0.56, 0.38, 1)
-polygon = PackedVector2Array(464, -56, 584, -56, 584, -46, 464, -46)
+polygon = PackedVector2Array(528, -56, 648, -56, 648, -46, 528, -46)
 
 [node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WarmupStep"]
 color = Color(0.54, 0.76, 0.49, 1)
-polygon = PackedVector2Array(464, -56, 584, -56, 584, -53, 464, -53)
+polygon = PackedVector2Array(528, -56, 648, -56, 648, -53, 528, -53)
 
 [node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WarmupStep"]
-points = PackedVector2Array(464, -56, 584, -56, 584, 0, 464, 0, 464, -56)
+points = PackedVector2Array(528, -56, 648, -56, 648, 0, 528, 0, 528, -56)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
@@ -122,30 +132,30 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/WarmupPerch"]
-position = Vector2(656, -117)
+position = Vector2(720, -123)
 shape = SubResource("RectShape_oneway_3")
 one_way_collision = true
-one_way_collision_margin = 8.0
+one_way_collision_margin = 1.0
 
 [node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/WarmupPerch"]
 color = Color(0.76, 0.51, 0.24, 1)
-polygon = PackedVector2Array(600, -124, 712, -124, 712, -110, 600, -110)
+polygon = PackedVector2Array(664, -124, 776, -124, 776, -118, 664, -118)
 
 [node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/WarmupPerch"]
 color = Color(0.94, 0.76, 0.44, 1)
-polygon = PackedVector2Array(600, -124, 712, -124, 712, -121, 600, -121)
+polygon = PackedVector2Array(664, -124, 776, -124, 776, -122, 664, -122)
 
 [node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/WarmupPerch"]
 color = Color(0.45, 0.28, 0.13, 1)
-polygon = PackedVector2Array(600, -113, 712, -113, 712, -110, 600, -110)
+polygon = PackedVector2Array(664, -120, 776, -120, 776, -118, 664, -118)
 
 [node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/WarmupPerch"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(600, -124, 606, -124, 606, -110, 600, -110)
+polygon = PackedVector2Array(664, -124, 669, -124, 669, -118, 664, -118)
 
 [node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/WarmupPerch"]
 color = Color(0.52, 0.34, 0.16, 1)
-polygon = PackedVector2Array(706, -124, 712, -124, 712, -110, 706, -110)
+polygon = PackedVector2Array(771, -124, 776, -124, 776, -118, 771, -118)
 
 [node name="TrailPillarBack" type="Polygon2D" parent="Visuals"]
 z_index = -4
@@ -163,28 +173,28 @@ color = Color(0.22, 0.56, 0.40, 0.85)
 polygon = PackedVector2Array(156, -120, 210, -120, 210, -96, 156, -96)
 
 [node name="ReturnSign" type="Label" parent="Visuals"]
-offset_left = 30
+offset_left = -5
 offset_top = -162
-offset_right = 250
+offset_right = 285
 offset_bottom = -138
 theme_override_colors/font_color = Color(0.92, 0.90, 0.78, 0.88)
 theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "<- PATH TO JUNGLE"
 horizontal_alignment = 1
 
 [node name="AdvanceSign" type="Label" parent="Visuals"]
-offset_left = 530
+offset_left = 575
 offset_top = -162
-offset_right = 750
+offset_right = 865
 offset_bottom = -138
 theme_override_colors/font_color = Color(0.76, 0.94, 0.74, 0.92)
 theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "EXPEDITION ->"
 horizontal_alignment = 1
 
@@ -207,8 +217,11 @@ spawn_id = &"from_path_to_jungle"
 position = Vector2(268, -8)
 
 [node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
-position = Vector2(696, -8)
+position = Vector2(816, -8)
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(416, -2)
 
 [node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
-position = Vector2(656, -128)
+position = Vector2(720, -128)
 

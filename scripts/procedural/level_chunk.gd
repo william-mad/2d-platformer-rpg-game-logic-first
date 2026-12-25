@@ -18,6 +18,9 @@ const GROUP_MONSTER_SPAWN: StringName = &"chunk_monster_spawn"
 const GROUP_LOOT_SPAWN: StringName = &"chunk_loot_spawn"
 const GROUP_ROPE_ANCHOR: StringName = &"chunk_rope_anchor"
 const GROUP_SAFE_RESPAWN: StringName = &"chunk_safe_respawn"
+const GROUP_BAT_ROOST: StringName = &"chunk_bat_roost"
+const GROUP_ROCKET_LINE: StringName = &"chunk_rocket_line"
+const GROUP_REWARD_OR_TRAP: StringName = &"chunk_reward_or_trap"
 
 @export_group("Chunk Contract")
 @export var metadata: LevelChunkMetadata
@@ -28,6 +31,8 @@ const GROUP_SAFE_RESPAWN: StringName = &"chunk_safe_respawn"
 @export_range(0.05, 10.0, 0.05) var weight: float = 1.0
 @export_range(1, 10, 1) var difficulty_tier: int = 1
 @export var tags: Array[StringName] = []
+@export var required_abilities: Array[StringName] = []
+@export var skill_route_abilities: Array[StringName] = []
 
 @export_group("Layout & Greybox")
 ## Authored local bounding box covering this chunk's walkable geometry and headroom.
@@ -155,6 +160,18 @@ func has_tag(tag: StringName) -> bool:
 	return get_tags().has(tag)
 
 
+func get_required_abilities() -> Array[StringName]:
+	if metadata != null and not metadata.required_abilities.is_empty():
+		return metadata.required_abilities.duplicate()
+	return required_abilities.duplicate()
+
+
+func get_skill_route_abilities() -> Array[StringName]:
+	if metadata != null and not metadata.skill_route_abilities.is_empty():
+		return metadata.skill_route_abilities.duplicate()
+	return skill_route_abilities.duplicate()
+
+
 func allows_consecutive_repeat() -> bool:
 	if metadata != null:
 		return metadata.allow_consecutive_repeat
@@ -243,6 +260,18 @@ func get_loot_spawn_markers() -> Array[Marker2D]:
 
 func get_rope_anchor_markers() -> Array[Marker2D]:
 	return _collect_markers("Markers/RopeAnchors", GROUP_ROPE_ANCHOR, "RopeOrVineAnchor")
+
+
+func get_bat_roost_markers() -> Array[Marker2D]:
+	return _collect_markers("Markers/BatRoosts", GROUP_BAT_ROOST, "BatRoost")
+
+
+func get_rocket_line_markers() -> Array[Marker2D]:
+	return _collect_markers("Markers/RocketLines", GROUP_ROCKET_LINE, "RocketLine")
+
+
+func get_reward_or_trap_markers() -> Array[Marker2D]:
+	return _collect_markers("Markers/RewardOrTrapSpots", GROUP_REWARD_OR_TRAP, "RewardOrTrapSpot")
 
 
 func get_safe_respawn_markers() -> Array[Marker2D]:

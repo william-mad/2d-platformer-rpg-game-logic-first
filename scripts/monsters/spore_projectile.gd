@@ -1,14 +1,17 @@
 class_name SporeProjectile
 extends Area2D
 
-## A glowing spore spat by a sporeling. Follows a gravity-shaped arc, hurts
-## the first player/NPC/prop it touches, pops on terrain, and never hurts
-## monsters — sporelings only threaten the household, each other is off-limits.
+## A glowing organic spore pod spat by a sporeling. Follows a gravity-shaped
+## arc with a soft additive halo and drifting pollen trail, hurts the first
+## player/NPC/prop it touches, pops on terrain, and never hurts monsters.
+
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
+const RADIAL_GLOW_TEX: Texture2D = preload("res://images/sprites/effects/soft_radial_glow.tres")
 
 @export var damage: float = 0.5
 @export var knockout_damage: float = 8.0
 @export_range(0.1, 10.0, 0.1, "suffix:s") var lifetime_seconds: float = 1.5
-@export_range(0.0, 20.0, 0.5, "suffix:rad/s") var spin_speed: float = 6.0
+@export_range(0.0, 20.0, 0.5, "suffix:rad/s") var spin_speed: float = 4.5
 @export_range(0.0, 1800.0, 25.0, "suffix:px/s²") var gravity_acceleration: float = 900.0
 @export_range(100.0, 1600.0, 25.0, "suffix:px/s") var maximum_fall_speed: float = 900.0
 
@@ -17,16 +20,62 @@ var source: Node = null
 
 var _lifetime_left: float = 0.0
 var _pop_countdown: float = 0.0
+var _pulse_phase: float = 0.0
 var _spent: bool = false
 
 @onready var visual: Node2D = get_node_or_null("Visual") as Node2D
+var _aura_sprite: Sprite2D
+var _trail_particles: CPUParticles2D
 
 
 func _ready() -> void:
 	add_to_group(&"spore_projectile")
 	_lifetime_left = maxf(lifetime_seconds, 0.1)
+	_pulse_phase = float(get_instance_id() % 100) * 0.17
 	body_entered.connect(_on_body_entered)
 	area_entered.connect(_on_area_entered)
+	_setup_spore_glow_and_trail()
+
+
+func _setup_spore_glow_and_trail() -> void:
+	var falloff := RADIAL_GLOW_TEX
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	add_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+
+	if visual != null:
+		_aura_sprite = Sprite2D.new()
+		_aura_sprite.name = "AuraGlow"
+		_aura_sprite.texture = falloff
+		_aura_sprite.material = add_mat
+		_aura_sprite.scale = Vector2(0.11, 0.11)
+		_aura_sprite.modulate = Color(1.0, 0.84, 0.42, 0.65)
+		_aura_sprite.z_index = -1
+		visual.add_child(_aura_sprite)
+
+	_trail_particles = CPUParticles2D.new()
+	_trail_particles.name = "SporeTrail"
+	_trail_particles.amount = 10
+	_trail_particles.lifetime = 0.28
+	_trail_particles.local_coords = false
+	_trail_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	_trail_particles.emission_sphere_radius = 3.5
+	_trail_particles.direction = Vector2(0.0, -1.0)
+	_trail_particles.spread = 180.0
+	_trail_particles.gravity = Vector2(0.0, 45.0)
+	_trail_particles.initial_velocity_min = 6.0
+	_trail_particles.initial_velocity_max = 22.0
+	_trail_particles.scale_amount_min = 1.5
+	_trail_particles.scale_amount_max = 3.0
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(1.0, 0.96, 0.68, 0.92),
+		Color(0.98, 0.68, 0.72, 0.55),
+		Color(0.85, 0.52, 0.62, 0.0),
+	])
+	_trail_particles.color_ramp = ramp
+	add_child(_trail_particles)
 
 
 func launch(spawn_velocity: Vector2, spawn_source: Node) -> void:
@@ -50,8 +99,14 @@ func _physics_process(delta: float) -> void:
 		var velocity_before_gravity := velocity
 		velocity.y = minf(velocity.y + gravity_acceleration * delta, maximum_fall_speed)
 		global_position += (velocity_before_gravity + velocity) * 0.5 * delta
+	_pulse_phase += delta * 14.0
 	if visual != null:
 		visual.rotation += spin_speed * delta
+		var pulse := 1.0 + 0.14 * sin(_pulse_phase)
+		visual.scale = Vector2(pulse, 2.0 - pulse)
+	if _aura_sprite != null:
+		var glow_s := 0.105 + 0.025 * sin(_pulse_phase * 1.2)
+		_aura_sprite.scale = Vector2(glow_s, glow_s)
 	_sweep_terrain()
 
 
@@ -171,9 +226,23 @@ func _pop() -> void:
 	if _spent:
 		return
 	_spent = true
-	_pop_countdown = 0.06
+	_pop_countdown = 0.08
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
+	if _trail_particles != null:
+		_trail_particles.emitting = false
 	if visual != null:
-		visual.scale = Vector2.ONE * 1.6
-		visual.modulate = Color(0.96, 0.9, 0.75, 0.4)
+		visual.scale = Vector2.ONE * 1.8
+		visual.modulate = Color(1.0, 0.92, 0.65, 0.45)
+	if is_inside_tree() and PIXEL_FX_SCRIPT.has_effect(&"spawn/poof"):
+		var fx_parent := get_tree().current_scene if get_tree() != null and get_tree().current_scene != null else get_parent()
+		if fx_parent != null:
+			PIXEL_FX_SCRIPT.spawn(fx_parent, &"spawn/poof", global_position, {
+				"loop": false,
+				"auto_free": true,
+				"scale": 0.22,
+				"speed_scale": 2.0,
+				"unshaded": true,
+				"z_index": 15,
+				"modulate": Color(1.0, 0.9, 0.56, 0.78),
+			})

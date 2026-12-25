@@ -13,10 +13,14 @@ signal level_generated(report: Dictionary)
 const DEFAULT_START_CHUNK: PackedScene = preload("res://scenes/procedural/chunks/start_clearing.tscn")
 const DEFAULT_END_CHUNK: PackedScene = preload("res://scenes/procedural/chunks/end_shrine.tscn")
 const DEFAULT_MID_CHUNKS: Array[PackedScene] = [
+	preload("res://scenes/procedural/chunks/mid_open_trail_breather.tscn"),
 	preload("res://scenes/procedural/chunks/mid_stepped_ledges.tscn"),
 	preload("res://scenes/procedural/chunks/mid_split_high_low.tscn"),
+	preload("res://scenes/procedural/chunks/mid_bat_canopy_gallery.tscn"),
+	preload("res://scenes/procedural/chunks/mid_rocket_runway.tscn"),
 	preload("res://scenes/procedural/chunks/mid_rope_chasm.tscn"),
 	preload("res://scenes/procedural/chunks/mid_vertical_climb.tscn"),
+	preload("res://scenes/procedural/chunks/mid_dash_tunnel.tscn"),
 	preload("res://scenes/procedural/chunks/mid_combat_arena.tscn"),
 	preload("res://scenes/procedural/chunks/mid_secret_alcove.tscn"),
 	preload("res://scenes/procedural/chunks/mid_descent_cascade.tscn"),
@@ -27,6 +31,8 @@ const OVERHEAD_ROPE_ANCHOR_SCENE: PackedScene = preload("res://scenes/procedural
 const SWINGING_VINE_SCENE_PATH: String = "res://scenes/things/swinging_vine.tscn"
 const WORLD_LOOT_SCENE: PackedScene = preload("res://scenes/items/world_loot_container.tscn")
 const SPELL_BOOK_SCENE: PackedScene = preload("res://scenes/instances/spell_book_pickup.tscn")
+const BAT_SCENE: PackedScene = preload("res://scenes/monsters/bat.tscn")
+const SPORE_ROCKET_SCENE: PackedScene = preload("res://scenes/monsters/spore_rocket.tscn")
 
 const MONSTER_POOL: Array[Dictionary] = [
 	{
@@ -79,20 +85,29 @@ const WALL_THICKNESS: float = 64.0
 @export_group("Seed & Structure")
 ## 0 auto-rolls a fresh non-zero seed on each entry / generation.
 @export var run_seed: int = 0
-@export_range(1, 20, 1) var mid_chunk_count: int = 6
+@export_range(1, 24, 1) var mid_chunk_count: int = 10
 @export_range(1, 99, 1) var depth: int = 1
 @export var auto_generate_on_ready: bool = true
+## When true, chunks whose main path requires specific abilities (e.g., bottomless
+## rope chasms) only enter the pool once the player has unlocked those abilities.
+## Chunks with optional skill-gated alternative routes are always eligible.
+@export var respect_ability_requirements: bool = true
 @export var start_chunk_scene: PackedScene
 @export var end_chunk_scene: PackedScene
 @export var mid_chunk_scenes: Array[PackedScene] = []
 
-@export_group("Spawning")
+@export_group("Spawning & Difficulty Scaling")
 @export var spawn_monsters: bool = true
+@export var spawn_roosting_bats: bool = true
+@export var spawn_rocket_lines: bool = true
 @export var spawn_loot: bool = true
-@export var spawn_optional_rope_anchors: bool = true
-@export_range(0.0, 1.0, 0.05) var monster_spawn_chance: float = 0.72
-@export_range(0.0, 1.0, 0.05) var loot_spawn_chance: float = 0.58
+@export var spawn_optional_rope_anchors: bool = false
+@export_range(0.0, 1.0, 0.05) var monster_spawn_chance: float = 0.65
+@export_range(0.0, 1.0, 0.05) var bat_roost_spawn_chance: float = 0.62
+@export_range(0.0, 1.0, 0.05) var loot_spawn_chance: float = 0.56
 @export_range(0.0, 1.0, 0.05) var optional_rope_anchor_chance: float = 0.55
+## Additional HP multiplier per difficulty step as the player moves deeper into the level / depths.
+@export_range(0.0, 1.0, 0.05) var progressive_hp_scale_per_tier: float = 0.16
 
 @export_group("Bounds & Pit Safety")
 @export var player_path: NodePath = NodePath("../Player")
@@ -104,8 +119,11 @@ const WALL_THICKNESS: float = 64.0
 var active_seed: int = 0
 var spawned_chunks: Array[LevelChunk] = []
 var spawned_monsters: Array[Node2D] = []
+var spawned_bats: Array[Node2D] = []
+var spawned_rocket_lines: Array[Dictionary] = []
 var spawned_loot: Array[Node2D] = []
 var spawned_optional_anchors: Array[Node2D] = []
+var reward_or_trap_spots: Array[Vector2] = []
 var world_bounds: Rect2 = Rect2()
 var last_generation_report: Dictionary = {}
 
@@ -207,22 +225,31 @@ func generate_level(seed_override: int = -1, mid_count_override: int = -1) -> Di
 		else:
 			world_bounds = world_bounds.merge(chunk_world_bounds)
 
+		var chunk_progress := _compute_chunk_progress(index, selected_scenes.size())
+		var chunk_difficulty := compute_progressive_difficulty(chunk_progress, depth)
 		chunk_records.append({
 			"index": index,
 			"chunk_id": chunk.get_chunk_id(),
 			"display_name": chunk.get_display_name(),
 			"role": chunk.get_chunk_role(),
 			"difficulty_tier": chunk.get_difficulty_tier(),
+			"level_progress": chunk_progress,
+			"difficulty_score": chunk_difficulty,
 			"tags": chunk.get_tags(),
 			"global_position": chunk.global_position,
 			"entry_world": entry_world,
 			"exit_world": exit_world,
 		})
+		for spot in chunk.get_reward_or_trap_markers():
+			var spot_pos := spot.global_position if spot.is_inside_tree() else chunk.global_position + spot.position
+			reward_or_trap_spots.append(spot_pos)
 
 	_build_outer_bounds_and_pit()
-	var spawned_monster_records := _populate_monsters(rng) if spawn_monsters else []
-	var spawned_loot_records := _populate_loot(rng) if spawn_loot else []
-	var spawned_anchor_positions := _populate_optional_rope_anchors(rng) if spawn_optional_rope_anchors else []
+	var spawned_monster_records: Array[Dictionary] = _populate_monsters(rng) if spawn_monsters else ([] as Array[Dictionary])
+	var spawned_bat_records: Array[Dictionary] = _populate_roosting_bats(rng) if (spawn_monsters and spawn_roosting_bats) else ([] as Array[Dictionary])
+	var spawned_rocket_line_records: Array[Dictionary] = _populate_rocket_lines(rng) if (spawn_monsters and spawn_rocket_lines) else ([] as Array[Dictionary])
+	var spawned_loot_records: Array[Dictionary] = _populate_loot(rng) if spawn_loot else ([] as Array[Dictionary])
+	var spawned_anchor_positions: Array[Vector2] = _populate_optional_rope_anchors(rng) if spawn_optional_rope_anchors else ([] as Array[Vector2])
 
 	_has_safe_player_pos = false
 	var start_spawn_pos := get_start_spawn_world_position()
@@ -247,7 +274,10 @@ func generate_level(seed_override: int = -1, mid_count_override: int = -1) -> Di
 		"world_bounds": world_bounds,
 		"start_spawn_position": start_spawn_pos,
 		"monsters": spawned_monster_records,
+		"bats": spawned_bat_records,
+		"rocket_lines": spawned_rocket_line_records,
 		"loot": spawned_loot_records,
+		"reward_or_trap_spots": reward_or_trap_spots.duplicate(),
 		"optional_anchors": spawned_anchor_positions,
 	}
 	level_generated.emit(last_generation_report)
@@ -270,8 +300,11 @@ func set_and_generate_seed(new_seed: int) -> Dictionary:
 func clear_generated_level(immediate_free: bool = false) -> void:
 	spawned_chunks.clear()
 	spawned_monsters.clear()
+	spawned_bats.clear()
+	spawned_rocket_lines.clear()
 	spawned_loot.clear()
 	spawned_optional_anchors.clear()
+	reward_or_trap_spots.clear()
 	_pit_hazard_area = null
 	world_bounds = Rect2()
 
@@ -483,9 +516,45 @@ func _rebuild_mid_catalog_cache() -> void:
 			"weight": probe.get_weight(),
 			"difficulty_tier": probe.get_difficulty_tier(),
 			"elevation_delta": probe.get_elevation_delta(),
+			"tags": probe.get_tags(),
+			"required_abilities": probe.get_required_abilities(),
+			"skill_route_abilities": probe.get_skill_route_abilities(),
 			"allow_consecutive_repeat": probe.allows_consecutive_repeat(),
 		})
 		probe.free()
+
+
+func compute_progressive_difficulty(level_progress: float, run_depth: int = -1) -> float:
+	var resolved_depth := depth if run_depth < 0 else maxi(run_depth, 1)
+	var clamped_progress := clampf(level_progress, 0.0, 1.0)
+	# Monotonically scales from 1.0 at start of depth 1 up through 3.0+ at late run / higher depths.
+	return 1.0 + clamped_progress * 2.0 + float(maxi(resolved_depth - 1, 0)) * 0.85
+
+
+func _compute_chunk_progress(chunk_index: int, total_chunks: int) -> float:
+	if total_chunks <= 2:
+		return 0.0
+	var mid_total := maxi(total_chunks - 2, 1)
+	var mid_slot := clampi(chunk_index - 1, 0, mid_total - 1)
+	if mid_total <= 1:
+		return 0.5
+	return float(mid_slot) / float(mid_total - 1)
+
+
+func _entry_meets_ability_requirements(entry: Dictionary) -> bool:
+	if not respect_ability_requirements:
+		return true
+	var required: Array = entry.get("required_abilities", [])
+	if required.is_empty():
+		return true
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression == null or not progression.has_method("is_ability_unlocked"):
+		return false
+	for ability_variant in required:
+		var ability_id := StringName(ability_variant)
+		if ability_id != &"" and not bool(progression.call("is_ability_unlocked", ability_id)):
+			return false
+	return true
 
 
 func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[PackedScene]:
@@ -493,37 +562,64 @@ func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[Packe
 	if start_chunk_scene != null:
 		sequence.append(start_chunk_scene)
 
+	var eligible_pool: Array[Dictionary] = []
+	for entry in _mid_catalog_cache:
+		if _entry_meets_ability_requirements(entry):
+			eligible_pool.append(entry)
+	if eligible_pool.is_empty():
+		eligible_pool = _mid_catalog_cache.duplicate()
+
 	var prev_chunk_id: StringName = &""
+	var prev_was_breather: bool = false
+	var chunks_since_breather: int = 0
 	var usage_counts: Dictionary = {}
 	var cumulative_y: float = 0.0
 
 	for slot in range(count):
-		if _mid_catalog_cache.is_empty():
+		if eligible_pool.is_empty():
 			break
 		var candidates: Array[Dictionary] = []
-		for entry in _mid_catalog_cache:
+		for entry in eligible_pool:
 			var cid: StringName = entry["chunk_id"]
-			if cid == prev_chunk_id and not bool(entry["allow_consecutive_repeat"]) and _mid_catalog_cache.size() > 1:
+			if cid == prev_chunk_id and not bool(entry["allow_consecutive_repeat"]) and eligible_pool.size() > 1:
 				continue
 			candidates.append(entry)
 		if candidates.is_empty():
-			candidates = _mid_catalog_cache.duplicate()
+			candidates = eligible_pool.duplicate()
 
 		var weights: Array[float] = []
 		var total_weight := 0.0
 		var slot_progress := float(slot) / float(maxi(count - 1, 1))
+		var target_difficulty := compute_progressive_difficulty(slot_progress, depth)
+
 		for entry in candidates:
 			var w := float(entry["weight"])
 			var cid: StringName = entry["chunk_id"]
+			var entry_tags: Array = entry.get("tags", [])
+			var is_breather := entry_tags.has(&"breather") or entry_tags.has(&"flat_ground")
 			var used := int(usage_counts.get(cid, 0))
-			# Encourage full variety across the run before reusing chunks.
-			w *= pow(0.45, float(used))
-			# Soft difficulty ramp across the run + deeper expedition depths.
-			var tier := int(entry["difficulty_tier"])
-			if slot == 0 and tier >= 3 and depth <= 1:
-				w *= 0.45
-			elif slot_progress >= 0.5 and tier >= 2:
-				w *= 1.2
+			# Encourage rich variety before repeating chunks in long levels.
+			w *= pow(0.42, float(used))
+
+			# Progressive difficulty curve: early slots favor Tier 1, late slots / deeper runs favor Tier 2-3!
+			var tier := float(int(entry["difficulty_tier"]))
+			var tier_distance := absf(tier - clampf(target_difficulty, 1.0, 3.0))
+			w *= clampf(1.55 - tier_distance * 0.55, 0.22, 1.65)
+			if slot_progress < 0.25 and int(entry["difficulty_tier"]) >= 3 and depth <= 1:
+				w *= 0.20
+			elif slot_progress >= 0.65 and int(entry["difficulty_tier"]) >= 2:
+				w *= 1.45
+
+			# Pacing rhythm: interleave open straight-ground breather/runner stretches periodically
+			# so bigger levels breathe and provide natural staging zones for rewards/traps.
+			if is_breather:
+				if prev_was_breather:
+					w *= 0.18
+				elif chunks_since_breather >= 2:
+					w *= 2.35
+				elif slot == 0:
+					w *= 1.4
+
 			# Gentle elevation balancing so stacked vertical chunks stay readable.
 			var dy := float(entry["elevation_delta"])
 			if cumulative_y <= -240.0:
@@ -552,6 +648,9 @@ func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[Packe
 
 		sequence.append(chosen["scene"] as PackedScene)
 		prev_chunk_id = chosen["chunk_id"] as StringName
+		var chosen_tags: Array = chosen.get("tags", [])
+		prev_was_breather = chosen_tags.has(&"breather") or chosen_tags.has(&"flat_ground")
+		chunks_since_breather = 0 if prev_was_breather else (chunks_since_breather + 1)
 		usage_counts[prev_chunk_id] = int(usage_counts.get(prev_chunk_id, 0)) + 1
 		cumulative_y += float(chosen["elevation_delta"])
 
@@ -673,21 +772,30 @@ func _on_pit_hazard_body_entered(body: Node2D) -> void:
 
 func _populate_monsters(rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var records: Array[Dictionary] = []
-	for chunk_idx in range(spawned_chunks.size()):
+	var total_chunks := spawned_chunks.size()
+	for chunk_idx in range(total_chunks):
 		var chunk := spawned_chunks[chunk_idx]
 		var markers := chunk.get_monster_spawn_markers()
 		if markers.is_empty():
 			continue
 
-		var tier := chunk.get_difficulty_tier() + maxi(depth - 1, 0)
+		var progress := _compute_chunk_progress(chunk_idx, total_chunks)
+		var diff_score := compute_progressive_difficulty(progress, depth)
+		var tier := int(round(maxf(float(chunk.get_difficulty_tier()), diff_score)))
 		var is_arena := chunk.has_tag(&"combat_arena")
-		var effective_chance := clampf(monster_spawn_chance + (0.18 if is_arena else 0.0), 0.0, 1.0)
+		var is_breather := chunk.has_tag(&"breather")
+		var progress_bonus := lerpf(-0.14, 0.24, progress) + float(maxi(depth - 1, 0)) * 0.06
+		var effective_chance := clampf(
+			monster_spawn_chance + progress_bonus + (0.18 if is_arena else 0.0) - (0.25 if is_breather else 0.0),
+			0.15,
+			0.96
+		)
 
 		for m_idx in range(markers.size()):
 			var marker := markers[m_idx]
 			if rng.randf() > effective_chance:
 				continue
-			var chosen_entry := _pick_weighted_monster(rng, tier)
+			var chosen_entry := _pick_weighted_monster(rng, tier, progress)
 			if chosen_entry.is_empty():
 				continue
 			var scene := chosen_entry["scene"] as PackedScene
@@ -698,18 +806,132 @@ func _populate_monsters(rng: RandomNumberGenerator) -> Array[Dictionary]:
 				continue
 			var spawn_pos := marker.global_position if marker.is_inside_tree() else chunk.global_position + marker.position
 			monster.name = "Monster_%02d_%d_%s" % [chunk_idx, m_idx, String(chosen_entry["id"])]
+			_apply_progressive_monster_scaling(monster, diff_score)
 			_monsters_container.add_child(monster)
 			monster.global_position = spawn_pos
 			spawned_monsters.append(monster)
 			records.append({
 				"id": chosen_entry["id"],
 				"chunk_index": chunk_idx,
+				"difficulty_score": diff_score,
 				"position": spawn_pos,
 			})
 	return records
 
 
-func _pick_weighted_monster(rng: RandomNumberGenerator, effective_tier: int) -> Dictionary:
+func _populate_roosting_bats(rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var records: Array[Dictionary] = []
+	var total_chunks := spawned_chunks.size()
+	for chunk_idx in range(total_chunks):
+		var chunk := spawned_chunks[chunk_idx]
+		var markers := chunk.get_bat_roost_markers()
+		if markers.is_empty():
+			continue
+
+		var progress := _compute_chunk_progress(chunk_idx, total_chunks)
+		var diff_score := compute_progressive_difficulty(progress, depth)
+		var is_bat_gallery := chunk.has_tag(&"bat_roosts")
+		var effective_chance := clampf(
+			bat_roost_spawn_chance + lerpf(-0.12, 0.26, progress) + float(maxi(depth - 1, 0)) * 0.08 + (0.22 if is_bat_gallery else 0.0),
+			0.20,
+			0.96
+		)
+
+		for b_idx in range(markers.size()):
+			var marker := markers[b_idx]
+			var guaranteed := bool(marker.get_meta(&"guaranteed", false))
+			if not guaranteed and rng.randf() > effective_chance:
+				continue
+			var bat := BAT_SCENE.instantiate() as Bat
+			if bat == null:
+				continue
+			var world_pos := marker.global_position if marker.is_inside_tree() else chunk.global_position + marker.position
+			bat.name = "RoostBat_%02d_%d" % [chunk_idx, b_idx]
+			bat.start_roosted = true
+			bat.nocturnal_only = false
+			var dusk_chance := clampf(lerpf(0.10, 0.72, progress) + float(maxi(depth - 1, 0)) * 0.15, 0.0, 0.90)
+			bat.variant = Bat.Variant.DUSK if rng.randf() < dusk_chance else Bat.Variant.SHADOW
+			_apply_progressive_monster_scaling(bat, diff_score)
+			_monsters_container.add_child(bat)
+			bat.global_position = world_pos
+			bat.set_home_anchor(world_pos)
+			spawned_monsters.append(bat)
+			spawned_bats.append(bat)
+			records.append({
+				"chunk_index": chunk_idx,
+				"variant": &"dusk" if bat.variant == Bat.Variant.DUSK else &"shadow",
+				"difficulty_score": diff_score,
+				"position": world_pos,
+			})
+	return records
+
+
+func _populate_rocket_lines(rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var records: Array[Dictionary] = []
+	var total_chunks := spawned_chunks.size()
+	for chunk_idx in range(total_chunks):
+		var chunk := spawned_chunks[chunk_idx]
+		var markers := chunk.get_rocket_line_markers()
+		if markers.is_empty():
+			continue
+
+		var progress := _compute_chunk_progress(chunk_idx, total_chunks)
+		var diff_score := compute_progressive_difficulty(progress, depth)
+
+		for r_idx in range(markers.size()):
+			var marker := markers[r_idx]
+			var base_chance := float(marker.get_meta(&"line_chance", 0.55))
+			var effective_chance := clampf(base_chance + progress * 0.18 + float(maxi(depth - 1, 0)) * 0.06, 0.0, 0.98)
+			if rng.randf() > effective_chance:
+				continue
+
+			var line_length := maxf(float(marker.get_meta(&"line_length", 560.0)), 180.0)
+			var min_count := maxi(int(marker.get_meta(&"min_count", 3)), 2)
+			var max_count := maxi(int(marker.get_meta(&"max_count", 5)), min_count)
+			# Scale rocket count upward as level progress / depth climbs!
+			var scaled_min := mini(min_count + (1 if diff_score >= 2.2 else 0), max_count + 1)
+			var scaled_max := max_count + (1 if diff_score >= 2.5 else 0)
+			var count := rng.randi_range(scaled_min, scaled_max)
+			var start_pos := marker.global_position if marker.is_inside_tree() else chunk.global_position + marker.position
+			var spacing := line_length / float(maxi(count - 1, 1))
+			var positions: Array[Vector2] = []
+
+			for i in range(count):
+				var rocket := SPORE_ROCKET_SCENE.instantiate() as SporeRocket
+				if rocket == null:
+					continue
+				var spawn_pos := start_pos + Vector2(float(i) * spacing, 0.0)
+				rocket.name = "RocketLine_%02d_%d_%d" % [chunk_idx, r_idx, i]
+				_apply_progressive_monster_scaling(rocket, diff_score)
+				_monsters_container.add_child(rocket)
+				rocket.global_position = spawn_pos
+				spawned_monsters.append(rocket)
+				positions.append(spawn_pos)
+
+			var line_rec := {
+				"chunk_index": chunk_idx,
+				"count": positions.size(),
+				"spacing": spacing,
+				"difficulty_score": diff_score,
+				"positions": positions,
+			}
+			spawned_rocket_lines.append(line_rec)
+			records.append(line_rec)
+	return records
+
+
+func _apply_progressive_monster_scaling(monster: Node, diff_score: float) -> void:
+	if not (monster is Monster):
+		return
+	var m := monster as Monster
+	var steps := maxf(diff_score - 1.0, 0.0)
+	if steps <= 0.05 or progressive_hp_scale_per_tier <= 0.0:
+		return
+	var hp_mult := 1.0 + steps * progressive_hp_scale_per_tier
+	m.max_hp = roundf(m.max_hp * hp_mult)
+
+
+func _pick_weighted_monster(rng: RandomNumberGenerator, effective_tier: int, level_progress: float = 0.5) -> Dictionary:
 	var eligible: Array[Dictionary] = []
 	var weights: Array[float] = []
 	var total := 0.0
@@ -718,8 +940,10 @@ func _pick_weighted_monster(rng: RandomNumberGenerator, effective_tier: int) -> 
 		if effective_tier < min_tier:
 			continue
 		var w := float(entry.get("base_weight", 1.0))
-		if effective_tier >= 2 and min_tier >= 2:
-			w *= 1.35
+		if min_tier >= 2:
+			w *= lerpf(0.85, 1.85, level_progress) * (1.0 + float(maxi(depth - 1, 0)) * 0.15)
+		elif entry["id"] == &"slime" and level_progress >= 0.65:
+			w *= 0.65
 		eligible.append(entry)
 		weights.append(w)
 		total += w

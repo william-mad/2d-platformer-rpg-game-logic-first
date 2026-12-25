@@ -245,6 +245,11 @@ func _try_hit(hit_node: Node, contact: Vector2 = Vector2.INF) -> void:
 	if _ignore_immune_collider(hit_node):
 		return
 
+	if hit_node.has_method("try_ignite_with_fire") or hit_node.has_method("try_cut_with_attack"):
+		if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and hit_node.has_method("try_ignite_with_fire"):
+			hit_node.call("try_ignite_with_fire", global_position, current_size.x * 0.55 + 18.0, get_damage_source())
+		return
+
 	var victim := _get_hit_victim(hit_node)
 	if victim == null:
 		if not is_static_pillar():

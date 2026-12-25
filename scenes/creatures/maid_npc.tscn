@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/creatures/npc/blueprint_social_npc.tscn" id="1_npc"]
 [ext_resource type="Texture2D" path="res://images/sprites/characters/maid/maid_idle_1.png" id="2_idle"]
@@ -341,7 +341,7 @@ tracks/4/keys = {
 
 [sub_resource type="Animation" id="Animation_maid_work_stand"]
 resource_name = "work_stand"
-length = 0.4
+length = 0.56
 loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -398,15 +398,15 @@ tracks/4/path = NodePath("Sprite2D:frame")
 tracks/4/interp = 0
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
+"times": PackedFloat32Array(0, 0.14, 0.28, 0.42),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
-"values": [12]
+"values": [12, 13, 14, 15]
 }
 
 [sub_resource type="Animation" id="Animation_maid_work_stand_cycle"]
 resource_name = "work_stand_cycle"
-length = 1.24
+length = 0.56
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -462,7 +462,7 @@ tracks/4/path = NodePath("Sprite2D:frame")
 tracks/4/interp = 0
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.22, 0.56, 0.9),
+"times": PackedFloat32Array(0, 0.14, 0.28, 0.42),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [12, 13, 14, 15]
@@ -534,7 +534,7 @@ tracks/4/keys = {
 
 [sub_resource type="Animation" id="Animation_maid_work_kneel"]
 resource_name = "work_kneel"
-length = 0.4
+length = 0.56
 loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -591,15 +591,15 @@ tracks/4/path = NodePath("Sprite2D:frame")
 tracks/4/interp = 0
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
+"times": PackedFloat32Array(0, 0.14, 0.28, 0.42),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
-"values": [8]
+"values": [8, 9, 10, 11]
 }
 
 [sub_resource type="Animation" id="Animation_maid_work_kneel_cycle"]
 resource_name = "work_kneel_cycle"
-length = 1.24
+length = 0.56
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -655,7 +655,7 @@ tracks/4/path = NodePath("Sprite2D:frame")
 tracks/4/interp = 0
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.22, 0.56, 0.9),
+"times": PackedFloat32Array(0, 0.14, 0.28, 0.42),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [8, 9, 10, 11]
@@ -727,7 +727,7 @@ tracks/4/keys = {
 
 [sub_resource type="Animation" id="Animation_maid_sit"]
 resource_name = "sit"
-length = 8.0
+length = 0.4
 loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -784,7 +784,71 @@ tracks/4/path = NodePath("Sprite2D:frame")
 tracks/4/interp = 0
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0, 5.8, 7.65, 7.82),
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [20]
+}
+
+[sub_resource type="Animation" id="Animation_maid_sit_occasional"]
+resource_name = "sit_occasional"
+length = 1.84
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:texture")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("8_actions")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite2D:hframes")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [8]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite2D:vframes")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [8]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite2D:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, -64)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Sprite2D:frame")
+tracks/4/interp = 0
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.75, 1.5, 1.68),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [16, 17, 18, 19]
@@ -792,7 +856,7 @@ tracks/4/keys = {
 
 [sub_resource type="Animation" id="Animation_maid_eat"]
 resource_name = "eat"
-length = 8.0
+length = 10.0
 loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -849,10 +913,10 @@ tracks/4/path = NodePath("Sprite2D:frame")
 tracks/4/interp = 0
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0, 5.8, 7.65, 7.82),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0, 7.6, 8.35, 9.1, 9.28, 9.44),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [16, 17, 18, 19]
+"values": [20, 16, 17, 18, 19, 20]
 }
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_maid"]
@@ -862,6 +926,7 @@ _data = {
 &"run": SubResource("Animation_maid_run"),
 &"run_start": SubResource("Animation_maid_run_start"),
 &"sit": SubResource("Animation_maid_sit"),
+&"sit_occasional": SubResource("Animation_maid_sit_occasional"),
 &"walk": SubResource("Animation_maid_walk"),
 &"work_kneel": SubResource("Animation_maid_work_kneel"),
 &"work_kneel_cycle": SubResource("Animation_maid_work_kneel_cycle"),
@@ -962,20 +1027,29 @@ animation_aliases = {
 "work_1": "work_stand",
 "work_sweep": "work_sweep"
 }
-force_unflipped_animation_names = PackedStringArray("eat", "eating", "sit", "rest_sit", "rest_couch_1", "work_stand", "work_stand_cycle", "work_kneel_down", "work_kneel", "work_kneel_cycle", "work_stand_up", "work_sweep", "sweep", "meal_prep", "meal_prep_1", "meal_cleanup_1", "work", "work_1")
+force_unflipped_animation_names = PackedStringArray("eat", "eating", "sit", "sit_occasional", "rest_sit", "rest_couch_1", "work_stand", "work_stand_cycle", "work_kneel_down", "work_kneel", "work_kneel_cycle", "work_stand_up", "work_sweep", "sweep", "meal_prep", "meal_prep_1", "meal_cleanup_1", "work", "work_1")
 grounded_locomotion_enabled = true
 run_max_speed_scale = 1.35
 
 [node name="Rest" parent="NpcStateMachine"]
+bench_sit_occasional_animation_name = &"sit_occasional"
 bench_sit_sprite_offset = Vector2(0, -10)
+occasional_animation_min_interval = 5.0
+occasional_animation_max_interval = 11.0
 couch_pose_loop_animations = Array[StringName]([&"rest_couch_1"])
-couch_pose_occasional_animations = {}
+couch_pose_occasional_animations = {
+&"rest_couch_1": &"sit_occasional"
+}
 couch_pose_sprite_offsets = {
 &"rest_couch_1": Vector2(0, -14)
 }
+couch_occasional_min_interval = 5.0
+couch_occasional_max_interval = 11.0
 
 [node name="Work" parent="NpcStateMachine"]
 work_progress_tick_seconds = 0.5
+work_stand_cycle_animation_name = &""
+work_kneel_cycle_animation_name = &""
 
 [node name="Roped" parent="NpcStateMachine"]
 struggle_speed_multiplier = 0.45

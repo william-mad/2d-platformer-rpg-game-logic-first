@@ -43,8 +43,10 @@ func physics_update_before_move(_delta: float) -> void:
 
 
 func physics_update_after_move(_delta: float) -> PlayerState:
-	#player going down is falling:
-	if player.velocity.y > 0.5:
+	if player.ongrounddetection.is_colliding():
+		return idle
+	# Exit to Fall immediately if the supporting ledge disappears or is not valid terrain.
+	if player.velocity.y > 0.5 or not player.is_on_floor() or not has_valid_ledge_floor_collision():
 		return fall
-		
+
 	return next_state

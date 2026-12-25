@@ -5,6 +5,14 @@ class_name PlayerStateJump extends PlayerState
 @export var minimum_jump_velocity: float = 300.0
 @export var ledge_jump_velocity: float = 600.0
 
+@export_group("Wall Jump")
+@export_range(0.0, 2000.0, 5.0, "suffix:px/s") var wall_jump_vertical_velocity: float = 620.0
+@export_range(0.0, 2000.0, 5.0, "suffix:px/s") var wall_jump_horizontal_speed: float = 380.0
+@export_range(0.0, 20000.0, 50.0, "suffix:px/s^2") var wall_jump_forward_accel: float = 2800.0
+@export_range(0.0, 1.0, 0.01, "suffix:s") var wall_jump_control_lock_time: float = 0.16
+@export_range(0.0, 1.0, 0.01, "suffix:s") var wall_jump_air_control_blend_time: float = 0.14
+@export_range(0.0, 0.5, 0.01, "suffix:s") var wall_jump_relatch_cooldown: float = 0.10
+
 var active_jump_velocity: float = 300.0
 var air_movement_speed: float = 120.0
 var using_running_profile: bool = false
@@ -20,10 +28,14 @@ func enter() -> void:
 	player.ledgedetec.enabled = true
 	player.animation_player.play("jump")
 	player.animation_player.pause()
-	if player.previous_state == ledge_grab or player.previous_state is PlayerStateWallSlide:
+	if player.previous_state is PlayerStateWallSlide:
+		_begin_wall_jump(player.previous_state as PlayerStateWallSlide)
+	elif player.previous_state == ledge_grab:
+		player.clear_wall_jump_momentum()
 		active_jump_velocity = ledge_jump_velocity
 		player.velocity.y = -active_jump_velocity
 	else:
+		player.clear_wall_jump_momentum()
 		player.velocity.y = -active_jump_velocity
 	set_jump_frame()
 	pass
@@ -32,6 +44,7 @@ func enter() -> void:
 
 func exit() -> void:
 	player.ledgedetec.enabled = false
+	player.set_collider_disabled(player.ledgegrabcolider, true)
 	pass
 
 
@@ -56,27 +69,43 @@ func handle_input(_event : InputEvent) -> PlayerState:
 func process(_delta: float) -> PlayerState:
 	return next_state
 
-func physics_update_before_move(_delta: float) -> void:
-	var disable_grip := not player.ledgedetec.is_colliding()
-	if player.ledgegrabcolider.disabled != disable_grip:
-		player.ledgegrabcolider.disabled = disable_grip
+func physics_update_before_move(delta: float) -> void:
+	update_ledge_grab_collider()
 	air_movement_speed = player.get_run_speed()
-	player.velocity.x = player.direction.x * air_movement_speed
+	player.apply_air_horizontal_velocity(delta, air_movement_speed)
 
 
 func physics_update_after_move(_delta: float) -> PlayerState:
 	#player on the floor, is idle:
 	if player.is_on_floor():
-		if player.ongrounddetection.is_colliding():
+		if can_enter_ledge_grab():
 			return ledge_grab
-		else:
-			return get_ground_movement_state_for_profile(using_running_profile)
+		return get_ground_movement_state_for_profile(using_running_profile)
 	#player going down is falling:
 	if player.velocity.y >= 0:
 		return fall
 
 	set_jump_frame()
 	return next_state
+
+
+func _begin_wall_jump(wall_slide_state: PlayerStateWallSlide) -> void:
+	var wall_jump_dir := -signf(wall_slide_state.wall_side)
+	if is_zero_approx(wall_jump_dir):
+		wall_jump_dir = 1.0 if player.sprite_2d.flip_h else -1.0
+	var launch_horizontal_speed := maxf(wall_jump_horizontal_speed, player.get_run_speed() * 1.15)
+	active_jump_velocity = wall_jump_vertical_velocity
+	player.velocity.y = -wall_jump_vertical_velocity
+	player.velocity.x = wall_jump_dir * launch_horizontal_speed
+	player.apply_facing_left(wall_jump_dir < 0.0)
+	player.start_wall_jump_momentum(
+		wall_jump_dir,
+		launch_horizontal_speed,
+		wall_jump_forward_accel,
+		wall_jump_control_lock_time,
+		wall_jump_air_control_blend_time
+	)
+	wall_slide_state.start_relatch_cooldown(wall_jump_relatch_cooldown)
 
 
 #func to decide the frame while in the air (responsive to velocity)

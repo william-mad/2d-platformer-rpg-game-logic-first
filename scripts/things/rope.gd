@@ -139,7 +139,14 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	if has_pending_throw():
-		_throw_controller.advance(delta)
+		if _throw_controller.is_tap_pending():
+			var pending_end := _throw_controller.get_pending_end()
+			var instant_target := _find_instant_grab_target(pending_end)
+			if instant_target != null:
+				cancel_pending_throw()
+				toggle_closest_endpoint(pending_end)
+		if has_pending_throw():
+			_throw_controller.advance(delta)
 		if not active:
 			return
 	if not active:
@@ -239,6 +246,10 @@ func begin_endpoint_gesture(
 		or not _node_is_valid(_configured_start_body)
 	):
 		return false
+
+	var instant_target := _find_instant_grab_target(end_id)
+	if instant_target != null:
+		return toggle_closest_endpoint(end_id)
 
 	var charged_throw_allowed := allow_charged_throw_override and get_attached_endpoint_count() == 0
 	var began := _throw_controller.begin(
@@ -666,6 +677,11 @@ func find_closest_attachable(excluded_body = null) -> Node2D:
 			continue
 
 		valid_attachables.append(candidate)
+		if (
+			candidate.has_method("can_rope_attach_from")
+			and not bool(candidate.call("can_rope_attach_from", origin))
+		):
+			continue
 		var candidate_position: Vector2
 		if candidate.has_method("resolve_rope_attach_world_position"):
 			candidate_position = candidate.call(
@@ -991,8 +1007,19 @@ func get_rest_length() -> float:
 	return _constraint_length
 
 
+func ratchet_rest_length_down(target_max_length: float) -> void:
+	if not active or not _endpoints_are_valid():
+		return
+	var floor_len := maxf(target_max_length, 1.0)
+	if _constraint_length <= floor_len:
+		return
+	var current_distance := _get_start_position().distance_to(_get_end_position())
+	if current_distance < _constraint_length:
+		_constraint_length = maxf(current_distance, floor_len)
+
+
 func get_hard_length() -> float:
-	return _constraint_length + maxf(elasticity, 0.1)
+	return _constraint_length + _get_effective_elasticity()
 
 
 func get_current_tension() -> float:
@@ -1322,7 +1349,7 @@ func _calculate_constraint_response(
 
 	var direction := offset / distance
 	var relative_speed := (end_velocity - start_velocity).dot(direction)
-	var give := maxf(elasticity, 0.1)
+	var give := _get_effective_elasticity()
 	var hard_length := _constraint_length + give
 	var projected_distance := distance + maxf(relative_speed, 0.0) * delta
 	var response_distance := maxf(distance, projected_distance)
@@ -1690,6 +1717,28 @@ func _should_hide_rope_line() -> bool:
 		(_node_is_valid(start_body) and start_body.has_method("replaces_rope_visual") and bool(start_body.call("replaces_rope_visual")))
 		or (_node_is_valid(end_body) and end_body.has_method("replaces_rope_visual") and bool(end_body.call("replaces_rope_visual")))
 	)
+
+
+func _find_instant_grab_target(end_id: StringName) -> Node2D:
+	if not _is_valid_endpoint_id(end_id) or endpoint_is_attached(end_id):
+		return null
+	var candidate := find_closest_attachable(_get_other_endpoint_body(end_id))
+	if (
+		candidate != null
+		and candidate.has_method("prefers_instant_rope_grab")
+		and bool(candidate.call("prefers_instant_rope_grab"))
+	):
+		return candidate
+	return null
+
+
+func _get_effective_elasticity() -> float:
+	var give := maxf(elasticity, 0.1)
+	if _node_is_valid(start_body) and start_body.has_method("get_rope_elasticity"):
+		give = minf(give, maxf(float(start_body.call("get_rope_elasticity")), 0.1))
+	if _node_is_valid(end_body) and end_body.has_method("get_rope_elasticity"):
+		give = minf(give, maxf(float(end_body.call("get_rope_elasticity")), 0.1))
+	return give
 
 
 func _get_effective_max_length() -> float:

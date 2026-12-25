@@ -1,0 +1,174 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_open_trail_breather"
+display_name = "Open Jungle Trail"
+chunk_role = 1
+weight = 1.45
+difficulty_tier = 1
+tags = Array[StringName]([&"breather", &"flat_ground", &"straight_trail"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(1408, 192)
+
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_2"]
+size = Vector2(224, 2)
+
+[node name="MidOpenTrailBreather" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_open_trail_breather"
+display_name = "Open Jungle Trail"
+chunk_role = 1
+weight = 1.45
+difficulty_tier = 1
+tags = Array[StringName]([&"breather", &"flat_ground", &"straight_trail"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+local_bounds = Rect2(0, -400, 1408, 592)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1408, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="OpenTrailFloor" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/OpenTrailFloor"]
+position = Vector2(704, 96)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/OpenTrailFloor"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 1408, 0, 1408, 192, 0, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/OpenTrailFloor"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 120, 1406, 120, 1406, 190, 2, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/OpenTrailFloor"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(0, 0, 1408, 0, 1408, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/OpenTrailFloor"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(0, 0, 1408, 0, 1408, 3, 0, 3)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/OpenTrailFloor"]
+points = PackedVector2Array(0, 0, 1408, 0, 1408, 192, 0, 192, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="Milestone1" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.32, 0.36, 0.40, 0.85)
+polygon = PackedVector2Array(280, -34, 294, -34, 294, 0, 280, 0)
+
+[node name="Milestone2" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.32, 0.36, 0.40, 0.85)
+polygon = PackedVector2Array(704, -42, 720, -42, 720, 0, 704, 0)
+
+[node name="Milestone3" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.32, 0.36, 0.40, 0.85)
+polygon = PackedVector2Array(1120, -34, 1134, -34, 1134, 0, 1120, 0)
+
+[node name="TrailShadeDeck" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/TrailShadeDeck"]
+position = Vector2(1152, -111)
+shape = SubResource("RectShape_oneway_2")
+one_way_collision = true
+one_way_collision_margin = 1.0
+
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/TrailShadeDeck"]
+color = Color(0.76, 0.51, 0.24, 1)
+polygon = PackedVector2Array(1040, -112, 1264, -112, 1264, -106, 1040, -106)
+
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/TrailShadeDeck"]
+color = Color(0.94, 0.76, 0.44, 1)
+polygon = PackedVector2Array(1040, -112, 1264, -112, 1264, -110, 1040, -110)
+
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/TrailShadeDeck"]
+color = Color(0.45, 0.28, 0.13, 1)
+polygon = PackedVector2Array(1040, -108, 1264, -108, 1264, -106, 1040, -106)
+
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/TrailShadeDeck"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(1040, -112, 1045, -112, 1045, -106, 1040, -106)
+
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/TrailShadeDeck"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(1259, -112, 1264, -112, 1264, -106, 1259, -106)
+
+[node name="BatRoostShade1" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(1152, -94)
+
+[node name="RocketLineTrail" type="Marker2D" parent="Markers/RocketLines" groups=["chunk_rocket_line"]]
+position = Vector2(280, -2)
+metadata/line_length = 620
+metadata/min_count = 3
+metadata/max_count = 5
+metadata/line_chance = 0.45
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(224, -2)
+
+[node name="RewardOrTrapSpot2" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(592, -2)
+
+[node name="RewardOrTrapSpot3" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(960, -2)
+
+[node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(1320, -2)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(1152, -116)
+
+[node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(128, -8)
+
+[node name="SafeRespawnMid" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(704, -8)
+
+[node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(1280, -8)
+

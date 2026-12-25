@@ -11,10 +11,14 @@ const PLAYER_SCENE_PATH := "res://player/player.tscn"
 
 const ALL_CHUNK_PATHS: Array[String] = [
 	"res://scenes/procedural/chunks/start_clearing.tscn",
+	"res://scenes/procedural/chunks/mid_open_trail_breather.tscn",
+	"res://scenes/procedural/chunks/mid_rocket_runway.tscn",
+	"res://scenes/procedural/chunks/mid_bat_canopy_gallery.tscn",
 	"res://scenes/procedural/chunks/mid_stepped_ledges.tscn",
 	"res://scenes/procedural/chunks/mid_split_high_low.tscn",
 	"res://scenes/procedural/chunks/mid_rope_chasm.tscn",
 	"res://scenes/procedural/chunks/mid_vertical_climb.tscn",
+	"res://scenes/procedural/chunks/mid_dash_tunnel.tscn",
 	"res://scenes/procedural/chunks/mid_combat_arena.tscn",
 	"res://scenes/procedural/chunks/mid_secret_alcove.tscn",
 	"res://scenes/procedural/chunks/mid_descent_cascade.tscn",
@@ -44,9 +48,13 @@ func _run() -> void:
 	var scene_loader := root.get_node_or_null("SceneLoader")
 	var mother_care := root.get_node_or_null("MotherCareSystem")
 
+	var progression := root.get_node_or_null("ProgressionSystem") as GameProgressionSystem
 	var original_clean := bool(clean_mode.call("is_clean")) if clean_mode != null else false
 	var original_auto_advance := bool(world_time.get("auto_advance")) if world_time != null else true
 	var original_sim_process := npc_world_sim.is_processing() if npc_world_sim != null else false
+
+	if progression != null:
+		progression.reset_progression(false)
 
 	if clean_mode != null:
 		clean_mode.call("reset_build_lock")
@@ -62,6 +70,8 @@ func _run() -> void:
 
 	await _test_chunk_catalog_and_rope_anchor_contract()
 	await _test_physics_reachability_and_grounded_spawns()
+	await _test_skill_gated_routes_and_mandatory_swings(progression)
+	await _test_bigger_levels_progressive_difficulty_bats_and_rocket_lines()
 	await _test_determinism_variety_and_socket_alignment()
 	await _test_live_expedition_scene_camera_mother_care_and_seed_bar(clean_mode, mother_care)
 	await _test_pit_recovery_and_next_depth_portal()
@@ -77,6 +87,8 @@ func _run() -> void:
 		world_time.call("set_time", 0, 6.0)
 	if mother_care != null and mother_care.has_method("reset_state"):
 		mother_care.call("reset_state", false)
+	if progression != null:
+		progression.reset_progression(false)
 	if npc_world_sim != null:
 		npc_world_sim.set_process(original_sim_process)
 
@@ -133,7 +145,7 @@ func _test_chunk_catalog_and_rope_anchor_contract() -> void:
 
 		chunk.free()
 
-	_expect(start_count == 1 and mid_count == 8 and end_count == 1, "Chunk catalog has 1 START, 8 MID, 1 END (got %d/%d/%d)" % [start_count, mid_count, end_count])
+	_expect(start_count == 1 and mid_count == 12 and end_count == 1, "Chunk catalog has 1 START, 12 MID, 1 END (got %d/%d/%d)" % [start_count, mid_count, end_count])
 
 	# Verify OverheadRopeAnchor works directly with Player's Layer 9 rope mechanics
 	var anchor_scene := load(OVERHEAD_ROPE_ANCHOR_PATH) as PackedScene
@@ -191,23 +203,24 @@ func _test_physics_reachability_and_grounded_spawns() -> void:
 		var cid := String(chunk.get_chunk_id())
 		var space_state := chunk.get_world_2d().direct_space_state
 
-		# Every one-way platform must be Layer 1, one_way_collision=true, and thin enough for crouch+jump drop-through (<21px)
+		# Every one-way platform must be Layer 1, one_way_collision=true, razor-thin (<= 4px), and margin <= 2px
 		var one_way_parent := chunk.get_node_or_null("Geometry/OneWayPlatforms")
 		if one_way_parent != null:
 			for plat in one_way_parent.get_children():
 				var body := plat as StaticBody2D
-				_expect(body != null and body.collision_layer == 1, "%s one-way '%s' is Layer 1 StaticBody2D" % [cid, plat.name])
+				_expect(body != null and body.collision_layer == 1 and body.is_in_group(&"one_way_platform"), "%s one-way '%s' is Layer 1 one_way_platform" % [cid, plat.name])
 				var col := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
 				var rect := col.shape as RectangleShape2D if col != null else null
 				_expect(
-					col != null and col.one_way_collision and rect != null and rect.size.y <= 18.0,
-					"%s one-way '%s' has one_way_collision & drop-through thickness <= 18px" % [cid, plat.name]
+					col != null and col.one_way_collision and col.one_way_collision_margin <= 2.0 and rect != null and rect.size.y <= 4.0,
+					"%s one-way '%s' is a thin (<=4px) one-way strip with tight margin (<=2px)" % [cid, plat.name]
 				)
 
-		# Every MonsterSpawn, LootOrBookSpawn, and SafeRespawn marker must sit directly over Layer 1 ground
+		# Every MonsterSpawn, LootOrBookSpawn, RewardOrTrapSpot, and SafeRespawn marker must sit directly over Layer 1 ground
 		for marker_group: Array in [
 			["MonsterSpawn", chunk.get_monster_spawn_markers()],
 			["LootSpawn", chunk.get_loot_spawn_markers()],
+			["RewardOrTrapSpot", chunk.get_reward_or_trap_markers()],
 			["SafeRespawn", chunk.get_safe_respawn_markers()],
 		]:
 			var label := String(marker_group[0])
@@ -222,18 +235,430 @@ func _test_physics_reachability_and_grounded_spawns() -> void:
 					"%s %s '%s' sits cleanly over Layer 1 support (pos=%s)" % [cid, label, m.name, str(m.position)]
 				)
 
-		# Verify vertical climb steps inside mid_vertical_climb are comfortably below Level 1 jump height
+		# Every BatRoost marker must hang directly underneath a thin one-way platform
+		for roost_marker in chunk.get_bat_roost_markers():
+			var up_query := PhysicsRayQueryParameters2D.create(
+				roost_marker.global_position,
+				roost_marker.global_position + Vector2(0.0, -24.0),
+				1
+			)
+			var up_hit := space_state.intersect_ray(up_query)
+			var hit_collider: Object = up_hit.get("collider", null)
+			var under_one_way := hit_collider is Node and (hit_collider as Node).is_in_group(&"one_way_platform")
+			_expect(
+				under_one_way,
+				"%s BatRoost '%s' hangs flush beneath a one_way_platform (pos=%s, hit=%s)" % [cid, roost_marker.name, str(roost_marker.position), str(hit_collider)]
+			)
+
+		# Every RocketLine marker must sit on flat straight ground with unobstructed open sky headroom (>= 220px)
+		for line_marker in chunk.get_rocket_line_markers():
+			var line_len := float(line_marker.get_meta(&"line_length", 560.0))
+			for frac in [0.0, 0.5, 1.0]:
+				var sample_pos := line_marker.global_position + Vector2(line_len * frac, 0.0)
+				var down_hit := space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+					sample_pos + Vector2(0.0, -6.0),
+					sample_pos + Vector2(0.0, 28.0),
+					1
+				))
+				_expect(
+					not down_hit.is_empty(),
+					"%s RocketLine '%s' sample %.0f%% sits on straight ground (pos=%s)" % [cid, line_marker.name, frac * 100.0, str(sample_pos)]
+				)
+				var sky_hit := space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+					sample_pos + Vector2(0.0, -20.0),
+					sample_pos + Vector2(0.0, -240.0),
+					1
+				))
+				_expect(
+					sky_hit.is_empty(),
+					"%s RocketLine '%s' sample %.0f%% has clear sky overhead for arcing rockets (pos=%s, blocked=%s)" % [cid, line_marker.name, frac * 100.0, str(sample_pos), str(sky_hit.get("collider", null))]
+				)
+
+		# Verify base switchback climb steps inside mid_vertical_climb fit within Level 1 jump height,
+		# AND verify the bare Wall-Jump Chimney (x=240..432) contains ZERO one-way planks!
 		if cid == "mid_vertical_climb":
-			var step_ys: Array[float] = [0.0, -84.0, -168.0, -252.0, -320.0]
+			var step_ys: Array[float] = [0.0, -84.0, -168.0, -252.0]
 			for i in range(1, step_ys.size()):
 				var rise := absf(step_ys[i] - step_ys[i - 1])
 				_expect(
 					rise <= max_jump_height - 20.0,
-					"mid_vertical_climb step %d rise (%.1fpx) fits comfortably within Level 1 jump height (%.1fpx)" % [i, rise, max_jump_height]
+					"mid_vertical_climb switchback step %d rise (%.1fpx) fits within Level 1 jump height (%.1fpx)" % [i, rise, max_jump_height]
 				)
+			if one_way_parent != null:
+				for plat in one_way_parent.get_children():
+					var col := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
+					if col != null:
+						_expect(
+							col.position.x < 240.0 or col.position.x > 432.0,
+							"mid_vertical_climb bare Wall-Jump chimney (240..432) has zero one-way planks (found %s at x=%.1f)" % [plat.name, col.position.x]
+						)
 
 		chunk.free()
 		await process_frame
+
+	# Live Physics2D check: Crouch + Space drops cleanly through thin procedural one-way platform
+	# AND falling past its edge never triggers WallSlide, while Crouch + Space on solid floor stays grounded.
+	var alcove_scene := load("res://scenes/procedural/chunks/mid_secret_alcove.tscn") as PackedScene
+	var alcove := alcove_scene.instantiate() as LevelChunk
+	root.add_child(alcove)
+	var p := player_scene.instantiate() as Player
+	# Drop onto SecretDropHatch one-way platform (x=256..432, y=0) above VaultFloor (y=176)
+	p.position = Vector2(344.0, -40.0)
+	root.add_child(p)
+	for _i in range(30):
+		await physics_frame
+		if p.is_on_floor():
+			break
+	_expect(p.is_on_floor() and absf(p.global_position.y - 0.0) <= 4.0, "Player lands cleanly on thin 2px one-way SecretDropHatch (y=%.1f)" % p.global_position.y)
+
+	# Enter crouch and press Space (jump) -> must drop right through SecretDropHatch (y=0) to VaultEscapeLeft (y=92)
+	var crouch_state := p.get_node("States/Crouch") as PlayerState
+	p.change_state(crouch_state)
+	await physics_frame
+	var press_jump := InputEventAction.new()
+	press_jump.action = &"jump"
+	press_jump.pressed = true
+	var after_drop := p.current_state.handle_input(press_jump)
+	if after_drop != null:
+		p.change_state(after_drop)
+	for _i in range(40):
+		await physics_frame
+		if p.global_position.y >= 88.0 and p.is_on_floor():
+			break
+	_expect(
+		absf(p.global_position.y - 92.0) <= 4.0 and p.is_on_floor(),
+		"Crouch + Space drops cleanly through SecretDropHatch onto VaultEscapeLeft (y=%.1f)" % p.global_position.y
+	)
+
+	# Second Crouch + Space drops through VaultEscapeLeft (y=92) down onto solid VaultFloor (y=176)
+	p.change_state(crouch_state)
+	await physics_frame
+	var after_drop_2 := p.current_state.handle_input(press_jump)
+	if after_drop_2 != null:
+		p.change_state(after_drop_2)
+	for _i in range(40):
+		await physics_frame
+		if p.global_position.y >= 170.0 and p.is_on_floor():
+			break
+	_expect(
+		absf(p.global_position.y - 176.0) <= 4.0 and p.is_on_floor(),
+		"Second Crouch + Space drops cleanly through VaultEscapeLeft onto solid VaultFloor (y=%.1f)" % p.global_position.y
+	)
+
+	# On solid VaultFloor (y=176), Crouch + Space must NOT drop through solid terrain
+	var solid_y := p.global_position.y
+	p.change_state(crouch_state)
+	await physics_frame
+	var after_solid_jump := p.current_state.handle_input(press_jump)
+	if after_solid_jump != null:
+		p.change_state(after_solid_jump)
+	for _i in range(10):
+		await physics_frame
+	_expect(
+		p.is_on_floor() and absf(p.global_position.y - solid_y) <= 2.0,
+		"Crouch + Space on solid floor does not clip through solid terrain (y=%.1f vs %.1f)" % [p.global_position.y, solid_y]
+	)
+
+	# Falling alongside the edge of a thin one-way platform while pushing right must NEVER trigger WallSlide
+	p.global_position = Vector2(246.0, -30.0)
+	p.velocity = Vector2.ZERO
+	p.change_state(p.get_node("States/Fall"))
+	Input.action_press("right")
+	var latched_one_way_wall := false
+	for _i in range(30):
+		await physics_frame
+		await process_frame
+		if p.current_state is PlayerStateWallSlide:
+			latched_one_way_wall = true
+			break
+	Input.action_release("right")
+	_expect(not latched_one_way_wall, "Falling into a procedural one-way platform edge never triggers WallSlide")
+
+	p.free()
+	alcove.free()
+	await process_frame
+
+
+func _test_skill_gated_routes_and_mandatory_swings(progression: GameProgressionSystem) -> void:
+	var player_scene := load(PLAYER_SCENE_PATH) as PackedScene
+
+	# 1) mid_rope_chasm is a true bottomless 736px swing gorge (ZERO solid floor between x=224..960)
+	#    and requires rope_use in ChunkLevelGenerator so base players never softlock.
+	var gorge_scene := load("res://scenes/procedural/chunks/mid_rope_chasm.tscn") as PackedScene
+	var gorge := gorge_scene.instantiate() as LevelChunk
+	root.add_child(gorge)
+	await physics_frame
+	_expect(
+		gorge.get_required_abilities().has(ProgressionIds.ABILITY_ROPE_USE),
+		"mid_rope_chasm requires rope_use so swinging is strictly necessary"
+	)
+	var gorge_space := gorge.get_world_2d().direct_space_state
+	for probe_x in [320.0, 460.0, 592.0, 720.0, 860.0]:
+		var hit := gorge_space.intersect_ray(PhysicsRayQueryParameters2D.create(
+			Vector2(probe_x, -20.0),
+			Vector2(probe_x, 320.0),
+			1
+		))
+		_expect(hit.is_empty(), "mid_rope_chasm has NO jumpable stepping stones at x=%.0f (pure bottomless gorge)" % probe_x)
+	gorge.free()
+	await process_frame
+
+	# Verify generator respects required_abilities: skips mid_rope_chasm when rope_use is locked,
+	# and includes it once rope_use is unlocked.
+	if progression != null:
+		progression.reset_progression(false)
+		var gen := ChunkLevelGenerator.new()
+		gen.auto_generate_on_ready = false
+		gen.respect_ability_requirements = true
+		gen.mid_chunk_count = 8
+		root.add_child(gen)
+		await process_frame
+		for seed_v in range(2001, 2006):
+			var rep := gen.generate_level(seed_v)
+			_expect(
+				not (rep["chunk_ids"] as Array).has(&"mid_rope_chasm"),
+				"Without rope_use unlocked, generator omits mandatory bottomless mid_rope_chasm (seed=%d)" % seed_v
+			)
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE, true)
+		var saw_gorge := false
+		for seed_v in range(2001, 2015):
+			var rep := gen.generate_level(seed_v)
+			if (rep["chunk_ids"] as Array).has(&"mid_rope_chasm"):
+				saw_gorge = true
+				break
+		_expect(saw_gorge, "With rope_use unlocked, mandatory bottomless mid_rope_chasm enters generation pool")
+		gen.clear_generated_level(true)
+		gen.free()
+		progression.reset_progression(false)
+		await process_frame
+
+	# 2) LIVE Physics2D test on mid_dash_tunnel.tscn:
+	#    (a) Normal full jump (even at max speed 520 px/s!) CANNOT clear the 248px gap under LowWindRoof (y=-96).
+	#    (b) Air Dash (ABILITY_DASH, even at Level 1!) shoots cleanly under LowWindRoof onto DashVaultIsland (x=472..688).
+	var dash_chunk_scene := load("res://scenes/procedural/chunks/mid_dash_tunnel.tscn") as PackedScene
+	var dash_chunk := dash_chunk_scene.instantiate() as LevelChunk
+	root.add_child(dash_chunk)
+	await physics_frame
+
+	# 2a) Normal jump even with max Level 10 speed must FAIL to reach DashVaultIsland (x>=472, y<=8)
+	var jumper := player_scene.instantiate() as Player
+	jumper.level_one_run_speed = 520.0
+	jumper.move_speed = 520.0
+	jumper.position = Vector2(208.0, 0.0)
+	root.add_child(jumper)
+	await physics_frame
+	jumper.direction = Vector2(1.0, 0.0)
+	Input.action_press("right")
+	jumper.change_state(jumper.get_node("States/Jump"))
+	var jump_reached_vault := false
+	for _i in range(45):
+		await physics_frame
+		if jumper.global_position.x >= 462.0 and jumper.global_position.y <= 12.0:
+			jump_reached_vault = true
+			break
+		if jumper.global_position.y > 120.0:
+			break
+	Input.action_release("right")
+	_expect(
+		not jump_reached_vault,
+		"Even a max-speed Level 10 normal jump cannot clear the low-roof Dash Wind Tunnel (pos=%s)" % str(jumper.global_position)
+	)
+	jumper.free()
+	await process_frame
+
+	# 2b) Level 1 Air Dash MUST clear the 248px low-roof gap cleanly onto DashVaultIsland!
+	if progression != null:
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_DASH, true)
+	var dasher := player_scene.instantiate() as Player
+	dasher.position = Vector2(214.0, -24.0)
+	root.add_child(dasher)
+	await physics_frame
+	dasher.direction = Vector2(1.0, 0.0)
+	var dash_state := dasher.get_node("States/Dash") as PlayerStateDash
+	dash_state.dash_direction = 1.0
+	dasher.velocity = Vector2(260.0, -140.0)
+	Input.action_press("right")
+	dasher.change_state(dash_state)
+	var dash_landed_on_vault := false
+	for _i in range(45):
+		await physics_frame
+		if dasher.global_position.x >= 462.0 and dasher.global_position.x <= 696.0 and dasher.is_on_floor() and absf(dasher.global_position.y) <= 6.0:
+			dash_landed_on_vault = true
+			break
+	Input.action_release("right")
+	_expect(
+		dash_landed_on_vault,
+		"Level 1 Air Dash shoots cleanly under LowWindRoof and lands on DashVaultIsland (pos=%s)" % str(dasher.global_position)
+	)
+	dasher.free()
+	dash_chunk.free()
+	if progression != null:
+		progression.reset_progression(false)
+	await process_frame
+
+
+func _test_bigger_levels_progressive_difficulty_bats_and_rocket_lines() -> void:
+	var player_scene := load(PLAYER_SCENE_PATH) as PackedScene
+	var bat_gallery_scene := load("res://scenes/procedural/chunks/mid_bat_canopy_gallery.tscn") as PackedScene
+	var rocket_runway_scene := load("res://scenes/procedural/chunks/mid_rocket_runway.tscn") as PackedScene
+	var breather_scene := load("res://scenes/procedural/chunks/mid_open_trail_breather.tscn") as PackedScene
+
+	# 1) Progressive difficulty curve increases monotonically across level progress AND across depths
+	var gen := ChunkLevelGenerator.new()
+	gen.auto_generate_on_ready = false
+	gen.mid_chunk_count = 10
+	gen.depth = 1
+	root.add_child(gen)
+	await process_frame
+
+	var d1_start := gen.compute_progressive_difficulty(0.0, 1)
+	var d1_mid := gen.compute_progressive_difficulty(0.5, 1)
+	var d1_end := gen.compute_progressive_difficulty(1.0, 1)
+	var d2_mid := gen.compute_progressive_difficulty(0.5, 2)
+	var d3_end := gen.compute_progressive_difficulty(1.0, 3)
+	_expect(
+		d1_start < d1_mid and d1_mid < d1_end,
+		"Difficulty increases monotonically across level progress (%.2f < %.2f < %.2f)" % [d1_start, d1_mid, d1_end]
+	)
+	_expect(
+		d1_mid < d2_mid and d1_end < d3_end,
+		"Difficulty increases monotonically across deeper depths (d1=%.2f < d2=%.2f, d3_end=%.2f)" % [d1_mid, d2_mid, d3_end]
+	)
+
+	# 2) Bigger levels & flat straight-ground breather / reward-or-trap spot pacing
+	var big_report := gen.generate_level(777001)
+	var wb: Rect2 = big_report["world_bounds"]
+	_expect(
+		int(big_report["chunk_count"]) == 12 and wb.size.x >= 10500.0,
+		"Default 10-MID run creates a bigger level (chunks=%d, span=%.0fpx)" % [int(big_report["chunk_count"]), wb.size.x]
+	)
+	var saw_flat_ground_mid := false
+	for chunk in gen.spawned_chunks:
+		if chunk.get_chunk_role() == LevelChunk.ROLE_MID and (chunk.has_tag(&"flat_ground") or chunk.has_tag(&"breather")):
+			saw_flat_ground_mid = true
+			break
+	_expect(saw_flat_ground_mid, "Bigger level includes open flat-ground / breather stretches")
+	_expect(
+		(big_report["reward_or_trap_spots"] as Array).size() >= 4,
+		"Generated level exposes flat-ground RewardOrTrap staging spots (got %d)" % (big_report["reward_or_trap_spots"] as Array).size()
+	)
+
+	# Verify progressive HP scaling on deeper runs (Depth 3 vs base SporeRocket / Bat HP)
+	var base_bat_probe := ChunkLevelGenerator.BAT_SCENE.instantiate() as Bat
+	var base_bat_hp := base_bat_probe.max_hp
+	base_bat_probe.free()
+	var base_rocket_probe := ChunkLevelGenerator.SPORE_ROCKET_SCENE.instantiate() as SporeRocket
+	var base_rocket_hp := base_rocket_probe.max_hp
+	base_rocket_probe.free()
+
+	# 3) Upside-down roosting bats under one-way platforms (live wake-up + scaling test)
+	gen.depth = 2
+	gen.mid_chunk_scenes = [bat_gallery_scene]
+	gen.mid_chunk_count = 1
+	var bat_report := gen.generate_level(880101)
+	await physics_frame
+	await physics_frame
+	_expect(gen.spawned_bats.size() >= 3, "mid_bat_canopy_gallery spawns >= 3 upside-down roosting bats (got %d)" % gen.spawned_bats.size())
+	var first_bat := gen.spawned_bats[0] as Bat if not gen.spawned_bats.is_empty() else null
+	if first_bat != null:
+		_expect(
+			first_bat.start_roosted and not first_bat.nocturnal_only and first_bat.state == Bat.State.ROOST,
+			"Spawned gallery bat starts actively roosted upside-down (state=%d)" % int(first_bat.state)
+		)
+		_expect(
+			first_bat.bat_sprite != null and first_bat.bat_sprite.flip_v,
+			"Roosting bat sprite renders upside-down (flip_v=true)"
+		)
+		_expect(
+			first_bat.max_hp > base_bat_hp,
+			"Depth 2 roosting bat scales HP above Depth 1 base (%.1f > %.1f)" % [first_bat.max_hp, base_bat_hp]
+		)
+		# Place a player underneath the roosting bat -> bat wakes and drops into CHASE!
+		var p := player_scene.instantiate() as Player
+		p.position = first_bat.global_position + Vector2(0.0, 90.0)
+		root.add_child(p)
+		var woke := false
+		for _i in range(35):
+			await physics_frame
+			if first_bat.state != Bat.State.ROOST:
+				woke = true
+				break
+		_expect(woke, "Roosting bat detects player beneath the one-way platform and wakes from ROOST")
+		p.free()
+		await process_frame
+
+	# 4) Horizontal lines of SporeRockets on straight ground (live cascading launch test)
+	gen.depth = 3
+	gen.mid_chunk_scenes = [rocket_runway_scene]
+	gen.mid_chunk_count = 1
+	var runway_report := gen.generate_level(880202)
+	await physics_frame
+	await physics_frame
+	var rocket_lines: Array = runway_report["rocket_lines"]
+	_expect(rocket_lines.size() >= 1, "mid_rocket_runway spawns a horizontal SporeRocket line (got %d)" % rocket_lines.size())
+	if not rocket_lines.is_empty():
+		var line_positions: Array = rocket_lines[0]["positions"]
+		_expect(line_positions.size() >= 4, "Rocket runway line contains >= 4 SporeRockets (got %d)" % line_positions.size())
+		if line_positions.size() >= 2:
+			var y0 := float((line_positions[0] as Vector2).y)
+			var expected_dx := float((line_positions[1] as Vector2).x) - float((line_positions[0] as Vector2).x)
+			_expect(expected_dx >= 100.0, "Rocket line spacing gives rhythmic cascading wave (dx=%.1fpx)" % expected_dx)
+			for i in range(1, line_positions.size()):
+				var prev_p: Vector2 = line_positions[i - 1]
+				var curr_p: Vector2 = line_positions[i]
+				_expect(
+					absf(curr_p.y - y0) <= 0.5 and absf((curr_p.x - prev_p.x) - expected_dx) <= 1.0,
+					"Rocket %d aligns cleanly on horizontal straight line (pos=%s)" % [i, str(curr_p)]
+				)
+
+	# Verify rockets in the line scale HP at Depth 3 AND trigger in sequence as player approaches the west end
+	var line_rockets: Array[SporeRocket] = []
+	for m in gen.spawned_monsters:
+		if m is SporeRocket:
+			line_rockets.append(m as SporeRocket)
+	_expect(line_rockets.size() >= 4, "Live SporeRocket nodes spawned for runway line (got %d)" % line_rockets.size())
+	if line_rockets.size() >= 2:
+		_expect(
+			line_rockets[0].max_hp > base_rocket_hp,
+			"Depth 3 SporeRocket scales HP above Depth 1 base (%.1f > %.1f)" % [line_rockets[0].max_hp, base_rocket_hp]
+		)
+		var runner := player_scene.instantiate() as Player
+		# Position runner near the west rocket (within 200px of rocket[0], >520px away from rightmost rocket!)
+		runner.position = line_rockets[0].global_position + Vector2(-180.0, -4.0)
+		root.add_child(runner)
+		for _i in range(35):
+			await physics_frame
+		_expect(
+			line_rockets[0].phase != SporeRocket.Phase.DORMANT,
+			"Leading SporeRocket in horizontal line triggers when runner approaches"
+		)
+		_expect(
+			line_rockets[line_rockets.size() - 1].phase == SporeRocket.Phase.DORMANT,
+			"Trailing SporeRocket stays dormant until runner sprints closer (cascading wave!)"
+		)
+		runner.free()
+		await process_frame
+
+	# 5) Optional rocket lines on mid_open_trail_breather happen "sometimes" (not always, not never)
+	gen.depth = 1
+	gen.mid_chunk_scenes = [breather_scene]
+	gen.mid_chunk_count = 1
+	var breather_with_rockets := 0
+	var breather_without_rockets := 0
+	for s in range(9100, 9120):
+		var rep := gen.generate_level(s)
+		if (rep["rocket_lines"] as Array).is_empty():
+			breather_without_rockets += 1
+		else:
+			breather_with_rockets += 1
+	_expect(
+		breather_with_rockets >= 2 and breather_without_rockets >= 2,
+		"Open trail breather spawns rocket lines sometimes (with=%d, empty=%d)" % [breather_with_rockets, breather_without_rockets]
+	)
+
+	gen.clear_generated_level(true)
+	gen.free()
+	await process_frame
 
 
 func _test_determinism_variety_and_socket_alignment() -> void:
@@ -508,6 +933,20 @@ func _capture_generation_signature(report: Dictionary) -> Dictionary:
 			snappedf(float((m["position"] as Vector2).x), 0.01),
 			snappedf(float((m["position"] as Vector2).y), 0.01),
 		])
+	var bat_sig: Array = []
+	for b in report.get("bats", []):
+		bat_sig.append([
+			String(b["variant"]),
+			int(b["chunk_index"]),
+			snappedf(float((b["position"] as Vector2).x), 0.01),
+			snappedf(float((b["position"] as Vector2).y), 0.01),
+		])
+	var rocket_sig: Array = []
+	for rl in report.get("rocket_lines", []):
+		var r_positions: Array = []
+		for rp in rl["positions"]:
+			r_positions.append([snappedf(float((rp as Vector2).x), 0.01), snappedf(float((rp as Vector2).y), 0.01)])
+		rocket_sig.append([int(rl["chunk_index"]), int(rl["count"]), r_positions])
 	var loot_sig: Array = []
 	for l in report["loot"]:
 		loot_sig.append([
@@ -521,6 +960,8 @@ func _capture_generation_signature(report: Dictionary) -> Dictionary:
 		"seed": int(report["seed"]),
 		"chunks": chunk_sig,
 		"monsters": monster_sig,
+		"bats": bat_sig,
+		"rocket_lines": rocket_sig,
 		"loot": loot_sig,
 	}
 

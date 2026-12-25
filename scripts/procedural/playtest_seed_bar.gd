@@ -14,6 +14,7 @@ var _panel: PanelContainer
 var _seed_label: Label
 var _chunks_label: Label
 var _reroll_button: Button
+var _skills_button: Button
 var _seed_input: LineEdit
 var _apply_seed_button: Button
 
@@ -62,6 +63,32 @@ func trigger_reroll() -> Dictionary:
 	return gen.reroll_seed(false)
 
 
+func unlock_traversal_skills_for_playtest() -> bool:
+	var progression := get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+	if progression == null:
+		return false
+	for ability_id: StringName in [
+		ProgressionIds.ABILITY_DASH,
+		ProgressionIds.ABILITY_WALL_JUMP,
+		ProgressionIds.ABILITY_ROPE_USE,
+		ProgressionIds.ABILITY_ROPE_TOSS,
+		ProgressionIds.ABILITY_BASIC_MAGIC,
+		ProgressionIds.ABILITY_MANA_CLONE,
+		ProgressionIds.ABILITY_CLONE_SWAP,
+	]:
+		if progression.has_method("dev_set_ability_unlocked"):
+			progression.dev_set_ability_unlocked(ability_id, true)
+	var player := get_tree().get_first_node_in_group(&"player") if is_inside_tree() else null
+	if player != null and player.has_method("sync_stats_to_hud"):
+		player.set("mana_2_amount", float(player.call("get_effective_max_mana")))
+		player.call("sync_stats_to_hud")
+	refresh_display()
+	var gen := _resolve_generator()
+	if gen != null:
+		gen.reroll_seed(false)
+	return true
+
+
 func apply_entered_seed() -> Dictionary:
 	var gen := _resolve_generator()
 	if gen == null or _seed_input == null:
@@ -90,6 +117,16 @@ func refresh_display() -> void:
 			var token := String(cid).replace("mid_", "").replace("start_", "S:").replace("end_", "E:")
 			short_names.append(token)
 		_chunks_label.text = " -> ".join(short_names)
+	if _skills_button != null:
+		var progression := get_node_or_null("/root/ProgressionSystem") as GameProgressionSystem
+		var all_unlocked := (
+			progression != null
+			and progression.is_ability_unlocked(ProgressionIds.ABILITY_DASH)
+			and progression.is_ability_unlocked(ProgressionIds.ABILITY_WALL_JUMP)
+			and progression.is_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE)
+			and progression.is_ability_unlocked(ProgressionIds.ABILITY_ROPE_TOSS)
+		)
+		_skills_button.text = "Skills OK" if all_unlocked else "+Skills"
 
 
 func get_seed_text() -> String:
@@ -122,7 +159,7 @@ func _build_ui() -> void:
 	_panel.anchor_top = 1.0
 	_panel.anchor_bottom = 1.0
 	_panel.offset_left = 10.0
-	_panel.offset_right = 560.0
+	_panel.offset_right = 636.0
 	_panel.offset_top = -54.0
 	_panel.offset_bottom = -8.0
 
@@ -179,6 +216,16 @@ func _build_ui() -> void:
 	_reroll_button.add_theme_font_size_override("font_size", 10)
 	_reroll_button.pressed.connect(trigger_reroll)
 	top_row.add_child(_reroll_button)
+
+	_skills_button = Button.new()
+	_skills_button.name = "UnlockTraversalSkillsButton"
+	_skills_button.text = "+Skills"
+	_skills_button.tooltip_text = "Unlock Dash, Wall Jump, Rope Use/Toss, and Mana Clone Swap for playtesting all skill routes"
+	_skills_button.focus_mode = Control.FOCUS_NONE
+	_skills_button.custom_minimum_size = Vector2(58.0, 20.0)
+	_skills_button.add_theme_font_size_override("font_size", 10)
+	_skills_button.pressed.connect(unlock_traversal_skills_for_playtest)
+	top_row.add_child(_skills_button)
 
 	_chunks_label = Label.new()
 	_chunks_label.name = "ChunksSequenceLabel"

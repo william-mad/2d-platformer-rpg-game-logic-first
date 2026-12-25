@@ -30,6 +30,13 @@ func get_rope_attach_point() -> Node2D:
 	return marker if marker != null else self
 
 
+func can_rope_attach_from(origin: Vector2) -> bool:
+	var vine := get_vine()
+	if vine != null and vine.has_method("can_rope_attach_from"):
+		return bool(vine.call("can_rope_attach_from", origin))
+	return true
+
+
 func resolve_rope_attach_world_position(origin: Vector2) -> Vector2:
 	var vine := get_vine()
 	if vine != null and vine.has_method("resolve_rope_attach_world_position"):
@@ -75,16 +82,25 @@ func get_rope_max_length() -> float:
 	var vine := get_vine()
 	if vine != null and vine.has_method("get_rope_max_length"):
 		return float(vine.call("get_rope_max_length"))
-	return 200.0
+	return 128.0
+
+
+func get_rope_elasticity() -> float:
+	# Firm, woody jungle vine give — non-stretchy and crisp.
+	return 3.5
 
 
 func get_rope_elastic_return_speed() -> float:
-	# Living vines catch weight firmly without springy rubber-band bounce.
-	return 18.0
+	# Catch weight cleanly without springy rubber-band bounce.
+	return 8.0
 
 
 func get_rope_overstretch_recovery_speed() -> float:
 	return 240.0
+
+
+func prefers_instant_rope_grab() -> bool:
+	return true
 
 
 func replaces_rope_visual() -> bool:

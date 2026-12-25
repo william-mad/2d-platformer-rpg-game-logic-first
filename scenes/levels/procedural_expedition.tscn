@@ -17,7 +17,7 @@ mother_care_zone_tag = &"outskirts"
 [node name="ChunkLevelGenerator" type="Node2D" parent="."]
 script = ExtResource("3_generator")
 run_seed = 0
-mid_chunk_count = 6
+mid_chunk_count = 10
 depth = 1
 auto_generate_on_ready = true
 player_path = NodePath("../Player")

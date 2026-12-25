@@ -1,6 +1,9 @@
 class_name Puffshroom
 extends Monster
 
+const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
+const RADIAL_GLOW_TEX: Texture2D = preload("res://images/sprites/effects/soft_radial_glow.tres")
+
 ## The poisonous kamikaze mushroom: a fragile puffball that rushes its target
 ## and detonates. The fight is a race — it waddle-rushes, then plants and
 ## INFLATES as its fuse (bigger and paler = closer to blowing) while creeping
@@ -28,6 +31,11 @@ enum State {
 @export_range(0.0, 5.0, 0.05, "suffix:s") var state_commit_seconds: float = 0.5
 @export_range(0.0, 10.0, 0.1, "suffix:s") var minimum_state_seconds: float = 0.6
 @export_range(0.0, 1.0, 0.01) var idle_turn_chance_per_decision: float = 0.15
+
+@export_group("Burrow Ambush")
+@export var start_buried: bool = true
+@export var unearth_hop_vertical_speed: float = 275.0
+@export var unearth_hop_horizontal_speed: float = 125.0
 
 @export_group("Movement")
 @export var gravity: float = 1500.0
@@ -90,6 +98,14 @@ enum State {
 @onready var puffshroom_sprite: AnimatedSprite2D = get_node_or_null("BodyVisual/PuffshroomSprite") as AnimatedSprite2D
 @onready var placeholder_visual: Node2D = get_node_or_null("BodyVisual/Placeholder") as Node2D
 
+var _bomb_core_root: Node2D
+var _bomb_core_light: PointLight2D
+var _bomb_core_halo: Sprite2D
+var _bomb_core_orb: Sprite2D
+var _bomb_pulse_phase: float = 0.0
+var is_buried: bool = false
+var _playing_unearth: bool = false
+
 var state: State = State.IDLE
 var focus_target: Node2D
 var focus_refresh_timer: float = 0.0
@@ -136,7 +152,10 @@ func _ready() -> void:
 		if not puffshroom_sprite.animation_finished.is_connected(finished_callable):
 			puffshroom_sprite.animation_finished.connect(finished_callable)
 	_hide_placeholder_if_art_exists()
+	_setup_bomb_core_visuals()
 	_set_state(State.IDLE, true)
+	if start_buried:
+		_enter_buried_pose()
 	decision_timer = rng.randf_range(0.0, maxf(decision_interval_seconds, 0.05))
 	charm_hop_timer = _jittered_interval(charm_hop_interval_seconds)
 
@@ -159,6 +178,8 @@ func _physics_process(delta: float) -> void:
 	if chain_blast_countdown > 0.0 and not dead:
 		# Lit by a sibling's blast: the ripple fires its own detonation.
 		chain_blast_countdown = maxf(chain_blast_countdown - delta, 0.0)
+		_bomb_pulse_phase += delta * 28.0
+		_update_bomb_core(0.85, pow(0.5 + 0.5 * sin(_bomb_pulse_phase), 1.5))
 		if chain_blast_countdown <= 0.0:
 			_detonate()
 			return
@@ -312,6 +333,13 @@ func _process_move_state(delta: float) -> void:
 
 
 func _process_idle_waddle(delta: float) -> void:
+	if is_buried:
+		velocity.x = move_toward(velocity.x, 0.0, idle_ground_acceleration * delta)
+		_apply_breathing_visual(delta)
+		return
+	if start_buried and state_elapsed_seconds > 1.2 and is_on_floor():
+		_enter_buried_pose()
+		return
 	if is_on_wall():
 		idle_direction *= -1.0
 	velocity.x = move_toward(
@@ -358,6 +386,7 @@ func _jittered_interval(base_seconds: float) -> float:
 
 func _process_fuse(delta: float) -> void:
 	fuse_elapsed_seconds += delta
+	_bomb_pulse_phase += delta * lerpf(7.0, 34.0, fuse_progress * fuse_progress)
 	var direction := _get_target_direction()
 	if is_on_floor():
 		velocity.x = move_toward(
@@ -380,21 +409,134 @@ func _process_fuse(delta: float) -> void:
 
 
 func _apply_fuse_visual() -> void:
-	# Inflates toward bursting: bigger, greener, and pulsing red faster the
-	# closer the fuse is to blowing. Coils around the grounded base.
+	# Inflates toward bursting while a pulsing red bomb core beats faster and
+	# brighter inside the cracking shell until detonation.
 	var inflate := lerpf(1.0, fuse_inflate_scale, fuse_progress)
-	var pulse_frequency := 4.0 + 14.0 * fuse_progress
-	var pulse := 0.5 + 0.5 * sin(fuse_elapsed_seconds * pulse_frequency)
+	var pulse := pow(0.5 + 0.5 * sin(_bomb_pulse_phase), 1.55)
 	var body_color := idle_color.lerp(fuse_color, fuse_progress).lerp(pulse_color, pulse * fuse_progress * 0.7)
 	if body_visual != null:
 		body_visual.scale = Vector2.ONE * inflate
-		body_visual.position.x = rng.randf_range(-1.5, 1.5) * fuse_progress
+		body_visual.position.x = rng.randf_range(-1.8, 1.8) * fuse_progress
 	if body_polygon != null:
 		body_polygon.color = body_color
-	# Start the green pre-blast sequence once; let its final green pose hold until
-	# the cloud-only explosion animation begins.
-	if puffshroom_sprite != null and puffshroom_sprite.animation != &"fuse":
-		_play_puffshroom_animation(&"fuse")
+	if puffshroom_sprite != null:
+		puffshroom_sprite.modulate = Color.WHITE.lerp(
+			Color(1.22, 0.76, 0.68, 1.0),
+			pulse * lerpf(0.22, 0.72, fuse_progress)
+		)
+		if puffshroom_sprite.animation != &"fuse":
+			_play_puffshroom_animation(&"fuse")
+	_update_bomb_core(fuse_progress, pulse)
+
+
+func _setup_bomb_core_visuals() -> void:
+	if body_visual == null:
+		return
+	var falloff := RADIAL_GLOW_TEX
+
+	_bomb_core_root = Node2D.new()
+	_bomb_core_root.name = "FuseBombCore"
+	_bomb_core_root.position = Vector2(0.0, -18.0)
+	_bomb_core_root.z_index = 2
+	_bomb_core_root.visible = false
+	body_visual.add_child(_bomb_core_root)
+
+	_bomb_core_light = PointLight2D.new()
+	_bomb_core_light.name = "BombCoreLight"
+	_bomb_core_light.texture = falloff
+	_bomb_core_light.color = Color(1.0, 0.14, 0.08, 1.0)
+	_bomb_core_light.energy = 0.0
+	_bomb_core_light.enabled = false
+	_bomb_core_light.texture_scale = 1.2
+	_bomb_core_light.range_z_min = -1024
+	_bomb_core_light.range_z_max = 1024
+	_bomb_core_root.add_child(_bomb_core_light)
+
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	add_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+
+	_bomb_core_halo = Sprite2D.new()
+	_bomb_core_halo.name = "BombCoreHalo"
+	_bomb_core_halo.texture = falloff
+	_bomb_core_halo.material = add_mat
+	_bomb_core_halo.modulate = Color(1.0, 0.14, 0.08, 0.0)
+	_bomb_core_halo.scale = Vector2(0.12, 0.12)
+	_bomb_core_root.add_child(_bomb_core_halo)
+
+	_bomb_core_orb = Sprite2D.new()
+	_bomb_core_orb.name = "BombCoreOrb"
+	_bomb_core_orb.texture = falloff
+	_bomb_core_orb.material = add_mat
+	_bomb_core_orb.modulate = Color(1.0, 0.32, 0.18, 0.0)
+	_bomb_core_orb.scale = Vector2(0.055, 0.055)
+	_bomb_core_root.add_child(_bomb_core_orb)
+
+
+func _update_bomb_core(progress: float, pulse: float) -> void:
+	if _bomb_core_root == null:
+		return
+	var p := clampf(progress, 0.0, 1.0)
+	_bomb_core_root.visible = true
+	if _bomb_core_light != null:
+		_bomb_core_light.enabled = true
+		_bomb_core_light.energy = lerpf(0.45, 2.35, p) * (0.42 + 0.58 * pulse)
+		_bomb_core_light.texture_scale = lerpf(0.95, 1.95, p) * (0.88 + 0.18 * pulse)
+	if _bomb_core_halo != null:
+		var halo_s := lerpf(0.11, 0.28, p) * (0.78 + 0.34 * pulse)
+		_bomb_core_halo.scale = Vector2(halo_s, halo_s)
+		_bomb_core_halo.modulate = Color(1.0, 0.14 + 0.18 * pulse * p, 0.08, lerpf(0.32, 0.92, p) * (0.45 + 0.55 * pulse))
+	if _bomb_core_orb != null:
+		var orb_s := lerpf(0.05, 0.14, p) * (0.72 + 0.45 * pulse)
+		_bomb_core_orb.scale = Vector2(orb_s, orb_s)
+		var core_col := Color(1.0, 0.18, 0.1, 1.0).lerp(Color(1.0, 0.82, 0.56, 1.0), pulse * (0.35 + 0.65 * p))
+		core_col.a = lerpf(0.55, 1.0, p) * (0.55 + 0.45 * pulse)
+		_bomb_core_orb.modulate = core_col
+
+
+func _hide_bomb_core() -> void:
+	if _bomb_core_root != null:
+		_bomb_core_root.visible = false
+	if _bomb_core_light != null:
+		_bomb_core_light.enabled = false
+		_bomb_core_light.energy = 0.0
+	if puffshroom_sprite != null:
+		puffshroom_sprite.modulate = Color.WHITE
+
+
+func _enter_buried_pose() -> void:
+	is_buried = true
+	_playing_unearth = false
+	if body_visual != null:
+		body_visual.position = Vector2.ZERO
+	_play_puffshroom_animation(&"buried")
+
+
+func _pop_out_of_ground(with_ambush_hop: bool) -> void:
+	if not is_buried:
+		return
+	is_buried = false
+	if body_visual != null:
+		body_visual.position = Vector2.ZERO
+	if with_ambush_hop and is_on_floor():
+		var dir := _get_target_direction()
+		velocity = Vector2(unearth_hop_horizontal_speed * dir, -unearth_hop_vertical_speed)
+	if with_ambush_hop and state == State.ALERT:
+		_playing_unearth = _play_puffshroom_animation(&"unearth")
+	else:
+		_playing_unearth = false
+	if is_inside_tree() and PIXEL_FX_SCRIPT.has_effect(&"spawn/poof"):
+		var parent := _get_cloud_parent()
+		if parent != null:
+			PIXEL_FX_SCRIPT.spawn(parent, &"spawn/poof", global_position + Vector2(0.0, 2.0), {
+				"loop": false,
+				"auto_free": true,
+				"scale": 0.45,
+				"speed_scale": 1.6,
+				"unshaded": true,
+				"z_index": 14,
+				"modulate": Color(0.68, 0.56, 0.42, 0.85),
+			})
 
 
 func _detonate() -> void:
@@ -473,6 +615,8 @@ func _on_damaged(
 	_damage_source: Node,
 	_knockout_damage: float
 ) -> void:
+	if is_buried:
+		_pop_out_of_ground(false)
 	hurt_stagger_timer = maxf(hurt_stagger_seconds, 0.0)
 	damage_flash_timer = maxf(hurt_stagger_seconds, 0.0)
 	apply_knockback_from(damage_source_position)
@@ -485,6 +629,9 @@ func _on_damaged(
 
 
 func _on_died() -> void:
+	_hide_bomb_core()
+	if is_buried:
+		_pop_out_of_ground(false)
 	_set_state(State.DEAD, true)
 	set_physics_process(false)
 	if detonation_started and _play_puffshroom_animation(&"explode"):
@@ -499,6 +646,12 @@ func _on_puffshroom_animation_finished() -> void:
 	if puffshroom_sprite == null:
 		return
 	match puffshroom_sprite.animation:
+		&"unearth":
+			_playing_unearth = false
+			if state == State.ALERT and not dead:
+				_play_puffshroom_animation(&"alert")
+			elif state == State.FUSE and not dead:
+				_play_puffshroom_animation(&"fuse")
 		&"alert":
 			if state == State.ALERT and not dead:
 				_play_puffshroom_animation(&"run")
@@ -544,9 +697,17 @@ func _set_state(new_state: State, force: bool = false) -> void:
 	state = new_state
 	state_elapsed_seconds = 0.0
 	_clear_pending_state()
+	if state == State.ALERT or state == State.FUSE:
+		if is_buried:
+			_pop_out_of_ground(true)
+
 	if state == State.FUSE:
 		fuse_progress = 0.0
 		fuse_elapsed_seconds = 0.0
+		_bomb_pulse_phase = 0.0
+		_update_bomb_core(0.05, 0.6)
+	else:
+		_hide_bomb_core()
 
 	_apply_state_visual()
 	_play_state_animation(_get_state_animation_name())
@@ -630,13 +791,13 @@ func _get_state_name() -> String:
 func _get_state_animation_name() -> StringName:
 	match state:
 		State.ALERT:
-			return &"alert"
+			return &"unearth" if _playing_unearth else &"alert"
 		State.FUSE:
 			return &"fuse"
 		State.DEAD:
 			return &"explode" if detonation_started else &"idle"
 		_:
-			return &"idle"
+			return &"buried" if is_buried else &"idle"
 
 
 func _play_state_animation(animation_name: StringName) -> void:

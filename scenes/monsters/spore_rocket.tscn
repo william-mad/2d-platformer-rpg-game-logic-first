@@ -30,6 +30,7 @@ knockback_force = Vector2(200, -160)
 knockback_time = 0.16
 touch_damage_enabled = false
 rope_weight = 1.2
+windup_seconds = 0.65
 
 [node name="NpcInventory" type="Node" parent="."]
 script = ExtResource("4_inventory")
@@ -46,24 +47,60 @@ loot_table = ExtResource("7_rocket_loot")
 [node name="Placeholder" type="Node2D" parent="BodyVisual"]
 
 [node name="Shadow" type="Polygon2D" parent="BodyVisual/Placeholder"]
-color = Color(0, 0, 0, 0.22)
-polygon = PackedVector2Array(-15, -3, 15, -3, 20, 0, 15, 3, -15, 3, -20, 0)
+color = Color(0, 0, 0, 0.28)
+polygon = PackedVector2Array(-16, -2, 16, -2, 21, 0, 16, 3, -16, 3, -21, 0)
+
+[node name="StalkOutline" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.2, 0.12, 0.1, 1)
+polygon = PackedVector2Array(-9, 1, -8, -5, -7, -18, 7, -18, 8, -5, 9, 1, 5, 2, -5, 2)
 
 [node name="Body" type="Polygon2D" parent="BodyVisual/Placeholder"]
-color = Color(0.85, 0.6, 0.38, 1)
-polygon = PackedVector2Array(-7, -6, -5, -24, 0, -32, 5, -24, 7, -6, 5, 0, -5, 0)
+color = Color(0.9, 0.82, 0.68, 1)
+polygon = PackedVector2Array(-7, 0, -6, -6, -5.5, -17, 5.5, -17, 6, -6, 7, 0, 4, 1, -4, 1)
 
-[node name="FinLeft" type="Polygon2D" parent="BodyVisual/Placeholder"]
-color = Color(0.6, 0.4, 0.28, 1)
-polygon = PackedVector2Array(-6, -2, -10, -10, -5, -11, -4, -4)
+[node name="StalkShade" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.7, 0.58, 0.45, 0.65)
+polygon = PackedVector2Array(1, 0, 1.5, -17, 5.5, -17, 6, -6, 7, 0, 4, 1)
 
-[node name="FinRight" type="Polygon2D" parent="BodyVisual/Placeholder"]
-color = Color(0.6, 0.4, 0.28, 1)
-polygon = PackedVector2Array(6, -2, 10, -10, 5, -11, 4, -4)
+[node name="StalkCollarShade" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.38, 0.18, 0.16, 0.72)
+polygon = PackedVector2Array(-6, -15, 6, -15, 5.5, -18, -5.5, -18)
 
-[node name="CapTip" type="Polygon2D" parent="BodyVisual/Placeholder"]
-color = Color(0.95, 0.75, 0.45, 1)
-polygon = PackedVector2Array(-4, -24, 0, -32, 4, -24, 0, -26)
+[node name="CapOutline" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.22, 0.08, 0.08, 1)
+polygon = PackedVector2Array(-15, -18, -14, -23, -10, -29, -4, -33, 4, -33, 10, -29, 14, -23, 15, -18, 11, -15, -11, -15)
+
+[node name="GillUnderside" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.66, 0.34, 0.18, 1)
+polygon = PackedVector2Array(-12, -17, 12, -17, 9, -15, -9, -15)
+
+[node name="CoreWindow" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(1, 0.56, 0.18, 0.9)
+polygon = PackedVector2Array(-9, -17, 9, -17, 7, -15.5, -7, -15.5)
+
+[node name="CapDome" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.84, 0.28, 0.16, 1)
+polygon = PackedVector2Array(-13.5, -18.5, -12.5, -23, -9, -28, -3.5, -31.5, 3.5, -31.5, 9, -28, 12.5, -23, 13.5, -18.5, 8, -17, -8, -17)
+
+[node name="CapShade" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.56, 0.14, 0.12, 0.52)
+polygon = PackedVector2Array(2, -31, 9, -28, 12.5, -23, 13.5, -18.5, 8, -17, 3, -17.5, 5, -24)
+
+[node name="CapHighlight" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.98, 0.58, 0.34, 0.65)
+polygon = PackedVector2Array(-10, -22, -7.5, -26.5, -3, -29.5, -2, -26, -7, -21)
+
+[node name="CapSpotLeft" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.98, 0.9, 0.72, 0.95)
+polygon = PackedVector2Array(-9.5, -22, -7.5, -24.5, -5, -23.5, -6, -20.5, -8.5, -20.5)
+
+[node name="CapSpotCenter" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.98, 0.9, 0.72, 0.95)
+polygon = PackedVector2Array(-2, -28, 1, -29.5, 3, -27.5, 1.5, -25.5, -1.5, -26)
+
+[node name="CapSpotRight" type="Polygon2D" parent="BodyVisual/Placeholder"]
+color = Color(0.98, 0.9, 0.72, 0.95)
+polygon = PackedVector2Array(5, -22.5, 7.5, -24, 9.5, -21.5, 8, -19.5, 5.5, -20)
 
 [node name="SporeRocketSprite" type="AnimatedSprite2D" parent="BodyVisual"]
 position = Vector2(0, -14)

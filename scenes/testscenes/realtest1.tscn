@@ -1,6 +1,7 @@
 [gd_scene format=4 uid="uid://boq8wini4huvg"]
 
 [ext_resource type="PackedScene" path="res://scenes/instances/first_combat_tutorial.tscn" id="46_first_combat"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/ambient_bird.tscn" id="99_ambient_bird"]
 [ext_resource type="PackedScene" path="res://scenes/instances/dummy_practice_progression.tscn" id="47_dummy_practice"]
 
 [ext_resource type="PackedScene" path="res://scenes/things/movable_big_box_hidden_spot.tscn" id="7_ju3ft"]
@@ -57,6 +58,7 @@
 [ext_resource type="Script" path="res://scripts/visual/lantern_torch_flame.gd" id="81_lantern_flame"]
 [ext_resource type="PackedScene" path="res://scenes/art/props/seat_1.tscn" id="82_seat_1"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_left_boundary_stop.tres" id="83_mom_left_boundary_stop"]
+[ext_resource type="PackedScene" path="res://scenes/things/meadow_grass.tscn" id="84_meadow_grass"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
 diffuse_texture = ExtResource("63_house_ext_day")
@@ -133,6 +135,85 @@ position = Vector2(2035, 385)
 
 [node name="FixedHiddenSpot" parent="." unique_id=237761450 instance=ExtResource("10_b7a4s")]
 position = Vector2(-1515, 385)
+
+[node name="MeadowGrassWestEdge" parent="." instance=ExtResource("84_meadow_grass")]
+z_index = 1
+position = Vector2(-3690, 385)
+patch_width = 1400.0
+blade_spacing = 10.0
+double_blade_ratio = 0.24
+initial_size = 3
+
+[node name="MeadowGrassWestTrail" parent="." instance=ExtResource("84_meadow_grass")]
+z_index = 1
+position = Vector2(-2000, 385)
+patch_width = 2000.0
+blade_spacing = 10.0
+double_blade_ratio = 0.24
+use_size_gradient = true
+size_start = 3
+size_end = 1
+
+[node name="MeadowGrassYard" parent="." instance=ExtResource("84_meadow_grass")]
+z_index = 1
+position = Vector2(-120, 385)
+patch_width = 1780.0
+blade_spacing = 10.0
+double_blade_ratio = 0.24
+initial_size = 1
+
+[node name="MeadowGrassEastRoad" parent="." instance=ExtResource("84_meadow_grass")]
+z_index = 1
+position = Vector2(1380, 385)
+patch_width = 1240.0
+blade_spacing = 10.0
+double_blade_ratio = 0.24
+use_size_gradient = true
+size_start = 1
+size_end = 3
+
+[node name="MeadowGrassEastEdge" parent="." instance=ExtResource("84_meadow_grass")]
+z_index = 1
+position = Vector2(2390, 385)
+patch_width = 800.0
+blade_spacing = 10.0
+double_blade_ratio = 0.24
+initial_size = 3
+
+[node name="YardBluebirdWest" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = 0
+position = Vector2(-560, 385)
+
+[node name="YardSparrowWest" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = 0
+position = Vector2(-518, 385)
+variant = 1
+
+[node name="YardBluebirdEast" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = 0
+position = Vector2(680, 385)
+
+[node name="YardSparrowEast" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = 0
+position = Vector2(724, 385)
+variant = 1
+
+[node name="LampSparrowWest" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = -9
+position = Vector2(-1596, 202)
+variant = 1
+hop_radius = 5.0
+
+[node name="LampBluebirdEast" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = -9
+position = Vector2(1764, 202)
+hop_radius = 5.0
+
+[node name="StandSparrowMarket" parent="." instance=ExtResource("99_ambient_bird")]
+z_index = -9
+position = Vector2(2288, 190)
+variant = 1
+hop_radius = 14.0
 
 [node name="Player" parent="." unique_id=500096349 instance=ExtResource("12_aas6m")]
 position = Vector2(-240, 381)

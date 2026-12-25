@@ -6,16 +6,12 @@
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_village_cottages.png" id="3_cottages"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_belltower.png" id="4_belltower"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_windmill.png" id="5_windmill"]
-[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip.png" id="6_grass"]
-[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip_start1.png" id="11_grass_start"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence.png" id="7_wall_fence"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/lantern_garland_posts.png" id="9_garland"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/twilight_foothills_bg_n.png" id="12_foothills_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_village_cottages_n.png" id="13_cottages_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_belltower_n.png" id="14_belltower_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_windmill_n.png" id="15_windmill_n"]
-[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip_n.png" id="16_grass_n"]
-[ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/tall_meadow_grass_strip_start1_n.png" id="17_grass_start_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence_n.png" id="18_wall_fence_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/lantern_garland_posts_n.png" id="20_garland_n"]
 [ext_resource type="Script" path="res://scripts/visual/night_point_light.gd" id="21_night_light"]
@@ -23,7 +19,6 @@
 [ext_resource type="Script" path="res://scripts/visual/day_night_sprite.gd" id="23_day_night_sprite"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence_end.png" id="24_wall_fence_end"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/mossy_stone_wall_fence_end_n.png" id="25_wall_fence_end_n"]
-[ext_resource type="Shader" path="res://shaders/meadow_grass_sway.gdshader" id="26_meadow_sway_shader"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_village_cottages_day.png" id="27_cottages_day"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_village_cottages_day_n.png" id="28_cottages_day_n"]
 [ext_resource type="Texture2D" path="res://images/sprites/assets/layer2_twilight/distant_windmill_wing2.png" id="29_windmill_wing"]
@@ -60,22 +55,6 @@ normal_texture = ExtResource("15_windmill_n")
 [sub_resource type="CanvasTexture" id="CanvasTexture_windmill_wing"]
 diffuse_texture = ExtResource("29_windmill_wing")
 normal_texture = ExtResource("30_windmill_wing_n")
-
-[sub_resource type="CanvasTexture" id="CanvasTexture_grass"]
-diffuse_texture = ExtResource("6_grass")
-normal_texture = ExtResource("16_grass_n")
-
-[sub_resource type="CanvasTexture" id="CanvasTexture_grass_start"]
-diffuse_texture = ExtResource("11_grass_start")
-normal_texture = ExtResource("17_grass_start_n")
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_meadow_sway"]
-shader = ExtResource("26_meadow_sway_shader")
-shader_parameter/wind_speed = 1.55
-shader_parameter/gust_speed = 0.42
-shader_parameter/wave_frequency = 0.024
-shader_parameter/max_sway_px = 3.5
-shader_parameter/pixel_snap = 1.0
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_wall_fence"]
 diffuse_texture = ExtResource("7_wall_fence")
@@ -178,47 +157,6 @@ flip_h = true
 script = ExtResource("23_day_night_sprite")
 day_texture = SubResource("CanvasTexture_cottages_day")
 night_texture = SubResource("CanvasTexture_cottages")
-
-[node name="TallMeadowGrass" type="Node2D" parent="."]
-z_index = -14
-modulate = Color(0.84, 0.88, 0.9, 0.96)
-texture_filter = 1
-
-[node name="WestMeadow1" type="Sprite2D" parent="TallMeadowGrass"]
-material = SubResource("ShaderMaterial_meadow_sway")
-position = Vector2(-3220, 350)
-texture = SubResource("CanvasTexture_grass_start")
-flip_h = true
-
-[node name="WestMeadow2" type="Sprite2D" parent="TallMeadowGrass"]
-material = SubResource("ShaderMaterial_meadow_sway")
-position = Vector2(-3442, 350)
-texture = SubResource("CanvasTexture_grass")
-flip_h = true
-
-[node name="WestMeadow3" type="Sprite2D" parent="TallMeadowGrass"]
-material = SubResource("ShaderMaterial_meadow_sway")
-position = Vector2(-3664, 350)
-texture = SubResource("CanvasTexture_grass")
-flip_h = true
-
-[node name="WestMeadow4" type="Sprite2D" parent="TallMeadowGrass"]
-material = SubResource("ShaderMaterial_meadow_sway")
-position = Vector2(-3886, 350)
-texture = SubResource("CanvasTexture_grass")
-flip_h = true
-
-[node name="WestMeadow5" type="Sprite2D" parent="TallMeadowGrass"]
-material = SubResource("ShaderMaterial_meadow_sway")
-position = Vector2(-4108, 350)
-texture = SubResource("CanvasTexture_grass")
-flip_h = true
-
-[node name="WestMeadow6" type="Sprite2D" parent="TallMeadowGrass"]
-material = SubResource("ShaderMaterial_meadow_sway")
-position = Vector2(-4330, 350)
-texture = SubResource("CanvasTexture_grass")
-flip_h = true
 
 [node name="WallAndFence" type="Node2D" parent="."]
 z_index = -13
