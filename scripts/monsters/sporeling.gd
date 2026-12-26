@@ -309,8 +309,15 @@ func _physics_process(delta: float) -> void:
 	var committed_slam := _is_slam_committed()
 	if player_separation_timer > 0.0 and not committed_slam:
 		# A brief, non-damaging side shove keeps the mushroom from being carried
-		# on the player's head. Ordinary AI movement resumes when it clears.
-		velocity.x = player_separation_direction * _get_player_separation_speed()
+		# on the player's head, without shoving it straight off a lethal ledge.
+		if is_on_floor() and not has_safe_floor_ahead(player_separation_direction, 8.0):
+			if has_safe_floor_ahead(-player_separation_direction, 8.0):
+				player_separation_direction *= -1.0
+			else:
+				velocity.x = 0.0
+				player_separation_timer = 0.0
+		if player_separation_timer > 0.0:
+			velocity.x = player_separation_direction * _get_player_separation_speed()
 	elif hurt_stagger_timer <= 0.0:
 		# Once the slam leap commits, keep its landing warning and burst running
 		# through melee hits and player-overlap separation; pre-release telegraphs
@@ -574,7 +581,11 @@ func _start_attack(chosen_attack: Attack) -> void:
 func _release_attack() -> void:
 	if attack == Attack.SLAM:
 		var direction := _get_target_direction()
-		velocity = Vector2(_get_slam_leap_horizontal_speed(direction), -slam_leap_vertical_speed)
+		var raw_slam := Vector2(_get_slam_leap_horizontal_speed(direction), -slam_leap_vertical_speed)
+		var safe_slam := find_safe_jump_velocity(raw_slam, gravity, true)
+		if safe_slam == Vector2.ZERO:
+			safe_slam = Vector2(0.0, -slam_leap_vertical_speed * 0.75)
+		velocity = safe_slam
 		airborne_from_slam = true
 		attack_phase = AttackPhase.ACTIVE
 		_apply_visual_squish(0.85, 1.18, windup_color)
@@ -915,7 +926,10 @@ func _process_hop_state(delta: float) -> void:
 
 	if landing_recovery_timer > 0.0:
 		landing_recovery_timer = maxf(landing_recovery_timer - delta, 0.0)
-		velocity.x = move_toward(velocity.x, 0.0, landing_horizontal_deceleration * delta)
+		if absf(velocity.x) > 1.0 and not has_safe_floor_ahead(signf(velocity.x), 8.0):
+			velocity.x = 0.0
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, landing_horizontal_deceleration * delta)
 		_apply_visual_squish(1.1, 0.88, _get_state_color())
 		return
 
@@ -941,8 +955,12 @@ func _process_ground_idle(delta: float) -> void:
 		_restore_visual_shape()
 		return
 
-	if is_on_wall():
+	if is_on_wall() or not has_safe_floor_ahead(idle_direction):
 		idle_direction *= -1.0
+		if not has_safe_floor_ahead(idle_direction):
+			velocity.x = move_toward(velocity.x, 0.0, idle_ground_acceleration * delta)
+			_restore_visual_shape()
+			return
 
 	velocity.x = move_toward(
 		velocity.x,
@@ -960,10 +978,15 @@ func _start_jump_windup() -> void:
 
 
 func _release_pending_jump() -> void:
-	velocity = pending_jump_velocity
+	var safe_jump := find_safe_jump_velocity(pending_jump_velocity, gravity, true)
+	if safe_jump == Vector2.ZERO:
+		hop_timer = _jittered_interval(_get_hop_interval_for_state())
+		_restore_visual_shape()
+		return
+	velocity = safe_jump
 	airborne_from_jump = true
 	hop_timer = _jittered_interval(_get_hop_interval_for_state())
-	_face_jump_direction(pending_jump_velocity.x)
+	_face_jump_direction(safe_jump.x)
 	_jiggle_amp = maxf(_jiggle_amp, 0.08)
 	_spawn_dust_puff(global_position + Vector2(0.0, 2.0), 0.28 * size_scale, Color(0.92, 0.88, 0.8, 0.45))
 	_restore_visual_shape()
@@ -974,13 +997,26 @@ func _get_jump_velocity_for_state() -> Vector2:
 	var direction := _get_target_direction()
 	match state:
 		State.ALERT:
-			return Vector2(alert_hop_horizontal_speed * direction, -alert_hop_vertical_speed)
+			return find_safe_jump_velocity(
+				Vector2(alert_hop_horizontal_speed * direction, -alert_hop_vertical_speed),
+				gravity,
+				true
+			)
 		State.CHASE:
-			return Vector2(chase_hop_horizontal_speed * direction, -chase_hop_vertical_speed)
+			return find_safe_jump_velocity(
+				Vector2(chase_hop_horizontal_speed * direction, -chase_hop_vertical_speed),
+				gravity,
+				true
+			)
 		_:
-			if is_on_wall() or rng.randf() < 0.2:
+			if is_on_wall() or not has_safe_floor_ahead(idle_direction) or rng.randf() < 0.2:
 				idle_direction *= -1.0
-			return Vector2(idle_hop_horizontal_speed * idle_direction, -idle_hop_vertical_speed)
+			var forward_hop := Vector2(idle_hop_horizontal_speed * idle_direction, -idle_hop_vertical_speed)
+			if is_jump_landing_safe(forward_hop, gravity):
+				return forward_hop
+			idle_direction *= -1.0
+			var reverse_hop := Vector2(idle_hop_horizontal_speed * idle_direction, -idle_hop_vertical_speed)
+			return find_safe_jump_velocity(reverse_hop, gravity, true)
 
 
 func _get_target_direction() -> float:

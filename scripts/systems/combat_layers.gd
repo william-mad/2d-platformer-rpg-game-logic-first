@@ -36,7 +36,7 @@ static func resolve_combat_actor(node: Node) -> Node:
 
 	var walker: Node = current
 	while walker != null and is_instance_valid(walker):
-		if _is_monster_node(walker) or walker.is_in_group(&"player") or walker.is_in_group(&"npc"):
+		if _is_monster_node(walker) or walker.is_in_group(&"player") or walker.is_in_group(&"npc") or walker.is_in_group(&"player_clone"):
 			return walker
 		walker = walker.get_parent()
 
@@ -50,6 +50,13 @@ static func is_player_actor(node: Node) -> bool:
 	return actor.is_in_group(&"player")
 
 
+static func is_clone_actor(node: Node) -> bool:
+	var actor := resolve_combat_actor(node)
+	if actor == null or _is_monster_node(actor):
+		return false
+	return actor.is_in_group(&"player_clone")
+
+
 static func is_npc_actor(node: Node) -> bool:
 	var actor := resolve_combat_actor(node)
 	if actor == null or _is_monster_node(actor):
@@ -58,20 +65,33 @@ static func is_npc_actor(node: Node) -> bool:
 
 
 static func is_combat_immune_pair(attacker: Node, victim: Node) -> bool:
-	if not PLAYER_NPC_COMBAT_IMMUNE:
-		return false
-
 	var attacker_actor := resolve_combat_actor(attacker)
 	var victim_actor := resolve_combat_actor(victim)
 	if attacker_actor == null or victim_actor == null or attacker_actor == victim_actor:
 		return false
 
-	var attacker_is_player := not _is_monster_node(attacker_actor) and attacker_actor.is_in_group(&"player")
-	var attacker_is_npc := not _is_monster_node(attacker_actor) and attacker_actor.is_in_group(&"npc")
-	var victim_is_player := not _is_monster_node(victim_actor) and victim_actor.is_in_group(&"player")
-	var victim_is_npc := not _is_monster_node(victim_actor) and victim_actor.is_in_group(&"npc")
+	var attacker_is_monster := _is_monster_node(attacker_actor)
+	var victim_is_monster := _is_monster_node(victim_actor)
+	if attacker_is_monster or victim_is_monster:
+		return false
 
-	return (attacker_is_player and victim_is_npc) or (attacker_is_npc and victim_is_player)
+	var attacker_is_player := attacker_actor.is_in_group(&"player")
+	var attacker_is_clone := attacker_actor.is_in_group(&"player_clone")
+	var attacker_is_npc := attacker_actor.is_in_group(&"npc")
+	var victim_is_player := victim_actor.is_in_group(&"player")
+	var victim_is_clone := victim_actor.is_in_group(&"player_clone")
+	var victim_is_npc := victim_actor.is_in_group(&"npc")
+
+	# The player and their own Mana Clone never damage each other.
+	if (attacker_is_player and victim_is_clone) or (attacker_is_clone and victim_is_player):
+		return true
+
+	if not PLAYER_NPC_COMBAT_IMMUNE:
+		return false
+
+	var attacker_is_friendly_player_side := attacker_is_player or attacker_is_clone
+	var victim_is_friendly_player_side := victim_is_player or victim_is_clone
+	return (attacker_is_friendly_player_side and victim_is_npc) or (attacker_is_npc and victim_is_friendly_player_side)
 
 
 static func _is_monster_node(node: Node) -> bool:

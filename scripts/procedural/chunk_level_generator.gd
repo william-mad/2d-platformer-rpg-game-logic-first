@@ -112,7 +112,7 @@ const WALL_THICKNESS: float = 64.0
 @export_group("Bounds & Pit Safety")
 @export var player_path: NodePath = NodePath("../Player")
 @export_range(0.0, 20.0, 0.5) var pit_damage: float = 2.0
-@export_range(64.0, 640.0, 16.0, "suffix:px") var pit_fall_margin: float = 220.0
+@export_range(32.0, 640.0, 8.0, "suffix:px") var pit_fall_margin: float = 72.0
 @export_range(128.0, 960.0, 16.0, "suffix:px") var ceiling_margin: float = 360.0
 @export var camera_padding: Vector2 = Vector2(36.0, 72.0)
 
@@ -146,6 +146,9 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	# Run after Player._physics_process (priority 0) so is_on_floor() and global_position
+	# reflect the current tick's move_and_slide() before recording safe respawn spots.
+	process_physics_priority = 10
 	_ensure_default_chunk_pool()
 	_ensure_generated_containers()
 	if auto_generate_on_ready:
@@ -162,15 +165,33 @@ func _physics_process(delta: float) -> void:
 	if _pit_recovery_cooldown > 0.0:
 		_pit_recovery_cooldown = maxf(_pit_recovery_cooldown - delta, 0.0)
 
-	var player := _resolve_player()
-	if player == null or not is_instance_valid(player):
+	if world_bounds.size.x <= 0.0 or spawned_chunks.is_empty():
 		return
-	if player is CharacterBody2D:
+
+	var player := _resolve_player()
+	if player != null and is_instance_valid(player) and player is CharacterBody2D:
 		var body := player as CharacterBody2D
-		if body.is_on_floor() and not bool(body.get("dead")) and world_bounds.size.x > 0.0:
-			if body.global_position.y <= world_bounds.end.y + 32.0:
-				_last_safe_player_pos = body.global_position
-				_has_safe_player_pos = true
+		if not bool(body.get("dead")):
+			var pit_trigger_y := get_pit_trigger_y_at_x(body.global_position.x)
+			if body.global_position.y >= pit_trigger_y:
+				if _pit_recovery_cooldown <= 0.0:
+					recover_player_from_pit(body)
+				return
+			if body.is_on_floor():
+				var safe_snap := _probe_solid_safe_respawn_point(body.global_position)
+				if safe_snap.get("valid", false):
+					_last_safe_player_pos = safe_snap["position"] as Vector2
+					_has_safe_player_pos = true
+
+	# Clean up any monsters that fall below their chunk's pit plane.
+	for i in range(spawned_monsters.size() - 1, -1, -1):
+		var m := spawned_monsters[i]
+		if m == null or not is_instance_valid(m):
+			spawned_monsters.remove_at(i)
+			continue
+		if m.global_position.y >= get_pit_trigger_y_at_x(m.global_position.x):
+			spawned_monsters.remove_at(i)
+			m.queue_free()
 
 
 # Public API ------------------------------------------------------------------
@@ -359,6 +380,23 @@ func get_pit_hazard_area() -> Area2D:
 	return _pit_hazard_area
 
 
+func get_chunk_at_x(world_x: float) -> LevelChunk:
+	for chunk in spawned_chunks:
+		if chunk == null or not is_instance_valid(chunk):
+			continue
+		var wb := chunk.get_world_bounds()
+		if world_x >= wb.position.x - 1.0 and world_x <= wb.end.x + 1.0:
+			return chunk
+	return null
+
+
+func get_pit_trigger_y_at_x(world_x: float) -> float:
+	var chunk := get_chunk_at_x(world_x)
+	if chunk != null:
+		return chunk.get_world_bounds().end.y + pit_fall_margin
+	return world_bounds.end.y + pit_fall_margin
+
+
 func apply_camera_limits(player: Node = null) -> Dictionary:
 	var target_player := player if player != null else _resolve_player()
 	if target_player == null or not is_instance_valid(target_player):
@@ -405,12 +443,15 @@ func recover_player_from_pit(player: Node2D) -> Vector2:
 		return Vector2.ZERO
 	if _pit_recovery_cooldown > 0.0:
 		return player.global_position
-	_pit_recovery_cooldown = 0.45
+	_pit_recovery_cooldown = 0.25
 
 	if "rope" in player:
 		var rope_node: Node = player.get("rope") as Node
-		if rope_node != null and rope_node.has_method("detach"):
-			rope_node.call("detach")
+		if rope_node != null:
+			if rope_node.has_method("cancel_pending_throw"):
+				rope_node.call("cancel_pending_throw")
+			if rope_node.has_method("detach"):
+				rope_node.call("detach")
 
 	if pit_damage > 0.0 and player.has_method("take_damage") and not bool(player.get("dead")):
 		player.call("take_damage", pit_damage, player.global_position + Vector2(0.0, 48.0), _pit_hazard_area, 0.0)
@@ -422,6 +463,13 @@ func recover_player_from_pit(player: Node2D) -> Vector2:
 	player.global_position = safe_pos
 	if player is CharacterBody2D:
 		(player as CharacterBody2D).velocity = Vector2.ZERO
+	if player.has_method("clear_wall_jump_momentum"):
+		player.call("clear_wall_jump_momentum")
+	if "gravity_multiplier" in player:
+		player.set("gravity_multiplier", 1.0)
+	var idle_state := player.get_node_or_null("States/Idle")
+	if idle_state != null and player.has_method("change_state"):
+		player.call("change_state", idle_state)
 	if player.has_method("reset_camera_smoothing"):
 		player.call("reset_camera_smoothing")
 	return safe_pos
@@ -715,31 +763,57 @@ func _build_outer_bounds_and_pit() -> void:
 		Vector2(total_width, WALL_THICKNESS)
 	)
 
-	# Subtle abyss warning guide line along bottom horizon
-	var hazard_line := Line2D.new()
-	hazard_line.name = "PitHazardLine"
-	hazard_line.width = 3.0
-	hazard_line.default_color = Color(0.88, 0.28, 0.22, 0.42)
-	hazard_line.points = PackedVector2Array([
-		Vector2(world_bounds.position.x - 128.0, world_bounds.end.y + 42.0),
-		Vector2(world_bounds.end.x + 128.0, world_bounds.end.y + 42.0),
-	])
-	_bounds_container.add_child(hazard_line)
+	# Per-chunk subtle abyss warning guide lines right below each chunk's terrain bottom
+	for chunk_idx in range(spawned_chunks.size()):
+		var chunk := spawned_chunks[chunk_idx]
+		if chunk == null or not is_instance_valid(chunk):
+			continue
+		var cwb := chunk.get_world_bounds()
+		var chunk_line := Line2D.new()
+		chunk_line.name = "PitHazardLine_%02d" % chunk_idx
+		chunk_line.width = 3.0
+		chunk_line.default_color = Color(0.88, 0.28, 0.22, 0.42)
+		chunk_line.points = PackedVector2Array([
+			Vector2(cwb.position.x, cwb.end.y + 24.0),
+			Vector2(cwb.end.x, cwb.end.y + 24.0),
+		])
+		_bounds_container.add_child(chunk_line)
 
-	# Pit fall / recovery hazard plane
+	# Per-chunk pit fall / recovery hazard Area2D (matches each chunk's actual bottom
+	# so elevated chunks never let the player fall hundreds of pixels underneath the level,
+	# and includes Layer 12 so rolling players are detected alongside Layer 2/3 bodies).
 	_pit_hazard_area = Area2D.new()
 	_pit_hazard_area.name = "PitHazardPlane"
 	_pit_hazard_area.add_to_group(&"pit_hazard_plane")
 	_pit_hazard_area.collision_layer = 0
-	_pit_hazard_area.collision_mask = 6 # Layer 2 (player) + Layer 3 (enemies)
+	_pit_hazard_area.collision_mask = 2 | 4 | (1 << 11) # Player (2) + Enemies (3) + PlayerRoll (12)
 	_pit_hazard_area.monitorable = false
-	_pit_hazard_area.position = Vector2(mid_x, pit_y)
+	_pit_hazard_area.position = Vector2.ZERO
 
-	var pit_shape := CollisionShape2D.new()
+	const PIT_BAND_HEIGHT := 192.0
+	for chunk_idx in range(spawned_chunks.size()):
+		var chunk := spawned_chunks[chunk_idx]
+		if chunk == null or not is_instance_valid(chunk):
+			continue
+		var cwb := chunk.get_world_bounds()
+		var chunk_pit_top := cwb.end.y + pit_fall_margin
+		var chunk_shape := CollisionShape2D.new()
+		chunk_shape.name = "PitShape_%02d" % chunk_idx
+		var chunk_rect := RectangleShape2D.new()
+		chunk_rect.size = Vector2(cwb.size.x + 8.0, PIT_BAND_HEIGHT)
+		chunk_shape.shape = chunk_rect
+		chunk_shape.position = Vector2(cwb.position.x + cwb.size.x * 0.5, chunk_pit_top + PIT_BAND_HEIGHT * 0.5)
+		_pit_hazard_area.add_child(chunk_shape)
+
+	# Full-width global catch-all below the deepest point of the entire stitched world.
+	var global_shape := CollisionShape2D.new()
+	global_shape.name = "PitShapeGlobal"
 	var pit_rect := RectangleShape2D.new()
-	pit_rect.size = Vector2(total_width + 512.0, 160.0)
-	pit_shape.shape = pit_rect
-	_pit_hazard_area.add_child(pit_shape)
+	pit_rect.size = Vector2(total_width + 512.0, PIT_BAND_HEIGHT)
+	global_shape.shape = pit_rect
+	global_shape.position = Vector2(mid_x, pit_y + PIT_BAND_HEIGHT * 0.5)
+	_pit_hazard_area.add_child(global_shape)
+
 	_pit_hazard_area.body_entered.connect(_on_pit_hazard_body_entered)
 	_bounds_container.add_child(_pit_hazard_area)
 
@@ -1091,25 +1165,116 @@ func _populate_optional_rope_anchors(rng: RandomNumberGenerator) -> Array[Vector
 
 
 func _resolve_nearest_safe_respawn(from_pos: Vector2) -> Vector2:
-	var best_pos := get_start_spawn_world_position()
-	var best_dist_sq := INF
+	# Always prefer the player's last verified solid-ground position (never a one-way platform,
+	# cliff lip, or no_safe_respawn vault floor) if it is still valid and within reach.
+	if _has_safe_player_pos and world_bounds.grow(64.0).has_point(_last_safe_player_pos):
+		var recorded_probe := _probe_solid_safe_respawn_point(_last_safe_player_pos)
+		if recorded_probe.get("valid", false):
+			var snapped_recorded := recorded_probe["position"] as Vector2
+			if from_pos.distance_to(snapped_recorded) <= 1200.0:
+				return snapped_recorded
+
+	# Otherwise choose the nearest valid solid SafeRespawn marker at or behind the fall X
+	# (prevents skipping forward across gorges), falling back to nearest valid overall.
+	var best_behind_pos := Vector2.ZERO
+	var best_behind_dist_sq := INF
+	var best_any_pos := get_start_spawn_world_position()
+	var best_any_dist_sq := INF
 
 	for chunk in spawned_chunks:
 		if chunk == null or not is_instance_valid(chunk):
 			continue
 		for marker in chunk.get_safe_respawn_markers():
 			var pos := marker.global_position if marker.is_inside_tree() else chunk.global_position + marker.position
-			var dist_sq := from_pos.distance_squared_to(pos)
-			if dist_sq < best_dist_sq:
-				best_dist_sq = dist_sq
-				best_pos = pos
+			var probe := _probe_solid_safe_respawn_point(pos)
+			if not probe.get("valid", false):
+				continue
+			var snapped_pos := probe["position"] as Vector2
+			var dist_sq := from_pos.distance_squared_to(snapped_pos)
+			if dist_sq < best_any_dist_sq:
+				best_any_dist_sq = dist_sq
+				best_any_pos = snapped_pos
+			if snapped_pos.x <= from_pos.x + 64.0 and dist_sq < best_behind_dist_sq:
+				best_behind_dist_sq = dist_sq
+				best_behind_pos = snapped_pos
 
-	if _has_safe_player_pos and world_bounds.grow(64.0).has_point(_last_safe_player_pos):
-		var recorded_dist_sq := from_pos.distance_squared_to(_last_safe_player_pos)
-		if recorded_dist_sq <= best_dist_sq * 1.25:
-			return _last_safe_player_pos + Vector2(0.0, -8.0)
+	if best_behind_dist_sq < INF:
+		return best_behind_pos
+	return best_any_pos
 
-	return best_pos
+
+func _probe_solid_safe_respawn_point(candidate_pos: Vector2) -> Dictionary:
+	if not is_inside_tree() or get_world_2d() == null:
+		return {"valid": false, "position": candidate_pos}
+	var space_state := get_world_2d().direct_space_state
+	if space_state == null:
+		return {"valid": false, "position": candidate_pos}
+
+	# Require solid non-one-way terrain supporting BOTH sides of the player's capsule (radius 11px)
+	# so we never record/respawn on a one-way platform, a cliff edge, or mid-air drop-through.
+	const FOOT_HALF_SPAN := 10.0
+	var left_hit := space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+		candidate_pos + Vector2(-FOOT_HALF_SPAN, -8.0),
+		candidate_pos + Vector2(-FOOT_HALF_SPAN, 16.0),
+		1
+	))
+	var right_hit := space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+		candidate_pos + Vector2(FOOT_HALF_SPAN, -8.0),
+		candidate_pos + Vector2(FOOT_HALF_SPAN, 16.0),
+		1
+	))
+	if left_hit.is_empty() or right_hit.is_empty():
+		return {"valid": false, "position": candidate_pos}
+	if not _is_solid_respawn_surface_hit(left_hit) or not _is_solid_respawn_surface_hit(right_hit):
+		return {"valid": false, "position": candidate_pos}
+
+	var left_y := float((left_hit["position"] as Vector2).y)
+	var right_y := float((right_hit["position"] as Vector2).y)
+	if absf(left_y - right_y) > 4.0:
+		return {"valid": false, "position": candidate_pos}
+
+	var floor_y := minf(left_y, right_y)
+	if absf(floor_y - candidate_pos.y) > 14.0:
+		return {"valid": false, "position": candidate_pos}
+
+	# Verify standing headroom above the floor is unobstructed by solid terrain.
+	var headroom_hit := space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+		Vector2(candidate_pos.x, floor_y - 4.0),
+		Vector2(candidate_pos.x, floor_y - 58.0),
+		1
+	))
+	if not headroom_hit.is_empty() and not _is_one_way_surface_hit(headroom_hit):
+		return {"valid": false, "position": candidate_pos}
+
+	return {
+		"valid": true,
+		"position": Vector2(candidate_pos.x, floor_y - 2.0),
+	}
+
+
+func _is_solid_respawn_surface_hit(hit: Dictionary) -> bool:
+	if hit.is_empty():
+		return false
+	if _is_one_way_surface_hit(hit):
+		return false
+	var collider: Object = hit.get("collider", null)
+	if collider is Node and (collider as Node).is_in_group(&"no_safe_respawn"):
+		return false
+	return true
+
+
+func _is_one_way_surface_hit(hit: Dictionary) -> bool:
+	var collider: Object = hit.get("collider", null)
+	if collider is Node and (collider as Node).is_in_group(&"one_way_platform"):
+		return true
+	if collider is CollisionObject2D:
+		var col_obj := collider as CollisionObject2D
+		var shape_idx := int(hit.get("shape", -1))
+		if shape_idx >= 0:
+			var owner_id := col_obj.shape_find_owner(shape_idx)
+			if owner_id >= 0 and col_obj.is_shape_owner_one_way_collision_enabled(owner_id):
+				return true
+	return false
 
 
 func _resolve_player() -> Node:

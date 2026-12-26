@@ -340,8 +340,12 @@ func _process_idle_waddle(delta: float) -> void:
 	if start_buried and state_elapsed_seconds > 1.2 and is_on_floor():
 		_enter_buried_pose()
 		return
-	if is_on_wall():
+	if is_on_wall() or not has_safe_floor_ahead(idle_direction):
 		idle_direction *= -1.0
+		if not has_safe_floor_ahead(idle_direction):
+			velocity.x = move_toward(velocity.x, 0.0, idle_ground_acceleration * delta)
+			_apply_breathing_visual(delta)
+			return
 	velocity.x = move_toward(
 		velocity.x,
 		idle_ground_speed * idle_direction,
@@ -354,6 +358,13 @@ func _process_idle_waddle(delta: float) -> void:
 func _process_alert_rush(delta: float) -> void:
 	sway_phase += delta * TAU / maxf(alert_sway_period_seconds, 0.2)
 	var direction := _get_target_direction()
+	if not has_safe_floor_ahead(direction):
+		if not has_safe_floor_ahead(direction, 4.0):
+			velocity.x = 0.0
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, alert_ground_acceleration * 3.0 * delta)
+		_apply_rush_visual(delta)
+		return
 	var surge := sin(sway_phase) * alert_sway_amplitude
 	velocity.x = move_toward(
 		velocity.x,
@@ -368,7 +379,10 @@ func _try_charm_hop() -> void:
 	if charm_hop_windup_timer > 0.0:
 		charm_hop_windup_timer = maxf(charm_hop_windup_timer - get_physics_process_delta_time(), 0.0)
 		if charm_hop_windup_timer <= 0.0:
-			velocity.y = -charm_hop_vertical_speed
+			var desired_hop := Vector2(velocity.x, -charm_hop_vertical_speed)
+			var safe_hop := find_safe_jump_velocity(desired_hop, gravity, true)
+			if safe_hop != Vector2.ZERO:
+				velocity = safe_hop
 		return
 	if charm_hop_timer > 0.0 or not is_on_floor():
 		return
@@ -389,16 +403,30 @@ func _process_fuse(delta: float) -> void:
 	_bomb_pulse_phase += delta * lerpf(7.0, 34.0, fuse_progress * fuse_progress)
 	var direction := _get_target_direction()
 	if is_on_floor():
-		velocity.x = move_toward(
-			velocity.x,
-			fuse_creep_speed * direction,
-			fuse_creep_acceleration * delta
-		)
-		if charm_hop_timer <= 0.0:
-			charm_hop_timer = _jittered_interval(fuse_creep_hop_interval_seconds)
-			velocity.y = -fuse_creep_hop_vertical_speed
-	else:
+		if not has_safe_floor_ahead(direction):
+			if not has_safe_floor_ahead(direction, 4.0):
+				velocity.x = 0.0
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, fuse_creep_acceleration * 3.0 * delta)
+		else:
+			velocity.x = move_toward(
+				velocity.x,
+				fuse_creep_speed * direction,
+				fuse_creep_acceleration * delta
+			)
+			if charm_hop_timer <= 0.0:
+				charm_hop_timer = _jittered_interval(fuse_creep_hop_interval_seconds)
+				var safe_fuse_hop := find_safe_jump_velocity(
+					Vector2(velocity.x, -fuse_creep_hop_vertical_speed),
+					gravity,
+					true
+				)
+				if safe_fuse_hop != Vector2.ZERO:
+					velocity = safe_fuse_hop
+	elif has_safe_floor_ahead(direction):
 		velocity.x = move_toward(velocity.x, fuse_creep_speed * direction, fuse_creep_acceleration * delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, fuse_creep_acceleration * 3.0 * delta)
 
 	fuse_progress = clampf(fuse_progress + delta / maxf(fuse_seconds, 0.05), 0.0, 1.0)
 	if fuse_progress >= 1.0:
@@ -520,7 +548,10 @@ func _pop_out_of_ground(with_ambush_hop: bool) -> void:
 		body_visual.position = Vector2.ZERO
 	if with_ambush_hop and is_on_floor():
 		var dir := _get_target_direction()
-		velocity = Vector2(unearth_hop_horizontal_speed * dir, -unearth_hop_vertical_speed)
+		var raw_ambush := Vector2(unearth_hop_horizontal_speed * dir, -unearth_hop_vertical_speed)
+		var safe_ambush := find_safe_jump_velocity(raw_ambush, gravity, true)
+		if safe_ambush != Vector2.ZERO:
+			velocity = safe_ambush
 	if with_ambush_hop and state == State.ALERT:
 		_playing_unearth = _play_puffshroom_animation(&"unearth")
 	else:

@@ -2,6 +2,7 @@ class_name PlayerSpecialAttackWall extends Area2D
 
 const WALL_SHEET_PATH := "res://images/sprites/effects/earth/wall.png"
 const DUST_SHEET_PATH := "res://images/sprites/effects/earth/dust.png"
+const EARTH_SPIKE_FX_ID := &"nature/earth-spike"
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 const PIXEL_FX_SCRIPT := preload("res://scripts/visual/pixelfx_player.gd")
 
@@ -16,6 +17,7 @@ const PROGRESSION_TAGS: Array[StringName] = [&"magic"]
 @export var final_size: Vector2 = Vector2(68.0, 140.0)
 @export var push_speed: float = 460.0
 @export var collision_mask_value: int = 129
+@export var earth_spike_spacing: float = 52.0
 
 var source_player: Node
 var direction: Vector2 = Vector2.RIGHT
@@ -32,6 +34,11 @@ var _dust_sheet: Texture2D
 var spell_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
 var spell_id: StringName = &"earth_wall"
 var _flame_fx: PixelFxPlayer
+var _earth_spike_fx_enabled: bool = false
+var _earth_distance_traveled: float = 0.0
+var _next_earth_spike_distance: float = 0.0
+var _earth_spikes_spawned: int = 0
+var _spawned_earth_spikes: Array[PixelFxPlayer] = []
 
 
 func set_element(element: StringName, id_value: StringName = &"") -> void:
@@ -109,6 +116,10 @@ func launch(
 	stopped = false
 	hit_stop_requested = false
 	visual_frame = 0
+	_earth_distance_traveled = 0.0
+	_next_earth_spike_distance = 0.0
+	_earth_spikes_spawned = 0
+	_spawned_earth_spikes.clear()
 	world_sweep.collision_mask = collision_mask_value
 	world_sweep.clear_exceptions()
 	_exclude_source_shapes(source_player)
@@ -122,25 +133,34 @@ func is_static_pillar() -> bool:
 	return spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE
 
 
+func get_spawned_earth_spike_count() -> int:
+	return _earth_spikes_spawned
+
+
 func _sync_elemental_visual() -> void:
 	if _flame_fx != null and is_instance_valid(_flame_fx):
 		_flame_fx.queue_free()
 		_flame_fx = null
-	if spell_element != ProgressionIds.MAGIC_ELEMENT_FIRE:
+	_earth_spike_fx_enabled = false
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		if PIXEL_FX_SCRIPT.has_effect(&"fire/flame-pillar"):
+			# fire/flame-pillar pivot [92, 232] is already anchored at the ground baseline;
+			# playing one-shot bottom-up from Vector2(0, 4) keeps the eruption flush with the floor.
+			_flame_fx = PIXEL_FX_SCRIPT.spawn(self, &"fire/flame-pillar", global_position, {
+				"scale": 0.92,
+				"speed_scale": 2.2,
+				"loop": false,
+				"auto_free": true,
+				"unshaded": true,
+				"z_index": 11,
+			})
+			if _flame_fx != null:
+				_flame_fx.position = Vector2(0.0, 4.0)
 		return
-	if PIXEL_FX_SCRIPT.has_effect(&"fire/flame-pillar"):
-		# fire/flame-pillar pivot [92, 232] is already anchored at the ground baseline;
-		# playing one-shot bottom-up from Vector2(0, 4) keeps the eruption flush with the floor.
-		_flame_fx = PIXEL_FX_SCRIPT.spawn(self, &"fire/flame-pillar", global_position, {
-			"scale": 0.92,
-			"speed_scale": 2.2,
-			"loop": false,
-			"auto_free": true,
-			"unshaded": true,
-			"z_index": 11,
-		})
-		if _flame_fx != null:
-			_flame_fx.position = Vector2(0.0, 4.0)
+	if PIXEL_FX_SCRIPT.has_effect(EARTH_SPIKE_FX_ID):
+		_earth_spike_fx_enabled = true
+		_spawn_progressive_earth_spike(global_position + Vector2(direction.x * 16.0, 0.0))
+		_next_earth_spike_distance = maxf(earth_spike_spacing * 0.82, 28.0)
 
 
 func get_damage_source() -> Node:
@@ -169,6 +189,7 @@ func _physics_process(delta: float) -> void:
 		_damage_overlapping_victims()
 		return
 	var motion := direction * speed * delta
+	var prev_x := global_position.x
 	# Sweep solids as well as monitoring hurtboxes. A half-pixel clearance keeps
 	# a grounded cast from treating the floor it rests on as a forward obstacle.
 	world_sweep.shape.size = Vector2(current_size.x, maxf(current_size.y - 0.5, 0.5))
@@ -200,7 +221,66 @@ func _physics_process(delta: float) -> void:
 		break
 	if not moved:
 		global_position += motion
+	_step_progressive_earth_spikes(absf(global_position.x - prev_x))
 	_push_overlapping_victims()
+
+
+func _step_progressive_earth_spikes(step_dx: float) -> void:
+	if not _earth_spike_fx_enabled or spell_element != ProgressionIds.MAGIC_ELEMENT_EARTH:
+		return
+	_earth_distance_traveled += step_dx
+	while _earth_distance_traveled >= _next_earth_spike_distance and _earth_spikes_spawned < 9:
+		var lead_x := global_position.x + direction.x * clampf(current_size.x * 0.55, 18.0, 42.0)
+		_spawn_progressive_earth_spike(Vector2(lead_x, global_position.y))
+		var step_grow := lerpf(0.86, 1.16, clampf(float(_earth_spikes_spawned) / 5.0, 0.0, 1.0))
+		_next_earth_spike_distance += maxf(earth_spike_spacing * step_grow, 32.0)
+
+
+func _spawn_progressive_earth_spike(world_pos: Vector2) -> void:
+	var fx_parent := get_parent()
+	if fx_parent == null or not PIXEL_FX_SCRIPT.has_effect(EARTH_SPIKE_FX_ID):
+		return
+	var snapped_pos := _snap_spike_to_ground(world_pos)
+	var growth_t := clampf(
+		maxf(float(_earth_spikes_spawned) / 4.0, (current_size.y - start_size.y) / maxf(final_size.y - start_size.y, 1.0)),
+		0.0,
+		1.0
+	)
+	var sx := lerpf(0.46, 1.06, growth_t)
+	var sy := lerpf(0.44, 1.24, growth_t)
+	var flip_spike := ((_earth_spikes_spawned % 2) == 1) != (direction.x < 0.0)
+	var fx := PIXEL_FX_SCRIPT.spawn(fx_parent, EARTH_SPIKE_FX_ID, snapped_pos + Vector2(0.0, 3.0), {
+		"scale": Vector2(sx, sy),
+		"speed_scale": lerpf(2.05, 1.65, growth_t),
+		"flip_h": flip_spike,
+		"loop": false,
+		"auto_free": true,
+		"unshaded": true,
+		"z_index": 10 + (_earth_spikes_spawned % 2),
+	})
+	if fx != null:
+		_earth_spikes_spawned += 1
+		_spawned_earth_spikes.append(fx)
+
+
+func _snap_spike_to_ground(world_pos: Vector2) -> Vector2:
+	if not is_inside_tree() or get_world_2d() == null:
+		return world_pos
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return world_pos
+	var query := PhysicsRayQueryParameters2D.create(
+		Vector2(world_pos.x, world_pos.y - 26.0),
+		Vector2(world_pos.x, world_pos.y + 44.0),
+		513
+	)
+	if source_player is CollisionObject2D:
+		query.exclude = [(source_player as CollisionObject2D).get_rid()]
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		var hit_pos: Vector2 = hit.get("position", world_pos)
+		return Vector2(world_pos.x, hit_pos.y)
+	return world_pos
 
 
 func _draw() -> void:
@@ -208,10 +288,17 @@ func _draw() -> void:
 		if _flame_fx == null or not is_instance_valid(_flame_fx):
 			draw_rect(_get_wall_rect(), Color(0.98, 0.42, 0.12, 0.72))
 		return
-	if _wall_sheet == null:
-		_wall_sheet = load(WALL_SHEET_PATH) as Texture2D
 	if _dust_sheet == null:
 		_dust_sheet = load(DUST_SHEET_PATH) as Texture2D
+	if _earth_spike_fx_enabled:
+		# Progressive nature/earth-spike PixelFx clusters carry the jagged rock silhouettes;
+		# draw only the advancing ground-rupture dust plume at the front of the wave.
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(direction.x, 1.0))
+		if _dust_sheet != null:
+			draw_texture_rect_region(_dust_sheet, Rect2(-22, -24, 78, 30), Rect2(visual_frame * 80, 0, 80, 32), Color(1.0, 0.96, 0.9, 0.78))
+		return
+	if _wall_sheet == null:
+		_wall_sheet = load(WALL_SHEET_PATH) as Texture2D
 	# Reveal the stone from the ground instead of stretching its pixels as it grows.
 	var revealed := Vector2(68, 140) * (current_size / final_size)
 	revealed = revealed.clamp(Vector2.ONE, Vector2(68, 140)).round()

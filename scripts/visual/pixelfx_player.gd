@@ -25,6 +25,12 @@ var _frame_size: Vector2i = Vector2i(32, 32)
 var _pivot: Vector2 = Vector2(16.0, 16.0)
 var _columns: int = 1
 var _frame_count: int = 1
+var _start_frame: int = 0
+var _end_frame: int = 1
+var _fade_out_frames: int = 0
+var _crop_top_px: int = 0
+var _crop_bottom_px: int = 0
+var _base_modulate: Color = Color.WHITE
 var _fps: float = 30.0
 var _speed_scale: float = 1.0
 var _loop: bool = false
@@ -156,14 +162,15 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	_elapsed += maxf(delta, 0.0) * _speed_scale
-	var raw_frame := int(floor(_elapsed * _fps))
+	var active_len := maxi(_end_frame - _start_frame, 1)
+	var raw_offset := int(floor(_elapsed * _fps))
 	if _loop:
-		var wrapped := raw_frame % maxi(_frame_count, 1)
+		var wrapped := _start_frame + (raw_offset % active_len)
 		if wrapped != _current_frame:
 			_apply_frame(wrapped)
 		return
 
-	if raw_frame >= _frame_count:
+	if raw_offset >= active_len:
 		_playing = false
 		set_process(false)
 		effect_finished.emit(current_effect_id)
@@ -171,8 +178,10 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 
-	if raw_frame != _current_frame:
-		_apply_frame(raw_frame)
+	var target_frame := _start_frame + raw_offset
+	if target_frame != _current_frame:
+		_apply_frame(target_frame)
+	_apply_fade_modulate(raw_offset, active_len)
 
 
 ## Configures and starts playback of `effect_id` on this player instance.
@@ -193,6 +202,15 @@ func play(effect_id: StringName, opts: Dictionary = {}) -> bool:
 	_pivot = Vector2(float(pv[0]), float(pv[1]))
 	_columns = maxi(int(entry.get("columns", 1)), 1)
 	_frame_count = maxi(int(entry.get("frames", 1)), 1)
+	_start_frame = clampi(int(opts.get("start_frame", 0)), 0, maxi(_frame_count - 1, 0))
+	var opt_max_frame := int(opts.get("max_frame", -1))
+	if opt_max_frame > 0:
+		_end_frame = clampi(opt_max_frame, _start_frame + 1, _frame_count)
+	else:
+		_end_frame = _frame_count
+	_fade_out_frames = maxi(int(opts.get("fade_out_frames", 0)), 0)
+	_crop_top_px = clampi(int(opts.get("crop_top_px", 0)), 0, maxi(_frame_size.y - 2, 0))
+	_crop_bottom_px = clampi(int(opts.get("crop_bottom_px", 0)), 0, maxi(_frame_size.y - _crop_top_px - 2, 0))
 	_fps = maxf(float(entry.get("fps", 30.0)), 1.0)
 
 	var default_loop := bool(entry.get("loop", false))
@@ -208,6 +226,9 @@ func play(effect_id: StringName, opts: Dictionary = {}) -> bool:
 		var s := maxf(float(opt_scale), 0.05)
 		scale = Vector2(s, s)
 
+	if opts.has("rotation"):
+		rotation = float(opts["rotation"])
+
 	if opts.has("z_index"):
 		z_index = int(opts["z_index"])
 	elif z_index == 0:
@@ -222,19 +243,20 @@ func play(effect_id: StringName, opts: Dictionary = {}) -> bool:
 	else:
 		_sprite.material = null
 
-	_sprite.modulate = opts.get("modulate", Color.WHITE) as Color
+	_base_modulate = opts.get("modulate", Color.WHITE) as Color
+	_sprite.modulate = _base_modulate
 	_sprite.texture = tex
 	_sprite.flip_h = _flip_h
 	_sprite.offset = (
-		Vector2(-(float(_frame_size.x) - _pivot.x), -_pivot.y)
+		Vector2(-(float(_frame_size.x) - _pivot.x), -_pivot.y + float(_crop_top_px))
 		if _flip_h
-		else Vector2(-_pivot.x, -_pivot.y)
+		else Vector2(-_pivot.x, -_pivot.y + float(_crop_top_px))
 	)
 
 	_elapsed = 0.0
 	_current_frame = -1
 	_playing = true
-	_apply_frame(0)
+	_apply_frame(_start_frame)
 	set_process(true)
 	return true
 
@@ -245,7 +267,8 @@ func replay() -> void:
 	_elapsed = 0.0
 	_current_frame = -1
 	_playing = true
-	_apply_frame(0)
+	_sprite.modulate = _base_modulate
+	_apply_frame(_start_frame)
 	set_process(true)
 
 
@@ -282,12 +305,30 @@ func _apply_frame(frame_index: int) -> void:
 	var col := _current_frame % _columns
 	@warning_ignore("integer_division")
 	var row := _current_frame / _columns
+	var visible_h := maxi(_frame_size.y - _crop_top_px - _crop_bottom_px, 1)
 	_sprite.region_rect = Rect2(
 		float(col * _frame_size.x),
-		float(row * _frame_size.y),
+		float(row * _frame_size.y + _crop_top_px),
 		float(_frame_size.x),
-		float(_frame_size.y)
+		float(visible_h)
 	)
+
+
+func _apply_fade_modulate(raw_offset: int, active_len: int) -> void:
+	if _fade_out_frames <= 0 or _sprite == null:
+		return
+	var fade_start := maxi(active_len - _fade_out_frames, 0)
+	if raw_offset < fade_start:
+		_sprite.modulate = _base_modulate
+		return
+	var frac := clampf(
+		(_elapsed * _fps - float(fade_start)) / float(maxi(_fade_out_frames, 1)),
+		0.0,
+		1.0
+	)
+	var col := _base_modulate
+	col.a = _base_modulate.a * (1.0 - frac)
+	_sprite.modulate = col
 
 
 static func release_shared_resources() -> void:

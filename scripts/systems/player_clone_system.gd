@@ -14,8 +14,13 @@ signal clone_task_assigned(task_id: StringName, snapshot: Dictionary)
 signal clone_task_completed(task_id: StringName, work_done: float, snapshot: Dictionary)
 signal clone_swapped(player_old_pos: Vector2, clone_old_pos: Vector2, snapshot: Dictionary)
 signal clone_swap_rejected(reason: StringName, message: String, snapshot: Dictionary)
+signal clone_battle_move_learned(move_id: StringName, move: CloneBattleMove)
+signal clone_defeated(snapshot: Dictionary)
 
 const CLONE_SCENE_PATH: String = "res://scenes/creatures/player_clone.tscn"
+const CLONE_MOVES_DIR: String = "res://data/combat/clone_moves"
+const DEFAULT_BATTLE_MOVE_ID: StringName = &"unarmed_combo"
+const DEFAULT_CLONE_MAX_HP: float = 3.0
 const WORLD_TIME_PATH: String = "/root/WorldTime"
 const SCENE_LOADER_PATH: String = "/root/SceneLoader"
 const PROGRESSION_PATH: String = "/root/ProgressionSystem"
@@ -70,6 +75,11 @@ var pending_offscreen_work_by_spot: Dictionary = {}
 var total_work_completed: float = 0.0
 var total_tasks_completed: int = 0
 
+var clone_max_hp: float = DEFAULT_CLONE_MAX_HP
+var clone_hp: float = DEFAULT_CLONE_MAX_HP
+var learned_battle_move_ids: Array[StringName] = [DEFAULT_BATTLE_MOVE_ID]
+
+var _battle_move_catalog: Dictionary = {}
 var _live_clone: WeakRef = null
 var _last_observed_scene_key: String = ""
 var _pending_offscreen_xp_remainder: float = 0.0
@@ -79,6 +89,8 @@ var _swap_cooldown_hud_accum: float = 0.0
 
 
 func _ready() -> void:
+	_load_battle_move_catalog()
+	_ensure_default_battle_move()
 	_connect_external_systems()
 	_last_observed_scene_key = _resolve_current_scene_key()
 
@@ -299,6 +311,8 @@ func summon_clone(player: Node2D = null, options: Dictionary = {}) -> bool:
 	mana_reserve_cost = maxf(reserve_cost, 0.0)
 	max_duration_game_hours = maxf(duration_hours, 0.1)
 	remaining_duration_game_hours = max_duration_game_hours
+	clone_max_hp = maxf(float(options.get("max_hp", DEFAULT_CLONE_MAX_HP)), 1.0)
+	clone_hp = clampf(float(options.get("hp", clone_max_hp)), 1.0, clone_max_hp)
 	assigned_task_id = StringName(String(options.get("assigned_task_id", "")))
 	assigned_task_label = String(options.get("assigned_task_label", ""))
 	task_progress = 0.0
@@ -659,10 +673,155 @@ func sync_live_clone_for_current_scene(play_summon_fx: bool = false) -> PlayerCl
 		return null
 
 	host.add_child(clone)
-	clone.configure_from_system(spawn_position, facing_left, assigned_task_id, play_summon_fx)
+	clone.configure_from_system(spawn_position, facing_left, assigned_task_id, play_summon_fx, clone_hp, clone_max_hp)
 	_live_clone = weakref(clone)
 	clone_state_changed.emit(get_snapshot())
 	return clone
+
+
+func update_live_clone_hp(clone: Node2D, current_hp: float, current_max_hp: float) -> void:
+	if not active or clone == null or not is_instance_valid(clone):
+		return
+	if get_live_clone() != clone:
+		return
+	clone_max_hp = maxf(current_max_hp, 1.0)
+	clone_hp = clampf(current_hp, 0.0, clone_max_hp)
+	clone_state_changed.emit(get_snapshot())
+
+
+func on_live_clone_defeated(clone: Node2D) -> void:
+	if not active:
+		return
+	if clone != null and is_instance_valid(clone) and get_live_clone() != null and get_live_clone() != clone:
+		return
+	clone_hp = 0.0
+	var pre_snap := get_snapshot()
+	clone_defeated.emit(pre_snap)
+	_show_hud_notice(
+		"MANA CLONE SHATTERED",
+		"Your Mana Clone took too much damage and dispersed.",
+		Color(0.96, 0.50, 0.44, 1.0),
+		3.0
+	)
+	dismiss_clone(&"defeated", false)
+
+
+func register_battle_move(move: CloneBattleMove) -> bool:
+	if move == null or not move.is_valid_move():
+		return false
+	_battle_move_catalog[String(move.move_id)] = move
+	return true
+
+
+func teach_battle_move(move_id: StringName, show_notice: bool = true) -> bool:
+	if move_id == &"":
+		return false
+	if _battle_move_catalog.is_empty():
+		_load_battle_move_catalog()
+	var move := get_battle_move_definition(move_id)
+	if move == null:
+		return false
+	if learned_battle_move_ids.has(move_id):
+		return false
+	learned_battle_move_ids.append(move_id)
+	clone_battle_move_learned.emit(move_id, move)
+	clone_state_changed.emit(get_snapshot())
+	if show_notice and not _is_applying_save_data:
+		var label := move.display_name if not move.display_name.is_empty() else String(move_id)
+		_show_hud_notice(
+			"CLONE LEARNED MOVE",
+			"Your Mana Clone can now use %s in battle." % label,
+			Color(0.42, 0.92, 1.0, 1.0),
+			3.2
+		)
+	return true
+
+
+func teach_battle_move_resource(move: CloneBattleMove, show_notice: bool = true) -> bool:
+	if not register_battle_move(move):
+		return false
+	return teach_battle_move(move.move_id, show_notice)
+
+
+func has_learned_battle_move(move_id: StringName) -> bool:
+	return learned_battle_move_ids.has(move_id)
+
+
+func get_learned_battle_move_ids() -> Array[StringName]:
+	_ensure_default_battle_move()
+	return learned_battle_move_ids.duplicate()
+
+
+func get_battle_move_definition(move_id: StringName) -> CloneBattleMove:
+	if _battle_move_catalog.is_empty():
+		_load_battle_move_catalog()
+	return _battle_move_catalog.get(String(move_id), null) as CloneBattleMove
+
+
+func get_available_battle_moves(player: Node2D = null) -> Array[CloneBattleMove]:
+	if _battle_move_catalog.is_empty():
+		_load_battle_move_catalog()
+	_ensure_default_battle_move()
+	var resolved_player := player if player != null and is_instance_valid(player) else _find_live_player()
+	var progression := get_node_or_null(PROGRESSION_PATH) as GameProgressionSystem
+	var available: Array[CloneBattleMove] = []
+	for move_id: StringName in learned_battle_move_ids:
+		var move := get_battle_move_definition(move_id)
+		if move == null or not move.is_valid_move():
+			continue
+		if move.requires_ability_id != &"" and (progression == null or not progression.is_ability_unlocked(move.requires_ability_id)):
+			continue
+		if move.requires_equipped_weapon_tag != &"" and not _player_has_equipped_weapon_tag(resolved_player, move.requires_equipped_weapon_tag):
+			continue
+		available.append(move)
+	if available.is_empty():
+		var fallback := get_battle_move_definition(DEFAULT_BATTLE_MOVE_ID)
+		if fallback != null and fallback.is_valid_move():
+			available.append(fallback)
+	return available
+
+
+func _load_battle_move_catalog() -> void:
+	var dir := DirAccess.open(CLONE_MOVES_DIR)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while not file_name.is_empty():
+		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+			var res := ResourceLoader.load(CLONE_MOVES_DIR.path_join(file_name)) as CloneBattleMove
+			if res != null and res.is_valid_move():
+				_battle_move_catalog[String(res.move_id)] = res
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+
+func _ensure_default_battle_move() -> void:
+	if not learned_battle_move_ids.has(DEFAULT_BATTLE_MOVE_ID):
+		learned_battle_move_ids.insert(0, DEFAULT_BATTLE_MOVE_ID)
+
+
+func _player_has_equipped_weapon_tag(player: Node2D, required_tag: StringName) -> bool:
+	if required_tag == &"":
+		return true
+	if player == null or not is_instance_valid(player):
+		return false
+	if not player.has_method("get_equipped_item_id"):
+		return false
+	var weapon_id := StringName(player.call("get_equipped_item_id", &"weapon"))
+	if weapon_id == &"":
+		return false
+	var req_lower := String(required_tag).to_lower()
+	if String(weapon_id).to_lower().contains(req_lower):
+		return true
+	var equip = player.get("player_equipment")
+	if equip != null and equip.has_method("get_equipped_profile"):
+		var profile = equip.call("get_equipped_profile", &"weapon")
+		if profile != null:
+			var prof_tags = profile.get("tags")
+			if prof_tags is Array and prof_tags.has(required_tag):
+				return true
+	return false
 
 
 func on_live_task_progress(
@@ -731,6 +890,9 @@ func reset_state(emit_changes: bool = false) -> void:
 	pending_offscreen_work_by_spot.clear()
 	total_work_completed = 0.0
 	total_tasks_completed = 0
+	clone_max_hp = DEFAULT_CLONE_MAX_HP
+	clone_hp = DEFAULT_CLONE_MAX_HP
+	learned_battle_move_ids = [DEFAULT_BATTLE_MOVE_ID]
 	_pending_offscreen_xp_remainder = 0.0
 	_swap_cooldown_remaining = 0.0
 	_swap_cooldown_hud_accum = 0.0
@@ -743,10 +905,17 @@ func reset_state(emit_changes: bool = false) -> void:
 
 func get_snapshot() -> Dictionary:
 	var live := get_live_clone()
+	var learned_strings: Array[String] = []
+	for mid: StringName in get_learned_battle_move_ids():
+		learned_strings.append(String(mid))
 	return {
 		"active": active,
 		"is_live": live != null,
 		"ai_state": live.get_ai_state_name() if live != null else (&"OFFSCREEN" if active else &"INACTIVE"),
+		"in_combat": live.is_in_combat() if live != null else false,
+		"clone_hp": live.get_current_health() if live != null else clone_hp,
+		"clone_max_hp": live.get_max_health() if live != null else clone_max_hp,
+		"learned_battle_move_ids": learned_strings,
 		"home_scene_path": home_scene_path,
 		"last_known_scene": last_known_scene,
 		"spawn_position": spawn_position,
@@ -774,8 +943,13 @@ func get_save_data() -> Dictionary:
 	var live := get_live_clone()
 	if live != null:
 		spawn_position = live.global_position
+		clone_hp = live.get_current_health()
+		clone_max_hp = live.get_max_health()
+	var saved_moves: Array[String] = []
+	for mid: StringName in get_learned_battle_move_ids():
+		saved_moves.append(String(mid))
 	return {
-		"version": 2,
+		"version": 3,
 		"active": active,
 		"home_scene_path": home_scene_path,
 		"last_known_scene": last_known_scene,
@@ -785,6 +959,9 @@ func get_save_data() -> Dictionary:
 		"max_duration_game_hours": max_duration_game_hours,
 		"mana_reserve_cost": mana_reserve_cost,
 		"mana_reserve_slots": get_active_mana_reserve_slots(),
+		"clone_hp": clone_hp,
+		"clone_max_hp": clone_max_hp,
+		"learned_battle_move_ids": saved_moves,
 		"assigned_task_id": String(assigned_task_id),
 		"assigned_task_label": assigned_task_label,
 		"task_progress": task_progress,
@@ -837,10 +1014,20 @@ func apply_save_data(data: Dictionary) -> void:
 				pending_offscreen_work_by_spot[String(raw_k)] = amount
 	total_work_completed = maxf(float(data.get("total_work_completed", 0.0)), 0.0)
 	total_tasks_completed = maxi(int(data.get("total_tasks_completed", 0)), 0)
+	clone_max_hp = maxf(float(data.get("clone_max_hp", DEFAULT_CLONE_MAX_HP)), 1.0)
+	clone_hp = clampf(float(data.get("clone_hp", clone_max_hp)), 0.0, clone_max_hp)
+	learned_battle_move_ids.clear()
+	var saved_moves = data.get("learned_battle_move_ids", [String(DEFAULT_BATTLE_MOVE_ID)])
+	if saved_moves is Array:
+		for raw_move in saved_moves:
+			var mid := StringName(String(raw_move).strip_edges())
+			if mid != &"" and not learned_battle_move_ids.has(mid):
+				learned_battle_move_ids.append(mid)
+	_ensure_default_battle_move()
 	_pending_offscreen_xp_remainder = 0.0
 	_swap_cooldown_remaining = 0.0
 	_swap_cooldown_hud_accum = 0.0
-	if active and remaining_duration_game_hours <= 0.0:
+	if active and (remaining_duration_game_hours <= 0.0 or clone_hp <= 0.0):
 		active = false
 	_is_applying_save_data = false
 	_sync_live_player_stats()

@@ -75,6 +75,7 @@ func _run() -> void:
 	await _test_determinism_variety_and_socket_alignment()
 	await _test_live_expedition_scene_camera_mother_care_and_seed_bar(clean_mode, mother_care)
 	await _test_pit_recovery_and_next_depth_portal()
+	await _test_pit_recovery_and_one_way_respawn_regressions()
 	await _test_path_to_jungle_boundary_and_dev_totem_transition(scene_loader)
 	await _test_reroll_and_teardown_zero_orphans()
 
@@ -234,6 +235,12 @@ func _test_physics_reachability_and_grounded_spawns() -> void:
 					not hit.is_empty(),
 					"%s %s '%s' sits cleanly over Layer 1 support (pos=%s)" % [cid, label, m.name, str(m.position)]
 				)
+				if label == "SafeRespawn" and not hit.is_empty():
+					var col_node := hit.get("collider", null) as Node
+					_expect(
+						col_node != null and not col_node.is_in_group(&"one_way_platform") and not col_node.is_in_group(&"no_safe_respawn"),
+						"%s SafeRespawn '%s' sits strictly on solid non-one-way terrain (collider=%s)" % [cid, m.name, str(col_node)]
+					)
 
 		# Every BatRoost marker must hang directly underneath a thin one-way platform
 		for roost_marker in chunk.get_bat_roost_markers():
@@ -453,7 +460,7 @@ func _test_skill_gated_routes_and_mandatory_swings(progression: GameProgressionS
 	var jump_reached_vault := false
 	for _i in range(45):
 		await physics_frame
-		if jumper.global_position.x >= 462.0 and jumper.global_position.y <= 12.0:
+		if jumper.global_position.x >= 438.0 and jumper.global_position.y <= 12.0:
 			jump_reached_vault = true
 			break
 		if jumper.global_position.y > 120.0:
@@ -466,13 +473,15 @@ func _test_skill_gated_routes_and_mandatory_swings(progression: GameProgressionS
 	jumper.free()
 	await process_frame
 
-	# 2b) Level 1 Air Dash MUST clear the 248px low-roof gap cleanly onto DashVaultIsland!
+	# 2b) Level 1 Air Dash MUST clear the 224px low-roof gap cleanly onto DashVaultIsland!
 	if progression != null:
 		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_DASH, true)
 	var dasher := player_scene.instantiate() as Player
-	dasher.position = Vector2(214.0, -24.0)
+	dasher.position = Vector2(218.0, -24.0)
 	root.add_child(dasher)
 	await physics_frame
+	await process_frame
+	dasher.position = Vector2(218.0, -24.0)
 	dasher.direction = Vector2(1.0, 0.0)
 	var dash_state := dasher.get_node("States/Dash") as PlayerStateDash
 	dash_state.dash_direction = 1.0
@@ -482,7 +491,7 @@ func _test_skill_gated_routes_and_mandatory_swings(progression: GameProgressionS
 	var dash_landed_on_vault := false
 	for _i in range(45):
 		await physics_frame
-		if dasher.global_position.x >= 462.0 and dasher.global_position.x <= 696.0 and dasher.is_on_floor() and absf(dasher.global_position.y) <= 6.0:
+		if dasher.global_position.x >= 438.0 and dasher.global_position.x <= 672.0 and dasher.is_on_floor() and absf(dasher.global_position.y) <= 6.0:
 			dash_landed_on_vault = true
 			break
 	Input.action_release("right")
@@ -829,6 +838,163 @@ func _test_pit_recovery_and_next_depth_portal() -> void:
 			start_chunk != null and start_chunk.get_world_bounds().has_point(player.global_position),
 			"NextDepthPortal returns player safely to the new START clearing"
 		)
+
+
+func _test_pit_recovery_and_one_way_respawn_regressions() -> void:
+	# Unload any active scene first so ReturnToJungleBoundary from another scene cannot collide with the harness.
+	unload_current_scene()
+	await process_frame
+	await process_frame
+
+	var reg_gen := ChunkLevelGenerator.new()
+	reg_gen.auto_generate_on_ready = false
+	reg_gen.spawn_monsters = false
+	reg_gen.spawn_loot = false
+	var test_player_scene := load(PLAYER_SCENE_PATH) as PackedScene
+	var reg_player := test_player_scene.instantiate() as Player
+	reg_player.position = Vector2(268.0, -8.0)
+	var reg_root := Node2D.new()
+	reg_root.name = "PitRegressionHarness"
+	reg_root.add_child(reg_gen)
+	reg_root.add_child(reg_player)
+	reg_gen.player_path = NodePath("../Player")
+	root.add_child(reg_root)
+	await process_frame
+
+	# Regression test 1: Crouch + Space drop off a thin one-way platform over a pit (CascadePlank1)
+	# MUST NEVER record the one-way platform as _last_safe_player_pos and MUST respawn on solid ground!
+	reg_gen.mid_chunk_scenes = [load("res://scenes/procedural/chunks/mid_descent_cascade.tscn") as PackedScene]
+	reg_gen.mid_chunk_count = 1
+	reg_gen.generate_level(555001)
+	await physics_frame
+	await physics_frame
+	var cascade_chunk := reg_gen.spawned_chunks[1]
+	reg_player.hp = reg_player.get_effective_max_hp()
+	reg_player.damage_invulnerability_timer = 0.0
+	reg_gen._pit_recovery_cooldown = 0.0
+	reg_player.global_position = cascade_chunk.global_position + Vector2(112.0, -8.0)
+	reg_player.velocity = Vector2.ZERO
+	for _i in range(15):
+		await physics_frame
+		if reg_player.is_on_floor():
+			break
+	var solid_cliff_x := reg_player.global_position.x
+	# Move onto CascadePlank1 (one-way platform at local x=264..416, y=64) and Crouch+Space through it into the pit!
+	reg_player.global_position = cascade_chunk.global_position + Vector2(340.0, 56.0)
+	reg_player.velocity = Vector2.ZERO
+	for _i in range(20):
+		await physics_frame
+		if reg_player.is_on_floor():
+			break
+	_expect(reg_player.is_on_floor(), "Player lands on CascadePlank1 one-way platform")
+	var crouch_st := reg_player.get_node("States/Crouch") as PlayerState
+	reg_player.change_state(crouch_st)
+	await physics_frame
+	var jump_ev := InputEventAction.new()
+	jump_ev.action = &"jump"
+	jump_ev.pressed = true
+	var next_st := reg_player.current_state.handle_input(jump_ev)
+	if next_st != null:
+		reg_player.change_state(next_st)
+	var cascade_hp_before := reg_player.hp
+	var recovered_from_cascade := false
+	for _f in range(90):
+		await physics_frame
+		if reg_player.hp < cascade_hp_before:
+			recovered_from_cascade = true
+			break
+	_expect(recovered_from_cascade, "Dropping through CascadePlank1 triggers live pit recovery")
+	for _f in range(15):
+		await physics_frame
+	_expect(
+		reg_player.is_on_floor() and absf(reg_player.global_position.x - solid_cliff_x) <= 24.0,
+		"Pit recovery after one-way drop respawns on solid UpperCliff, never on CascadePlank1 (pos=%s vs solid_x=%.1f)" % [str(reg_player.global_position), solid_cliff_x]
+	)
+
+	# Regression test 2: Per-chunk pit trigger catches player right below an elevated chunk's bottom
+	# EVEN WHEN a much deeper chunk (mid_secret_alcove) exists elsewhere in the level, AND even while rolling (Layer 12)!
+	reg_gen.mid_chunk_scenes = [
+		load("res://scenes/procedural/chunks/mid_ruin_pillars.tscn") as PackedScene,
+		load("res://scenes/procedural/chunks/mid_secret_alcove.tscn") as PackedScene,
+	]
+	reg_gen.mid_chunk_count = 2
+	reg_gen.generate_level(555002)
+	await physics_frame
+	await physics_frame
+	var pillars_chunk: LevelChunk = null
+	var alcove_chunk: LevelChunk = null
+	for ch in reg_gen.spawned_chunks:
+		if ch.get_chunk_id() == &"mid_ruin_pillars":
+			pillars_chunk = ch
+		elif ch.get_chunk_id() == &"mid_secret_alcove":
+			alcove_chunk = ch
+	_expect(pillars_chunk != null and alcove_chunk != null, "Harness stitched both mid_ruin_pillars and mid_secret_alcove")
+	if pillars_chunk != null and alcove_chunk != null:
+		var pillars_pit_y := reg_gen.get_pit_trigger_y_at_x(pillars_chunk.global_position.x + 232.0)
+		var alcove_pit_y := reg_gen.get_pit_trigger_y_at_x(alcove_chunk.global_position.x + 700.0)
+		_expect(
+			pillars_pit_y < alcove_pit_y - 200.0,
+			"Per-chunk pit trigger for mid_ruin_pillars (%.0f) sits tight beneath its cliffs, not down at mid_secret_alcove (%.0f)" % [pillars_pit_y, alcove_pit_y]
+		)
+		# Simulate falling into the gap between WestBastion & Pillar1 while on Roll layer (Layer 12, Layer 2 OFF!)
+		reg_player.hp = reg_player.get_effective_max_hp()
+		reg_player.damage_invulnerability_timer = 0.0
+		reg_gen._pit_recovery_cooldown = 0.0
+		reg_player.global_position = pillars_chunk.global_position + Vector2(88.0, -8.0)
+		reg_player.velocity = Vector2.ZERO
+		for _i in range(12):
+			await physics_frame
+		reg_player.global_position = pillars_chunk.global_position + Vector2(232.0, pillars_pit_y - pillars_chunk.global_position.y - 30.0)
+		reg_player.velocity = Vector2(0.0, 420.0)
+		reg_player.set_collision_layer_value(2, false)
+		reg_player.set_collision_layer_value(12, true)
+		var roll_hp_before := reg_player.hp
+		var caught_while_rolling := false
+		for _f in range(30):
+			await physics_frame
+			if reg_player.hp < roll_hp_before:
+				caught_while_rolling = true
+				break
+		reg_player.set_collision_layer_value(12, false)
+		reg_player.set_collision_layer_value(2, true)
+		_expect(caught_while_rolling, "Continuous per-chunk pit guard catches player even while rolling on Layer 12")
+		_expect(
+			reg_player.global_position.y < pillars_chunk.global_position.y + 40.0,
+			"Rolling pit fall recovers player cleanly back onto top bastion (y=%.1f)" % reg_player.global_position.y
+		)
+
+		# Regression test 3: Walking on DeepVaultFloor (no_safe_respawn) and jumping off PIT EXIT
+		# MUST rescue player back up to the top bastion, NOT trap them back on DeepVaultFloor!
+		reg_player.hp = reg_player.get_effective_max_hp()
+		reg_player.damage_invulnerability_timer = 0.0
+		reg_gen._pit_recovery_cooldown = 0.0
+		reg_player.global_position = alcove_chunk.global_position + Vector2(128.0, -8.0)
+		reg_player.velocity = Vector2.ZERO
+		for _i in range(12):
+			await physics_frame
+		reg_player.global_position = alcove_chunk.global_position + Vector2(528.0, 440.0)
+		reg_player.velocity = Vector2.ZERO
+		for _i in range(15):
+			await physics_frame
+		_expect(reg_player.is_on_floor() and reg_player.global_position.y > alcove_chunk.global_position.y + 400.0, "Player lands on DeepVaultFloor")
+		reg_player.global_position = alcove_chunk.global_position + Vector2(720.0, 560.0)
+		reg_player.velocity = Vector2(0.0, 350.0)
+		var vault_hp_before := reg_player.hp
+		var escaped_vault := false
+		for _f in range(45):
+			await physics_frame
+			if reg_player.hp < vault_hp_before:
+				escaped_vault = true
+				break
+		_expect(escaped_vault, "Jumping into DeepVault PIT EXIT triggers pit recovery")
+		_expect(
+			reg_player.global_position.y < alcove_chunk.global_position.y + 40.0,
+			"DeepVaultFloor (no_safe_respawn) never traps respawn at the bottom; player rescues up to top bastion (y=%.1f)" % reg_player.global_position.y
+		)
+
+	reg_gen.clear_generated_level(true)
+	reg_root.free()
+	await process_frame
 
 
 func _test_path_to_jungle_boundary_and_dev_totem_transition(scene_loader: Node) -> void:

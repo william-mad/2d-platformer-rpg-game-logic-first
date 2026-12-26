@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CloneBattleMove" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/combat/clone_battle_move.gd" id="1_move"]
+[ext_resource type="Resource" path="res://player/combat/combos/standing_light_combo.tres" id="2_combo"]
+
+[resource]
+script = ExtResource("1_move")
+move_id = &"unarmed_combo"
+display_name = "Brawler Combo"
+description = "Full 3-hit melee punch combo mirroring the player's unarmed strikes."
+tags = Array[StringName]([&"melee", &"unarmed", &"combo"])
+combo_definition = ExtResource("2_combo")
+engage_range = 52.0
+lunge_speed = 115.0
+damage_multiplier = 0.75
+cooldown_seconds = 0.7
+priority_weight = 1.0
+requires_equipped_weapon_tag = &""
+requires_ability_id = &""

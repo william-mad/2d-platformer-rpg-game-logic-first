@@ -13,6 +13,7 @@ extends SceneTree
 const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
 const WORK_SPOT_SCENE: PackedScene = preload("res://scenes/things/npc_work_spot.tscn")
 const MOM_SCENE: PackedScene = preload("res://scenes/creatures/mom_npc.tscn")
+const SLIME_SCENE: PackedScene = preload("res://scenes/monsters/slime.tscn")
 const INTERIOR_DOOR_SCENE: PackedScene = preload("res://scenes/things/interior_door.tscn")
 const CURFEW_DOOR_CONTROLLER_SCRIPT: Script = preload("res://scripts/instances/bedroom_curfew_door_controller.gd")
 const REALHOMETEST_SCENE := "res://scenes/testscenes/realhometest.tscn"
@@ -57,6 +58,7 @@ func _run() -> void:
 	await _test_clone_swap_different_scene_and_curfew_anti_bypass(progression, clone_sys, mother_care, hud, world_time)
 	await _test_mom_relax_radius_and_offscreen_anxiety_cover(progression, clone_sys, mother_care, hud, world_time)
 	await _test_work_spot_onscreen_and_offscreen_chores(progression, clone_sys, world_time)
+	await _test_clone_melee_combat_fragile_hp_and_learned_moves(progression, clone_sys, hud, world_time)
 	await _test_save_and_load_round_trip(progression, clone_sys, mother_care, hud, saves, world_time)
 
 	saves.delete_save(TEST_SAVE_SLOT)
@@ -754,11 +756,15 @@ func _test_save_and_load_round_trip(
 	_expect(clone_sys.get_live_clone() != null, "load respawns live PlayerClone when in its scene")
 	_expect(bool(hud.call("get_mana_clone_hud_state").get("visible", false)), "load restores active clone HUD widget")
 
-	# Also verify 2-slot Clone Swap persistence across Save/Load!
+	# Also verify 2-slot Clone Swap + learned battle moves + remaining HP persistence across Save/Load!
 	progression.add_ability_points(3, &"test.save_swap")
 	progression.add_skill_xp(ProgressionIds.DOMAIN_MANA, 160)
 	_expect(progression.unlock_ability(ProgressionIds.ABILITY_MANA_UNLOCK_2), "unlock Mana Unlock II before 2-slot save")
 	_expect(progression.unlock_ability(ProgressionIds.ABILITY_CLONE_SWAP), "unlock Clone Swap before 2-slot save")
+	_expect(clone_sys.teach_battle_move(&"sword_combo", false), "teach sword_combo prior to save")
+	var live_before_save := clone_sys.get_live_clone()
+	if live_before_save != null:
+		live_before_save.take_damage(1.0, Vector2(999.0, 320.0), null)
 	var expected_two_slot_max := player.get_effective_max_mana()
 	_expect(clone_sys.get_active_mana_reserve_slots() == 2, "2 slots reserved prior to upgraded save")
 	_expect(saves.save_game(TEST_SAVE_SLOT), "SaveSystem saves 2-slot upgraded clone state")
@@ -775,7 +781,158 @@ func _test_save_and_load_round_trip(
 	_expect(is_equal_approx(clone_sys.get_active_mana_reserve_cost(), 200.0), "load restores 200 MP reservation")
 	_expect(is_equal_approx(player.get_effective_max_mana(), expected_two_slot_max), "load reapplies 2-slot max mana deduction")
 	_expect(int(hud.call("get_mana_bar_reserved_state").get("slots", 0)) == 2, "load restores 2-slot reserved HUD mana bar state")
+	_expect(clone_sys.has_learned_battle_move(&"sword_combo"), "load restores learned battle moves")
+	_expect(is_equal_approx(clone_sys.clone_hp, 2.0), "load restores clone remaining HP (got %.1f)" % clone_sys.clone_hp)
 
+	_free_test_world(world)
+	await process_frame
+
+
+func _test_clone_melee_combat_fragile_hp_and_learned_moves(
+	progression: GameProgressionSystem,
+	clone_sys: PlayerCloneManager,
+	hud: Node,
+	world_time: Node
+) -> void:
+	progression.reset_progression(false)
+	clone_sys.reset_state(false)
+	world_time.call("set_time", 0, 13.0)
+	_unlock_clone_ability(progression)
+
+	var world := _make_test_world(PATH_TO_JUNGLE_SCENE)
+	var player := PLAYER_SCENE.instantiate() as Player
+	player.position = Vector2(40.0, 320.0)
+	world.add_child(player)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+
+	var mom := MOM_SCENE.instantiate() as Node2D
+	mom.position = Vector2(-240.0, 320.0)
+	world.add_child(mom)
+
+	var slime := SLIME_SCENE.instantiate() as Slime
+	slime.position = Vector2(240.0, 320.0)
+	slime.max_hp = 5.0
+	world.add_child(slime)
+	slime.set_physics_process(false) # Keep slime stationary during deterministic melee combo verification.
+	await physics_frame
+	await process_frame
+
+	var base_max_mana := player.get_effective_max_mana()
+	_expect(clone_sys.summon_clone(player, {
+		"scene_path": PATH_TO_JUNGLE_SCENE,
+		"spawn_position": Vector2(120.0, 320.0),
+		"duration_game_hours": 4.0,
+	}), "clone summons in outskirts with nearby monster")
+	await physics_frame
+	await process_frame
+
+	var live_clone := clone_sys.get_live_clone()
+	_expect(live_clone != null, "live clone exists for melee combat test")
+	if live_clone == null:
+		_free_test_world(world)
+		await process_frame
+		return
+
+	# 1. Verify default learned move, fragile HP, monster targeting, and friendly-fire immunity.
+	_expect(clone_sys.has_learned_battle_move(&"unarmed_combo"), "base Mana Clone starts knowing unarmed_combo")
+	_expect(not clone_sys.has_learned_battle_move(&"sword_combo"), "sword_combo starts untaught until taught")
+	_expect(is_equal_approx(live_clone.get_max_health(), 3.0) and is_equal_approx(live_clone.get_current_health(), 3.0), "clone spawns with fragile 3 HP (a couple hits)")
+	_expect(slime.target_groups.has(&"player_clone") and slime.is_valid_target(live_clone), "Slime natively targets PlayerClone as a valid combat actor")
+	_expect(CombatLayers.is_combat_immune_pair(player, live_clone) and CombatLayers.is_combat_immune_pair(live_clone, player), "Player and PlayerClone cannot damage each other")
+	_expect(CombatLayers.is_combat_immune_pair(live_clone, mom), "PlayerClone cannot damage friendly NPCs")
+	_expect(not CombatLayers.is_combat_immune_pair(live_clone, slime) and not CombatLayers.is_combat_immune_pair(slime, live_clone), "PlayerClone and Monster can damage each other")
+
+	# Player hitting clone deals 0 damage (friendly fire immune).
+	live_clone.take_damage(2.0, player.global_position, player)
+	_expect(is_equal_approx(live_clone.get_current_health(), 3.0), "friendly Player damage does not hurt PlayerClone")
+
+	# 2. Step physics: clone spots slime, runs in, executes multi-hit unarmed melee combo, and defeats slime!
+	var saw_fight_state := false
+	var saw_attack_anims: Dictionary = {}
+	var landed_hits := [0]
+	var on_landed := func(_t: Node2D, _mid: StringName, _aid: StringName, _dmg: float) -> void:
+		landed_hits[0] = int(landed_hits[0]) + 1
+	live_clone.combat_attack_landed.connect(on_landed)
+
+	for _step in range(360):
+		live_clone._physics_process(1.0 / 60.0)
+		if live_clone.get_ai_state() == PlayerClone.State.FIGHT_MONSTER:
+			saw_fight_state = true
+		var anim := live_clone.get_current_animation()
+		if anim in [&"attack_1", &"attack_2", &"attack_3"]:
+			saw_attack_anims[String(anim)] = true
+		if slime.dead and live_clone.get_ai_state() != PlayerClone.State.FIGHT_MONSTER:
+			break
+
+	_expect(saw_fight_state, "clone spots nearby monster and transitions to FIGHT_MONSTER")
+	_expect(saw_attack_anims.has("attack_1") and saw_attack_anims.has("attack_2"), "clone executes multi-hit player melee combo animations (%s)" % str(saw_attack_anims.keys()))
+	_expect(int(landed_hits[0]) >= 2, "clone lands multiple melee hits on monster (got %d)" % int(landed_hits[0]))
+	_expect(slime.dead, "clone defeats nearby monster in full melee combat")
+	_expect(live_clone.get_ai_state() == PlayerClone.State.FOLLOW_OR_ASSIST_MOM, "clone exits FIGHT_MONSTER cleanly after defeating monster")
+	live_clone.combat_attack_landed.disconnect(on_landed)
+
+	# 3. Teach a new battle move (sword_combo) + equip wooden_sword -> clone uses sword_slash / sword_overhead!
+	var learned_signals: Array[StringName] = []
+	var on_learned := func(mid: StringName, _mv: CloneBattleMove) -> void: learned_signals.append(mid)
+	clone_sys.clone_battle_move_learned.connect(on_learned)
+	_expect(clone_sys.teach_battle_move(&"sword_combo", true), "PlayerCloneSystem.teach_battle_move teaches sword_combo")
+	_expect(learned_signals == [&"sword_combo"], "clone_battle_move_learned signal fires once")
+	_expect(not clone_sys.teach_battle_move(&"sword_combo", false), "teaching the same move twice is idempotent")
+
+	player.get_inventory().add(&"wooden_sword", 1)
+	player.player_equipment.equip(&"wooden_sword")
+	var slime2 := SLIME_SCENE.instantiate() as Slime
+	slime2.position = live_clone.global_position + Vector2(95.0, 0.0)
+	slime2.max_hp = 8.0
+	world.add_child(slime2)
+	slime2.set_physics_process(false)
+	await physics_frame
+
+	var saw_sword_anim := false
+	for _step in range(180):
+		live_clone._physics_process(1.0 / 60.0)
+		if live_clone.get_current_animation() in [&"sword_slash", &"sword_overhead", &"sword_thrust"]:
+			saw_sword_anim = true
+			break
+	_expect(saw_sword_anim and live_clone.get_last_executed_move_id() == &"sword_combo", "clone immediately uses newly taught sword_combo move when player equips sword")
+
+	# 4. Fragile HP ("a couple hits"): survives 2 monster hits with brief i-frames, shatters on 3rd hit and refunds mana!
+	var defeated_signals := [0]
+	var dismissed_reasons: Array[StringName] = []
+	var on_def := func(_s: Dictionary) -> void: defeated_signals[0] = int(defeated_signals[0]) + 1
+	var on_dis := func(r: StringName, _s: Dictionary) -> void: dismissed_reasons.append(r)
+	clone_sys.clone_defeated.connect(on_def)
+	clone_sys.clone_dismissed.connect(on_dis)
+
+	live_clone.take_damage(1.0, slime2.global_position, slime2)
+	_expect(is_equal_approx(live_clone.get_current_health(), 2.0) and clone_sys.is_active(), "first monster hit drops clone HP from 3 to 2")
+	# Immediate second hit during hurt i-frames is ignored so single overlap doesn't insta-delete all HP.
+	live_clone.take_damage(1.0, slime2.global_position, slime2)
+	_expect(is_equal_approx(live_clone.get_current_health(), 2.0), "brief hurt i-frames prevent same-tick multi-hit deletion")
+
+	# Wait out 0.45s i-frames -> 2nd real hit drops HP to 1 (still alive!).
+	for _t in range(30):
+		live_clone._physics_process(1.0 / 60.0)
+	live_clone.take_damage(1.0, slime2.global_position, slime2)
+	_expect(is_equal_approx(live_clone.get_current_health(), 1.0) and clone_sys.is_active(), "second monster hit drops clone HP to 1 (survives a couple hits)")
+
+	# Wait out i-frames -> 3rd hit shatters clone cleanly and refunds reserved mana!
+	for _t in range(30):
+		live_clone._physics_process(1.0 / 60.0)
+	live_clone.take_damage(1.0, slime2.global_position, slime2)
+	await process_frame
+
+	_expect(not clone_sys.is_active(), "3rd monster hit shatters fragile clone cleanly")
+	_expect(int(defeated_signals[0]) == 1 and dismissed_reasons.has(&"defeated"), "defeating clone emits clone_defeated and clone_dismissed(&'defeated')")
+	_expect(is_equal_approx(player.get_effective_max_mana(), base_max_mana), "shattered clone immediately refunds reserved max mana on Player")
+	_expect(String(hud.call("get_last_progression_notice").get("heading", "")) == "MANA CLONE SHATTERED", "HUD displays shattered notice when clone is defeated")
+	_expect(not bool(hud.call("get_mana_clone_hud_state").get("visible", true)), "clone HUD pill hides after defeat")
+
+	clone_sys.clone_battle_move_learned.disconnect(on_learned)
+	clone_sys.clone_defeated.disconnect(on_def)
+	clone_sys.clone_dismissed.disconnect(on_dis)
 	_free_test_world(world)
 	await process_frame
 

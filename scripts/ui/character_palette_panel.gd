@@ -66,7 +66,7 @@ const PREVIEW_SPECS := {
 		},
 		&"walk": {
 			"path": "res://images/sprites/characters/mom/zen_walk1.png",
-			"hframes": 6, "vframes": 1, "frames": [0, 1, 2, 3, 4, 5], "fps": 7.0,
+			"hframes": 6, "vframes": 2, "frames": [6, 7, 8, 9, 10, 11], "fps": 7.0,
 			"scale": 1.22, "offset_y": -24.0,
 		},
 		&"cast": {

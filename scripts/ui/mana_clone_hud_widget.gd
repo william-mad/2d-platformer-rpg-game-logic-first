@@ -83,6 +83,9 @@ func get_hud_state() -> Dictionary:
 		"remaining_duration_game_hours": float(_last_snapshot.get("remaining_duration_game_hours", 0.0)),
 		"mana_reserve_cost": float(_last_snapshot.get("mana_reserve_cost", 0.0)),
 		"mana_reserve_slots": int(_last_snapshot.get("mana_reserve_slots", 0)),
+		"clone_hp": float(_last_snapshot.get("clone_hp", 0.0)),
+		"clone_max_hp": float(_last_snapshot.get("clone_max_hp", 0.0)),
+		"in_combat": bool(_last_snapshot.get("in_combat", false)),
 		"swap_unlocked": bool(_last_snapshot.get("swap_unlocked", false)),
 		"swap_cooldown_remaining": float(_last_snapshot.get("swap_cooldown_remaining", 0.0)),
 		"title_text": _title_label.text if _title_label != null else "",
@@ -209,6 +212,9 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	var swap_unlocked := bool(snapshot.get("swap_unlocked", false))
 	var swap_cd := maxf(float(snapshot.get("swap_cooldown_remaining", 0.0)), 0.0)
 	var is_live := bool(snapshot.get("is_live", false))
+	var in_combat := bool(snapshot.get("in_combat", false))
+	var hp_now := ceili(maxf(float(snapshot.get("clone_hp", 3.0)), 0.0))
+	var hp_max := maxi(ceili(float(snapshot.get("clone_max_hp", 3.0))), 1)
 	var covering := bool(snapshot.get("covering_home", false))
 	var task_label := String(snapshot.get("assigned_task_label", "")).strip_edges()
 
@@ -219,7 +225,7 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		if cfg != null and not bool(cfg.get("clone_fools_mom_past_curfew")):
 			curfew_blocking = true
 
-	var accent := COLOR_ACCENT_COVERING if covering else (COLOR_ACCENT_WARNING if (curfew_blocking or rem_h <= 0.5) else COLOR_ACCENT_ACTIVE)
+	var accent := COLOR_ACCENT_WARNING if (in_combat or curfew_blocking or rem_h <= 0.5 or hp_now <= 1) else (COLOR_ACCENT_COVERING if covering else COLOR_ACCENT_ACTIVE)
 	if _panel_style != null:
 		_panel_style.border_color = accent
 	if _duration_fill != null:
@@ -229,7 +235,8 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 
 	if _title_label != null:
 		var slot_tag := "%d Slot" % slots if slots == 1 else "%d Slots" % slots
-		_title_label.text = "CLONE · %.1fh · -%d MP (%s)" % [rem_h, reserve, slot_tag]
+		var hp_tag := " · HP %d/%d" % [hp_now, hp_max] if (in_combat or hp_now < hp_max) else ""
+		_title_label.text = "CLONE · %.1fh · -%d MP (%s)%s" % [rem_h, reserve, slot_tag, hp_tag]
 	if _detail_label != null:
 		var swap_prefix := ""
 		if swap_unlocked:
@@ -240,7 +247,9 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 				swap_prefix = "Swap %.1fs · " % swap_cd
 			else:
 				swap_prefix = "[%s] Swap · " % swap_key
-		if curfew_blocking:
+		if in_combat:
+			_detail_label.text = "%sFighting Monster · HP %d/%d" % [swap_prefix, hp_now, hp_max]
+		elif curfew_blocking:
 			_detail_label.text = "%sCurfew — Mom won't be fooled!" % swap_prefix
 		elif covering:
 			_detail_label.text = (

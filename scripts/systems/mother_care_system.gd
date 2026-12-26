@@ -16,6 +16,8 @@ signal care_notice_requested(notice: Dictionary)
 signal player_hide_state_changed(hidden_from_mom: bool, spotted: bool, last_seen_position: Vector2)
 signal mom_lost_track_of_player(last_seen_position: Vector2)
 signal overnight_sleep_skip_requested(start_total_hours: float, end_total_hours: float, skipped_game_hours: float)
+signal piggyback_home_started(from_scene_path: String)
+signal piggyback_home_finished(home_scene_path: String)
 
 const MotherCareConfigScript = preload("res://scripts/resources/mother_care_config.gd")
 const MotherCareNpcBridgeScript = preload("res://scripts/systems/mother_care_npc_bridge.gd")
@@ -26,6 +28,11 @@ const SCENE_LOADER_PATH: String = "/root/SceneLoader"
 const DIALOGUE_CONTROLLER_PATH: String = "/root/DialogueController"
 const DAMAGE_EVENTS_PATH: String = "/root/DamageEvents"
 const PLAYER_CLONE_PATH: String = "/root/PlayerCloneSystem"
+const GAMEPLAY_FLOW_PATH: String = "/root/GameplayFlow"
+const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
+const NPC_SCENE_ROUTES_PATH: String = "/root/NpcSceneRoutes"
+const PIGGYBACK_ANIMATION_NAME: StringName = &"piggyback_walk"
+const PIGGYBACK_CLAIM_REASON: StringName = &"mother_care_piggyback"
 
 const DIALOGUE_ID_SEARCH_CHECKIN: StringName = &"mother_care_search_checkin"
 const DIALOGUE_ID_BEDTIME_REMINDER: StringName = &"mother_care_bedtime_reminder"
@@ -80,6 +87,23 @@ var _auto_sleep_in_progress: bool = false
 var _sleep_fade_layer: CanvasLayer
 var _sleep_fade_rect: ColorRect
 
+var piggyback_active: bool = false
+var _piggyback_phase: StringName = &""
+var _pending_piggyback_after_dialogue: bool = false
+var _pending_piggyback_home_arrival: bool = false
+var _piggyback_transition_in_progress: bool = false
+var _piggyback_elapsed: float = 0.0
+var _piggyback_walk_direction: float = -1.0
+var _piggyback_target_x: float = 0.0
+var _piggyback_has_target_x: bool = false
+var _piggyback_player_ref: WeakRef
+var _piggyback_mom_ref: WeakRef
+var _piggyback_player_claim_token: int = 0
+var _piggyback_mom_claim_token: int = 0
+var _piggyback_saved_player_state: Dictionary = {}
+var _piggyback_saved_mom_airborne_enabled: bool = true
+var _piggyback_has_saved_mom_airborne: bool = false
+
 
 func _ready() -> void:
 	if config == null:
@@ -91,6 +115,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	cancel_piggyback_home()
 	_disconnect_external_systems()
 	_remove_sleep_fade_overlay()
 
@@ -105,6 +130,10 @@ func _process(delta: float) -> void:
 
 	if combat_danger_remaining_seconds > 0.0:
 		combat_danger_remaining_seconds = maxf(0.0, combat_danger_remaining_seconds - safe_delta)
+
+	if piggyback_active:
+		_process_piggyback(safe_delta)
+		return
 
 	if _is_excluded_scene(observed_scene):
 		return
@@ -183,6 +212,14 @@ func is_sprint_chase_active() -> bool:
 		and anxiety >= get_config().chase_run_anxiety_threshold - 0.01
 		and not is_player_hidden_from_mom()
 	)
+
+
+func is_piggyback_active() -> bool:
+	return piggyback_active
+
+
+func get_piggyback_phase() -> StringName:
+	return _piggyback_phase
 
 
 ## True while the player is inside a hiding spot (bush, box, canopy) and Mom did not see them dive in.
@@ -596,10 +633,31 @@ func handle_mom_search_reunion(
 		if curfew_catch_count == 0:
 			return trigger_curfew_first_warning(resolved_player)
 
+	var scene_now := get_current_scene_path()
+	var outside_home := (
+		not scene_now.is_empty()
+		and scene_now != cfg.home_scene_path
+		and resolve_effective_zone(scene_now, null, resolved_player) != MotherCareConfigScript.ZONE_HOME
+	)
+	var should_piggyback_home := (
+		cfg.piggyback_on_max_anxiety_enabled
+		and outside_home
+		and anxiety >= cfg.chase_run_anxiety_threshold - 0.01
+		and not piggyback_active
+		and not _auto_sleep_in_progress
+	)
+
 	var dialogue_result: Dictionary = {"accepted": false, "reason": "no_dialogue"}
 	var checkin_def := cfg.search_checkin_dialogue as DialogueDefinition
 	if checkin_def != null and not _is_dialogue_active():
+		if should_piggyback_home:
+			_pending_piggyback_after_dialogue = true
 		dialogue_result = _open_modal_dialogue(checkin_def, resolved_player)
+		if should_piggyback_home and not bool(dialogue_result.get("accepted", false)):
+			_pending_piggyback_after_dialogue = false
+			call_deferred("start_piggyback_home")
+	elif should_piggyback_home:
+		call_deferred("start_piggyback_home")
 	resolve_mom_search(&"reunion_checkin", true)
 	return dialogue_result
 
@@ -772,6 +830,8 @@ func get_snapshot() -> Dictionary:
 		"zone_label": cfg.get_zone_label(current_zone_id),
 		"is_searching": is_searching,
 		"sprint_chase_active": is_sprint_chase_active(),
+		"piggyback_active": piggyback_active,
+		"piggyback_phase": String(_piggyback_phase),
 		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
 		"player_hidden_from_mom": is_player_hidden_from_mom(),
 		"hide_spotted": was_hide_spotted(),
@@ -822,6 +882,7 @@ func reset_state(emit_signals: bool = true) -> void:
 	_pending_teleport_to_room_sleep = false
 	_pending_bedroom_sleep_on_scene_load = false
 	_auto_sleep_in_progress = false
+	cancel_piggyback_home()
 	_remove_sleep_fade_overlay()
 	if _npc_bridge != null and _npc_bridge.has_method("reset_bridge_state"):
 		_npc_bridge.call("reset_bridge_state")
@@ -846,6 +907,8 @@ func get_save_data() -> Dictionary:
 		"current_zone_id": String(current_zone_id),
 		"is_searching": is_searching,
 		"sprint_chase_active": is_sprint_chase_active(),
+		"piggyback_active": piggyback_active,
+		"piggyback_phase": String(_piggyback_phase),
 		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
 		"search_target_scene": search_target_scene,
 		"search_cooldown_until_total_hours": search_cooldown_until_total_hours,
@@ -910,6 +973,7 @@ func apply_save_data(data: Dictionary) -> void:
 	_pending_teleport_to_room_sleep = false
 	_pending_bedroom_sleep_on_scene_load = false
 	_auto_sleep_in_progress = false
+	cancel_piggyback_home()
 	_is_applying_save_data = false
 
 	if not is_equal_approx(anxiety, previous_anxiety):
@@ -1023,6 +1087,8 @@ func _disconnect_external_systems() -> void:
 func _on_clone_dismissed(reason: StringName, _snapshot: Dictionary) -> void:
 	if _is_applying_save_data or reason == &"reset" or reason == &"repositioned":
 		return
+	if reason == &"defeated" and not bool(_snapshot.get("was_covering_home", false)):
+		return
 	var scene_path := get_current_scene_path()
 	if _is_excluded_scene(scene_path):
 		return
@@ -1033,7 +1099,11 @@ func _on_clone_dismissed(reason: StringName, _snapshot: Dictionary) -> void:
 	var bump := maxf(cfg.clone_expired_outside_worry_bump, 0.0)
 	if bump > 0.0:
 		set_anxiety(anxiety + bump, zone_now, scene_path)
-	var heading := "Your clone dispersed!" if reason == &"expired" else "Clone dismissed!"
+	var heading := (
+		"Your clone shattered!"
+		if reason == &"defeated"
+		else ("Your clone dispersed!" if reason == &"expired" else "Clone dismissed!")
+	)
 	var detail := "Mom noticed you're not at home—her worry is rising."
 	_emit_care_notice(
 		&"clone_dispersed",
@@ -1064,8 +1134,14 @@ func _on_scene_load_finished(success: bool, scene_path: String) -> void:
 	if not success:
 		_pending_bedroom_sleep_on_scene_load = false
 		_pending_teleport_to_room_sleep = false
+		if _pending_piggyback_home_arrival or piggyback_active:
+			cancel_piggyback_home()
 		return
 	_on_active_scene_changed(scene_path)
+	if _pending_piggyback_home_arrival and scene_path == get_config().home_scene_path:
+		_pending_piggyback_home_arrival = false
+		call_deferred("_begin_indoor_piggyback_arrival")
+		return
 	if _pending_bedroom_sleep_on_scene_load and scene_path == get_config().home_scene_path:
 		var use_teleport_beat := _pending_teleport_to_room_sleep
 		_pending_bedroom_sleep_on_scene_load = false
@@ -1248,6 +1324,9 @@ func _on_dialogue_session_finished(result: Dictionary) -> void:
 	if dialogue_id == DIALOGUE_ID_SEARCH_CHECKIN:
 		if is_searching:
 			resolve_mom_search(&"reunion_checkin", true)
+		if _pending_piggyback_after_dialogue:
+			_pending_piggyback_after_dialogue = false
+			call_deferred("start_piggyback_home")
 		return
 
 	if involved_mom and bool(result.get("completed", false)):
@@ -1707,3 +1786,543 @@ func _remove_sleep_fade_overlay() -> void:
 		_sleep_fade_layer.queue_free()
 	_sleep_fade_layer = null
 	_sleep_fade_rect = null
+
+
+func start_piggyback_home(
+	explicit_player: Node2D = null,
+	explicit_mom: Node2D = null
+) -> bool:
+	_pending_piggyback_after_dialogue = false
+	if piggyback_active or _auto_sleep_in_progress:
+		return false
+	var cfg := get_config()
+	if not cfg.piggyback_on_max_anxiety_enabled:
+		return false
+	var scene_path := get_current_scene_path()
+	if scene_path.is_empty() or scene_path == cfg.home_scene_path or _is_excluded_scene(scene_path):
+		return false
+
+	var player := explicit_player if explicit_player != null and is_instance_valid(explicit_player) else _find_live_player()
+	var mom := explicit_mom if explicit_mom != null and is_instance_valid(explicit_mom) else (
+		_npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
+	)
+	if player == null or mom == null:
+		return false
+
+	if is_searching:
+		resolve_mom_search(&"piggyback_home", true, false)
+
+	_exit_player_hiding_if_needed(player)
+	Rope.detach_all_from_body(player)
+	Rope.detach_all_from_body(mom)
+
+	piggyback_active = true
+	_piggyback_phase = &"outside_walk"
+	_piggyback_transition_in_progress = false
+	_pending_piggyback_home_arrival = false
+	_piggyback_elapsed = 0.0
+	_resolve_piggyback_homeward_target(scene_path, mom)
+	_bind_piggyback_actors(player, mom, _piggyback_walk_direction)
+
+	piggyback_home_started.emit(scene_path)
+	_emit_care_notice(
+		&"piggyback_home",
+		"Piggyback Home",
+		"Mom hoisted you onto her back — she's taking you home!",
+		Color(0.86, 0.56, 0.30, 1.0)
+	)
+	return true
+
+
+func cancel_piggyback_home() -> void:
+	_pending_piggyback_after_dialogue = false
+	_pending_piggyback_home_arrival = false
+	_piggyback_transition_in_progress = false
+	if not piggyback_active and _piggyback_player_claim_token == 0 and _piggyback_mom_claim_token == 0 and _piggyback_saved_player_state.is_empty():
+		_piggyback_phase = &""
+		return
+	_unbind_piggyback_actors(false)
+	piggyback_active = false
+	_piggyback_phase = &""
+	_piggyback_elapsed = 0.0
+	_piggyback_has_target_x = false
+	_remove_sleep_fade_overlay()
+
+
+func finish_piggyback_home() -> void:
+	if not piggyback_active:
+		return
+	var cfg := get_config()
+	_unbind_piggyback_actors(true)
+	piggyback_active = false
+	_piggyback_phase = &""
+	_piggyback_transition_in_progress = false
+	_pending_piggyback_home_arrival = false
+	_piggyback_elapsed = 0.0
+	_piggyback_has_target_x = false
+	_remove_sleep_fade_overlay()
+
+	set_anxiety(minf(anxiety, cfg.search_reunion_target_anxiety), MotherCareConfigScript.ZONE_HOME)
+	piggyback_home_finished.emit(cfg.home_scene_path)
+	_emit_care_notice(
+		&"piggyback_arrived_home",
+		"Safe at Home",
+		"Mom set you down safely inside the house.",
+		Color(0.42, 0.68, 0.44, 1.0)
+	)
+
+
+func _process_piggyback(delta: float) -> void:
+	if _piggyback_phase == &"transitioning" or _piggyback_transition_in_progress:
+		return
+	var cfg := get_config()
+	var mom := _get_piggyback_mom()
+	var player := _get_piggyback_player()
+	if mom == null or player == null:
+		cancel_piggyback_home()
+		return
+
+	# Keep the hidden player riding at Mom's position so Player/Camera2D follows Mom seamlessly.
+	player.global_position = mom.global_position
+	if player is CharacterBody2D:
+		(player as CharacterBody2D).velocity = Vector2.ZERO
+
+	_sync_piggyback_mom_motion(mom, _piggyback_walk_direction * maxf(cfg.piggyback_walk_speed, 60.0))
+	_piggyback_elapsed += maxf(delta, 0.0)
+
+	if _piggyback_phase == &"outside_walk":
+		var reached_door := _piggyback_has_target_x and absf(mom.global_position.x - _piggyback_target_x) <= 44.0
+		if reached_door or _piggyback_elapsed >= maxf(cfg.piggyback_outside_walk_seconds, 0.25):
+			_transition_piggyback_to_home()
+		return
+
+	if _piggyback_phase == &"indoor_walk":
+		var reached_dropoff := _piggyback_has_target_x and absf(mom.global_position.x - _piggyback_target_x) <= 18.0
+		if reached_dropoff or _piggyback_elapsed >= maxf(cfg.piggyback_indoor_walk_seconds, 0.2):
+			finish_piggyback_home()
+
+
+func _transition_piggyback_to_home() -> void:
+	if _piggyback_transition_in_progress or not piggyback_active:
+		return
+	_piggyback_transition_in_progress = true
+	_piggyback_phase = &"transitioning"
+	var cfg := get_config()
+	var headless := DisplayServer.get_name() == "headless"
+	var fade_out_duration := 0.0 if headless else 0.4
+
+	if fade_out_duration > 0.0:
+		await _fade_sleep_overlay(1.0, fade_out_duration)
+
+	var player := _get_piggyback_player()
+	var mom := _get_piggyback_mom()
+	var mom_pos_before := mom.global_position if mom != null else Vector2.ZERO
+
+	# Freeze Mom in place while keeping BOTH Mom and Player claimed during the 2-frame
+	# floor-settle window so no nearby NPC (including Mom's own social_ai) can steal
+	# a dialogue/control claim before SceneLoader hands off the transition.
+	if mom != null:
+		var mom_machine := mom.get_node_or_null("NpcStateMachine")
+		if mom_machine != null:
+			var hold_state := mom_machine.get_node_or_null("ScriptedHold")
+			if hold_state != null:
+				hold_state.set("scripted_velocity_x", 0.0)
+		if mom is CharacterBody2D:
+			(mom as CharacterBody2D).velocity.x = 0.0
+
+	if player != null and is_instance_valid(player):
+		_restore_saved_piggyback_player_state(player, true)
+		player.global_position = mom_pos_before
+		if player is CharacterBody2D:
+			(player as CharacterBody2D).velocity = Vector2.ZERO
+	if is_inside_tree():
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+
+	if not piggyback_active:
+		return
+
+	_seed_mom_record_at_home_door()
+	_pending_piggyback_home_arrival = true
+
+	# Release ONLY the player claim synchronously right before SceneLoader acquires its
+	# own claim (zero awaits in between), keeping Mom claimed until scene change completes.
+	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
+	if _piggyback_player_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_player_control_claim"):
+		gameplay_flow.call("release_player_control_claim", _piggyback_player_claim_token, self)
+	_piggyback_player_claim_token = 0
+
+	var scene_loader := get_node_or_null(SCENE_LOADER_PATH)
+	if scene_loader != null:
+		if player != null and is_instance_valid(player) and scene_loader.has_method("request_player_scene_transition"):
+			var req = scene_loader.call(
+				"request_player_scene_transition",
+				player,
+				cfg.home_scene_path,
+				cfg.piggyback_home_spawn_id,
+				&"mother_care_piggyback_home"
+			)
+			if req is Dictionary and bool(req.get("accepted", false)):
+				return
+		if scene_loader.has_method("change_scene") and bool(scene_loader.call("change_scene", cfg.home_scene_path)):
+			return
+
+	# Fallback when running inside a headless test tree without SceneLoader:
+	var err := get_tree().change_scene_to_file(cfg.home_scene_path) if is_inside_tree() else ERR_UNAVAILABLE
+	if err == OK:
+		call_deferred("_begin_indoor_piggyback_arrival")
+		return
+
+	cancel_piggyback_home()
+
+
+func _begin_indoor_piggyback_arrival() -> void:
+	if not piggyback_active:
+		_remove_sleep_fade_overlay()
+		return
+	var cfg := get_config()
+	if is_inside_tree():
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+
+	if not piggyback_active:
+		_remove_sleep_fade_overlay()
+		return
+
+	var door_pos := Vector2(-36.0, 373.0)
+	var current_scene := get_tree().current_scene if is_inside_tree() else null
+	if current_scene != null:
+		var spawn_marker := current_scene.get_node_or_null("PlayerSpawnFromYard") as Node2D
+		if spawn_marker != null:
+			door_pos = Vector2(spawn_marker.global_position.x, 373.0)
+
+	var player := _find_live_player()
+	var mom := _ensure_live_mom_at_home_door(door_pos)
+	if player == null or mom == null:
+		cancel_piggyback_home()
+		return
+
+	mom.global_position = door_pos
+	player.global_position = door_pos
+	if mom is CharacterBody2D:
+		(mom as CharacterBody2D).velocity = Vector2.ZERO
+	if player is CharacterBody2D:
+		(player as CharacterBody2D).velocity = Vector2.ZERO
+
+	# Let the freshly spawned player settle onto the home floor behind the black fade
+	# overlay before acquiring the ui_only player control claim.
+	var mom_early_claim_token := 0
+	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
+	if gameplay_flow != null and gameplay_flow.has_method("acquire_npc_control_claim"):
+		mom_early_claim_token = int(gameplay_flow.call(
+			"acquire_npc_control_claim",
+			self,
+			mom,
+			PIGGYBACK_CLAIM_REASON,
+			false
+		))
+	if player is CharacterBody2D and is_inside_tree():
+		for _settle in range(8):
+			if (player as CharacterBody2D).is_on_floor():
+				break
+			await get_tree().physics_frame
+			if not piggyback_active or not is_instance_valid(player) or not is_instance_valid(mom):
+				if mom_early_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_npc_control_claim"):
+					gameplay_flow.call("release_npc_control_claim", mom_early_claim_token, self)
+				cancel_piggyback_home()
+				return
+			mom.global_position = door_pos
+	if mom_early_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_npc_control_claim"):
+		gameplay_flow.call("release_npc_control_claim", mom_early_claim_token, self)
+
+	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.reset_smoothing()
+
+	var offset_x := cfg.piggyback_indoor_dropoff_offset_x
+	_piggyback_walk_direction = signf(offset_x) if not is_zero_approx(offset_x) else -1.0
+	_piggyback_target_x = door_pos.x + offset_x
+	_piggyback_has_target_x = true
+	_piggyback_elapsed = 0.0
+	_piggyback_transition_in_progress = false
+	_piggyback_phase = &"indoor_walk"
+
+	_bind_piggyback_actors(player, mom, _piggyback_walk_direction)
+
+	var headless := DisplayServer.get_name() == "headless"
+	var fade_in_duration := 0.0 if headless else 0.4
+	if fade_in_duration > 0.0:
+		await _fade_sleep_overlay(0.0, fade_in_duration)
+	_remove_sleep_fade_overlay()
+
+
+func _bind_piggyback_actors(player: Node2D, mom: Node2D, walk_direction: float) -> void:
+	_unbind_piggyback_actors(false)
+	var cfg := get_config()
+	_piggyback_player_ref = weakref(player)
+	_piggyback_mom_ref = weakref(mom)
+
+	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
+	if gameplay_flow != null and gameplay_flow.has_method("acquire_player_control_claim"):
+		_piggyback_player_claim_token = int(gameplay_flow.call(
+			"acquire_player_control_claim",
+			self,
+			player,
+			PIGGYBACK_CLAIM_REASON,
+			&"ui_only"
+		))
+	if gameplay_flow != null and gameplay_flow.has_method("acquire_npc_control_claim"):
+		_piggyback_mom_claim_token = int(gameplay_flow.call(
+			"acquire_npc_control_claim",
+			self,
+			mom,
+			PIGGYBACK_CLAIM_REASON,
+			false
+		))
+
+	var saved: Dictionary = {
+		"visible": player.visible,
+		"physics_process": player.is_physics_processing(),
+	}
+	if player is CollisionObject2D:
+		var col := player as CollisionObject2D
+		saved["collision_layer"] = col.collision_layer
+		saved["collision_mask"] = col.collision_mask
+		col.collision_layer = 0
+		col.collision_mask = 0
+	var damage_area := player.get_node_or_null("Damage_Area") as Area2D
+	if damage_area != null:
+		saved["damage_monitoring"] = damage_area.monitoring
+		saved["damage_monitorable"] = damage_area.monitorable
+		damage_area.set_deferred("monitoring", false)
+		damage_area.set_deferred("monitorable", false)
+	_piggyback_saved_player_state = saved
+
+	player.visible = false
+	player.set_physics_process(false)
+	player.global_position = mom.global_position
+	if player is CharacterBody2D:
+		(player as CharacterBody2D).velocity = Vector2.ZERO
+
+	var anim_ctrl := mom.get_node_or_null("NpcAnimationController")
+	if anim_ctrl != null and anim_ctrl.get("airborne_animation_enabled") != null:
+		_piggyback_saved_mom_airborne_enabled = bool(anim_ctrl.get("airborne_animation_enabled"))
+		_piggyback_has_saved_mom_airborne = true
+		anim_ctrl.set("airborne_animation_enabled", false)
+
+	var machine := mom.get_node_or_null("NpcStateMachine")
+	if machine != null:
+		var hold_state := machine.get_node_or_null("ScriptedHold")
+		if hold_state != null:
+			hold_state.set("use_fixed_animation", true)
+			hold_state.set("scripted_velocity_x", walk_direction * maxf(cfg.piggyback_walk_speed, 60.0))
+		if _piggyback_mom_claim_token != 0 and machine.has_method("request_scripted_state"):
+			machine.call("request_scripted_state", _piggyback_mom_claim_token, &"ScriptedHold")
+			if machine.has_method("set_scripted_hold_animation"):
+				machine.call("set_scripted_hold_animation", _piggyback_mom_claim_token, PIGGYBACK_ANIMATION_NAME)
+		if machine.has_method("play_fixed_animation"):
+			machine.call("play_fixed_animation", PIGGYBACK_ANIMATION_NAME)
+	_sync_piggyback_mom_motion(mom, walk_direction * maxf(cfg.piggyback_walk_speed, 60.0))
+
+
+func _unbind_piggyback_actors(place_player_beside_mom: bool, keep_player_hidden: bool = false) -> void:
+	var player := _get_piggyback_player()
+	var mom := _get_piggyback_mom()
+	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
+
+	if mom != null:
+		var machine := mom.get_node_or_null("NpcStateMachine")
+		if machine != null:
+			var hold_state := machine.get_node_or_null("ScriptedHold")
+			if hold_state != null:
+				hold_state.set("scripted_velocity_x", 0.0)
+				hold_state.set("use_fixed_animation", false)
+		if _piggyback_has_saved_mom_airborne:
+			var anim_ctrl := mom.get_node_or_null("NpcAnimationController")
+			if anim_ctrl != null and anim_ctrl.get("airborne_animation_enabled") != null:
+				anim_ctrl.set("airborne_animation_enabled", _piggyback_saved_mom_airborne_enabled)
+		if mom is CharacterBody2D:
+			(mom as CharacterBody2D).velocity.x = 0.0
+	_piggyback_has_saved_mom_airborne = false
+
+	if _piggyback_mom_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_npc_control_claim"):
+		gameplay_flow.call("release_npc_control_claim", _piggyback_mom_claim_token, self)
+	_piggyback_mom_claim_token = 0
+
+	if mom != null and place_player_beside_mom:
+		var machine := mom.get_node_or_null("NpcStateMachine")
+		var current_state = machine.get("current_state") if machine != null else null
+		if machine != null and (current_state == null or String(current_state.name) != "Idle") and machine.has_method("request_state"):
+			machine.call("request_state", &"Idle", null, "piggyback_dropoff", 40)
+
+	if player != null:
+		_restore_saved_piggyback_player_state(player, keep_player_hidden)
+		if place_player_beside_mom and mom != null:
+			var drop_offset_x := -_piggyback_walk_direction * 26.0
+			player.global_position = Vector2(mom.global_position.x + drop_offset_x, mom.global_position.y)
+			if player is CharacterBody2D:
+				(player as CharacterBody2D).velocity = Vector2.ZERO
+			var mom_ctrl := mom.get_node_or_null("NpcAnimationController")
+			if mom_ctrl != null and mom_ctrl.has_method("face_x_direction"):
+				mom_ctrl.call("face_x_direction", signf(drop_offset_x))
+	_piggyback_saved_player_state.clear()
+
+	if _piggyback_player_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_player_control_claim"):
+		gameplay_flow.call("release_player_control_claim", _piggyback_player_claim_token, self)
+	_piggyback_player_claim_token = 0
+
+	_piggyback_player_ref = null
+	_piggyback_mom_ref = null
+
+
+func _restore_saved_piggyback_player_state(player: Node2D, keep_player_hidden: bool) -> void:
+	if player == null or not is_instance_valid(player) or _piggyback_saved_player_state.is_empty():
+		return
+	player.visible = false if keep_player_hidden else bool(_piggyback_saved_player_state.get("visible", true))
+	player.set_physics_process(bool(_piggyback_saved_player_state.get("physics_process", true)))
+	if player is CollisionObject2D:
+		var col := player as CollisionObject2D
+		col.collision_layer = int(_piggyback_saved_player_state.get("collision_layer", col.collision_layer))
+		col.collision_mask = int(_piggyback_saved_player_state.get("collision_mask", col.collision_mask))
+	var damage_area := player.get_node_or_null("Damage_Area") as Area2D
+	if damage_area != null:
+		damage_area.set_deferred("monitoring", bool(_piggyback_saved_player_state.get("damage_monitoring", true)))
+		damage_area.set_deferred("monitorable", bool(_piggyback_saved_player_state.get("damage_monitorable", true)))
+	_piggyback_saved_player_state.clear()
+
+
+func _sync_piggyback_mom_motion(mom: Node2D, velocity_x: float) -> void:
+	if mom == null or not is_instance_valid(mom):
+		return
+	var machine := mom.get_node_or_null("NpcStateMachine")
+	if machine != null:
+		var hold_state := machine.get_node_or_null("ScriptedHold")
+		if hold_state != null:
+			hold_state.set("use_fixed_animation", true)
+			hold_state.set("scripted_velocity_x", velocity_x)
+	var anim_player := mom.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if anim_player != null and anim_player.current_animation != PIGGYBACK_ANIMATION_NAME and anim_player.has_animation(PIGGYBACK_ANIMATION_NAME):
+		if machine != null and machine.has_method("play_fixed_animation"):
+			machine.call("play_fixed_animation", PIGGYBACK_ANIMATION_NAME)
+		else:
+			anim_player.play(PIGGYBACK_ANIMATION_NAME)
+	var anim_ctrl := mom.get_node_or_null("NpcAnimationController")
+	if anim_ctrl != null and anim_ctrl.has_method("face_x_direction") and not is_zero_approx(velocity_x):
+		anim_ctrl.call("face_x_direction", signf(velocity_x))
+
+
+func _resolve_piggyback_homeward_target(scene_path: String, mom: Node2D) -> void:
+	var cfg := get_config()
+	_piggyback_has_target_x = false
+	_piggyback_target_x = 0.0
+	_piggyback_walk_direction = -1.0
+	if not is_inside_tree() or mom == null:
+		return
+
+	var next_scene_target := cfg.home_scene_path
+	var routes := get_node_or_null(NPC_SCENE_ROUTES_PATH)
+	if routes != null and routes.has_method("plan_route"):
+		var plan: Dictionary = routes.call("plan_route", scene_path, cfg.home_scene_path, cfg.mom_npc_id)
+		var scene_paths = plan.get("scene_paths", [])
+		if (scene_paths is Array or scene_paths is PackedStringArray) and scene_paths.size() >= 2:
+			next_scene_target = String(scene_paths[1]).strip_edges()
+
+	var best_door: Node2D = null
+	var best_dist := INF
+	for candidate in get_tree().get_nodes_in_group("npc_travel_door"):
+		if not (candidate is Node2D) or not is_instance_valid(candidate):
+			continue
+		var target_path := String(candidate.get("target_scene_path")).strip_edges()
+		if target_path != next_scene_target and target_path != cfg.home_scene_path:
+			continue
+		var dist := absf((candidate as Node2D).global_position.x - mom.global_position.x)
+		if dist < best_dist:
+			best_dist = dist
+			best_door = candidate as Node2D
+
+	if best_door != null:
+		_piggyback_has_target_x = true
+		_piggyback_target_x = best_door.global_position.x
+		var dx := _piggyback_target_x - mom.global_position.x
+		_piggyback_walk_direction = signf(dx) if not is_zero_approx(dx) else -1.0
+
+
+func _seed_mom_record_at_home_door() -> void:
+	var cfg := get_config()
+	var locations := get_node_or_null(NPC_LOCATIONS_PATH)
+	if locations == null or not locations.has_method("apply_simulated_record"):
+		return
+	var mom_id := String(cfg.mom_npc_id)
+	var existing: Dictionary = locations.call("get_record_snapshot", mom_id) if locations.has_method("get_record_snapshot") else {}
+	var record := existing.duplicate(true) if not existing.is_empty() else {
+		"npc_id": mom_id,
+		"node_name": "MomNpc",
+		"character_profile": {},
+		"npc_scene_path": cfg.mom_scene_path,
+		"home_scene_path": cfg.home_scene_path,
+		"home_position": Vector2(-36.0, 373.0),
+		"node_state": {},
+		"inventory": InventoryModel.get_empty_save_data(),
+	}
+	if String(record.get("npc_scene_path", "")).strip_edges().is_empty():
+		record["npc_scene_path"] = cfg.mom_scene_path
+	record["previous_scene_path"] = get_current_scene_path()
+	record["scene_path"] = cfg.home_scene_path
+	record["last_position"] = Vector2(-36.0, 373.0)
+	record["spawn_random"] = false
+	record["activity"] = {}
+	record["action"] = {}
+	record["pending_travel"] = {}
+	record["last_travel_msec"] = Time.get_ticks_msec()
+	locations.call("apply_simulated_record", mom_id, record, false)
+
+
+func _ensure_live_mom_at_home_door(door_pos: Vector2) -> Node2D:
+	var cfg := get_config()
+	var mom := _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
+	if mom != null and is_instance_valid(mom):
+		return mom
+	var locations := get_node_or_null(NPC_LOCATIONS_PATH)
+	if locations != null and locations.has_method("apply_simulated_record"):
+		_seed_mom_record_at_home_door()
+		var rec: Dictionary = locations.call("get_record_snapshot", String(cfg.mom_npc_id))
+		rec["last_position"] = door_pos
+		locations.call("apply_simulated_record", String(cfg.mom_npc_id), rec, true)
+		mom = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
+		if mom != null and is_instance_valid(mom):
+			return mom
+	var current_scene := get_tree().current_scene if is_inside_tree() else null
+	if current_scene != null and ResourceLoader.exists(cfg.mom_scene_path):
+		var packed := load(cfg.mom_scene_path) as PackedScene
+		if packed != null:
+			var spawned := packed.instantiate() as Node2D
+			spawned.global_position = door_pos
+			current_scene.add_child(spawned)
+			return spawned
+	return null
+
+
+func _exit_player_hiding_if_needed(player: Node2D) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if not is_player_hiding(player):
+		return
+	var current_state = player.get("current_state")
+	if current_state != null and current_state.has_method("exit_hidden_spot"):
+		current_state.call("exit_hidden_spot")
+	elif player.has_method("exit_hidden_spot"):
+		player.call("exit_hidden_spot")
+
+
+func _get_piggyback_player() -> Node2D:
+	if _piggyback_player_ref == null:
+		return null
+	var node := _piggyback_player_ref.get_ref() as Node2D
+	return node if node != null and is_instance_valid(node) and not node.is_queued_for_deletion() else null
+
+
+func _get_piggyback_mom() -> Node2D:
+	if _piggyback_mom_ref == null:
+		return null
+	var node := _piggyback_mom_ref.get_ref() as Node2D
+	return node if node != null and is_instance_valid(node) and not node.is_queued_for_deletion() else null

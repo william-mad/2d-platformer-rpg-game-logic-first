@@ -7,7 +7,7 @@
 script = ExtResource("1_ability")
 id = &"mana_clone"
 display_name = "Mana Clone"
-description = "Weave an arcane lookalike reserving 1 mana slot (100 MP) while active. Press V directly, or equip to any Loadout [1-4] (Tier I) to summon/dismiss with Z. Helps Mom with chores and calms her worry while you explore."
+description = "Weave an arcane lookalike reserving 1 mana slot (100 MP) while active. Press V directly, or equip to any Loadout [1-4] (Tier I) to summon/dismiss with Z. Helps Mom with chores, fights nearby monsters in melee (fragile HP), and learns new battle moves over time."
 category = &"magic"
 tags = Array[StringName]([&"magic", &"mana", &"clone", &"spell"])
 icon = ExtResource("2_icon")

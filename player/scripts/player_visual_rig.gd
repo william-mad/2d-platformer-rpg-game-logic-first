@@ -171,14 +171,16 @@ func _sync_clone_ghost_fx() -> void:
 		palette_controller.set_ghost_effect(0.0)
 
 
-func play_animation(animation_name: StringName, speed_scale: float = 1.0) -> void:
+func play_animation(animation_name: StringName, speed_scale: float = 1.0, force_restart: bool = false) -> void:
 	if animation_player == null:
 		return
 	var resolved := animation_name
 	if not animation_player.has_animation(resolved):
 		resolved = &"idle"
 	animation_player.speed_scale = maxf(speed_scale, 0.05)
-	if animation_player.current_animation != resolved or not animation_player.is_playing():
+	if force_restart or animation_player.current_animation != resolved or not animation_player.is_playing():
+		if force_restart:
+			animation_player.stop()
 		animation_player.play(resolved)
 		_sync_visual_for_animation(resolved)
 		animation_player.advance(0.0)
@@ -244,6 +246,17 @@ func play_swap_flourish(duration: float = 0.30) -> void:
 	if palette_controller != null and is_instance_valid(palette_controller):
 		palette_controller.pulse_element_tint(Color(0.46, 0.94, 1.0, 1.0), 0.72, 0.08, 0.28)
 		palette_controller.trigger_shimmer_sweep(0.92, maxf(duration, 0.32), 5.4)
+	queue_redraw()
+
+
+func play_hit_flash(duration: float = 0.22) -> void:
+	_flourish_mode = &"hit"
+	_flourish_elapsed = 0.0
+	_flourish_duration = maxf(duration, 0.06)
+	_flourish_callback = Callable()
+	_spawn_arcane_motes(10, true)
+	if palette_controller != null and is_instance_valid(palette_controller):
+		palette_controller.pulse_element_tint(Color(1.0, 0.74, 0.88, 1.0), 0.85, 0.04, 0.18)
 	queue_redraw()
 
 

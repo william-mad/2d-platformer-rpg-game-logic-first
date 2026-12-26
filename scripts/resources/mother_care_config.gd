@@ -103,6 +103,20 @@ const ZONE_DANGER: StringName = &"danger"
 @export_range(0.0, 4.0, 0.05, "suffix:h") var curfew_warning_cooldown_game_hours: float = 0.25
 @export_range(0.0, 100.0, 1.0) var curfew_warning_post_anxiety: float = 58.0
 
+@export_group("Piggyback Return Home")
+## When true, catching the player outside home at max anxiety has Mom carry them
+## piggyback home after the check-in dialogue.
+@export var piggyback_on_max_anxiety_enabled: bool = true
+@export_range(60.0, 260.0, 5.0, "suffix:px/s") var piggyback_walk_speed: float = 135.0
+## Maximum real seconds Mom visibly carries the player homeward outdoors before
+## fading cleanly to the home entrance (transitions sooner if she reaches the door).
+@export_range(0.5, 15.0, 0.25, "suffix:s") var piggyback_outside_walk_seconds: float = 3.5
+## Short indoor walk duration after stepping through the front door before setting
+## the player down.
+@export_range(0.2, 5.0, 0.1, "suffix:s") var piggyback_indoor_walk_seconds: float = 1.1
+@export var piggyback_home_spawn_id: StringName = &"from_realtest1"
+@export var piggyback_indoor_dropoff_offset_x: float = -120.0
+
 @export_group("Hiding From Mom")
 ## If Mom is within this distance (and facing or standing still) when the player dives into a
 ## hiding spot, she saw it happen and the hide does not fool her.

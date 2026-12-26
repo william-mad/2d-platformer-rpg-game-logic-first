@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CloneBattleMove" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/combat/clone_battle_move.gd" id="1_move"]
+[ext_resource type="Resource" path="res://player/combat/combos/sword_combo.tres" id="2_combo"]
+
+[resource]
+script = ExtResource("1_move")
+move_id = &"sword_combo"
+display_name = "Blade Combo"
+description = "Full 3-hit sword slash, overhead cleave, and thrust combo mirroring the player's equipped blade."
+tags = Array[StringName]([&"melee", &"sword", &"combo"])
+combo_definition = ExtResource("2_combo")
+engage_range = 68.0
+lunge_speed = 130.0
+damage_multiplier = 0.85
+cooldown_seconds = 0.85
+priority_weight = 2.0
+requires_equipped_weapon_tag = &"sword"
+requires_ability_id = &""

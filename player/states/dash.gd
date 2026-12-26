@@ -95,18 +95,31 @@ func handle_input(_event: InputEvent) -> PlayerState:
 
 
 func process(delta: float) -> PlayerState:
-	var grace_delta := delta
 	if dash_motion_active:
-		var active_delta := minf(delta, maxf(dash_timer, 0.0))
-		dash_timer -= delta
-		dash_elapsed += active_delta
-		update_dash_visuals(active_delta)
+		update_dash_visuals(delta)
+	return null
 
+
+func physics_process(_delta: float) -> PlayerState:
+	var grace_delta := _delta
+	if dash_motion_active:
+		player.velocity.x = dash_direction * get_current_dash_speed()
+		var active_delta := minf(_delta, maxf(dash_timer, 0.0))
+		dash_timer -= _delta
+		dash_elapsed += active_delta
 		if dash_timer > 0.0:
 			return null
-
 		grace_delta = maxf(-dash_timer, 0.0)
 		_finish_dash_motion()
+	elif player.direction.x != 0.0:
+		player.velocity.x = player.direction.x * player.get_run_speed()
+	else:
+		var recovery_time := maxf(roll_input_grace_time, 0.001)
+		player.velocity.x = move_toward(
+			player.velocity.x,
+			0.0,
+			player.get_run_speed() * _delta / recovery_time
+		)
 
 	roll_grace_timer = maxf(roll_grace_timer - grace_delta, 0.0)
 	if roll_grace_timer > 0.0:
@@ -119,22 +132,6 @@ func process(delta: float) -> PlayerState:
 		return idle
 
 	return fall
-
-
-func physics_process(_delta: float) -> PlayerState:
-	if dash_motion_active:
-		player.velocity.x = dash_direction * get_current_dash_speed()
-	elif player.direction.x != 0.0:
-		player.velocity.x = player.direction.x * player.get_run_speed()
-	else:
-		var recovery_time := maxf(roll_input_grace_time, 0.001)
-		player.velocity.x = move_toward(
-			player.velocity.x,
-			0.0,
-			player.get_run_speed() * _delta / recovery_time
-		)
-
-	return null
 
 
 func get_dash_state_from_input(_event: InputEvent, apply_facing: bool = true) -> PlayerState:

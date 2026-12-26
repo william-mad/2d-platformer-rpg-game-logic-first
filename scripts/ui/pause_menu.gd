@@ -1395,6 +1395,7 @@ func _refresh_ability_inspector() -> void:
 			ProgressionIds.ABILITY_MANA_CLONE:
 				effect_lines.append("Press V directly, or equip to Loadout [1-4] (Tier I) to cast with Z")
 				effect_lines.append("Reserves 1 Mana Slot (100 MP) while active (4h duration)")
+				effect_lines.append("Fights nearby monsters in melee (3 HP; learns new battle moves)")
 				effect_lines.append("Helps Mom with chores & calms worry while away")
 			ProgressionIds.ABILITY_CLONE_SWAP:
 				effect_lines.append("Press F to instantly swap places with your active Mana Clone")
