@@ -104,18 +104,35 @@ const ZONE_DANGER: StringName = &"danger"
 @export_range(0.0, 100.0, 1.0) var curfew_warning_post_anxiety: float = 58.0
 
 @export_group("Piggyback Return Home")
-## When true, catching the player outside home at max anxiety has Mom carry them
-## piggyback home after the check-in dialogue.
+## When true, catching the player outside home at or above piggyback_anxiety_threshold
+## has Mom carry them piggyback for a few seconds, fade out, and drop them in front of the house.
 @export var piggyback_on_max_anxiety_enabled: bool = true
+## Minimum anxiety reached during Mom's search to trigger non-curfew piggyback home
+## (defaults to searching_threshold = 85 so natural outdoor catches don't miss piggyback before hitting 100).
+@export_range(50.0, 100.0, 1.0) var piggyback_anxiety_threshold: float = 85.0
+## When true, catching the player past curfew (before forced morning sleep) has Mom
+## carry them piggyback for a few seconds and fade out before waking up in the morning.
+@export var piggyback_on_curfew_enabled: bool = true
 @export_range(60.0, 260.0, 5.0, "suffix:px/s") var piggyback_walk_speed: float = 135.0
-## Maximum real seconds Mom visibly carries the player homeward outdoors before
-## fading cleanly to the home entrance (transitions sooner if she reaches the door).
-@export_range(0.5, 15.0, 0.25, "suffix:s") var piggyback_outside_walk_seconds: float = 3.5
-## Short indoor walk duration after stepping through the front door before setting
-## the player down.
-@export_range(0.2, 5.0, 0.1, "suffix:s") var piggyback_indoor_walk_seconds: float = 1.1
-@export var piggyback_home_spawn_id: StringName = &"from_realtest1"
-@export var piggyback_indoor_dropoff_offset_x: float = -120.0
+## Real seconds Mom visibly carries the player piggyback on non-curfew max-anxiety catch
+## before fading out to the house-front drop-off.
+@export_range(0.5, 15.0, 0.25, "suffix:s") var piggyback_outside_walk_seconds: float = 2.2
+## Real seconds Mom visibly carries the player piggyback on curfew catch before
+## fading out to wake up in the morning.
+@export_range(0.5, 15.0, 0.25, "suffix:s") var piggyback_curfew_walk_seconds: float = 2.2
+## Destination scene for non-curfew piggyback fade-in (default: realtest1 in front of the house).
+@export var piggyback_dropoff_scene_path: String = "res://scenes/testscenes/realtest1.tscn"
+## Spawn marker ID used when transitioning to piggyback_dropoff_scene_path.
+@export var piggyback_dropoff_spawn_id: StringName = &"from_realhometest"
+## Optional placement override for non-curfew piggyback fade-in. When false, drops off
+## at RealHomeDoor / PlayerSpawnFromHome in front of the house.
+@export var piggyback_use_custom_dropoff_placement: bool = false
+@export var piggyback_custom_dropoff_position: Vector2 = Vector2(-318.0, 384.0)
+## Optional placement override for curfew piggyback morning wake-up. When false, wakes up
+## in the player's bedroom bed inside home_scene_path.
+@export var piggyback_curfew_use_custom_placement: bool = false
+@export var piggyback_curfew_wake_scene_path: String = "res://scenes/testscenes/realhometest.tscn"
+@export var piggyback_curfew_wake_position: Vector2 = Vector2(-916.0, 368.0)
 
 @export_group("Hiding From Mom")
 ## If Mom is within this distance (and facing or standing still) when the player dives into a

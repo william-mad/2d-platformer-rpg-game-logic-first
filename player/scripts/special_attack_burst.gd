@@ -7,11 +7,15 @@ const EARTHQUAKE_FX_ID := &"nature/quake"
 const FIRE_METEOR_FX_ID := &"fire/meteor"
 const FIRE_RING_FX_ID := &"fire/fire-ring"
 const FIRE_EXPLOSION_FX_ID := &"explosions/big-explosion"
+const FIRE_LIGHT_BURST_FX_ID := &"explosions/nuke"
+const FIRE_DEBRIS_SCRIPT := preload("res://player/scripts/fire_blast_debris.gd")
 const Impact := preload("res://player/scripts/earth_spell_impact.gd")
 const CameraShake := preload("res://player/scripts/earth_spell_camera_shake.gd")
 const GROUND_FRAME_SECONDS := 0.07
 const GROUND_RIPPLE_SECONDS := 0.12
 const PULSE_VISUAL_SECONDS := GROUND_FRAME_SECONDS * 6.0 + GROUND_RIPPLE_SECONDS
+const FIRE_LIGHT_FLASH_SECONDS := 0.52
+const FIRE_DEBRIS_DAMAGE_RATIO := 0.22
 
 @export var damage: float = 15.0
 @export var knockout_damage: float = 0.0
@@ -33,6 +37,9 @@ var visual_step: int = -1
 var damage_query := PhysicsShapeQueryParameters2D.new()
 var spell_element: StringName = ProgressionIds.MAGIC_ELEMENT_EARTH
 var spell_id: StringName = &"earth_burst"
+var _spawned_debris_count: int = 0
+var _spawned_light_fx: PixelFxPlayer
+var _spawned_explosion_fx: PixelFxPlayer
 
 
 func set_element(element: StringName, id_value: StringName = &"") -> void:
@@ -86,6 +93,15 @@ func launch(
 	launched = true
 	hit_stop_requested = false
 	visual_step = -1
+	_spawned_debris_count = 0
+	_spawned_light_fx = null
+	_spawned_explosion_fx = null
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		material = PIXEL_FX_SCRIPT._get_additive_material()
+		z_index = 14
+	else:
+		material = null
+		z_index = 10
 	var circle := CircleShape2D.new()
 	circle.radius = radius
 	damage_query.shape = circle
@@ -95,6 +111,7 @@ func launch(
 	damage_query.collide_with_bodies = false
 	CameraShake.play(_get_camera(), shake_strength, shake_duration)
 	_do_pulse()
+	queue_redraw()
 
 
 func get_damage_source() -> Node:
@@ -103,6 +120,14 @@ func get_damage_source() -> Node:
 
 func get_knockout_damage() -> float:
 	return knockout_damage
+
+
+func get_spawned_debris_count() -> int:
+	return _spawned_debris_count
+
+
+func get_debris_damage() -> float:
+	return maxf(roundf(damage * FIRE_DEBRIS_DAMAGE_RATIO), 2.0)
 
 
 func _process(delta: float) -> void:
@@ -114,9 +139,56 @@ func _process(delta: float) -> void:
 		_do_pulse()
 	while not pulse_visuals.is_empty() and elapsed - pulse_visuals[0] >= PULSE_VISUAL_SECONDS:
 		pulse_visuals.pop_front()
+	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
+		queue_redraw()
 	if elapsed >= lifetime and pulse_visuals.is_empty():
 		queue_free()
 		return
+
+
+func _draw() -> void:
+	if not launched or spell_element != ProgressionIds.MAGIC_ELEMENT_FIRE:
+		return
+	var flash_t := clampf(elapsed / FIRE_LIGHT_FLASH_SECONDS, 0.0, 1.0)
+	if flash_t >= 1.0:
+		return
+	var inv := 1.0 - flash_t
+	var ease_out := 1.0 - pow(inv, 3.0)
+
+	# 1. Layered radiant above-ground light blast dome right at the detonation center
+	#    (strictly clipped at floor y = 0 so it never bleeds into the ground).
+	var outer_rx := lerpf(78.0, radius * 0.68, ease_out)
+	var outer_ry := outer_rx * 0.52
+	_draw_upper_half_ellipse(Vector2.ZERO, outer_rx, outer_ry, Color(1.0, 0.56, 0.14, 0.20 * inv))
+	_draw_upper_half_ellipse(Vector2.ZERO, outer_rx * 0.78, outer_ry * 0.78, Color(1.0, 0.76, 0.30, 0.34 * inv))
+	_draw_upper_half_ellipse(Vector2.ZERO, outer_rx * 0.56, outer_ry * 0.58, Color(1.0, 0.90, 0.58, 0.58 * inv))
+	_draw_upper_half_ellipse(Vector2.ZERO, outer_rx * 0.36, outer_ry * 0.40, Color(1.0, 0.97, 0.84, 0.84 * inv))
+	_draw_upper_half_ellipse(Vector2.ZERO, outer_rx * 0.20, outer_ry * 0.24, Color(1.0, 1.0, 0.98, 0.96 * inv * inv))
+
+	# 2. Bright expanding floor-level light glare & shockwave gleam across the full blast radius.
+	var flare_half_w := lerpf(88.0, radius * 1.02, ease_out)
+	var flare_half_h := lerpf(18.0, 2.0, flash_t)
+	var flare_y := -10.0
+	var flare_pts := PackedVector2Array([
+		Vector2(-flare_half_w, flare_y),
+		Vector2(0.0, flare_y - flare_half_h),
+		Vector2(flare_half_w, flare_y),
+		Vector2(0.0, minf(flare_y + flare_half_h, 0.0)),
+	])
+	draw_colored_polygon(flare_pts, Color(1.0, 0.96, 0.80, 0.88 * inv))
+	var wave_rx := lerpf(64.0, radius, ease_out)
+	draw_line(Vector2(-wave_rx, -2.0), Vector2(wave_rx, -2.0), Color(1.0, 0.94, 0.68, 0.92 * inv), 3.0)
+	draw_line(Vector2(-wave_rx * 0.82, -5.0), Vector2(wave_rx * 0.82, -5.0), Color(1.0, 0.74, 0.30, 0.58 * inv), 2.0)
+
+
+func _draw_upper_half_ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
+	var segs := 20
+	var pts := PackedVector2Array()
+	pts.resize(segs + 1)
+	for i in range(segs + 1):
+		var a := PI + PI * float(i) / float(segs) # PI..2*PI => strictly y <= center.y (above floor)
+		pts[i] = center + Vector2(cos(a) * rx, sin(a) * ry)
+	draw_colored_polygon(pts, col)
 
 
 func _do_pulse() -> void:
@@ -133,36 +205,76 @@ func _spawn_pulse_fx(pulse_index: int) -> void:
 	if fx_parent == null:
 		return
 	if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE:
-		# All three fire effects have ground-anchored pivots ([112,92], [180,262], [150,208]),
-		# so spawn them right on the floor baseline without negative-Y air lifting.
+		# Expanded, flattened ground-hugging Fire Blast with a bright radiant center flash
+		# and arcing burning meteor debris erupting outward across the expanded blast zone.
+		var radius_scale := clampf(radius / 360.0, 0.85, 1.65)
 		if pulse_index == 1:
 			PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_RING_FX_ID, global_position + Vector2(0.0, 2.0), {
-				"scale": 1.15,
-				"speed_scale": 1.4,
+				"scale": Vector2(2.15 * radius_scale, 0.32),
+				"max_frame": 36,
+				"fade_out_frames": 10,
+				"speed_scale": 1.45,
 				"loop": false,
 				"auto_free": true,
 				"unshaded": true,
 				"z_index": 12,
 			})
-			PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_EXPLOSION_FX_ID, global_position + Vector2(0.0, 8.0), {
-				"scale": 0.72,
-				"speed_scale": 1.5,
+			_spawned_explosion_fx = PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_EXPLOSION_FX_ID, global_position + Vector2(0.0, 4.0), {
+				"scale": Vector2(1.55 * radius_scale, 0.48),
+				"crop_top_px": 92,
+				"max_frame": 15,
+				"fade_out_frames": 6,
+				"speed_scale": 1.45,
 				"loop": false,
 				"auto_free": true,
 				"unshaded": true,
 				"z_index": 13,
 			})
-		else:
-			var side_offset := clampf(radius * 0.56, 96.0, 220.0)
-			for x_off in [-side_offset, side_offset]:
-				PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_METEOR_FX_ID, global_position + Vector2(x_off, 4.0), {
-					"scale": 0.85,
-					"speed_scale": 1.45,
+			# Additive golden-white shockwave core blast right in the middle for heavy light punch.
+			PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_EXPLOSION_FX_ID, global_position + Vector2(0.0, 3.0), {
+				"scale": Vector2(1.15 * radius_scale, 0.40),
+				"crop_top_px": 110,
+				"max_frame": 11,
+				"fade_out_frames": 5,
+				"speed_scale": 1.65,
+				"loop": false,
+				"auto_free": true,
+				"additive": true,
+				"modulate": Color(1.0, 0.95, 0.72, 0.95),
+				"z_index": 14,
+			})
+			# Additive blinding pixel-art light blast dome right at the center (frames 0..6 only,
+			# floor-clipped via crop_bottom_px so it erupts cleanly upward with no compressed star).
+			if PIXEL_FX_SCRIPT.has_effect(FIRE_LIGHT_BURST_FX_ID):
+				_spawned_light_fx = PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_LIGHT_BURST_FX_ID, global_position + Vector2(0.0, 2.0), {
+					"scale": Vector2(1.38 * radius_scale, 0.72),
+					"crop_bottom_px": 36,
+					"max_frame": 6,
+					"fade_out_frames": 3,
+					"speed_scale": 1.35,
 					"loop": false,
 					"auto_free": true,
-					"unshaded": true,
-					"z_index": 12,
+					"additive": true,
+					"modulate": Color(1.0, 0.95, 0.78, 1.0),
+					"z_index": 15,
 				})
+			_spawn_fire_debris_volley(fx_parent, 1)
+		else:
+			# Secondary center light flash + far-reaching outward meteor debris volley.
+			if PIXEL_FX_SCRIPT.has_effect(FIRE_LIGHT_BURST_FX_ID):
+				PIXEL_FX_SCRIPT.spawn(fx_parent, FIRE_LIGHT_BURST_FX_ID, global_position + Vector2(0.0, 2.0), {
+					"scale": Vector2(1.05 * radius_scale, 0.58),
+					"crop_bottom_px": 36,
+					"max_frame": 4,
+					"fade_out_frames": 2,
+					"speed_scale": 1.75,
+					"loop": false,
+					"auto_free": true,
+					"additive": true,
+					"modulate": Color(1.0, 0.88, 0.62, 0.88),
+					"z_index": 15,
+				})
+			_spawn_fire_debris_volley(fx_parent, 2)
 		return
 	if pulse_index == 1:
 		PIXEL_FX_SCRIPT.spawn(fx_parent, HEAVY_SLAM_FX_ID, global_position, {
@@ -233,8 +345,10 @@ func _damage_radius_once() -> void:
 		if damaged_victims.size() <= 8:
 			if spell_element == ProgressionIds.MAGIC_ELEMENT_FIRE and PIXEL_FX_SCRIPT.has_effect(&"explosions/small-explosion"):
 				PIXEL_FX_SCRIPT.spawn(get_parent(), &"explosions/small-explosion", point, {
-					"scale": 0.45,
-					"speed_scale": 1.6,
+					"scale": Vector2(0.55, 0.34),
+					"max_frame": 22,
+					"fade_out_frames": 7,
+					"speed_scale": 1.65,
 					"loop": false,
 					"auto_free": true,
 					"unshaded": true,
@@ -245,6 +359,43 @@ func _damage_radius_once() -> void:
 		if damage > 0.0 and not hit_stop_requested:
 			hit_stop_requested = true
 			Impact.request_stop(self, source_player, 0.045)
+
+
+func _spawn_fire_debris_volley(fx_parent: Node, pulse_index: int) -> void:
+	if fx_parent == null:
+		return
+	var debris_dmg := get_debris_damage()
+	var debris_ko := knockout_damage * 0.2
+	var debris_mask := collision_mask_value | 1 # Hit damageable targets (128) + solid ground (1).
+	var reach_scale := clampf(radius / 470.0, 0.72, 1.35)
+	var specs: Array[Dictionary] = []
+	if pulse_index == 1:
+		specs = [
+			{"offset": Vector2(-12.0, -16.0), "vel": Vector2(-175.0 * reach_scale, -375.0), "g": 1150.0},
+			{"offset": Vector2(18.0, -20.0), "vel": Vector2(225.0 * reach_scale, -425.0), "g": 1130.0},
+			{"offset": Vector2(-24.0, -22.0), "vel": Vector2(-345.0 * reach_scale, -505.0), "g": 1090.0},
+			{"offset": Vector2(20.0, -18.0), "vel": Vector2(390.0 * reach_scale, -460.0), "g": 1100.0},
+		]
+	else:
+		specs = [
+			{"offset": Vector2(-16.0, -24.0), "vel": Vector2(-470.0 * reach_scale, -545.0), "g": 1060.0},
+			{"offset": Vector2(22.0, -22.0), "vel": Vector2(440.0 * reach_scale, -515.0), "g": 1070.0},
+		]
+	for spec in specs:
+		var debris: Area2D = FIRE_DEBRIS_SCRIPT.new()
+		fx_parent.add_child(debris)
+		debris.call(
+			"launch",
+			global_position + (spec["offset"] as Vector2),
+			spec["vel"] as Vector2,
+			source_player,
+			debris_dmg,
+			float(spec["g"]),
+			1.65,
+			debris_mask,
+			debris_ko
+		)
+		_spawned_debris_count += 1
 
 
 func _get_hit_victim(hit_node: Node) -> Node:

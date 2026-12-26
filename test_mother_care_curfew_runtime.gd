@@ -536,9 +536,19 @@ func _test_curfew_two_strike_escalation_and_teleport(
 			if other_machine != null and other_machine.has_method("set_value"):
 				other_machine.call("set_value", &"sleep_need", 86.0, null, false)
 
-	# Advance "Sorry." -> teleports to bedroom in realhometest, then fades out to morning sleep.
+	# Advance "Sorry." -> Mom carries player piggyback for a moment, fades out, then wakes in bedroom at 06:00.
+	var prev_curfew_walk := mother_care.get_config().piggyback_curfew_walk_seconds
+	mother_care.get_config().piggyback_curfew_walk_seconds = 0.25
 	dialogue.call("advance")
-	await _step_frames(8)
+	await _step_frames(3)
+	_expect(mother_care.is_piggyback_active(), "2nd curfew catch starts piggyback carry before fade-out to morning")
+	_expect(mother_care.get_piggyback_mode() == &"curfew_sleep", "2nd curfew catch uses curfew_sleep piggyback mode")
+	for _wait in range(90):
+		await _step_frames(1)
+		if not mother_care.is_piggyback_active() and current_scene != null and current_scene.scene_file_path == REALHOMETEST_SCENE and mother_care.last_curfew_teleport_completed:
+			break
+	await _step_frames(2)
+	mother_care.get_config().piggyback_curfew_walk_seconds = prev_curfew_walk
 
 	_expect(
 		current_scene != null and current_scene.scene_file_path == REALHOMETEST_SCENE,

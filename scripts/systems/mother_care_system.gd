@@ -33,6 +33,8 @@ const NPC_LOCATIONS_PATH: String = "/root/NpcLocations"
 const NPC_SCENE_ROUTES_PATH: String = "/root/NpcSceneRoutes"
 const PIGGYBACK_ANIMATION_NAME: StringName = &"piggyback_walk"
 const PIGGYBACK_CLAIM_REASON: StringName = &"mother_care_piggyback"
+const PIGGYBACK_MODE_NON_CURFEW: StringName = &"non_curfew_home"
+const PIGGYBACK_MODE_CURFEW: StringName = &"curfew_sleep"
 
 const DIALOGUE_ID_SEARCH_CHECKIN: StringName = &"mother_care_search_checkin"
 const DIALOGUE_ID_BEDTIME_REMINDER: StringName = &"mother_care_bedtime_reminder"
@@ -88,9 +90,12 @@ var _sleep_fade_layer: CanvasLayer
 var _sleep_fade_rect: ColorRect
 
 var piggyback_active: bool = false
+var _search_reached_max_anxiety: bool = false
+var _piggyback_mode: StringName = &""
 var _piggyback_phase: StringName = &""
 var _pending_piggyback_after_dialogue: bool = false
 var _pending_piggyback_home_arrival: bool = false
+var _pending_piggyback_arrival_scene: String = ""
 var _piggyback_transition_in_progress: bool = false
 var _piggyback_elapsed: float = 0.0
 var _piggyback_walk_direction: float = -1.0
@@ -209,7 +214,7 @@ func should_lock_bedroom_door(player_inside_bedroom: bool) -> bool:
 func is_sprint_chase_active() -> bool:
 	return (
 		is_searching
-		and anxiety >= get_config().chase_run_anxiety_threshold - 0.01
+		and (_search_reached_max_anxiety or anxiety >= get_config().chase_run_anxiety_threshold - 0.01)
 		and not is_player_hidden_from_mom()
 	)
 
@@ -220,6 +225,10 @@ func is_piggyback_active() -> bool:
 
 func get_piggyback_phase() -> StringName:
 	return _piggyback_phase
+
+
+func get_piggyback_mode() -> StringName:
+	return _piggyback_mode
 
 
 ## True while the player is inside a hiding spot (bush, box, canopy) and Mom did not see them dive in.
@@ -472,8 +481,9 @@ func step_simulation(
 	var past_second_catch_hour := curfew_active and cfg.is_late_night_drowsy_hour(hour)
 	var clone_covering_home := is_clone_covering_home(hour)
 
-	# During late-night curfew sweeps (23:00+), Mom stays anxious until you're in bed.
-	var rate := compute_anxiety_rate_per_game_hour(effective_zone, hour, near_mom and not past_first_warning_hour)
+	# During late-night curfew sweeps (23:00+) or an active search chase, Mom does not
+	# passively calm down just from crossing near_mom_distance (220px) before catching the player.
+	var rate := compute_anxiety_rate_per_game_hour(effective_zone, hour, near_mom and not is_searching and not past_first_warning_hour)
 	if clone_covering_home and not past_first_warning_hour:
 		rate = minf(rate, cfg.clone_cover_calm_rate_per_game_hour)
 	if past_first_warning_hour and not in_bedroom and rate < 0.0:
@@ -484,6 +494,8 @@ func step_simulation(
 		anxiety_delta -= maxf(cfg.relax_radius_calm_per_real_second, 0.0) * safe_delta
 	if not is_zero_approx(anxiety_delta):
 		set_anxiety(anxiety + anxiety_delta, effective_zone, scene_path, total_hours)
+	if is_searching and anxiety >= cfg.chase_run_anxiety_threshold - 0.01:
+		_search_reached_max_anxiety = true
 
 	# Around 23:00 (1st catch) and 23:30 (2nd catch), Mom actively comes looking if player is still out of bed.
 	if (
@@ -561,6 +573,9 @@ func set_anxiety(
 		if not _is_applying_save_data:
 			_emit_tier_transition_notice(current_tier, previous_tier)
 
+	if not _is_applying_save_data and is_searching and anxiety >= cfg.chase_run_anxiety_threshold - 0.01:
+		_search_reached_max_anxiety = true
+
 	if not _is_applying_save_data and current_tier == MotherCareConfigScript.TIER_SEARCHING and not is_searching:
 		var total_hours := total_hours_override if total_hours_override >= 0.0 else float(_get_world_time_snapshot().get("total_hours", 0.0))
 		var at_max_chase := anxiety >= cfg.chase_run_anxiety_threshold - 0.01 and current_zone_id != MotherCareConfigScript.ZONE_HOME
@@ -575,6 +590,8 @@ func request_mom_search(target_scene_path: String = "") -> bool:
 	if _is_excluded_scene(resolved_target):
 		return false
 	is_searching = true
+	if anxiety >= get_config().chase_run_anxiety_threshold - 0.01:
+		_search_reached_max_anxiety = true
 	search_target_scene = resolved_target
 	mom_search_requested.emit(search_target_scene, anxiety)
 	return true
@@ -589,6 +606,7 @@ func resolve_mom_search(
 	var was_searching := is_searching
 	var cfg := get_config()
 	is_searching = false
+	_search_reached_max_anxiety = false
 	search_target_scene = ""
 	var total_hours := float(_get_world_time_snapshot().get("total_hours", 0.0))
 	var cooldown_hours := cooldown_override_hours if cooldown_override_hours >= 0.0 else cfg.search_cooldown_game_hours
@@ -619,7 +637,13 @@ func handle_mom_search_reunion(
 	var night_key := get_curfew_night_key(int(wt.get("day", 0)), hour)
 	_sync_curfew_catch_night(night_key)
 
-	if curfew_active and curfew_catch_count >= 1 and (cfg.is_late_night_drowsy_hour(hour) or anxiety >= cfg.max_anxiety - 0.01):
+	var hit_max_anxiety := _search_reached_max_anxiety or anxiety >= cfg.chase_run_anxiety_threshold - 0.01
+	var hit_piggyback_anxiety := (
+		hit_max_anxiety
+		or anxiety >= cfg.piggyback_anxiety_threshold - 0.01
+	)
+
+	if curfew_active and curfew_catch_count >= 1 and (cfg.is_late_night_drowsy_hour(hour) or hit_max_anxiety or anxiety >= cfg.max_anxiety - 0.01):
 		return trigger_curfew_second_catch(resolved_player)
 
 	if curfew_active and cfg.is_curfew_first_warning_hour(hour) and curfew_catch_count == 0:
@@ -642,7 +666,7 @@ func handle_mom_search_reunion(
 	var should_piggyback_home := (
 		cfg.piggyback_on_max_anxiety_enabled
 		and outside_home
-		and anxiety >= cfg.chase_run_anxiety_threshold - 0.01
+		and hit_piggyback_anxiety
 		and not piggyback_active
 		and not _auto_sleep_in_progress
 	)
@@ -652,12 +676,13 @@ func handle_mom_search_reunion(
 	if checkin_def != null and not _is_dialogue_active():
 		if should_piggyback_home:
 			_pending_piggyback_after_dialogue = true
+			_cancel_mom_pending_scheduled_travel("mother_care_piggyback_pending")
 		dialogue_result = _open_modal_dialogue(checkin_def, resolved_player)
 		if should_piggyback_home and not bool(dialogue_result.get("accepted", false)):
 			_pending_piggyback_after_dialogue = false
-			call_deferred("start_piggyback_home")
+			call_deferred("start_piggyback_home", resolved_player, _mom, PIGGYBACK_MODE_NON_CURFEW)
 	elif should_piggyback_home:
-		call_deferred("start_piggyback_home")
+		call_deferred("start_piggyback_home", resolved_player, _mom, PIGGYBACK_MODE_NON_CURFEW)
 	resolve_mom_search(&"reunion_checkin", true)
 	return dialogue_result
 
@@ -831,6 +856,7 @@ func get_snapshot() -> Dictionary:
 		"is_searching": is_searching,
 		"sprint_chase_active": is_sprint_chase_active(),
 		"piggyback_active": piggyback_active,
+		"piggyback_mode": String(_piggyback_mode),
 		"piggyback_phase": String(_piggyback_phase),
 		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
 		"player_hidden_from_mom": is_player_hidden_from_mom(),
@@ -863,6 +889,7 @@ func reset_state(emit_signals: bool = true) -> void:
 	current_tier = MotherCareConfigScript.TIER_CALM
 	current_zone_id = MotherCareConfigScript.ZONE_HOME
 	is_searching = false
+	_search_reached_max_anxiety = false
 	search_target_scene = ""
 	search_cooldown_until_total_hours = -1.0
 	curfew_active = false
@@ -908,6 +935,7 @@ func get_save_data() -> Dictionary:
 		"is_searching": is_searching,
 		"sprint_chase_active": is_sprint_chase_active(),
 		"piggyback_active": piggyback_active,
+		"piggyback_mode": String(_piggyback_mode),
 		"piggyback_phase": String(_piggyback_phase),
 		"player_in_mom_relax_radius": is_player_in_mom_relax_radius(),
 		"search_target_scene": search_target_scene,
@@ -951,6 +979,7 @@ func apply_save_data(data: Dictionary) -> void:
 	if saved_zone != &"":
 		current_zone_id = saved_zone
 	is_searching = bool(data.get("is_searching", false))
+	_search_reached_max_anxiety = is_searching and anxiety >= cfg.chase_run_anxiety_threshold - 0.01
 	search_target_scene = String(data.get("search_target_scene", "")).strip_edges()
 	search_cooldown_until_total_hours = float(data.get("search_cooldown_until_total_hours", -1.0))
 
@@ -1138,9 +1167,13 @@ func _on_scene_load_finished(success: bool, scene_path: String) -> void:
 			cancel_piggyback_home()
 		return
 	_on_active_scene_changed(scene_path)
-	if _pending_piggyback_home_arrival and scene_path == get_config().home_scene_path:
+	if _pending_piggyback_home_arrival and (
+		_pending_piggyback_arrival_scene.is_empty()
+		or scene_path == _pending_piggyback_arrival_scene
+	):
 		_pending_piggyback_home_arrival = false
-		call_deferred("_begin_indoor_piggyback_arrival")
+		_pending_piggyback_arrival_scene = ""
+		call_deferred("_complete_piggyback_arrival_after_scene_load")
 		return
 	if _pending_bedroom_sleep_on_scene_load and scene_path == get_config().home_scene_path:
 		var use_teleport_beat := _pending_teleport_to_room_sleep
@@ -1348,6 +1381,10 @@ func _guide_or_transition_player_to_sleep(teleport_before_fade: bool = false) ->
 	if _auto_sleep_in_progress:
 		return
 	var cfg := get_config()
+	if teleport_before_fade and cfg.piggyback_on_curfew_enabled and not piggyback_active:
+		if start_piggyback_home(null, null, PIGGYBACK_MODE_CURFEW):
+			_pending_teleport_to_room_sleep = false
+			return
 	var current_path := get_current_scene_path()
 	if current_path == cfg.home_scene_path or current_path.is_empty():
 		_pending_teleport_to_room_sleep = false
@@ -1404,6 +1441,16 @@ func _complete_forced_overnight_sleep(teleport_before_fade: bool = false) -> voi
 	if not teleport_before_fade:
 		_teleport_player_to_bedroom_bed()
 
+	_apply_forced_overnight_sleep_skip()
+
+	if fade_in_duration > 0.0:
+		await get_tree().process_frame
+		await _fade_sleep_overlay(0.0, fade_in_duration)
+	_remove_sleep_fade_overlay()
+	_auto_sleep_in_progress = false
+
+
+func _apply_forced_overnight_sleep_skip() -> void:
 	var player := _find_live_player()
 	var sleep_skip := _compute_morning_sleep_skip()
 	var sleep_spot := _find_player_sleep_spot()
@@ -1428,12 +1475,6 @@ func _complete_forced_overnight_sleep(teleport_before_fade: bool = false) -> voi
 			)
 		_advance_world_time_to_morning_unlock(sleep_skip)
 	notify_player_slept()
-
-	if fade_in_duration > 0.0:
-		await get_tree().process_frame
-		await _fade_sleep_overlay(0.0, fade_in_duration)
-	_remove_sleep_fade_overlay()
-	_auto_sleep_in_progress = false
 
 
 func _teleport_player_to_bedroom_bed() -> void:
@@ -1790,60 +1831,89 @@ func _remove_sleep_fade_overlay() -> void:
 
 func start_piggyback_home(
 	explicit_player: Node2D = null,
-	explicit_mom: Node2D = null
+	explicit_mom: Node2D = null,
+	mode: StringName = PIGGYBACK_MODE_NON_CURFEW
 ) -> bool:
 	_pending_piggyback_after_dialogue = false
 	if piggyback_active or _auto_sleep_in_progress:
 		return false
 	var cfg := get_config()
-	if not cfg.piggyback_on_max_anxiety_enabled:
-		return false
+	var resolved_mode := mode if mode in [PIGGYBACK_MODE_NON_CURFEW, PIGGYBACK_MODE_CURFEW] else PIGGYBACK_MODE_NON_CURFEW
+	if resolved_mode == PIGGYBACK_MODE_CURFEW:
+		if not cfg.piggyback_on_curfew_enabled:
+			return false
+	else:
+		if not cfg.piggyback_on_max_anxiety_enabled:
+			return false
+
 	var scene_path := get_current_scene_path()
-	if scene_path.is_empty() or scene_path == cfg.home_scene_path or _is_excluded_scene(scene_path):
+	if scene_path.is_empty() or _is_excluded_scene(scene_path):
+		return false
+	if resolved_mode == PIGGYBACK_MODE_NON_CURFEW and scene_path == cfg.home_scene_path:
 		return false
 
 	var player := explicit_player if explicit_player != null and is_instance_valid(explicit_player) else _find_live_player()
+	if player == null:
+		return false
 	var mom := explicit_mom if explicit_mom != null and is_instance_valid(explicit_mom) else (
 		_npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
 	)
-	if player == null or mom == null:
+	if mom == null:
+		# If Mom wasn't already live in this scene (e.g., Totem Curfew Catch 2 or Mom
+		# departed during dialogue), place her beside the player so piggyback still plays.
+		mom = _ensure_live_mom_at_scene_pos(scene_path, player.global_position + Vector2(36.0, 0.0))
+	if mom == null:
 		return false
 
+	_cancel_mom_pending_scheduled_travel("mother_care_piggyback")
 	if is_searching:
-		resolve_mom_search(&"piggyback_home", true, false)
+		resolve_mom_search(&"piggyback_home", resolved_mode != PIGGYBACK_MODE_CURFEW, false)
 
 	_exit_player_hiding_if_needed(player)
 	Rope.detach_all_from_body(player)
 	Rope.detach_all_from_body(mom)
 
 	piggyback_active = true
-	_piggyback_phase = &"outside_walk"
+	_piggyback_mode = resolved_mode
+	_piggyback_phase = &"carry_walk"
 	_piggyback_transition_in_progress = false
 	_pending_piggyback_home_arrival = false
+	_pending_piggyback_arrival_scene = ""
 	_piggyback_elapsed = 0.0
-	_resolve_piggyback_homeward_target(scene_path, mom)
+	_resolve_piggyback_walk_target(scene_path, mom, resolved_mode)
 	_bind_piggyback_actors(player, mom, _piggyback_walk_direction)
 
 	piggyback_home_started.emit(scene_path)
-	_emit_care_notice(
-		&"piggyback_home",
-		"Piggyback Home",
-		"Mom hoisted you onto her back — she's taking you home!",
-		Color(0.86, 0.56, 0.30, 1.0)
-	)
+	if resolved_mode == PIGGYBACK_MODE_CURFEW:
+		_emit_care_notice(
+			&"piggyback_curfew",
+			"Off to Bed",
+			"Mom hoisted you onto her back — straight to bed!",
+			Color(0.68, 0.50, 0.88, 1.0)
+		)
+	else:
+		_emit_care_notice(
+			&"piggyback_home",
+			"Piggyback Home",
+			"Mom hoisted you onto her back — she's taking you home!",
+			Color(0.86, 0.56, 0.30, 1.0)
+		)
 	return true
 
 
 func cancel_piggyback_home() -> void:
 	_pending_piggyback_after_dialogue = false
 	_pending_piggyback_home_arrival = false
+	_pending_piggyback_arrival_scene = ""
 	_piggyback_transition_in_progress = false
 	if not piggyback_active and _piggyback_player_claim_token == 0 and _piggyback_mom_claim_token == 0 and _piggyback_saved_player_state.is_empty():
 		_piggyback_phase = &""
+		_piggyback_mode = &""
 		return
 	_unbind_piggyback_actors(false)
 	piggyback_active = false
 	_piggyback_phase = &""
+	_piggyback_mode = &""
 	_piggyback_elapsed = 0.0
 	_piggyback_has_target_x = false
 	_remove_sleep_fade_overlay()
@@ -1852,28 +1922,14 @@ func cancel_piggyback_home() -> void:
 func finish_piggyback_home() -> void:
 	if not piggyback_active:
 		return
-	var cfg := get_config()
-	_unbind_piggyback_actors(true)
-	piggyback_active = false
-	_piggyback_phase = &""
-	_piggyback_transition_in_progress = false
-	_pending_piggyback_home_arrival = false
-	_piggyback_elapsed = 0.0
-	_piggyback_has_target_x = false
-	_remove_sleep_fade_overlay()
-
-	set_anxiety(minf(anxiety, cfg.search_reunion_target_anxiety), MotherCareConfigScript.ZONE_HOME)
-	piggyback_home_finished.emit(cfg.home_scene_path)
-	_emit_care_notice(
-		&"piggyback_arrived_home",
-		"Safe at Home",
-		"Mom set you down safely inside the house.",
-		Color(0.42, 0.68, 0.44, 1.0)
-	)
+	if _piggyback_mode == PIGGYBACK_MODE_CURFEW:
+		_complete_piggyback_curfew_wakeup(true)
+	else:
+		_complete_piggyback_non_curfew_dropoff(true)
 
 
 func _process_piggyback(delta: float) -> void:
-	if _piggyback_phase == &"transitioning" or _piggyback_transition_in_progress:
+	if _piggyback_phase == &"transitioning":
 		return
 	var cfg := get_config()
 	var mom := _get_piggyback_mom()
@@ -1882,45 +1938,54 @@ func _process_piggyback(delta: float) -> void:
 		cancel_piggyback_home()
 		return
 
-	# Keep the hidden player riding at Mom's position so Player/Camera2D follows Mom seamlessly.
+	# Keep the hidden player riding at Mom's position so Player/Camera2D follows Mom seamlessly,
+	# including while smoothly fading out to black.
 	player.global_position = mom.global_position
 	if player is CharacterBody2D:
 		(player as CharacterBody2D).velocity = Vector2.ZERO
 
 	_sync_piggyback_mom_motion(mom, _piggyback_walk_direction * maxf(cfg.piggyback_walk_speed, 60.0))
-	_piggyback_elapsed += maxf(delta, 0.0)
 
-	if _piggyback_phase == &"outside_walk":
-		var reached_door := _piggyback_has_target_x and absf(mom.global_position.x - _piggyback_target_x) <= 44.0
-		if reached_door or _piggyback_elapsed >= maxf(cfg.piggyback_outside_walk_seconds, 0.25):
-			_transition_piggyback_to_home()
+	if _piggyback_phase == &"fading_out" or _piggyback_transition_in_progress:
 		return
 
-	if _piggyback_phase == &"indoor_walk":
-		var reached_dropoff := _piggyback_has_target_x and absf(mom.global_position.x - _piggyback_target_x) <= 18.0
-		if reached_dropoff or _piggyback_elapsed >= maxf(cfg.piggyback_indoor_walk_seconds, 0.2):
-			finish_piggyback_home()
+	_piggyback_elapsed += maxf(delta, 0.0)
+	var walk_duration := maxf(
+		cfg.piggyback_curfew_walk_seconds if _piggyback_mode == PIGGYBACK_MODE_CURFEW else cfg.piggyback_outside_walk_seconds,
+		0.25
+	)
+	var min_visible_walk := minf(0.8, walk_duration)
+	var reached_target := (
+		_piggyback_has_target_x
+		and _piggyback_elapsed >= min_visible_walk
+		and absf(mom.global_position.x - _piggyback_target_x) <= 40.0
+	)
+	if reached_target or _piggyback_elapsed >= walk_duration:
+		_begin_piggyback_fadeout_and_handoff()
 
 
-func _transition_piggyback_to_home() -> void:
+func _begin_piggyback_fadeout_and_handoff() -> void:
 	if _piggyback_transition_in_progress or not piggyback_active:
 		return
 	_piggyback_transition_in_progress = true
-	_piggyback_phase = &"transitioning"
+	_piggyback_phase = &"fading_out"
 	var cfg := get_config()
 	var headless := DisplayServer.get_name() == "headless"
-	var fade_out_duration := 0.0 if headless else 0.4
+	var fade_out_duration := 0.0 if headless else 0.45
 
 	if fade_out_duration > 0.0:
 		await _fade_sleep_overlay(1.0, fade_out_duration)
 
+	if not piggyback_active:
+		_remove_sleep_fade_overlay()
+		return
+
+	_piggyback_phase = &"transitioning"
 	var player := _get_piggyback_player()
 	var mom := _get_piggyback_mom()
 	var mom_pos_before := mom.global_position if mom != null else Vector2.ZERO
 
-	# Freeze Mom in place while keeping BOTH Mom and Player claimed during the 2-frame
-	# floor-settle window so no nearby NPC (including Mom's own social_ai) can steal
-	# a dialogue/control claim before SceneLoader hands off the transition.
+	# Freeze Mom in place while keeping BOTH Mom and Player claimed behind the black screen.
 	if mom != null:
 		var mom_machine := mom.get_node_or_null("NpcStateMachine")
 		if mom_machine != null:
@@ -1930,6 +1995,22 @@ func _transition_piggyback_to_home() -> void:
 		if mom is CharacterBody2D:
 			(mom as CharacterBody2D).velocity.x = 0.0
 
+	var is_curfew_mode := _piggyback_mode == PIGGYBACK_MODE_CURFEW
+	var dest_scene := _resolve_curfew_wake_scene_path() if is_curfew_mode else _resolve_non_curfew_dropoff_scene_path()
+	var dest_spawn_id := cfg.bedroom_spawn_id if is_curfew_mode else cfg.piggyback_dropoff_spawn_id
+	var current_scene_path := get_current_scene_path()
+
+	# Fast path: already in the destination scene (e.g. non-curfew catch in realtest1,
+	# or curfew catch inside realhometest) — place behind the fade overlay and fade back in.
+	if dest_scene.is_empty() or current_scene_path == dest_scene:
+		if is_curfew_mode:
+			await _complete_piggyback_curfew_wakeup(false)
+		else:
+			await _complete_piggyback_non_curfew_dropoff(false)
+		return
+
+	# Cross-scene transition: settle player onto floor behind the black fade while keeping
+	# both Mom and Player claimed so no NPC social_ai can steal the claim before SceneLoader.
 	if player != null and is_instance_valid(player):
 		_restore_saved_piggyback_player_state(player, true)
 		player.global_position = mom_pos_before
@@ -1940,120 +2021,181 @@ func _transition_piggyback_to_home() -> void:
 		await get_tree().physics_frame
 
 	if not piggyback_active:
+		_remove_sleep_fade_overlay()
 		return
 
-	_seed_mom_record_at_home_door()
-	_pending_piggyback_home_arrival = true
+	# On non-curfew return to house front, seed Mom's record into realtest1.
+	# On curfew morning wake-up, leave Mom's record intact so unregister_npc preserves her
+	# live social stats (sleep_need) for overnight sleep simulation.
+	if not is_curfew_mode:
+		_seed_mom_record_at_scene(dest_scene, _resolve_non_curfew_dropoff_position(null))
 
-	# Release ONLY the player claim synchronously right before SceneLoader acquires its
-	# own claim (zero awaits in between), keeping Mom claimed until scene change completes.
+	_pending_piggyback_home_arrival = true
+	_pending_piggyback_arrival_scene = dest_scene
+
 	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
 	if _piggyback_player_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_player_control_claim"):
 		gameplay_flow.call("release_player_control_claim", _piggyback_player_claim_token, self)
 	_piggyback_player_claim_token = 0
 
+	var transition_reason := &"mother_care_curfew_piggyback" if is_curfew_mode else &"mother_care_piggyback_home"
 	var scene_loader := get_node_or_null(SCENE_LOADER_PATH)
 	if scene_loader != null:
 		if player != null and is_instance_valid(player) and scene_loader.has_method("request_player_scene_transition"):
 			var req = scene_loader.call(
 				"request_player_scene_transition",
 				player,
-				cfg.home_scene_path,
-				cfg.piggyback_home_spawn_id,
-				&"mother_care_piggyback_home"
+				dest_scene,
+				dest_spawn_id,
+				transition_reason
 			)
 			if req is Dictionary and bool(req.get("accepted", false)):
 				return
-		if scene_loader.has_method("change_scene") and bool(scene_loader.call("change_scene", cfg.home_scene_path)):
+		if scene_loader.has_method("change_scene") and bool(scene_loader.call("change_scene", dest_scene)):
 			return
 
-	# Fallback when running inside a headless test tree without SceneLoader:
-	var err := get_tree().change_scene_to_file(cfg.home_scene_path) if is_inside_tree() else ERR_UNAVAILABLE
+	# Fallback when running without SceneLoader:
+	var err := get_tree().change_scene_to_file(dest_scene) if is_inside_tree() else ERR_UNAVAILABLE
 	if err == OK:
-		call_deferred("_begin_indoor_piggyback_arrival")
+		call_deferred("_complete_piggyback_arrival_after_scene_load")
 		return
 
 	cancel_piggyback_home()
 
 
-func _begin_indoor_piggyback_arrival() -> void:
+func _complete_piggyback_arrival_after_scene_load() -> void:
 	if not piggyback_active:
 		_remove_sleep_fade_overlay()
 		return
-	var cfg := get_config()
 	if is_inside_tree():
 		await get_tree().physics_frame
-		await get_tree().physics_frame
-
 	if not piggyback_active:
 		_remove_sleep_fade_overlay()
 		return
+	if _piggyback_mode == PIGGYBACK_MODE_CURFEW:
+		await _complete_piggyback_curfew_wakeup(false)
+	else:
+		await _complete_piggyback_non_curfew_dropoff(false)
 
-	var door_pos := Vector2(-36.0, 373.0)
+
+func _complete_piggyback_non_curfew_dropoff(skip_fade_in: bool) -> void:
+	var cfg := get_config()
 	var current_scene := get_tree().current_scene if is_inside_tree() else null
-	if current_scene != null:
-		var spawn_marker := current_scene.get_node_or_null("PlayerSpawnFromYard") as Node2D
-		if spawn_marker != null:
-			door_pos = Vector2(spawn_marker.global_position.x, 373.0)
+	var dest_scene := get_current_scene_path()
+	if dest_scene.is_empty():
+		dest_scene = _resolve_non_curfew_dropoff_scene_path()
+	var dropoff_pos := _resolve_non_curfew_dropoff_position(current_scene)
 
-	var player := _find_live_player()
-	var mom := _ensure_live_mom_at_home_door(door_pos)
-	if player == null or mom == null:
-		cancel_piggyback_home()
-		return
+	var player := _get_piggyback_player()
+	if player == null:
+		player = _find_live_player()
+	var mom := _get_piggyback_mom()
+	if mom == null:
+		mom = _ensure_live_mom_at_scene_pos(dest_scene, dropoff_pos)
 
-	mom.global_position = door_pos
-	player.global_position = door_pos
-	if mom is CharacterBody2D:
-		(mom as CharacterBody2D).velocity = Vector2.ZERO
-	if player is CharacterBody2D:
-		(player as CharacterBody2D).velocity = Vector2.ZERO
+	_unbind_piggyback_actors(false, false)
 
-	# Let the freshly spawned player settle onto the home floor behind the black fade
-	# overlay before acquiring the ui_only player control claim.
-	var mom_early_claim_token := 0
-	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
-	if gameplay_flow != null and gameplay_flow.has_method("acquire_npc_control_claim"):
-		mom_early_claim_token = int(gameplay_flow.call(
-			"acquire_npc_control_claim",
-			self,
-			mom,
-			PIGGYBACK_CLAIM_REASON,
-			false
-		))
-	if player is CharacterBody2D and is_inside_tree():
-		for _settle in range(8):
-			if (player as CharacterBody2D).is_on_floor():
-				break
-			await get_tree().physics_frame
-			if not piggyback_active or not is_instance_valid(player) or not is_instance_valid(mom):
-				if mom_early_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_npc_control_claim"):
-					gameplay_flow.call("release_npc_control_claim", mom_early_claim_token, self)
-				cancel_piggyback_home()
-				return
-			mom.global_position = door_pos
-	if mom_early_claim_token != 0 and gameplay_flow != null and gameplay_flow.has_method("release_npc_control_claim"):
-		gameplay_flow.call("release_npc_control_claim", mom_early_claim_token, self)
+	var player_pos := dropoff_pos
+	if mom != null and is_instance_valid(mom):
+		mom.global_position = dropoff_pos
+		if mom is CharacterBody2D:
+			(mom as CharacterBody2D).velocity = Vector2.ZERO
+		var machine := mom.get_node_or_null("NpcStateMachine")
+		var current_state = machine.get("current_state") if machine != null else null
+		if machine != null and (current_state == null or String(current_state.name) != "Idle") and machine.has_method("request_state"):
+			machine.call("request_state", &"Idle", null, "piggyback_dropoff", 40)
+		var drop_offset_x := 30.0
+		player_pos = Vector2(dropoff_pos.x + drop_offset_x, dropoff_pos.y)
+		var mom_ctrl := mom.get_node_or_null("NpcAnimationController")
+		if mom_ctrl != null and mom_ctrl.has_method("face_x_direction"):
+			mom_ctrl.call("face_x_direction", signf(drop_offset_x))
 
-	var camera := player.get_node_or_null("Camera2D") as Camera2D
-	if camera != null:
-		camera.reset_smoothing()
+	if player != null and is_instance_valid(player):
+		player.visible = true
+		player.set_physics_process(true)
+		player.global_position = player_pos
+		if player is CharacterBody2D:
+			(player as CharacterBody2D).velocity = Vector2.ZERO
+		var camera := player.get_node_or_null("Camera2D") as Camera2D
+		if camera != null:
+			camera.reset_smoothing()
 
-	var offset_x := cfg.piggyback_indoor_dropoff_offset_x
-	_piggyback_walk_direction = signf(offset_x) if not is_zero_approx(offset_x) else -1.0
-	_piggyback_target_x = door_pos.x + offset_x
-	_piggyback_has_target_x = true
-	_piggyback_elapsed = 0.0
+	piggyback_active = false
+	_piggyback_phase = &""
+	_piggyback_mode = &""
 	_piggyback_transition_in_progress = false
-	_piggyback_phase = &"indoor_walk"
+	_pending_piggyback_home_arrival = false
+	_pending_piggyback_arrival_scene = ""
+	_piggyback_elapsed = 0.0
+	_piggyback_has_target_x = false
 
-	_bind_piggyback_actors(player, mom, _piggyback_walk_direction)
+	set_anxiety(minf(anxiety, cfg.search_reunion_target_anxiety), resolve_effective_zone(dest_scene))
+	piggyback_home_finished.emit(dest_scene)
+	_emit_care_notice(
+		&"piggyback_arrived_home",
+		"Back by the House",
+		"Mom set you down safely in front of the house.",
+		Color(0.42, 0.68, 0.44, 1.0)
+	)
 
 	var headless := DisplayServer.get_name() == "headless"
-	var fade_in_duration := 0.0 if headless else 0.4
-	if fade_in_duration > 0.0:
+	var fade_in_duration := 0.0 if (headless or skip_fade_in) else 0.4
+	if fade_in_duration > 0.0 and is_inside_tree():
+		await get_tree().process_frame
 		await _fade_sleep_overlay(0.0, fade_in_duration)
 	_remove_sleep_fade_overlay()
+
+
+func _complete_piggyback_curfew_wakeup(skip_fade_in: bool) -> void:
+	var cfg := get_config()
+	_auto_sleep_in_progress = true
+	var dest_scene := get_current_scene_path()
+	if dest_scene.is_empty():
+		dest_scene = _resolve_curfew_wake_scene_path()
+
+	_unbind_piggyback_actors(false, false)
+
+	var player := _find_live_player()
+	if player != null and is_instance_valid(player):
+		player.visible = true
+		player.set_physics_process(true)
+		if cfg.piggyback_curfew_use_custom_placement:
+			player.global_position = cfg.piggyback_curfew_wake_position
+			if player is CharacterBody2D:
+				(player as CharacterBody2D).velocity = Vector2.ZERO
+			var camera := player.get_node_or_null("Camera2D") as Camera2D
+			if camera != null:
+				camera.reset_smoothing()
+			if dest_scene == cfg.home_scene_path and is_player_in_bedroom(player):
+				var current_scene := get_tree().current_scene if is_inside_tree() else null
+				if current_scene != null:
+					var room_anim := current_scene.get_node_or_null("RoomVisibilityAnimation") as AnimationPlayer
+					if room_anim != null and room_anim.has_animation(&"bedroom"):
+						room_anim.play(&"bedroom")
+		else:
+			_teleport_player_to_bedroom_bed()
+
+	last_curfew_teleport_completed = true
+
+	piggyback_active = false
+	_piggyback_phase = &""
+	_piggyback_mode = &""
+	_piggyback_transition_in_progress = false
+	_pending_piggyback_home_arrival = false
+	_pending_piggyback_arrival_scene = ""
+	_piggyback_elapsed = 0.0
+	_piggyback_has_target_x = false
+
+	_apply_forced_overnight_sleep_skip()
+	piggyback_home_finished.emit(dest_scene)
+
+	var headless := DisplayServer.get_name() == "headless"
+	var fade_in_duration := 0.0 if (headless or skip_fade_in) else 0.55
+	if fade_in_duration > 0.0 and is_inside_tree():
+		await get_tree().process_frame
+		await _fade_sleep_overlay(0.0, fade_in_duration)
+	_remove_sleep_fade_overlay()
+	_auto_sleep_in_progress = false
 
 
 func _bind_piggyback_actors(player: Node2D, mom: Node2D, walk_direction: float) -> void:
@@ -2063,7 +2205,8 @@ func _bind_piggyback_actors(player: Node2D, mom: Node2D, walk_direction: float) 
 	_piggyback_mom_ref = weakref(mom)
 
 	var gameplay_flow := get_node_or_null(GAMEPLAY_FLOW_PATH)
-	if gameplay_flow != null and gameplay_flow.has_method("acquire_player_control_claim"):
+	var player_grounded := not (player is CharacterBody2D) or (player as CharacterBody2D).is_on_floor()
+	if player_grounded and gameplay_flow != null and gameplay_flow.has_method("acquire_player_control_claim"):
 		_piggyback_player_claim_token = int(gameplay_flow.call(
 			"acquire_player_control_claim",
 			self,
@@ -2211,12 +2354,50 @@ func _sync_piggyback_mom_motion(mom: Node2D, velocity_x: float) -> void:
 		anim_ctrl.call("face_x_direction", signf(velocity_x))
 
 
-func _resolve_piggyback_homeward_target(scene_path: String, mom: Node2D) -> void:
+func _resolve_non_curfew_dropoff_scene_path() -> String:
+	var cfg := get_config()
+	var path := cfg.piggyback_dropoff_scene_path.strip_edges()
+	return path if not path.is_empty() else "res://scenes/testscenes/realtest1.tscn"
+
+
+func _resolve_curfew_wake_scene_path() -> String:
+	var cfg := get_config()
+	if cfg.piggyback_curfew_use_custom_placement:
+		var custom_path := cfg.piggyback_curfew_wake_scene_path.strip_edges()
+		if not custom_path.is_empty():
+			return custom_path
+	return cfg.home_scene_path
+
+
+func _resolve_non_curfew_dropoff_position(scene_node: Node) -> Vector2:
+	var cfg := get_config()
+	if cfg.piggyback_use_custom_dropoff_placement:
+		return cfg.piggyback_custom_dropoff_position
+	if scene_node != null and is_instance_valid(scene_node):
+		var home_door := scene_node.get_node_or_null("RealHomeDoor") as Node2D
+		if home_door != null:
+			return home_door.global_position
+		var spawn_marker := scene_node.get_node_or_null("PlayerSpawnFromHome") as Node2D
+		if spawn_marker != null:
+			return Vector2(spawn_marker.global_position.x, 384.0)
+	return cfg.piggyback_custom_dropoff_position
+
+
+func _resolve_piggyback_walk_target(scene_path: String, mom: Node2D, mode: StringName) -> void:
 	var cfg := get_config()
 	_piggyback_has_target_x = false
 	_piggyback_target_x = 0.0
 	_piggyback_walk_direction = -1.0
 	if not is_inside_tree() or mom == null:
+		return
+
+	# Curfew catch inside the house: carry player toward the bedroom door.
+	if mode == PIGGYBACK_MODE_CURFEW and scene_path == cfg.home_scene_path:
+		var dx_bed := cfg.bedroom_door_x - mom.global_position.x
+		_piggyback_walk_direction = signf(dx_bed) if absf(dx_bed) > 8.0 else (-1.0 if cfg.bedroom_is_negative_x else 1.0)
+		if absf(dx_bed) > 48.0:
+			_piggyback_has_target_x = true
+			_piggyback_target_x = cfg.bedroom_door_x
 		return
 
 	var next_scene_target := cfg.home_scene_path
@@ -2241,13 +2422,22 @@ func _resolve_piggyback_homeward_target(scene_path: String, mom: Node2D) -> void
 			best_door = candidate as Node2D
 
 	if best_door != null:
-		_piggyback_has_target_x = true
-		_piggyback_target_x = best_door.global_position.x
-		var dx := _piggyback_target_x - mom.global_position.x
-		_piggyback_walk_direction = signf(dx) if not is_zero_approx(dx) else -1.0
+		var dx := best_door.global_position.x - mom.global_position.x
+		if absf(dx) > 48.0:
+			_piggyback_has_target_x = true
+			_piggyback_target_x = best_door.global_position.x
+			_piggyback_walk_direction = signf(dx)
+		else:
+			_piggyback_walk_direction = signf(dx) if not is_zero_approx(dx) else -1.0
 
 
-func _seed_mom_record_at_home_door() -> void:
+func _cancel_mom_pending_scheduled_travel(reason: String) -> void:
+	var locations := get_node_or_null(NPC_LOCATIONS_PATH)
+	if locations != null and locations.has_method("cancel_pending_scheduled_travel"):
+		locations.call("cancel_pending_scheduled_travel", String(get_config().mom_npc_id), reason, true)
+
+
+func _seed_mom_record_at_scene(scene_path: String, position: Vector2) -> void:
 	var cfg := get_config()
 	var locations := get_node_or_null(NPC_LOCATIONS_PATH)
 	if locations == null or not locations.has_method("apply_simulated_record"):
@@ -2267,8 +2457,8 @@ func _seed_mom_record_at_home_door() -> void:
 	if String(record.get("npc_scene_path", "")).strip_edges().is_empty():
 		record["npc_scene_path"] = cfg.mom_scene_path
 	record["previous_scene_path"] = get_current_scene_path()
-	record["scene_path"] = cfg.home_scene_path
-	record["last_position"] = Vector2(-36.0, 373.0)
+	record["scene_path"] = scene_path
+	record["last_position"] = position
 	record["spawn_random"] = false
 	record["activity"] = {}
 	record["action"] = {}
@@ -2277,16 +2467,16 @@ func _seed_mom_record_at_home_door() -> void:
 	locations.call("apply_simulated_record", mom_id, record, false)
 
 
-func _ensure_live_mom_at_home_door(door_pos: Vector2) -> Node2D:
+func _ensure_live_mom_at_scene_pos(scene_path: String, pos: Vector2) -> Node2D:
 	var cfg := get_config()
 	var mom := _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
 	if mom != null and is_instance_valid(mom):
 		return mom
 	var locations := get_node_or_null(NPC_LOCATIONS_PATH)
 	if locations != null and locations.has_method("apply_simulated_record"):
-		_seed_mom_record_at_home_door()
+		_seed_mom_record_at_scene(scene_path, pos)
 		var rec: Dictionary = locations.call("get_record_snapshot", String(cfg.mom_npc_id))
-		rec["last_position"] = door_pos
+		rec["last_position"] = pos
 		locations.call("apply_simulated_record", String(cfg.mom_npc_id), rec, true)
 		mom = _npc_bridge.call("find_live_mom") as Node2D if _npc_bridge != null and _npc_bridge.has_method("find_live_mom") else null
 		if mom != null and is_instance_valid(mom):
@@ -2296,7 +2486,7 @@ func _ensure_live_mom_at_home_door(door_pos: Vector2) -> Node2D:
 		var packed := load(cfg.mom_scene_path) as PackedScene
 		if packed != null:
 			var spawned := packed.instantiate() as Node2D
-			spawned.global_position = door_pos
+			spawned.global_position = pos
 			current_scene.add_child(spawned)
 			return spawned
 	return null

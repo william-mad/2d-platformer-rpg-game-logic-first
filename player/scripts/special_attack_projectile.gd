@@ -43,10 +43,10 @@ const FIREBALL_FPS := 20.25 # 15 fps * 1.35 speed
 @export var earth_arc_launch_vy: float = -205.0
 @export_group("Fire Homing")
 @export var fire_homing_enabled: bool = true
-@export var fire_homing_range: float = 360.0
-@export var fire_homing_turn_rate: float = 2.65
+@export var fire_homing_range: float = 380.0
+@export var fire_homing_turn_rate: float = 3.15
 @export var fire_homing_max_cone_cos: float = 0.2
-@export var fire_homing_delay: float = 0.03
+@export var fire_homing_delay: float = 0.025
 
 var source_player: Node
 var direction: Vector2 = Vector2.RIGHT
@@ -429,7 +429,7 @@ func _draw_bending_fireball() -> void:
 	var v_top := (float(row) * FIREBALL_FRAME_SIZE.y) / tex_size.y
 	var v_bot := (float(row + 1) * FIREBALL_FRAME_SIZE.y) / tex_size.y
 
-	var fb_scale := (collision_radius / 17.0) * 0.96
+	var fb_scale := (collision_radius / 17.0) * 1.06
 	var half_h := FIREBALL_FRAME_SIZE.y * 0.5 * fb_scale
 	var flip_v := launch_facing_x < 0.0
 	var tail_grow := clampf(elapsed / 0.08, 0.45, 1.0)
@@ -507,9 +507,9 @@ func _draw_tumbling_boulder() -> void:
 		# Two crisp speed-streak lines hugging the boulder's live velocity tangent.
 		var speed_tan := direction if direction != Vector2.ZERO else Vector2(launch_facing_x, 0.0)
 		var speed_perp := Vector2(-speed_tan.y, speed_tan.x)
-		for side_sign in [-1.0, 1.0]:
-			var s_start := -speed_tan * 11.0 * scale_mult + speed_perp * side_sign * 9.5 * scale_mult
-			var s_end := s_start - speed_tan * 15.0 * scale_mult
+		for side_sign: float in [-1.0, 1.0]:
+			var s_start: Vector2 = -speed_tan * 11.0 * scale_mult + speed_perp * side_sign * 9.5 * scale_mult
+			var s_end: Vector2 = s_start - speed_tan * 15.0 * scale_mult
 			draw_line(s_start, s_end, Color(0.92, 0.9, 0.85, 0.52), 1.0)
 
 	if _boulder_sheet != null:

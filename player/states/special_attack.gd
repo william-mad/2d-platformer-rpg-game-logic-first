@@ -49,6 +49,7 @@ enum Tier3Phase {
 @export var tier_3_damage: float = 15.0
 @export var tier_3_knockout_damage: float = 0.0
 @export var tier_3_radius: float = 360.0
+@export var tier_3_fire_radius: float = 470.0
 @export var tier_3_pulse_count: int = 2
 @export var tier_3_pulse_interval: float = 0.16
 @export var tier_3_effect_lifetime: float = 0.58
@@ -410,12 +411,13 @@ func spawn_tier_3_burst() -> void:
 	parent.add_child(burst)
 	var is_fire := active_cast_element == ProgressionIds.MAGIC_ELEMENT_FIRE
 	var burst_damage := tier_3_damage * (1.15 if is_fire else 1.0)
+	var burst_radius := tier_3_fire_radius if is_fire else tier_3_radius
 	burst.set_element(active_cast_element, active_cast_spell_id)
 	burst.launch(
 		player.global_position,
 		player,
 		player.get_scaled_attack_damage(burst_damage),
-		tier_3_radius,
+		burst_radius,
 		tier_3_pulse_count,
 		tier_3_pulse_interval,
 		tier_3_effect_lifetime,
