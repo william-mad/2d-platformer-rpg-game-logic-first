@@ -1,0 +1,256 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_prebent.tscn" id="3_swinging_vine_prebent"]
+[ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="4_rope_anchor"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_rotten_prebent.tscn" id="5_swinging_vine_rotten_prebent"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_canopy_vine_express"
+display_name = "Canopy Vine Express"
+chunk_role = 1
+weight = 1.1
+difficulty_tier = 4
+tags = Array[StringName]([&"rope_gap", &"platforming", &"mandatory_rope", &"bat_roosts"])
+structure_categories = Array[StringName]([&"skill_rope", &"platforming", &"overhead_canopy"])
+required_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(224, 224)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
+size = Vector2(224, 224)
+
+[sub_resource type="RectangleShape2D" id="RectShape_oneway_3"]
+size = Vector2(144, 2)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
+size = Vector2(160, 28)
+
+[node name="MidCanopyVineExpress" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_canopy_vine_express"
+display_name = "Canopy Vine Express"
+chunk_role = 1
+weight = 1.1
+difficulty_tier = 4
+tags = Array[StringName]([&"rope_gap", &"platforming", &"mandatory_rope", &"bat_roosts"])
+structure_categories = Array[StringName]([&"skill_rope", &"platforming", &"overhead_canopy"])
+required_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
+local_bounds = Rect2(0, -544, 1600, 768)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1600, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="VineWestCliff" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+position = Vector2(112, 112)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 224, 0, 224)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 152, 222, 152, 222, 222, 2, 222)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 3, 0, 3)
+
+[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(196, 0, 224, 0, 224, 8, 196, 8)
+
+[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(204, 2, 218, 2, 218, 6, 204, 6)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/VineWestCliff"]
+points = PackedVector2Array(0, 0, 224, 0, 224, 224, 0, 224, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="VineEastCliff" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+position = Vector2(1488, 112)
+shape = SubResource("RectShape_solid_2")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(1376, 0, 1600, 0, 1600, 224, 1376, 224)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(1378, 152, 1598, 152, 1598, 222, 1378, 222)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(1376, 0, 1600, 0, 1600, 10, 1376, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(1376, 0, 1600, 0, 1600, 3, 1376, 3)
+
+[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(1376, 0, 1404, 0, 1404, 8, 1376, 8)
+
+[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(1382, 2, 1396, 2, 1396, 6, 1382, 6)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/VineEastCliff"]
+points = PackedVector2Array(1376, 0, 1600, 0, 1600, 224, 1376, 224, 1376, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="ExpressVine1" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine_prebent")]
+position = Vector2(384, -328)
+vine_length = 184
+pre_bend_angle_degrees = -28
+
+[node name="ExpressAnchor1" parent="Geometry/RopeAnchors" instance=ExtResource("4_rope_anchor")]
+position = Vector2(592, -320)
+
+[node name="ExpressMidPerch" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/OneWayPlatforms/ExpressMidPerch"]
+position = Vector2(776, -143)
+shape = SubResource("RectShape_oneway_3")
+one_way_collision = true
+one_way_collision_margin = 1.0
+
+[node name="PlankFill" type="Polygon2D" parent="Geometry/OneWayPlatforms/ExpressMidPerch"]
+color = Color(0.76, 0.51, 0.24, 1)
+polygon = PackedVector2Array(704, -144, 848, -144, 848, -138, 704, -138)
+
+[node name="PlankHighlight" type="Polygon2D" parent="Geometry/OneWayPlatforms/ExpressMidPerch"]
+color = Color(0.94, 0.76, 0.44, 1)
+polygon = PackedVector2Array(704, -144, 848, -144, 848, -142, 704, -142)
+
+[node name="PlankShadow" type="Polygon2D" parent="Geometry/OneWayPlatforms/ExpressMidPerch"]
+color = Color(0.45, 0.28, 0.13, 1)
+polygon = PackedVector2Array(704, -140, 848, -140, 848, -138, 704, -138)
+
+[node name="LeftCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ExpressMidPerch"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(704, -144, 709, -144, 709, -138, 704, -138)
+
+[node name="RightCap" type="Polygon2D" parent="Geometry/OneWayPlatforms/ExpressMidPerch"]
+color = Color(0.52, 0.34, 0.16, 1)
+polygon = PackedVector2Array(843, -144, 848, -144, 848, -138, 843, -138)
+
+[node name="BatRoostExpress" type="Marker2D" parent="Markers/BatRoosts" groups=["chunk_bat_roost"]]
+position = Vector2(776, -126)
+metadata/guaranteed = true
+
+[node name="ExpressVine2" parent="Geometry/RopeAnchors" instance=ExtResource("5_swinging_vine_rotten_prebent")]
+position = Vector2(992, -344)
+vine_length = 204
+pre_bend_angle_degrees = -28
+
+[node name="ExpressAnchor2" parent="Geometry/RopeAnchors" instance=ExtResource("4_rope_anchor")]
+position = Vector2(1200, -320)
+
+[node name="ExpressSkyCrown" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ExpressSkyCrown"]
+position = Vector2(784, -418)
+shape = SubResource("RectShape_solid_4")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ExpressSkyCrown"]
+color = Color(0.24, 0.28, 0.32, 1)
+polygon = PackedVector2Array(704, -432, 864, -432, 864, -404, 704, -404)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ExpressSkyCrown"]
+color = Color(0.46, 0.64, 0.58, 1)
+polygon = PackedVector2Array(704, -432, 864, -432, 864, -422.2, 704, -422.2)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ExpressSkyCrown"]
+color = Color(0.76, 0.88, 0.74, 1)
+polygon = PackedVector2Array(704, -432, 864, -432, 864, -429, 704, -429)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ExpressSkyCrown"]
+points = PackedVector2Array(704, -432, 864, -432, 864, -404, 704, -404, 704, -432)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="ExpressCrownAnchor" parent="Geometry/RopeAnchors" instance=ExtResource("4_rope_anchor")]
+position = Vector2(624, -448)
+
+[node name="ExpressSign" type="Label" parent="Visuals"]
+offset_left = 639
+offset_top = -496
+offset_right = 929
+offset_bottom = -472
+theme_override_colors/font_color = Color(0.56, 0.96, 0.74, 0.96)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "[ROPE + TOSS] CANOPY EXPRESS"
+horizontal_alignment = 1
+
+[node name="MonsterSpawnEast" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(1488, -2)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(784, -436)
+metadata/guaranteed = true
+metadata/prefer_book = true
+
+[node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(112, -8)
+
+[node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(1488, -8)
+

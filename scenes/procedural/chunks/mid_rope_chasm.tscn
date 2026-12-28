@@ -1,8 +1,9 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_prebent.tscn" id="3_swinging_vine_prebent"]
 [ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="4_rope_anchor"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_golden.tscn" id="5_swinging_vine_golden"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
 script = ExtResource("2_meta")
@@ -12,6 +13,7 @@ chunk_role = 1
 weight = 1.25
 difficulty_tier = 2
 tags = Array[StringName]([&"rope_gap", &"platforming", &"mandatory_rope"])
+structure_categories = Array[StringName]([&"skill_rope", &"platforming"])
 required_abilities = Array[StringName]([&"rope_use"])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 
@@ -39,6 +41,7 @@ chunk_role = 1
 weight = 1.25
 difficulty_tier = 2
 tags = Array[StringName]([&"rope_gap", &"platforming", &"mandatory_rope"])
+structure_categories = Array[StringName]([&"skill_rope", &"platforming"])
 required_abilities = Array[StringName]([&"rope_use"])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 local_bounds = Rect2(0, -448, 1216, 672)
@@ -207,16 +210,18 @@ points = PackedVector2Array(916, -172, 1032, -172, 1032, -132, 916, -132, 916, -
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="GorgeVineWest" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+[node name="GorgeVineWest" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine_prebent")]
 position = Vector2(384, -328)
-vine_length = 184
+vine_length = 188
+pre_bend_angle_degrees = -26
 
 [node name="GorgeAnchorCenter" parent="Geometry/RopeAnchors" instance=ExtResource("4_rope_anchor")]
 position = Vector2(592, -304)
 
-[node name="GorgeVineEast" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+[node name="GorgeVineEast" parent="Geometry/RopeAnchors" instance=ExtResource("5_swinging_vine_golden")]
 position = Vector2(800, -328)
-vine_length = 184
+vine_length = 176
+pre_bend_angle_degrees = -22
 
 [node name="SwingRewardPerch" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1

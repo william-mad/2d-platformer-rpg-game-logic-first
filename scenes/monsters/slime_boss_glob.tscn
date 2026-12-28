@@ -1,0 +1,46 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/slime_boss_glob.gd" id="1_glob_script"]
+[ext_resource type="Shader" path="res://shaders/slime_blob.gdshader" id="2_blob_shader"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_glob"]
+radius = 11.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glob"]
+resource_local_to_scene = true
+shader = ExtResource("2_blob_shader")
+shader_parameter/pixel_grid_size = Vector2(44, 36)
+shader_parameter/base_color = Color(0.42, 0.96, 0.32, 0.9)
+shader_parameter/outline_color = Color(0.1, 0.26, 0.1, 1)
+shader_parameter/squash_stretch = Vector2(1, 1)
+shader_parameter/lean_x = 0.0
+shader_parameter/wobble_amplitude = 0.15
+shader_parameter/wobble_phase = 0.0
+shader_parameter/impact_dir = 0.0
+shader_parameter/melt_amount = 0.0
+shader_parameter/time_offset = 0.0
+shader_parameter/airborne_amount = 1.0
+shader_parameter/flight_dir = Vector2(1, 0)
+shader_parameter/air_wave_strength = 0.9
+shader_parameter/air_wave_phase = 0.0
+shader_parameter/show_eyes = false
+shader_parameter/facing_dir = 1.0
+shader_parameter/eye_squint = 0.0
+
+[node name="SlimeBossGlob" type="Area2D" groups=["slime_boss_glob"]]
+collision_layer = 0
+collision_mask = 135
+monitorable = false
+script = ExtResource("1_glob_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_glob")
+
+[node name="BlobRect" type="ColorRect" parent="."]
+texture_filter = 1
+material = SubResource("ShaderMaterial_glob")
+offset_left = -22.0
+offset_top = -18.0
+offset_right = 22.0
+offset_bottom = 18.0
+mouse_filter = 2

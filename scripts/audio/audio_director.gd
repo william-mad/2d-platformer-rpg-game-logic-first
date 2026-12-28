@@ -64,6 +64,8 @@ const OUTDOOR_SCENE_PATHS := [
 ]
 const OUTSKIRTS_SCENE_PATHS := [
 	"res://scenes/testscenes/path_to_jungle.tscn",
+]
+const EXPEDITION_SCENE_PATHS := [
 	"res://scenes/levels/procedural_expedition.tscn",
 ]
 ## Safe home & village scenes keep their steady exploration soundtrack rather than
@@ -75,6 +77,16 @@ const SAFE_EXPLORATION_SCENES := [
 	"res://scenes/testscenes/realtest2.tscn",
 	"res://scenes/simulated/dad_workplace.tscn",
 	"res://scenes/simulated/maid_room.tscn",
+]
+const COMBAT_SETPIECE_CATEGORIES := [
+	&"combat_arena",
+	&"rocket_runway",
+]
+const COMBAT_SETPIECE_TAGS := [
+	&"combat_arena",
+	&"ambush",
+	&"gauntlet",
+	&"barrage",
 ]
 
 const SILENT_DB: float = -80.0
@@ -89,8 +101,15 @@ const SFX_POOL_SIZE: int = 12
 const SFX_2D_POOL_SIZE: int = 8
 const UI_POOL_SIZE: int = 6
 const DEFAULT_MIN_COOLDOWN_SECONDS: float = 0.03
-const COMBAT_MUSIC_HOLD_SECONDS: float = 18.0
-const COMBAT_MUSIC_RETRIGGER_COOLDOWN_SECONDS: float = 10.0
+const COMBAT_MUSIC_HOLD_SECONDS: float = 10.0
+const COMBAT_CLEAR_BREATHER_SECONDS: float = 3.5
+const COMBAT_MUSIC_RETRIGGER_COOLDOWN_SECONDS: float = 12.0
+const COMBAT_ENGAGEMENT_WINDOW_MSEC: int = 6000
+const COMBAT_SUSTAINED_HIT_THRESHOLD: int = 3
+const COMBAT_NEARBY_PACK_RADIUS: float = 460.0
+const COMBAT_ACTIVE_THREAT_RADIUS: float = 360.0
+const COMBAT_HEAVY_PLAYER_DAMAGE_THRESHOLD: float = 15.0
+const COMBAT_PROXIMITY_POLL_INTERVAL: float = 0.35
 
 @export var catalog: AudioCatalog = preload("res://data/audio/audio_catalog.tres")
 
@@ -140,8 +159,13 @@ var _ambience_lpf_cutoff_hz: float = FULL_RANGE_CUTOFF_HZ
 var _ambience_duck_tween: Tween
 
 var _last_scene_path: String = ""
+var _expedition_depth: int = 1
+var _expedition_profile_id: StringName = &""
 var _combat_music_remaining: float = 0.0
 var _combat_music_cooldown_remaining: float = 0.0
+var _combat_music_auto_triggered: bool = false
+var _combat_proximity_poll_elapsed: float = 0.0
+var _recent_combat_exchange_msec: Array[int] = []
 var _track_resume_positions: Dictionary = {}
 var _dialogue_session_first_node: bool = false
 var _connected_signals: Array[Dictionary] = []
@@ -201,6 +225,7 @@ func _exit_tree() -> void:
 	_music_layers.clear()
 	_timed_stops.clear()
 	_cue_last_played_msec.clear()
+	_recent_combat_exchange_msec.clear()
 	_track_resume_positions.clear()
 	_music_duck_db = 0.0
 	_music_lpf_cutoff_hz = FULL_RANGE_CUTOFF_HZ
@@ -500,16 +525,29 @@ func apply_scene_context(scene_path: String, immediate: bool = false) -> void:
 	if scene_path.is_empty():
 		return
 	var scene_changed := scene_path != _last_scene_path
+	var was_in_expedition := is_in_expedition()
 	_last_scene_path = scene_path
+	var now_in_expedition := is_in_expedition()
 	if scene_changed:
 		_combat_music_remaining = 0.0
 		_combat_music_cooldown_remaining = 0.0
+		_combat_music_auto_triggered = false
+		_recent_combat_exchange_msec.clear()
 		pop_music_layer(LAYER_COMBAT, 0.8)
 		pop_music_layer(LAYER_ACTIVITY_MINIGAME, 0.8)
+		if not now_in_expedition:
+			_expedition_depth = 1
+			_expedition_profile_id = &""
 
 	var next_indoors := _classify_scene_is_indoors(scene_path)
 	if next_indoors != _is_indoors or immediate or scene_changed:
 		_set_indoor_ambience_mix(next_indoors, immediate)
+
+	if now_in_expedition:
+		# Social NPCs (including Mom) do not enter procedural expeditions; keep
+		# expedition music free of Mom search/chase/curfew interruptions.
+		pop_music_layer(LAYER_MOTHER_CARE_CHASE, 0.8)
+		pop_music_layer(LAYER_CURFEW, 0.8)
 
 	if scene_path == TITLE_SCENE_PATH:
 		pop_music_layer(LAYER_CUTSCENE, 0.6)
@@ -535,14 +573,57 @@ func apply_scene_context(scene_path: String, immediate: bool = false) -> void:
 			-1,
 			0.0 if immediate else -1.0
 		)
+		if was_in_expedition and not now_in_expedition:
+			_resync_mother_care_music_layers()
 
 	_refresh_weather_ambience(immediate)
+
+
+func set_expedition_context(
+	depth: int,
+	profile_id: StringName = &"",
+	immediate: bool = false
+) -> void:
+	var clamped_depth := maxi(depth, 1)
+	var depth_changed := clamped_depth != _expedition_depth
+	_expedition_depth = clamped_depth
+	_expedition_profile_id = profile_id
+	if depth_changed:
+		_combat_music_remaining = 0.0
+		_combat_music_cooldown_remaining = 0.0
+		_combat_music_auto_triggered = false
+		_recent_combat_exchange_msec.clear()
+		pop_music_layer(LAYER_COMBAT, 0.6)
+	if is_in_expedition():
+		pop_music_layer(LAYER_MOTHER_CARE_CHASE, 0.6)
+		pop_music_layer(LAYER_CURFEW, 0.6)
+		var desired := resolve_scene_music_cue(_last_scene_path)
+		push_music_layer(
+			LAYER_SCENE_EXPLORATION,
+			desired,
+			-1,
+			0.0 if immediate else -1.0
+		)
+
+
+func clear_expedition_context() -> void:
+	_expedition_depth = 1
+	_expedition_profile_id = &""
+
+
+func is_in_expedition() -> bool:
+	return EXPEDITION_SCENE_PATHS.has(_last_scene_path)
+
+
+func get_expedition_depth() -> int:
+	return _expedition_depth
 
 
 func resolve_scene_music_cue(
 	scene_path: String,
 	period_override: StringName = &"",
-	weather_override: StringName = &"__from_system__"
+	weather_override: StringName = &"__from_system__",
+	expedition_depth_override: int = -1
 ) -> StringName:
 	if scene_path == TITLE_SCENE_PATH:
 		return &"music.title"
@@ -558,6 +639,18 @@ func resolve_scene_music_cue(
 		else _get_active_weather_id()
 	)
 	var is_night := period == &"night"
+
+	# Procedural expeditions (beyond path_to_jungle): deliberate per-depth themes
+	# that stay steady throughout each floor unless a real combat encounter erupts.
+	if EXPEDITION_SCENE_PATHS.has(scene_path):
+		var resolved_depth := expedition_depth_override if expedition_depth_override > 0 else _expedition_depth
+		if resolved_depth >= 3:
+			return &"music.expedition_deep"
+		if is_night:
+			return &"music.expedition_night"
+		if resolved_depth == 2:
+			return &"music.expedition_mid_day"
+		return &"music.expedition_day"
 
 	# Keep each scene musically consistent (1 steady daytime loop, 1 steady nighttime loop)
 	# rather than constantly switching songs across dawn/day/dusk transitions.
@@ -577,19 +670,28 @@ func resolve_scene_music_cue(
 
 func reset_cooldowns() -> void:
 	_cue_last_played_msec.clear()
+	_recent_combat_exchange_msec.clear()
+	_combat_music_cooldown_remaining = 0.0
 
 
 func trigger_combat_music(
 	cue_id: StringName = &"music.combat",
-	hold_seconds: float = COMBAT_MUSIC_HOLD_SECONDS
+	hold_seconds: float = COMBAT_MUSIC_HOLD_SECONDS,
+	auto_triggered: bool = false
 ) -> void:
 	_combat_music_remaining = maxf(_combat_music_remaining, maxf(hold_seconds, 0.5))
+	if not auto_triggered:
+		_combat_music_auto_triggered = false
+	elif not has_music_layer(LAYER_COMBAT):
+		_combat_music_auto_triggered = true
 	if not has_music_layer(LAYER_COMBAT) or _get_layer_cue(LAYER_COMBAT) != cue_id:
 		push_music_layer(LAYER_COMBAT, cue_id)
 
 
 func clear_combat_music(fade_override: float = -1.0) -> void:
 	_combat_music_remaining = 0.0
+	_combat_music_auto_triggered = false
+	_recent_combat_exchange_msec.clear()
 	pop_music_layer(LAYER_COMBAT, fade_override)
 
 
@@ -1278,8 +1380,9 @@ func _on_damage_dealt(amount: float, attacker: Node, target: Node) -> void:
 	else:
 		play_sfx(cue_id)
 
-	if _should_auto_trigger_combat_music(attacker, target):
-		trigger_combat_music(&"music.combat", COMBAT_MUSIC_HOLD_SECONDS)
+	var combat_cue := _resolve_auto_combat_music_cue(amount, attacker, target)
+	if combat_cue != &"":
+		trigger_combat_music(combat_cue, COMBAT_MUSIC_HOLD_SECONDS, true)
 
 
 func _on_mana_awakened() -> void:
@@ -1300,6 +1403,9 @@ func _on_ability_unlocked(_ability_id: StringName, _definition: Variant) -> void
 
 
 func _on_curfew_state_changed(active: bool, _snapshot: Dictionary) -> void:
+	if is_in_expedition():
+		pop_music_layer(LAYER_CURFEW)
+		return
 	if active:
 		push_music_layer(LAYER_CURFEW, &"music.curfew")
 		play_sfx(&"sfx.curfew_chime", 0.0)
@@ -1308,6 +1414,8 @@ func _on_curfew_state_changed(active: bool, _snapshot: Dictionary) -> void:
 
 
 func _on_curfew_warning_triggered(_strike_count: int, _snapshot: Dictionary) -> void:
+	if is_in_expedition():
+		return
 	play_sfx(&"sfx.curfew_chime", 0.02)
 
 
@@ -1317,6 +1425,9 @@ func _on_mother_care_tier_changed(
 	_anxiety: float
 ) -> void:
 	if tier == previous_tier:
+		return
+	if is_in_expedition():
+		pop_music_layer(LAYER_MOTHER_CARE_CHASE)
 		return
 	if tier == &"panic":
 		play_sfx(&"sfx.mom_worry_alert", 0.03)
@@ -1331,6 +1442,9 @@ func _on_mother_care_tier_changed(
 
 
 func _on_mom_search_requested(_target_scene_path: String, _anxiety: float) -> void:
+	if is_in_expedition():
+		pop_music_layer(LAYER_MOTHER_CARE_CHASE)
+		return
 	play_sfx(&"sfx.mom_worry_alert", 0.02)
 	if _get_layer_cue(LAYER_MOTHER_CARE_CHASE) != &"music.mother_care_chase":
 		push_music_layer(LAYER_MOTHER_CARE_CHASE, &"music.mother_care_search")
@@ -1345,7 +1459,7 @@ func _on_player_hide_state_changed(
 	spotted: bool,
 	_last_seen_position: Vector2
 ) -> void:
-	if not spotted:
+	if not spotted or is_in_expedition():
 		return
 	var mother_care := get_node_or_null("/root/MotherCareSystem")
 	var chase_context := (
@@ -1354,6 +1468,20 @@ func _on_player_hide_state_changed(
 	)
 	if chase_context:
 		push_music_layer(LAYER_MOTHER_CARE_CHASE, &"music.mother_care_chase")
+
+
+func _resync_mother_care_music_layers() -> void:
+	if is_in_expedition():
+		return
+	var mother_care := get_node_or_null("/root/MotherCareSystem")
+	if mother_care == null:
+		return
+	if bool(mother_care.get("curfew_active")):
+		push_music_layer(LAYER_CURFEW, &"music.curfew")
+	if bool(mother_care.get("is_searching")):
+		var tier := StringName(String(mother_care.get("current_tier")))
+		var cue := &"music.mother_care_chase" if tier == &"panic" else &"music.mother_care_search"
+		push_music_layer(LAYER_MOTHER_CARE_CHASE, cue)
 
 
 func _on_game_over_shown() -> void:
@@ -1404,8 +1532,23 @@ func _process_combat_music_window(delta: float) -> void:
 	if _combat_music_remaining <= 0.0:
 		return
 	_combat_music_remaining = maxf(_combat_music_remaining - delta, 0.0)
+	if _combat_music_auto_triggered and has_music_layer(LAYER_COMBAT):
+		_combat_proximity_poll_elapsed += delta
+		if _combat_proximity_poll_elapsed >= COMBAT_PROXIMITY_POLL_INTERVAL:
+			_combat_proximity_poll_elapsed = 0.0
+			var player := _find_live_player()
+			if player != null:
+				var nearby_any := _count_nearby_live_monsters(player, COMBAT_NEARBY_PACK_RADIUS)
+				if nearby_any == 0:
+					# Area cleared: resolve smoothly after a crisp victory breather.
+					_combat_music_remaining = minf(_combat_music_remaining, COMBAT_CLEAR_BREATHER_SECONDS)
+				elif _count_nearby_live_monsters(player, COMBAT_ACTIVE_THREAT_RADIUS) > 0:
+					# Active enemy still right next to the player: don't cut out mid-dodge.
+					_combat_music_remaining = maxf(_combat_music_remaining, 2.5)
 	if _combat_music_remaining <= 0.0:
+		_combat_music_auto_triggered = false
 		_combat_music_cooldown_remaining = COMBAT_MUSIC_RETRIGGER_COOLDOWN_SECONDS
+		_recent_combat_exchange_msec.clear()
 		pop_music_layer(LAYER_COMBAT)
 
 
@@ -1626,14 +1769,60 @@ func _map_weather_to_ambience_cue(weather_id: StringName) -> StringName:
 	return &""
 
 
-func _should_auto_trigger_combat_music(attacker: Node, target: Node) -> bool:
+func _resolve_auto_combat_music_cue(
+	amount: float,
+	attacker: Node,
+	target: Node
+) -> StringName:
 	# Keep home and safe village yard scenes (realtest1/realtest2) musically consistent
 	# instead of remixing into battle music whenever ambient pests spawn or fight NPCs.
 	if SAFE_EXPLORATION_SCENES.has(_last_scene_path):
-		return false
-	if _combat_music_cooldown_remaining > 0.0 and not has_music_layer(LAYER_COMBAT):
-		return false
-	return _involves_player_and_hostile(attacker, target)
+		return &""
+	if not _involves_player_and_hostile(attacker, target):
+		return &""
+
+	var hostile := _extract_hostile_node(attacker, target)
+	if hostile != null and hostile.is_in_group(&"boss"):
+		return &"music.combat_boss"
+
+	# Keep an active fight's music alive while exchanges continue.
+	if has_music_layer(LAYER_COMBAT):
+		var current_cue := _get_layer_cue(LAYER_COMBAT)
+		return current_cue if current_cue != &"" else &"music.combat"
+
+	if _combat_music_cooldown_remaining > 0.0:
+		return &""
+
+	var now := Time.get_ticks_msec()
+	_recent_combat_exchange_msec.append(now)
+	var cutoff := now - COMBAT_ENGAGEMENT_WINDOW_MSEC
+	while not _recent_combat_exchange_msec.is_empty() and _recent_combat_exchange_msec[0] < cutoff:
+		_recent_combat_exchange_msec.remove_at(0)
+
+	var player := _extract_player_node(attacker, target)
+	if player == null:
+		player = _find_live_player()
+
+	# Deliberate fight criteria — swatting a lone stray slime/bat keeps exploration flowing;
+	# battle music engages for combat arenas, multi-monster packs, heavy danger, or sustained duels.
+	if player != null and _is_player_in_combat_chunk(player):
+		return &"music.combat"
+	if player != null and _count_nearby_live_monsters(player, COMBAT_NEARBY_PACK_RADIUS) >= 2:
+		return &"music.combat"
+	var player_hit_hard := (
+		target != null
+		and is_instance_valid(target)
+		and target.is_in_group(&"player")
+		and amount >= COMBAT_HEAVY_PLAYER_DAMAGE_THRESHOLD
+	)
+	if player_hit_hard:
+		return &"music.combat"
+	if (
+		_recent_combat_exchange_msec.size() >= COMBAT_SUSTAINED_HIT_THRESHOLD
+		and _is_monster_alive(hostile)
+	):
+		return &"music.combat"
+	return &""
 
 
 func _involves_player_and_hostile(attacker: Node, target: Node) -> bool:
@@ -1642,21 +1831,118 @@ func _involves_player_and_hostile(attacker: Node, target: Node) -> bool:
 			continue
 		if actor.is_in_group(&"training_dummy"):
 			return false
-	var player_involved := false
-	var hostile_involved := false
+	return _extract_player_node(attacker, target) != null and _extract_hostile_node(attacker, target) != null
+
+
+func _extract_player_node(attacker: Node, target: Node) -> Node2D:
 	for actor in [attacker, target]:
 		if actor == null or not is_instance_valid(actor):
 			continue
 		if actor.is_in_group(&"player") or actor.is_in_group(&"player_clone"):
-			player_involved = true
-		if (
-			actor.is_in_group(&"monster")
-			or actor.is_in_group(&"monsters")
-			or actor.is_in_group(&"enemy")
-			or actor.is_in_group(&"enemies")
-		):
-			hostile_involved = true
-	return player_involved and hostile_involved
+			return actor as Node2D
+	return null
+
+
+func _extract_hostile_node(attacker: Node, target: Node) -> Node2D:
+	for actor in [attacker, target]:
+		if actor == null or not is_instance_valid(actor):
+			continue
+		if _is_hostile_node(actor):
+			return actor as Node2D
+	return null
+
+
+func _is_hostile_node(actor: Node) -> bool:
+	if actor == null or not is_instance_valid(actor):
+		return false
+	if actor.is_in_group(&"training_dummy"):
+		return false
+	return (
+		actor.is_in_group(&"monster")
+		or actor.is_in_group(&"monsters")
+		or actor.is_in_group(&"enemy")
+		or actor.is_in_group(&"enemies")
+	)
+
+
+func _is_monster_alive(monster: Node) -> bool:
+	if monster == null or not is_instance_valid(monster) or monster.is_queued_for_deletion():
+		return false
+	if monster.get("dead") == true:
+		return false
+	var hp_val = monster.get("hp")
+	if typeof(hp_val) in [TYPE_FLOAT, TYPE_INT] and float(hp_val) <= 0.0:
+		return false
+	if monster.has_method("get_current_health"):
+		return float(monster.call("get_current_health")) > 0.0
+	return true
+
+
+func _find_live_player() -> Node2D:
+	if not is_inside_tree():
+		return null
+	var p := get_tree().get_first_node_in_group(&"player") as Node2D
+	if p != null and is_instance_valid(p) and not p.is_queued_for_deletion():
+		return p
+	return null
+
+
+func _count_nearby_live_monsters(reference: Node2D, max_distance: float) -> int:
+	if reference == null or not is_instance_valid(reference) or not is_inside_tree():
+		return 0
+	var seen_ids: Dictionary = {}
+	var count := 0
+	var max_dist_sq := max_distance * max_distance
+	for group_name in [&"monster", &"monsters", &"enemy", &"enemies"]:
+		for node in get_tree().get_nodes_in_group(group_name):
+			var monster := node as Node2D
+			if monster == null or not is_instance_valid(monster):
+				continue
+			var id := monster.get_instance_id()
+			if seen_ids.has(id):
+				continue
+			seen_ids[id] = true
+			if not _is_monster_alive(monster):
+				continue
+			if monster.global_position.distance_squared_to(reference.global_position) <= max_dist_sq:
+				count += 1
+	return count
+
+
+func _is_player_in_combat_chunk(player: Node2D) -> bool:
+	if not is_in_expedition() or player == null or not is_instance_valid(player) or not is_inside_tree():
+		return false
+	var player_pos := player.global_position
+	for node in get_tree().get_nodes_in_group(&"level_chunk"):
+		var chunk := node as Node2D
+		if chunk == null or not is_instance_valid(chunk):
+			continue
+		var bounds: Rect2
+		if chunk.has_method("get_local_bounds"):
+			bounds = chunk.call("get_local_bounds") as Rect2
+		else:
+			var raw_bounds = chunk.get("local_bounds")
+			if raw_bounds is Rect2:
+				bounds = raw_bounds as Rect2
+			else:
+				continue
+		var local_pos := chunk.to_local(player_pos)
+		if not bounds.has_point(local_pos):
+			continue
+		if chunk.has_method("get_structure_categories"):
+			var categories = chunk.call("get_structure_categories")
+			if categories is Array:
+				for cat in categories:
+					if COMBAT_SETPIECE_CATEGORIES.has(StringName(cat)):
+						return true
+		if chunk.has_method("get_tags"):
+			var chunk_tags = chunk.call("get_tags")
+			if chunk_tags is Array:
+				for tag in chunk_tags:
+					if COMBAT_SETPIECE_TAGS.has(StringName(tag)):
+						return true
+		return false
+	return false
 
 
 func _kill_tween(tween: Tween) -> void:

@@ -73,12 +73,15 @@ func build(owner_host: Node) -> Control:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count_row.add_child(spacer)
 
-	var wave_btn := ThemeHelper.make_action_button("Summon Wave (All %d)" % SUMMON_STATION_SCRIPT.MONSTER_CATALOG.size(), &"gold", Vector2(146.0, 26.0))
+	var core_entries := _get_catalog_by_category(&"core")
+	var boss_entries := _get_catalog_by_category(&"boss")
+
+	var wave_btn := ThemeHelper.make_action_button("Summon Wave (All %d)" % core_entries.size(), &"gold", Vector2(146.0, 26.0))
 	wave_btn.name = "SummonWaveButton"
 	wave_btn.pressed.connect(summon_wave)
 	count_row.add_child(wave_btn)
 
-	# Monster roster grid
+	# Monster roster grid (Core enemies)
 	var roster_card := ThemeHelper.make_section_card("Monster Roster", ThemeHelper.COLOR_TERRACOTTA)
 	content.add_child(roster_card["panel"] as Control)
 	var roster_body := roster_card["body"] as VBoxContainer
@@ -92,7 +95,7 @@ func build(owner_host: Node) -> Control:
 	roster_body.add_child(grid)
 
 	_monster_buttons.clear()
-	for entry: Dictionary in SUMMON_STATION_SCRIPT.MONSTER_CATALOG:
+	for entry: Dictionary in core_entries:
 		var monster_id: StringName = entry["id"]
 		var monster_name := String(entry.get("name", String(monster_id)))
 		var btn := ThemeHelper.make_action_button("Summon %s" % monster_name, &"primary", Vector2(0.0, 34.0))
@@ -101,6 +104,30 @@ func build(owner_host: Node) -> Control:
 		btn.pressed.connect(summon_monster.bind(monster_id))
 		grid.add_child(btn)
 		_monster_buttons.append(btn)
+
+	# Boss roster grid
+	if not boss_entries.is_empty():
+		var boss_card := ThemeHelper.make_section_card("Bosses", ThemeHelper.COLOR_GOLD)
+		content.add_child(boss_card["panel"] as Control)
+		var boss_body := boss_card["body"] as VBoxContainer
+
+		var boss_grid := GridContainer.new()
+		boss_grid.name = "BossRosterGrid"
+		boss_grid.columns = 2
+		boss_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		boss_grid.add_theme_constant_override("h_separation", 8)
+		boss_grid.add_theme_constant_override("v_separation", 6)
+		boss_body.add_child(boss_grid)
+
+		for entry: Dictionary in boss_entries:
+			var monster_id: StringName = entry["id"]
+			var monster_name := String(entry.get("name", String(monster_id)))
+			var btn := ThemeHelper.make_action_button("Summon %s" % monster_name, &"gold", Vector2(0.0, 36.0))
+			btn.name = "SummonMonster_%s" % String(monster_id)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.pressed.connect(summon_monster.bind(monster_id))
+			boss_grid.add_child(btn)
+			_monster_buttons.append(btn)
 
 	# Cleanup card
 	var clear_card := ThemeHelper.make_section_card("Arena Cleanup", ThemeHelper.COLOR_DANGER)
@@ -163,12 +190,13 @@ func summon_monster(monster_id: StringName, count_override: int = -1) -> Array[N
 
 	var total := count_override if count_override > 0 else spawn_count
 	var base_pos := _get_spawn_position()
+	var spread_x := 112.0 if entry.get("category", &"core") == &"boss" else SPAWN_SPREAD_X
 	for idx in range(total):
 		var monster := monster_scene.instantiate()
 		if monster == null:
 			continue
 		parent.add_child(monster)
-		var offset_x := (float(idx) - float(total - 1) * 0.5) * SPAWN_SPREAD_X
+		var offset_x := (float(idx) - float(total - 1) * 0.5) * spread_x
 		var offset_y := float(entry.get("spawn_offset_y", 0.0))
 		var spawn_pos := base_pos + Vector2(offset_x, offset_y)
 		if monster is Node2D:
@@ -198,7 +226,7 @@ func summon_wave() -> Array[Node]:
 	if parent == null:
 		return wave_spawned
 	var base_pos := _get_spawn_position()
-	var catalog: Array[Dictionary] = SUMMON_STATION_SCRIPT.MONSTER_CATALOG
+	var catalog: Array[Dictionary] = _get_catalog_by_category(&"core")
 	for idx in range(catalog.size()):
 		var entry: Dictionary = catalog[idx]
 		var monster_scene := _get_monster_scene(entry)
@@ -287,6 +315,14 @@ func _find_all_scene_monsters() -> Array[Node]:
 				seen[child.get_instance_id()] = true
 				found.append(child)
 	return found
+
+
+func _get_catalog_by_category(category: StringName) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for entry: Dictionary in SUMMON_STATION_SCRIPT.MONSTER_CATALOG:
+		if entry.get("category", &"core") == category:
+			entries.append(entry)
+	return entries
 
 
 func _find_catalog_entry(monster_id: StringName) -> Dictionary:

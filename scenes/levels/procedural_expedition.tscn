@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://by1aphre1t601" path="res://player/player.tscn" id="4_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/character_stats_overlay.tscn" id="5_stats_overlay"]
 [ext_resource type="Script" path="res://scripts/procedural/playtest_seed_bar.gd" id="6_seed_bar"]
+[ext_resource type="Resource" path="res://data/procedural/profiles/straight_roads.tres" id="7_straight_profile"]
 
 [node name="ProceduralExpedition" type="Node2D" groups=["mother_care_zone:outskirts"]]
 script = ExtResource("1_scene")
@@ -16,6 +17,7 @@ mother_care_zone_tag = &"outskirts"
 
 [node name="ChunkLevelGenerator" type="Node2D" parent="."]
 script = ExtResource("3_generator")
+level_profile = ExtResource("7_straight_profile")
 run_seed = 0
 mid_chunk_count = 10
 depth = 1

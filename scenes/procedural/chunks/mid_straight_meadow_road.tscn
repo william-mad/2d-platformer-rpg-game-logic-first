@@ -1,0 +1,161 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_straight_meadow_road"
+display_name = "Sunlit Meadow Road"
+chunk_role = 1
+weight = 1.35
+difficulty_tier = 1
+tags = Array[StringName]([&"breather", &"flat_ground", &"straight_trail"])
+structure_categories = Array[StringName]([&"straight_flat"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(1280, 192)
+
+[node name="MidStraightMeadowRoad" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_straight_meadow_road"
+display_name = "Sunlit Meadow Road"
+chunk_role = 1
+weight = 1.35
+difficulty_tier = 1
+tags = Array[StringName]([&"breather", &"flat_ground", &"straight_trail"])
+structure_categories = Array[StringName]([&"straight_flat"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+local_bounds = Rect2(0, -352, 1280, 544)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1280, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="MeadowFloor" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/MeadowFloor"]
+position = Vector2(640, 96)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/MeadowFloor"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 1280, 0, 1280, 192, 0, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/MeadowFloor"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 120, 1278, 120, 1278, 190, 2, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/MeadowFloor"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(0, 0, 1280, 0, 1280, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/MeadowFloor"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(0, 0, 1280, 0, 1280, 3, 0, 3)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/MeadowFloor"]
+points = PackedVector2Array(0, 0, 1280, 0, 1280, 192, 0, 192, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="FencePost1" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.38, 0.28, 0.18, 0.85)
+polygon = PackedVector2Array(200, -28, 208, -28, 208, 0, 200, 0)
+
+[node name="FencePost2" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.38, 0.28, 0.18, 0.85)
+polygon = PackedVector2Array(440, -28, 448, -28, 448, 0, 440, 0)
+
+[node name="FencePost3" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.38, 0.28, 0.18, 0.85)
+polygon = PackedVector2Array(680, -28, 688, -28, 688, 0, 680, 0)
+
+[node name="FencePost4" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.38, 0.28, 0.18, 0.85)
+polygon = PackedVector2Array(920, -28, 928, -28, 928, 0, 920, 0)
+
+[node name="FencePost5" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.38, 0.28, 0.18, 0.85)
+polygon = PackedVector2Array(1120, -28, 1128, -28, 1128, 0, 1120, 0)
+
+[node name="FenceRail" type="Polygon2D" parent="Visuals"]
+z_index = -5
+color = Color(0.46, 0.34, 0.22, 0.72)
+polygon = PackedVector2Array(200, -20, 1128, -20, 1128, -15, 200, -15)
+
+[node name="MeadowSign" type="Label" parent="Visuals"]
+offset_left = 495
+offset_top = -68
+offset_right = 785
+offset_bottom = -44
+theme_override_colors/font_color = Color(0.76, 0.92, 0.72, 0.80)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "MEADOW ROAD"
+horizontal_alignment = 1
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(320, -2)
+
+[node name="RewardOrTrapSpot2" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(640, -2)
+
+[node name="RewardOrTrapSpot3" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(960, -2)
+
+[node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(860, -2)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(640, -4)
+
+[node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(128, -8)
+
+[node name="SafeRespawnMid" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(640, -8)
+
+[node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(1152, -8)
+

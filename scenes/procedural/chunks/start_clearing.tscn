@@ -12,6 +12,7 @@ chunk_role = 0
 weight = 1
 difficulty_tier = 1
 tags = Array[StringName]([&"start", &"safe_zone", &"flat_ground"])
+structure_categories = Array[StringName]([&"straight_flat"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([])
 
@@ -33,6 +34,7 @@ chunk_role = 0
 weight = 1
 difficulty_tier = 1
 tags = Array[StringName]([&"start", &"safe_zone", &"flat_ground"])
+structure_categories = Array[StringName]([&"straight_flat"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([])
 local_bounds = Rect2(0, -352, 896, 544)

@@ -510,11 +510,11 @@ func _test_tip_grab_has_zero_bounce_and_zero_downward_expansion() -> void:
 	root.add_child(vine)
 
 	var player := PlayerScene.instantiate() as Player
-	# Place player so hands (position + (1, -33)) sit at 132 px below anchor (tip + 4 px).
-	player.position = Vector2(200.0, 5.0)
+	# Place player so hands (position + rope_origin) sit at 132 px below anchor (tip + 4 px).
+	player.position = Vector2(200.0, 22.0)
 	root.add_child(player)
 	await physics_frame
-	player.global_position = Vector2(200.0, 5.0)
+	player.global_position = Vector2(200.0, 22.0)
 	player.velocity = Vector2(0.0, 320.0)
 
 	var handle := vine.get_rope_handle()
@@ -564,7 +564,7 @@ func _test_rigid_climb_up_down_and_low_stretch() -> void:
 
 	var player := PlayerScene.instantiate() as Player
 	# Hands at y = -28 -> 132 px below anchor.
-	player.position = Vector2(200.0, 5.0)
+	player.position = Vector2(200.0, 22.0)
 	root.add_child(player)
 	await physics_frame
 
@@ -626,9 +626,10 @@ func _test_rotten_one_swing_vine_snaps_and_regrows() -> void:
 	root.add_child(vine)
 
 	var player := PlayerScene.instantiate() as Player
-	player.position = Vector2(200.0, -20.0)
 	root.add_child(player)
 	await physics_frame
+	var rotten_grab_pt := vine.get_points_world()[6]
+	player.global_position = rotten_grab_pt - player.rope_origin.position
 
 	var snapped_count := [0]
 	var regrown_count := [0]
@@ -637,6 +638,10 @@ func _test_rotten_one_swing_vine_snaps_and_regrows() -> void:
 
 	_expect(vine.rotten_enabled, "Rotten vine scene enables rotten_enabled")
 	_expect(vine.vine_style == SwingingVine.VineStyle.ROTTEN_DRY, "Rotten vine uses ROTTEN_DRY style")
+	_expect(
+		vine.pre_bend_angle_degrees <= -20.0,
+		"Rotten vine defaults to leaning toward a left start for forward swing (got %.1f)" % vine.pre_bend_angle_degrees
+	)
 	_expect(vine.get_rotten_state() == SwingingVine.RottenState.INTACT, "Rotten vine starts INTACT")
 
 	var handle := vine.get_rope_handle()
@@ -691,7 +696,7 @@ func _test_rotten_one_swing_vine_snaps_and_regrows() -> void:
 
 
 func _test_prebent_momentum_vine_and_colorful_variants() -> void:
-	# 1. Pre-bent vine leans right (+32 deg) at rest and boosts leftward swing momentum on grab!
+	# 1. Pre-bent vine leans left (-32 deg, toward a left start) at rest and boosts forward rightward swing momentum on grab!
 	var prebent := PreBentVineScene.instantiate() as SwingingVine
 	prebent.position = Vector2(200.0, -160.0)
 	prebent.wind_strength = 0.0
@@ -699,15 +704,15 @@ func _test_prebent_momentum_vine_and_colorful_variants() -> void:
 	await physics_frame
 
 	_expect(
-		prebent.pre_bend_angle_degrees > 20.0,
-		"Pre-bent vine scene configures positive pre_bend_angle_degrees"
+		prebent.pre_bend_angle_degrees < -20.0,
+		"Pre-bent vine scene configures negative pre_bend_angle_degrees toward left start"
 	)
 	for _f in range(30):
 		prebent.step_physics(STEP)
 	var prebent_tip := prebent.get_tip_world_position()
 	_expect(
-		prebent_tip.x > prebent.global_position.x + 35.0,
-		"Idle pre-bent vine holds its arched lean to the right (dx=%.1f)" % (prebent_tip.x - prebent.global_position.x)
+		prebent_tip.x < prebent.global_position.x - 35.0,
+		"Idle pre-bent vine holds its arched lean toward the left start (dx=%.1f)" % (prebent_tip.x - prebent.global_position.x)
 	)
 
 	var player := PlayerScene.instantiate() as Player
@@ -716,15 +721,15 @@ func _test_prebent_momentum_vine_and_colorful_variants() -> void:
 	# Position airborne player's hands right on the arched pre-bent vine!
 	var grab_pt := prebent.get_points_world()[6]
 	player.global_position = grab_pt - player.rope_origin.position
-	player.velocity = Vector2(-180.0, -20.0)
+	player.velocity = Vector2(180.0, -20.0)
 
 	var speed_before := player.velocity.x
 	var handle := prebent.get_rope_handle()
 	player.rope.track_attachable(handle)
 	_expect(player.rope.toggle_closest_endpoint(Rope.END_X), "Airborne player grabs pre-bent vine")
 	_expect(
-		player.velocity.x < speed_before - 35.0,
-		"Pre-bent vine preserves & boosts leftward swing momentum on grab (vx %.1f -> %.1f)" % [
+		player.velocity.x > speed_before + 35.0,
+		"Pre-bent vine preserves & boosts forward rightward swing momentum on grab (vx %.1f -> %.1f)" % [
 			speed_before, player.velocity.x
 		]
 	)
@@ -750,7 +755,7 @@ func _test_prebent_momentum_vine_and_colorful_variants() -> void:
 		_expect(v.vine_style == expected_style, "%s loads with expected VineStyle" % v.name)
 		_expect(v.rotten_enabled == expect_rotten, "%s sets expected rotten_enabled" % v.name)
 		if expect_prebent:
-			_expect(absf(v.pre_bend_angle_degrees) >= 20.0, "%s is pre-bent" % v.name)
+			_expect(v.pre_bend_angle_degrees <= -20.0, "%s is pre-bent toward left start" % v.name)
 		_expect(v.get_vine_line().texture != null and v.get_leaf_sprites().size() >= 4, "%s renders textured stem & leaves" % v.name)
 		v.step_physics(STEP)
 		v.free()
@@ -877,6 +882,14 @@ func _test_path_to_jungle_vines_and_clean_exit() -> void:
 		_expect(v.get_rope_handle().collision_layer == 256, "Placed vine %s handle stays on Layer 9" % v.name)
 		if v.rotten_enabled:
 			has_rotten = true
+			_expect(
+				v.pre_bend_angle_degrees >= 24.0,
+				"path_to_jungle rotten vine %s leans toward east start (+X) so player swings forward west (got %.1f)" % [v.name, v.pre_bend_angle_degrees]
+			)
+		_expect(
+			v.pre_bend_angle_degrees > 0.0,
+			"path_to_jungle vine %s leans toward east start (+X) so player swings forward west (got %.1f)" % [v.name, v.pre_bend_angle_degrees]
+		)
 		if absf(v.pre_bend_angle_degrees) >= 15.0:
 			has_prebent = true
 		if (

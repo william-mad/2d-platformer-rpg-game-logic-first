@@ -279,6 +279,10 @@ func _test_catalog_and_track_assignments(audio: AudioDirectorSystem) -> void:
 		&"music.intro_walk",
 		&"music.outskirts_day",
 		&"music.outskirts_night",
+		&"music.expedition_day",
+		&"music.expedition_mid_day",
+		&"music.expedition_night",
+		&"music.expedition_deep",
 		&"music.magic_class",
 		&"music.curfew",
 		&"music.mother_care_search",
@@ -311,6 +315,10 @@ func _test_catalog_and_track_assignments(audio: AudioDirectorSystem) -> void:
 		&"music.intro_walk",
 		&"music.outskirts_day",
 		&"music.outskirts_night",
+		&"music.expedition_day",
+		&"music.expedition_mid_day",
+		&"music.expedition_night",
+		&"music.expedition_deep",
 		&"music.magic_class",
 		&"music.curfew",
 		&"music.mother_care_search",
@@ -326,6 +334,21 @@ func _test_catalog_and_track_assignments(audio: AudioDirectorSystem) -> void:
 	var fanfare_cue := audio.catalog.get_cue(&"stinger.mana_awakening")
 	var fanfare_ogg := fanfare_cue.stream as AudioStreamOggVorbis if fanfare_cue != null else null
 	_expect(fanfare_ogg != null and not fanfare_ogg.loop, "Victory Fanfare stinger remains non-looping")
+
+	# Verify Shadow Protocol is completely removed from the active catalog mix.
+	for cue_id: StringName in audio.catalog.get_all_cue_ids():
+		var entry := audio.catalog.get_cue(cue_id)
+		var stream_path := entry.stream.resource_path if (entry != null and entry.stream != null) else ""
+		_expect(
+			not stream_path.contains("Shadow Protocol"),
+			"Shadow Protocol is excluded from catalog cue %s" % String(cue_id)
+		)
+
+	var search_cue := audio.catalog.get_cue(&"music.mother_care_search")
+	_expect(
+		search_cue != null and search_cue.stream != null and search_cue.stream.resource_path.ends_with("Fractured Obsession.ogg"),
+		"music.mother_care_search uses Fractured Obsession.ogg instead of Shadow Protocol"
+	)
 
 	# Verify Midnight Syndicate belongs to intro walk, while village night uses a fantasy night theme.
 	var intro_walk_cue := audio.catalog.get_cue(&"music.intro_walk")
@@ -355,6 +378,14 @@ func _test_catalog_and_track_assignments(audio: AudioDirectorSystem) -> void:
 	_expect(audio.resolve_scene_music_cue("res://scenes/testscenes/path_to_jungle.tscn", &"day") == &"music.outskirts_day", "Path to jungle day maps to music.outskirts_day")
 	_expect(audio.resolve_scene_music_cue("res://scenes/testscenes/path_to_jungle.tscn", &"dusk") == &"music.outskirts_day", "Path to jungle dusk stays on music.outskirts_day")
 	_expect(audio.resolve_scene_music_cue("res://scenes/testscenes/path_to_jungle.tscn", &"night") == &"music.outskirts_night", "Path to jungle night maps to music.outskirts_night")
+
+	# Deliberate expedition (after path_to_jungle) depth-based music progression.
+	var exp_path := "res://scenes/levels/procedural_expedition.tscn"
+	_expect(audio.resolve_scene_music_cue(exp_path, &"day", &"", 1) == &"music.expedition_day", "Expedition Depth 1 day plays music.expedition_day (Reborn Echoes)")
+	_expect(audio.resolve_scene_music_cue(exp_path, &"day", &"", 2) == &"music.expedition_mid_day", "Expedition Depth 2 day plays music.expedition_mid_day (Reborn Horizon)")
+	_expect(audio.resolve_scene_music_cue(exp_path, &"night", &"", 1) == &"music.expedition_night", "Expedition Depth 1 night plays music.expedition_night (Forgotten Realities)")
+	_expect(audio.resolve_scene_music_cue(exp_path, &"day", &"", 3) == &"music.expedition_deep", "Expedition Depth 3+ plays music.expedition_deep (Fractured Obsession)")
+	_expect(audio.resolve_scene_music_cue(exp_path, &"night", &"", 4) == &"music.expedition_deep", "Expedition Depth 4 night plays music.expedition_deep")
 
 	completed_sections += 1
 
@@ -571,47 +602,115 @@ func _test_signal_integrations(audio: AudioDirectorSystem) -> void:
 		mother_care.emit_signal(&"curfew_state_changed", false, {})
 		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "Ending curfew restores exploration layer")
 
-	# DamageEvents anti-remix & consistency checks:
+	# DamageEvents deliberate combat & expedition checks:
 	# - Safe village yard (realtest1) does NOT remix exploration music on monster skirmishes.
-	# - Wild outskirts (path_to_jungle) triggers combat music ONLY for player-vs-monster combat,
-	#   never for NPC-vs-monster combat and never for the training dummy.
+	# - Inside procedural_expedition, MotherCareSystem signals NEVER hijack expedition music.
+	# - Outside safe village (path_to_jungle / procedural_expedition), swatting a single stray mob
+	#   keeps exploration flowing; combat music engages deliberately for multi-enemy packs,
+	#   sustained duels (3+ hits), bosses, or combat-arena setpieces — never for NPCs or dummy.
 	var damage_events := root.get_node_or_null("DamageEvents")
 	if damage_events != null:
 		var dummy := Node2D.new()
 		dummy.add_to_group(&"training_dummy")
 		var player_stub := Node2D.new()
 		player_stub.add_to_group(&"player")
+		player_stub.position = Vector2(100.0, 0.0)
 		var npc_stub := Node2D.new()
 		npc_stub.add_to_group(&"npc")
-		var monster_stub := Node2D.new()
-		monster_stub.add_to_group(&"monster")
+		var monster_a := Node2D.new()
+		monster_a.add_to_group(&"monster")
+		monster_a.position = Vector2(180.0, 0.0)
+		var monster_b := Node2D.new()
+		monster_b.add_to_group(&"monster")
+		monster_b.position = Vector2(260.0, 0.0)
+		var boss_stub := Node2D.new()
+		boss_stub.add_to_group(&"monster")
+		boss_stub.add_to_group(&"boss")
+		boss_stub.position = Vector2(220.0, 0.0)
 		root.add_child(dummy)
 		root.add_child(player_stub)
 		root.add_child(npc_stub)
-		root.add_child(monster_stub)
+		root.add_child(monster_a)
 
 		damage_events.emit_damage_dealt(10.0, player_stub, dummy)
 		_expect(audio.get_active_music_layer() != AudioDirectorSystem.LAYER_COMBAT, "Hitting practice dummy does NOT trigger battle music")
 
-		damage_events.emit_damage_dealt(15.0, player_stub, monster_stub)
+		damage_events.emit_damage_dealt(15.0, player_stub, monster_a)
 		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "Monster skirmish in safe realtest1 does NOT remix village music into battle music")
 
-		# Switch to wild outskirts (path_to_jungle).
-		audio.apply_scene_context("res://scenes/testscenes/path_to_jungle.tscn", true)
-		damage_events.emit_damage_dealt(15.0, npc_stub, monster_stub)
+		# Switch to procedural expedition (beyond path_to_jungle).
+		var world_time_ref := root.get_node_or_null("WorldTime")
+		var saved_day := int(world_time_ref.get("day")) if world_time_ref != null else 0
+		var saved_hour := float(world_time_ref.get("time_of_day_hours")) if world_time_ref != null else 10.0
+		if world_time_ref != null:
+			world_time_ref.call("set_time", 0, 12.0)
+
+		audio.apply_scene_context("res://scenes/levels/procedural_expedition.tscn", true)
+		audio.set_expedition_context(1, &"full_expedition", true)
+		_expect(audio.is_in_expedition(), "AudioDirector recognizes procedural_expedition as expedition scene")
+		_expect(audio.get_active_music_cue() == &"music.expedition_day", "Expedition Depth 1 daytime plays music.expedition_day")
+
+		# MotherCare signals must NEVER hijack expedition music (Mom cannot enter expeditions).
+		if mother_care != null:
+			mother_care.emit_signal(&"curfew_state_changed", true, {})
+			mother_care.emit_signal(&"mom_search_requested", "res://scenes/levels/procedural_expedition.tscn", 95.0)
+			mother_care.emit_signal(&"anxiety_tier_changed", &"searching", &"worried", 95.0)
+			_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "MotherCare search/curfew signals do NOT hijack expedition music")
+			_expect(audio.get_active_music_cue() == &"music.expedition_day", "Expedition music stays consistent despite MotherCare signals")
+
+		# Descending deeper smoothly advances expedition music by depth.
+		audio.set_expedition_context(2, &"full_expedition", true)
+		_expect(audio.get_active_music_cue() == &"music.expedition_mid_day", "Expedition Depth 2 advances to music.expedition_mid_day")
+		audio.set_expedition_context(3, &"full_expedition", true)
+		_expect(audio.get_active_music_cue() == &"music.expedition_deep", "Expedition Depth 3 advances to music.expedition_deep")
+
+		# Deliberate fighting checks inside expedition:
+		# 1. Background NPC hit never triggers battle music.
+		damage_events.emit_damage_dealt(15.0, npc_stub, monster_a)
 		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "Background NPC-vs-monster hit does NOT hijack player music")
 
-		damage_events.emit_damage_dealt(15.0, player_stub, monster_stub)
-		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_COMBAT, "Player-vs-monster combat in wild outskirts triggers combat music layer")
-		_expect(audio.get_active_music_cue() == &"music.combat", "Combat layer plays music.combat")
+		# 2. A single stray hit against 1 lone monster keeps expedition exploration music steady.
+		audio.reset_cooldowns()
+		damage_events.emit_damage_dealt(10.0, player_stub, monster_a)
+		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "Single stray hit on 1 lone mob does NOT abruptly switch to battle music")
+
+		# 3. Sustained 3-hit duel against a living monster deliberately engages combat music.
+		damage_events.emit_damage_dealt(10.0, player_stub, monster_a)
+		damage_events.emit_damage_dealt(10.0, player_stub, monster_a)
+		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_COMBAT, "Sustained 3-hit duel deliberately triggers combat music")
+		_expect(audio.get_active_music_cue() == &"music.combat", "Deliberate fight plays music.combat (Trial by Steel)")
 
 		audio.clear_combat_music(0.0)
-		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "Clearing combat music restores outskirts exploration layer")
+		audio.reset_cooldowns()
+		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_SCENE_EXPLORATION, "Clearing combat music restores expedition layer")
+
+		# 4. Engaging a pack of 2+ live monsters immediately triggers deliberate combat music.
+		root.add_child(monster_b)
+		damage_events.emit_damage_dealt(10.0, player_stub, monster_a)
+		_expect(audio.get_active_music_layer() == AudioDirectorSystem.LAYER_COMBAT, "Fighting a pack of 2+ live monsters triggers combat music")
+		audio.clear_combat_music(0.0)
+		audio.reset_cooldowns()
+
+		# 5. Boss engagement triggers music.combat_boss.
+		root.add_child(boss_stub)
+		damage_events.emit_damage_dealt(10.0, player_stub, boss_stub)
+		_expect(audio.get_active_music_cue() == &"music.combat_boss", "Boss monster fight triggers music.combat_boss")
+		audio.clear_combat_music(0.0)
+
+		# Returning to path_to_jungle clears expedition mode cleanly.
+		audio.apply_scene_context("res://scenes/testscenes/path_to_jungle.tscn", true)
+		_expect(not audio.is_in_expedition(), "Leaving expedition clears expedition mode")
+		_expect(audio.get_active_music_cue() == &"music.outskirts_day", "Returning to path_to_jungle plays music.outskirts_day")
+
+		if world_time_ref != null:
+			world_time_ref.call("set_time", saved_day, saved_hour)
 
 		dummy.queue_free()
 		player_stub.queue_free()
 		npc_stub.queue_free()
-		monster_stub.queue_free()
+		monster_a.queue_free()
+		monster_b.queue_free()
+		boss_stub.queue_free()
 
 	# Verify FirstCombatTutorial never plays a special dummy song outside Dad's training hours (07:40-09:30).
 	var world_time := root.get_node_or_null("WorldTime")

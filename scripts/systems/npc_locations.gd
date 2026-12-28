@@ -40,7 +40,7 @@ func register_npc(npc: Node) -> bool:
 	)
 
 	_breadcrumb("npc_locations:register_start", npc_id)
-	var current_scene_path := get_current_scene_path()
+	var current_scene_path := _get_node_owning_scene_path(npc)
 	var npc_scene_path := _get_npc_scene_path(npc)
 	var adopted_record := bool(identity_migration.get("adopted", false))
 	var created_record := not adopted_record and not npc_records.has(npc_id)
@@ -1104,7 +1104,7 @@ func sync_live_action_descriptor(npc_id: String, npc: Node, descriptor: Dictiona
 	if npc_id.is_empty() or not npc_records.has(npc_id):
 		return false
 	var registered_npc := _get_live_npc_entry(npc_id)
-	if registered_npc != null and registered_npc != npc:
+	if registered_npc != npc:
 		return false
 	var record: Dictionary = npc_records[npc_id]
 	_sync_routine_checkpoint(record, descriptor)
@@ -1787,6 +1787,28 @@ func get_current_scene_path() -> String:
 	return active_scene_path
 
 
+func _get_node_owning_scene_path(node: Node) -> String:
+	# During SceneTree.change_scene_to_file(), new scene children run _ready() before
+	# current_scene or NpcLocationScene.activate_scene() update. Resolve the owning
+	# scene root directly so a scene-baked NPC from another scene cannot falsely match
+	# the previous active_scene_path and overwrite an offscreen NPC's active record.
+	if node != null and is_instance_valid(node):
+		var owner_node := node.owner
+		if (
+			owner_node != null
+			and is_instance_valid(owner_node)
+			and not owner_node.scene_file_path.is_empty()
+		):
+			return owner_node.scene_file_path
+		var tree_root := get_tree().root if is_inside_tree() else null
+		var current := node
+		while current != null and current.get_parent() != null and current.get_parent() != tree_root:
+			current = current.get_parent()
+		if current != null and current != node and not current.scene_file_path.is_empty():
+			return current.scene_file_path
+	return get_current_scene_path()
+
+
 func _build_initial_record(
 	npc_id: String,
 	npc: Node,
@@ -1976,7 +1998,19 @@ func _capture_live_npc_into_record(npc_id: String, npc: Node, record: Dictionary
 	_refresh_record_from_node(record, npc, _get_npc_scene_path(npc))
 	record["last_position"] = _get_node_position(npc)
 	record["node_state"] = _get_npc_state(npc)
-	record["last_simulated_total_hours"] = _get_world_total_hours()
+	var now_total_hours := _get_world_total_hours()
+	record["last_simulated_total_hours"] = now_total_hours
+	var activity = record.get("activity", {})
+	if activity is Dictionary and not activity.is_empty():
+		var activity_scene := String(activity.get("target_scene_path", ""))
+		if activity_scene.is_empty():
+			activity_scene = String(_get_activity_endpoint(activity).get("scene_path", ""))
+		if activity_scene == String(record.get("scene_path", "")):
+			# A live actor owns elapsed execution until handoff (save or scene unload),
+			# so offscreen simulation must only count time after this snapshot.
+			var updated_activity: Dictionary = activity.duplicate(true)
+			updated_activity["last_total_hours"] = now_total_hours
+			record["activity"] = updated_activity
 	var machine := npc.get_node_or_null("NpcStateMachine")
 	if machine != null and machine.has_method("get_active_action_descriptor"):
 		record["action"] = machine.call("get_active_action_descriptor")

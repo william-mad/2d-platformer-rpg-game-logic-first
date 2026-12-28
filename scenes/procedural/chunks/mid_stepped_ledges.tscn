@@ -11,6 +11,7 @@ chunk_role = 1
 weight = 1.2
 difficulty_tier = 1
 tags = Array[StringName]([&"platforming", &"stepped", &"skill_route_rope_toss"])
+structure_categories = Array[StringName]([&"platforming", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_toss"])
 
@@ -38,6 +39,7 @@ chunk_role = 1
 weight = 1.2
 difficulty_tier = 1
 tags = Array[StringName]([&"platforming", &"stepped", &"skill_route_rope_toss"])
+structure_categories = Array[StringName]([&"platforming", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_toss"])
 local_bounds = Rect2(0, -528, 1024, 720)

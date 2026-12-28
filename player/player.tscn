@@ -145,7 +145,7 @@ script = ExtResource("26_interaction_router")
 
 [node name="RopeOrigin" type="Marker2D" parent="." unique_id=591490636]
 unique_name_in_owner = true
-position = Vector2(1, -33)
+position = Vector2(1, -50)
 
 [node name="RopeDetector" type="Area2D" parent="." unique_id=1547712304]
 unique_name_in_owner = true
@@ -400,6 +400,19 @@ texture_filter = 1
 position = Vector2(0, -100)
 texture = SubResource("CanvasTexture_player_fall")
 hframes = 3
+
+[node name="SwingPivot" type="Node2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(1, -50)
+
+[node name="SwingSprite" type="Sprite2D" parent="SwingPivot"]
+unique_name_in_owner = true
+visible = false
+texture_filter = 1
+texture = SubResource("CanvasTexture_movement")
+offset = Vector2(-5, 26)
+region_enabled = true
+region_rect = Rect2(300, 300, 100, 100)
 
 [node name="PlayerMoodStateIndicator" type="Node" parent="."]
 script = ExtResource("56_mood_indicator")

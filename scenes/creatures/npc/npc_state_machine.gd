@@ -6277,11 +6277,19 @@ func _find_best_matching_rule(changed_values: Dictionary, actor: Node2D = null) 
 		if state_name == &"" or configured_state == null:
 			continue
 		if (
-			bool(rule_dictionary.get("requires_idle", false))
-			and state_name in [
-				&"Eat", &"Work", &"Rest", &"Recreation",
-				&"Sleep", &"LookForTalkTarget", &"RoutineTask",
-			]
+			(
+				(
+					bool(rule_dictionary.get("requires_idle", false))
+					and state_name in [
+						&"Eat", &"Work", &"Rest", &"Recreation",
+						&"Sleep", &"LookForTalkTarget", &"RoutineTask",
+					]
+				)
+				or (
+					state_name == &"Talk"
+					and String(rule_dictionary.get("behavior_source", "")) == "social_ai"
+				)
+			)
 			and _has_pending_local_scheduled_activity_resume()
 		):
 			continue

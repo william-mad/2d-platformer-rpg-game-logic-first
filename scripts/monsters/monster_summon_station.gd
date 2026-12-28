@@ -14,6 +14,7 @@ const MONSTER_CATALOG: Array[Dictionary] = [
 	{"id": &"puffshroom", "name": "Puffshroom", "category": &"core", "scene_path": "res://scenes/monsters/puffshroom.tscn"},
 	{"id": &"spore_rocket", "name": "Spore Rocket", "category": &"core", "scene_path": "res://scenes/monsters/spore_rocket.tscn"},
 	{"id": &"bat", "name": "Bat", "category": &"core", "scene_path": "res://scenes/monsters/bat.tscn", "spawn_offset_y": -110.0},
+	{"id": &"slime_boss", "name": "Slime Boss", "category": &"boss", "scene_path": "res://scenes/monsters/slime_boss.tscn"},
 ]
 
 const ORB_IDLE_COLOR := Color(0.28, 0.82, 0.72, 0.92)
@@ -364,6 +365,7 @@ func _build_filter_row() -> HBoxContainer:
 	var defs := [
 		{"id": &"all", "label": "All (%d)" % counts["all"]},
 		{"id": &"core", "label": "Core (%d)" % counts["core"]},
+		{"id": &"boss", "label": "Boss (%d)" % counts["boss"]},
 	]
 	for entry in defs:
 		var cat_id: StringName = entry["id"]
@@ -432,7 +434,9 @@ func _rebuild_monster_grid() -> void:
 		btn.text = String(entry["name"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(158.0, 32.0)
-		if category == &"core":
+		if category == &"boss":
+			btn.modulate = Color(1.0, 0.84, 0.42, 1.0)
+		elif category == &"core":
 			btn.modulate = Color(1.0, 0.95, 0.78, 1.0)
 		btn.pressed.connect(summon_monster.bind(monster_id))
 		_monster_grid.add_child(btn)
@@ -446,7 +450,7 @@ func _configure_focus_navigation() -> void:
 	if _menu_layer == null or _close_button == null:
 		return
 	var filter_list: Array[Button] = []
-	for cat_id in [&"all", &"core"]:
+	for cat_id in [&"all", &"core", &"boss"]:
 		var fbtn := _filter_buttons.get(cat_id, null) as Button
 		if fbtn != null and fbtn.visible and not fbtn.disabled:
 			filter_list.append(fbtn)
@@ -573,7 +577,7 @@ func _get_monster_scene(entry: Dictionary) -> PackedScene:
 
 
 func _count_catalog_categories() -> Dictionary:
-	var counts := {"all": MONSTER_CATALOG.size(), "core": 0}
+	var counts := {"all": MONSTER_CATALOG.size(), "core": 0, "boss": 0}
 	for entry in MONSTER_CATALOG:
 		var cat: String = String(entry["category"])
 		counts[cat] = int(counts.get(cat, 0)) + 1

@@ -152,22 +152,27 @@ vine_length = 128.0
 segment_count = 8
 vine_width = 7.0
 leaf_count = 5
+pre_bend_angle_degrees = 18.0
 
 [node name="SwingingVineHibiscusTrail" parent="." instance=ExtResource("13_vine_hibiscus")]
 z_index = -5
 position = Vector2(1320, 190)
+pre_bend_angle_degrees = 20.0
 
 [node name="SwingingVineGapEast" parent="." instance=ExtResource("14_vine_prebent")]
 z_index = -5
 position = Vector2(24, 58)
+pre_bend_angle_degrees = 32.0
 
 [node name="SwingingVineGapMid" parent="." instance=ExtResource("15_vine_rotten_prebent")]
 z_index = -5
 position = Vector2(-240, 26)
+pre_bend_angle_degrees = 32.0
 
 [node name="SwingingVineGapWest" parent="." instance=ExtResource("16_vine_orchid")]
 z_index = -5
 position = Vector2(-504, 10)
+pre_bend_angle_degrees = 24.0
 
 [node name="SwingingVineGap2East" parent="." instance=ExtResource("17_vine_golden")]
 z_index = -5
@@ -177,6 +182,7 @@ pre_bend_angle_degrees = 28.0
 [node name="SwingingVineGap2West" parent="." instance=ExtResource("18_vine_rotten")]
 z_index = -5
 position = Vector2(-1630, 16)
+pre_bend_angle_degrees = 30.0
 
 [node name="JungleGrassEastEntry" parent="." instance=ExtResource("14_interactive_grass")]
 z_index = -5

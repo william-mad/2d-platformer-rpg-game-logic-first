@@ -6,6 +6,6 @@
 vine_length = 136.0
 segment_count = 9
 leaf_count = 5
-pre_bend_angle_degrees = 32.0
+pre_bend_angle_degrees = -32.0
 pre_bend_stiffness = 14.0
 momentum_boost_on_grab = 95.0

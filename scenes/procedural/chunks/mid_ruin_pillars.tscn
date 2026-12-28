@@ -1,7 +1,7 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_golden.tscn" id="3_swinging_vine_golden"]
 [ext_resource type="PackedScene" path="res://scenes/procedural/props/overhead_rope_anchor.tscn" id="4_rope_anchor"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
@@ -12,6 +12,7 @@ chunk_role = 1
 weight = 1.1
 difficulty_tier = 3
 tags = Array[StringName]([&"platforming", &"combat", &"rope_gap", &"skill_route_rope"])
+structure_categories = Array[StringName]([&"platforming", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 
@@ -42,6 +43,7 @@ chunk_role = 1
 weight = 1.1
 difficulty_tier = 3
 tags = Array[StringName]([&"platforming", &"combat", &"rope_gap", &"skill_route_rope"])
+structure_categories = Array[StringName]([&"platforming", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 local_bounds = Rect2(0, -464, 1152, 688)
@@ -287,9 +289,10 @@ points = PackedVector2Array(1024, 0, 1152, 0, 1152, 224, 1024, 224, 1024, 0)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="RuinSkyVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+[node name="RuinSkyVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine_golden")]
 position = Vector2(256, -364)
-vine_length = 176
+vine_length = 172
+pre_bend_angle_degrees = -24
 
 [node name="RuinSkyAnchorMid" parent="Geometry/RopeAnchors" instance=ExtResource("4_rope_anchor")]
 position = Vector2(464, -336)

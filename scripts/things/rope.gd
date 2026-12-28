@@ -1069,6 +1069,59 @@ func is_attached_to(body: Node2D) -> bool:
 	return active and (body == start_body or body == end_body)
 
 
+func is_player_swinging(body: Node2D, slack_tolerance: float = 28.0) -> bool:
+	if (
+		not active
+		or not _node_is_valid(body)
+		or not is_attached_to(body)
+		or not _endpoints_are_valid()
+	):
+		return false
+	if body is CharacterBody2D and (body as CharacterBody2D).is_on_floor():
+		return false
+	var other_body := end_body if body == start_body else start_body
+	if (
+		not _is_rope_immovable(other_body)
+		and not _supports_anchored_swing(other_body)
+	):
+		return false
+	# Direct vine attachments keep the player gripping the vine continuously while airborne.
+	if (
+		other_body.has_method("replaces_rope_visual")
+		and bool(other_body.call("replaces_rope_visual"))
+	):
+		return true
+	var body_pos := (
+		_get_start_position() if body == start_body else _get_end_position()
+	)
+	var anchor_pos := (
+		_get_end_position() if body == start_body else _get_start_position()
+	)
+	var dist := body_pos.distance_to(anchor_pos)
+	if dist >= _constraint_length - maxf(slack_tolerance, 0.0):
+		return true
+	if is_load_bearing():
+		return true
+	if dist > 0.001:
+		var radial := (body_pos - anchor_pos) / dist
+		var body_vel := _read_body_velocity(body)
+		var projected := dist + maxf(body_vel.dot(radial), 0.0) * (1.0 / 60.0)
+		if projected >= _constraint_length - maxf(slack_tolerance * 0.5, 0.0):
+			return true
+	return false
+
+
+func get_swing_anchor_global_position(body: Node2D) -> Vector2:
+	if (
+		not active
+		or not _node_is_valid(body)
+		or not is_attached_to(body)
+		or not _endpoints_are_valid()
+	):
+		return body.global_position if _node_is_valid(body) else Vector2.ZERO
+	return _get_end_position() if body == start_body else _get_start_position()
+
+
 func apply_anchored_swing_control(
 	body: Node2D,
 	proposed_velocity: Vector2,

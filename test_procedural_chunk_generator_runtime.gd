@@ -11,18 +11,35 @@ const PLAYER_SCENE_PATH := "res://player/player.tscn"
 
 const ALL_CHUNK_PATHS: Array[String] = [
 	"res://scenes/procedural/chunks/start_clearing.tscn",
+	"res://scenes/procedural/chunks/mid_straight_meadow_road.tscn",
+	"res://scenes/procedural/chunks/mid_straight_stone_causeway.tscn",
+	"res://scenes/procedural/chunks/mid_straight_mossy_colonnade.tscn",
 	"res://scenes/procedural/chunks/mid_open_trail_breather.tscn",
-	"res://scenes/procedural/chunks/mid_rocket_runway.tscn",
+	"res://scenes/procedural/chunks/mid_straight_ambush_clearing.tscn",
+	"res://scenes/procedural/chunks/mid_straight_sprint_barrage.tscn",
 	"res://scenes/procedural/chunks/mid_bat_canopy_gallery.tscn",
-	"res://scenes/procedural/chunks/mid_stepped_ledges.tscn",
+	"res://scenes/procedural/chunks/mid_rocket_runway.tscn",
+	"res://scenes/procedural/chunks/mid_straight_gauntlet_lane.tscn",
+	"res://scenes/procedural/chunks/mid_straight_twin_barrage.tscn",
 	"res://scenes/procedural/chunks/mid_split_high_low.tscn",
-	"res://scenes/procedural/chunks/mid_rope_chasm.tscn",
+	"res://scenes/procedural/chunks/mid_combat_arena.tscn",
+	"res://scenes/procedural/chunks/mid_terraced_amphitheater.tscn",
+	"res://scenes/procedural/chunks/mid_bunker_overpass.tscn",
+	"res://scenes/procedural/chunks/mid_tiered_fortress_yard.tscn",
+	"res://scenes/procedural/chunks/mid_stepped_ledges.tscn",
+	"res://scenes/procedural/chunks/mid_descent_cascade.tscn",
+	"res://scenes/procedural/chunks/mid_broken_viaduct.tscn",
+	"res://scenes/procedural/chunks/mid_hanging_bridges.tscn",
+	"res://scenes/procedural/chunks/mid_ruin_pillars.tscn",
+	"res://scenes/procedural/chunks/mid_sunken_ravine_steps.tscn",
 	"res://scenes/procedural/chunks/mid_vertical_climb.tscn",
 	"res://scenes/procedural/chunks/mid_dash_tunnel.tscn",
-	"res://scenes/procedural/chunks/mid_combat_arena.tscn",
 	"res://scenes/procedural/chunks/mid_secret_alcove.tscn",
-	"res://scenes/procedural/chunks/mid_descent_cascade.tscn",
-	"res://scenes/procedural/chunks/mid_ruin_pillars.tscn",
+	"res://scenes/procedural/chunks/mid_rope_chasm.tscn",
+	"res://scenes/procedural/chunks/mid_wall_kick_canyon.tscn",
+	"res://scenes/procedural/chunks/mid_dash_gauntlet_bridge.tscn",
+	"res://scenes/procedural/chunks/mid_canopy_vine_express.tscn",
+	"res://scenes/procedural/chunks/mid_clone_vault_citadel.tscn",
 	"res://scenes/procedural/chunks/end_shrine.tscn",
 ]
 
@@ -72,6 +89,7 @@ func _run() -> void:
 	await _test_physics_reachability_and_grounded_spawns()
 	await _test_skill_gated_routes_and_mandatory_swings(progression)
 	await _test_bigger_levels_progressive_difficulty_bats_and_rocket_lines()
+	await _test_profiles_variety_straight_roads_skills_and_vine_variety(progression)
 	await _test_determinism_variety_and_socket_alignment()
 	await _test_live_expedition_scene_camera_mother_care_and_seed_bar(clean_mode, mother_care)
 	await _test_pit_recovery_and_next_depth_portal()
@@ -121,6 +139,7 @@ func _test_chunk_catalog_and_rope_anchor_contract() -> void:
 		seen_ids[cid] = true
 
 		_expect(chunk.metadata != null, "Chunk has LevelChunkMetadata resource: %s" % String(cid))
+		_expect(not chunk.get_structure_categories().is_empty(), "Chunk declares structure_categories: %s" % String(cid))
 		_expect(chunk.get_entry_socket() != null, "Chunk has EntrySocket: %s" % String(cid))
 		_expect(chunk.get_exit_socket() != null, "Chunk has ExitSocket: %s" % String(cid))
 		_expect(chunk.get_horizontal_span() >= 512.0, "Chunk has positive walkable width: %s" % String(cid))
@@ -146,7 +165,7 @@ func _test_chunk_catalog_and_rope_anchor_contract() -> void:
 
 		chunk.free()
 
-	_expect(start_count == 1 and mid_count == 12 and end_count == 1, "Chunk catalog has 1 START, 12 MID, 1 END (got %d/%d/%d)" % [start_count, mid_count, end_count])
+	_expect(start_count == 1 and mid_count == 29 and end_count == 1, "Chunk catalog has 1 START, 29 MID, 1 END (got %d/%d/%d)" % [start_count, mid_count, end_count])
 
 	# Verify OverheadRopeAnchor works directly with Player's Layer 9 rope mechanics
 	var anchor_scene := load(OVERHEAD_ROPE_ANCHOR_PATH) as PackedScene
@@ -670,6 +689,220 @@ func _test_bigger_levels_progressive_difficulty_bats_and_rocket_lines() -> void:
 	await process_frame
 
 
+func _test_profiles_variety_straight_roads_skills_and_vine_variety(progression: GameProgressionSystem) -> void:
+	var gen := ChunkLevelGenerator.new()
+	gen.auto_generate_on_ready = false
+	root.add_child(gen)
+	await process_frame
+
+	# 1) Straight Roads (No Platforming) preset: 10/10 unique flat chunks, ZERO elevation delta, ZERO pits!
+	var straight_rep := gen.apply_preset_by_id(&"straight_roads", true)
+	await physics_frame
+	_expect(straight_rep["profile_id"] == &"straight_roads", "Preset straight_roads activates cleanly")
+	_expect(int(straight_rep["mid_chunk_count"]) == 10, "Straight Roads defaults to 10 MID chunks")
+	_expect(
+		int(straight_rep["unique_mid_chunk_count"]) == 10,
+		"Straight Roads 10-MID run has ZERO repeated structures (unique=%d)" % int(straight_rep["unique_mid_chunk_count"])
+	)
+	for ch in gen.spawned_chunks:
+		_expect(
+			absf(ch.get_elevation_delta()) <= 0.5 and ch.has_structure_category(ProceduralLevelProfile.CAT_STRAIGHT_FLAT),
+			"Straight Roads chunk '%s' is flat straight_flat with zero elevation delta" % String(ch.get_chunk_id())
+		)
+	# Raycast every 96px across the entire stitched straight-road run to verify ZERO pits exist anywhere!
+	var space_state := gen.get_world_2d().direct_space_state
+	var wb: Rect2 = straight_rep["world_bounds"]
+	var probe_x := wb.position.x + 64.0
+	var pit_gaps := 0
+	while probe_x < wb.end.x - 64.0:
+		var floor_hit := space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+			Vector2(probe_x, -16.0),
+			Vector2(probe_x, 24.0),
+			1
+		))
+		if floor_hit.is_empty():
+			pit_gaps += 1
+		probe_x += 96.0
+	_expect(pit_gaps == 0, "Straight Roads has ZERO pit gaps across its entire %.0fpx span (gaps=%d)" % [wb.size.x, pit_gaps])
+
+	# 2) Full Expedition preset: massive variety across 12 seeds, zero in-run repeats, AND real complexity escalation!
+	if progression != null:
+		progression.reset_progression(false)
+		for ability_id: StringName in [
+			ProgressionIds.ABILITY_DASH,
+			ProgressionIds.ABILITY_WALL_JUMP,
+			ProgressionIds.ABILITY_ROPE_USE,
+			ProgressionIds.ABILITY_ROPE_TOSS,
+			ProgressionIds.ABILITY_MANA_CLONE,
+			ProgressionIds.ABILITY_CLONE_SWAP,
+		]:
+			progression.dev_set_ability_unlocked(ability_id, true)
+
+	gen.apply_preset_by_id(&"full_expedition", false)
+	var seen_distinct_mids: Dictionary = {}
+	var early_tier_sum := 0.0
+	var late_tier_sum := 0.0
+	var sample_runs := 12
+	for s in range(3101, 3101 + sample_runs):
+		var rep := gen.generate_level(s)
+		_expect(
+			int(rep["unique_mid_chunk_count"]) == int(rep["mid_chunk_count"]),
+			"Full Expedition seed %d has ZERO repeated structures (%d/%d unique)" % [s, int(rep["unique_mid_chunk_count"]), int(rep["mid_chunk_count"])]
+		)
+		var curve: Array = rep["complexity_curve"]
+		for i in range(curve.size()):
+			if i < curve.size() / 2:
+				early_tier_sum += float(curve[i])
+			else:
+				late_tier_sum += float(curve[i])
+		for rec in rep["chunks"]:
+			if int(rec["role"]) == LevelChunk.ROLE_MID:
+				seen_distinct_mids[rec["chunk_id"]] = true
+
+	_expect(
+		seen_distinct_mids.size() >= 18,
+		"Full Expedition achieves huge structural variety across 12 seeds (%d distinct structures seen)" % seen_distinct_mids.size()
+	)
+	_expect(
+		late_tier_sum > early_tier_sum,
+		"Structural complexity escalates from early half (%.1f) to late half (%.1f) of levels" % [early_tier_sum, late_tier_sum]
+	)
+
+	# 3) Editable profile customization: size, monster filtering, structure filtering
+	var custom := gen.get_or_create_editable_profile()
+	custom.profile_id = &"custom_edit_test"
+	custom.mid_chunk_count = 5
+	custom.allow_slime = false
+	custom.allow_sporeling = false
+	custom.allow_puffshroom = true
+	custom.allow_spore_rocket = false
+	custom.allow_roosting_bats = false
+	custom.allow_rocket_lines = false
+	custom.allowed_structure_categories = [ProceduralLevelProfile.CAT_COMBAT_ARENA]
+	custom.require_no_platforming_flat_only = false
+	gen.apply_profile(custom, false)
+	var custom_rep := gen.generate_level(66101)
+	_expect(int(custom_rep["chunk_count"]) == 7, "Custom profile mid_chunk_count=5 generates 7 total chunks (got %d)" % int(custom_rep["chunk_count"]))
+	_expect((custom_rep["bats"] as Array).is_empty(), "Disabling allow_roosting_bats spawns 0 bats")
+	_expect((custom_rep["rocket_lines"] as Array).is_empty(), "Disabling allow_rocket_lines spawns 0 rocket lines")
+	for mrec in custom_rep["monsters"]:
+		_expect(
+			mrec["id"] == &"puffshroom",
+			"Monster filter spawns ONLY allowed puffshroom (got %s)" % String(mrec["id"])
+		)
+	for ch in gen.spawned_chunks:
+		if ch.get_chunk_role() == LevelChunk.ROLE_MID:
+			_expect(
+				ch.has_structure_category(ProceduralLevelProfile.CAT_COMBAT_ARENA),
+				"Structure category filter picks ONLY combat_arena chunks (got %s)" % String(ch.get_chunk_id())
+			)
+
+	# 4) Skill-responsive structure pool adapts dynamically to ProgressionSystem abilities!
+	if progression != null:
+		progression.reset_progression(false)
+		# Note: Wall Jump auto-unlocks at Level 1 in ProgressionSystem; explicitly lock it too
+		# so we verify locking/unlocking every single traversal skill!
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_WALL_JUMP, false)
+		gen.apply_preset_by_id(&"full_expedition", false)
+		var base_ids := gen.get_eligible_mid_chunk_ids()
+		_expect(
+			not base_ids.has(&"mid_rope_chasm")
+			and not base_ids.has(&"mid_wall_kick_canyon")
+			and not base_ids.has(&"mid_dash_gauntlet_bridge")
+			and not base_ids.has(&"mid_canopy_vine_express"),
+			"With no skills unlocked, skill-mandatory structures stay locked out"
+		)
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_DASH, true)
+		_expect(gen.get_eligible_mid_chunk_ids().has(&"mid_dash_gauntlet_bridge"), "Unlocking Dash adds Air-Dash Skybridge to eligible structures")
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_WALL_JUMP, true)
+		_expect(gen.get_eligible_mid_chunk_ids().has(&"mid_wall_kick_canyon"), "Unlocking Wall Jump adds Wall-Kick Canyon to eligible structures")
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_ROPE_USE, true)
+		_expect(gen.get_eligible_mid_chunk_ids().has(&"mid_rope_chasm"), "Unlocking Rope Use adds Bottomless Vine Gorge")
+		_expect(not gen.get_eligible_mid_chunk_ids().has(&"mid_canopy_vine_express"), "Canopy Vine Express waits for BOTH Rope Use and Rope Toss")
+		progression.dev_set_ability_unlocked(ProgressionIds.ABILITY_ROPE_TOSS, true)
+		_expect(gen.get_eligible_mid_chunk_ids().has(&"mid_canopy_vine_express"), "Unlocking Rope Toss adds Tier 4 Canopy Vine Express")
+
+		# BASIC_ONLY skill mode excludes all skill structures even when player has skills!
+		var basic_prof := gen.get_or_create_editable_profile()
+		basic_prof.skill_structure_mode = ProceduralLevelProfile.SkillStructureMode.BASIC_ONLY
+		gen.apply_profile(basic_prof, false)
+		var basic_ids := gen.get_eligible_mid_chunk_ids()
+		_expect(
+			not basic_ids.has(&"mid_dash_gauntlet_bridge")
+			and not basic_ids.has(&"mid_wall_kick_canyon")
+			and not basic_ids.has(&"mid_rope_chasm")
+			and not basic_ids.has(&"mid_canopy_vine_express"),
+			"BASIC_ONLY skill mode filters out all skill-gated structures"
+		)
+		progression.reset_progression(false)
+
+	# 5) SwingingVine length & style variety (including rotten vine toggle & seed determinism!)
+	gen.apply_profile(null, false)
+	gen.respect_ability_requirements = false
+	gen.mid_chunk_scenes = [
+		load("res://scenes/procedural/chunks/mid_rope_chasm.tscn") as PackedScene,
+		load("res://scenes/procedural/chunks/mid_canopy_vine_express.tscn") as PackedScene,
+		load("res://scenes/procedural/chunks/mid_split_high_low.tscn") as PackedScene,
+	]
+	gen.mid_chunk_count = 3
+	gen.depth = 2
+	var seen_vine_styles: Dictionary = {}
+	var seen_vine_lengths: Dictionary = {}
+	var saw_rotten_vine := false
+	var total_vines_checked := 0
+	var start_facing_vines := 0
+	for vs in range(4400, 4412):
+		var vrep := gen.generate_level(vs)
+		for vrec in vrep.get("vines", []):
+			seen_vine_styles[int(vrec["style"])] = true
+			seen_vine_lengths[int(round(float(vrec["length"])))] = true
+			var pre_bend := float(vrec.get("pre_bend", 0.0))
+			total_vines_checked += 1
+			_expect(
+				pre_bend <= 0.0,
+				"Procedural vine '%s' (seed %d) never bends away from left start (pre_bend=%.1f)" % [String(vrec["name"]), vs, pre_bend]
+			)
+			if pre_bend <= -10.0:
+				start_facing_vines += 1
+			if bool(vrec["rotten"]):
+				saw_rotten_vine = true
+				_expect(
+					pre_bend <= -20.0,
+					"Procedural rotten vine '%s' (seed %d) ALWAYS leans toward left start for forward swing (pre_bend=%.1f)" % [String(vrec["name"]), vs, pre_bend]
+				)
+		for opt_anchor in gen.spawned_optional_anchors:
+			if opt_anchor is SwingingVine:
+				var opt_vine := opt_anchor as SwingingVine
+				_expect(
+					opt_vine.pre_bend_angle_degrees <= 0.0,
+					"Optional procedural vine '%s' never bends away from left start (pre_bend=%.1f)" % [opt_vine.name, opt_vine.pre_bend_angle_degrees]
+				)
+				if opt_vine.rotten_enabled:
+					_expect(
+						opt_vine.pre_bend_angle_degrees <= -20.0,
+						"Optional procedural rotten vine '%s' ALWAYS leans toward left start (pre_bend=%.1f)" % [opt_vine.name, opt_vine.pre_bend_angle_degrees]
+					)
+	_expect(seen_vine_styles.size() >= 3, "Procedural vine variety produces >= 3 distinct SwingingVine styles (got %d)" % seen_vine_styles.size())
+	_expect(seen_vine_lengths.size() >= 4, "Procedural vine variety produces >= 4 distinct vine lengths (got %d)" % seen_vine_lengths.size())
+	_expect(saw_rotten_vine, "Higher depth introduces rotten one-swing vines when allow_rotten_vines=true")
+	_expect(
+		total_vines_checked > 0 and float(start_facing_vines) / float(total_vines_checked) >= 0.70,
+		"Procedural vines strongly prefer leaning toward the level start (%d/%d start-facing)" % [start_facing_vines, total_vines_checked]
+	)
+
+	# Disabling allow_rotten_vines guarantees zero rotten vines even on Canopy Vine Express!
+	var no_rot := ChunkLevelGenerator.PROFILE_FULL_EXPEDITION.duplicate_editable()
+	no_rot.allow_rotten_vines = false
+	gen.apply_profile(no_rot, false)
+	var no_rot_rep := gen.generate_level(4405)
+	for vrec in no_rot_rep.get("vines", []):
+		_expect(not bool(vrec["rotten"]), "Disabling allow_rotten_vines removes all rotten vines")
+
+	gen.clear_generated_level(true)
+	gen.free()
+	await process_frame
+
+
 func _test_determinism_variety_and_socket_alignment() -> void:
 	var gen := ChunkLevelGenerator.new()
 	gen.auto_generate_on_ready = false
@@ -771,10 +1004,29 @@ func _test_live_expedition_scene_camera_mother_care_and_seed_bar(clean_mode: Nod
 	_expect(expedition.get_node_or_null("NpcLocationScene") == null, "Procedural expedition omits NpcLocationScene")
 	_expect(get_nodes_in_group(&"npc").is_empty(), "Zero social NPCs spawned in procedural expedition")
 
-	# Verify PlaytestSeedBar visibility, F6 reroll, and CleanMode hiding
+	# Verify PlaytestSeedBar visibility, default Straight Roads preset, Config Drawer, F6 reroll, and CleanMode hiding
 	_expect(seed_bar.visible, "PlaytestSeedBar is visible when Dev tools are active")
 	_expect(seed_bar.get_seed_text().contains(str(gen.active_seed)), "PlaytestSeedBar displays active seed")
 	_expect(not seed_bar.get_chunks_text().is_empty(), "PlaytestSeedBar displays stitched chunk sequence")
+	_expect(
+		gen.get_active_profile() != null and gen.get_active_profile().profile_id == &"straight_roads",
+		"ProceduralExpedition defaults to straight_roads (no-platforming straight lines) preset"
+	)
+
+	# Switch preset via PlaytestSeedBar & test Config Drawer live editing
+	var full_rep := seed_bar.select_preset_by_id(&"full_expedition", true)
+	await process_frame
+	_expect(full_rep.get("profile_id", &"") == &"full_expedition", "PlaytestSeedBar preset switcher changes live profile to full_expedition")
+	seed_bar.set_config_drawer_open(true)
+	await process_frame
+	_expect(seed_bar.is_config_drawer_open(), "PlaytestSeedBar Config Drawer opens cleanly")
+	seed_bar._size_spin.value = 6
+	var edited_rep := seed_bar.apply_config_from_ui(true)
+	await process_frame
+	_expect(int(edited_rep.get("mid_chunk_count", 0)) == 6, "Live Config Drawer edits level size and regenerates")
+	# Restore Straight Roads preset for rest of live checks
+	seed_bar.select_preset_by_id(&"straight_roads", true)
+	await process_frame
 
 	var prev_seed := gen.active_seed
 	var f6_event := InputEventKey.new()
@@ -789,7 +1041,7 @@ func _test_live_expedition_scene_camera_mother_care_and_seed_bar(clean_mode: Nod
 	if clean_mode != null:
 		clean_mode.call("set_clean_mode", true, false)
 		await process_frame
-		_expect(not seed_bar.visible, "PlaytestSeedBar hides automatically in CleanMode")
+		_expect(not seed_bar.visible and not seed_bar.is_config_drawer_open(), "PlaytestSeedBar and Config Drawer hide automatically in CleanMode")
 		var seed_before_clean_f6 := gen.active_seed
 		seed_bar._unhandled_input(f6_event)
 		await process_frame
@@ -1113,6 +1365,16 @@ func _capture_generation_signature(report: Dictionary) -> Dictionary:
 		for rp in rl["positions"]:
 			r_positions.append([snappedf(float((rp as Vector2).x), 0.01), snappedf(float((rp as Vector2).y), 0.01)])
 		rocket_sig.append([int(rl["chunk_index"]), int(rl["count"]), r_positions])
+	var vine_sig: Array = []
+	for v in report.get("vines", []):
+		vine_sig.append([
+			int(v["chunk_index"]),
+			String(v["name"]),
+			int(v["style"]),
+			snappedf(float(v["length"]), 0.01),
+			bool(v["rotten"]),
+			snappedf(float(v["pre_bend"]), 0.01),
+		])
 	var loot_sig: Array = []
 	for l in report["loot"]:
 		loot_sig.append([
@@ -1128,6 +1390,7 @@ func _capture_generation_signature(report: Dictionary) -> Dictionary:
 		"monsters": monster_sig,
 		"bats": bat_sig,
 		"rocket_lines": rocket_sig,
+		"vines": vine_sig,
 		"loot": loot_sig,
 	}
 

@@ -1,0 +1,300 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_dash_gauntlet_bridge"
+display_name = "Air-Dash Skybridge"
+chunk_role = 1
+weight = 1.15
+difficulty_tier = 3
+tags = Array[StringName]([&"dash_gap", &"platforming", &"mandatory_dash"])
+structure_categories = Array[StringName]([&"skill_dash", &"platforming"])
+required_abilities = Array[StringName]([&"dash"])
+skill_route_abilities = Array[StringName]([&"dash"])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(224, 224)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_2"]
+size = Vector2(352, 72)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_3"]
+size = Vector2(320, 224)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_4"]
+size = Vector2(352, 72)
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_5"]
+size = Vector2(480, 224)
+
+[node name="MidDashGauntletBridge" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_dash_gauntlet_bridge"
+display_name = "Air-Dash Skybridge"
+chunk_role = 1
+weight = 1.15
+difficulty_tier = 3
+tags = Array[StringName]([&"dash_gap", &"platforming", &"mandatory_dash"])
+structure_categories = Array[StringName]([&"skill_dash", &"platforming"])
+required_abilities = Array[StringName]([&"dash"])
+skill_route_abilities = Array[StringName]([&"dash"])
+local_bounds = Rect2(0, -320, 1472, 544)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1472, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="WestLaunchPier" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+position = Vector2(112, 112)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 224, 0, 224)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 152, 222, 152, 222, 222, 2, 222)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(0, 0, 224, 0, 224, 3, 0, 3)
+
+[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(196, 0, 224, 0, 224, 8, 196, 8)
+
+[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(204, 2, 218, 2, 218, 6, 204, 6)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WestLaunchPier"]
+points = PackedVector2Array(0, 0, 224, 0, 224, 224, 0, 224, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="WindRoofWest" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WindRoofWest"]
+position = Vector2(352, -132)
+shape = SubResource("RectShape_solid_2")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofWest"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(176, -168, 528, -168, 528, -96, 176, -96)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofWest"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(178, -128.4, 526, -128.4, 526, -98, 178, -98)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofWest"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(176, -168, 528, -168, 528, -158, 176, -158)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofWest"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(176, -168, 528, -168, 528, -165, 176, -165)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WindRoofWest"]
+points = PackedVector2Array(176, -168, 528, -168, 528, -96, 176, -96, 176, -168)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="CenterBridgePier" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+position = Vector2(608, 112)
+shape = SubResource("RectShape_solid_3")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(448, 0, 768, 0, 768, 224, 448, 224)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(450, 152, 766, 152, 766, 222, 450, 222)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(448, 0, 768, 0, 768, 10, 448, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(448, 0, 768, 0, 768, 3, 448, 3)
+
+[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(448, 0, 476, 0, 476, 8, 448, 8)
+
+[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(454, 2, 468, 2, 468, 6, 454, 6)
+
+[node name="HazardEdgeRight" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(740, 0, 768, 0, 768, 8, 740, 8)
+
+[node name="HazardStripeRight" type="Polygon2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(748, 2, 762, 2, 762, 6, 748, 6)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/CenterBridgePier"]
+points = PackedVector2Array(448, 0, 768, 0, 768, 224, 448, 224, 448, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="WindRoofEast" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/WindRoofEast"]
+position = Vector2(896, -132)
+shape = SubResource("RectShape_solid_4")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofEast"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(720, -168, 1072, -168, 1072, -96, 720, -96)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofEast"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(722, -128.4, 1070, -128.4, 1070, -98, 722, -98)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofEast"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(720, -168, 1072, -168, 1072, -158, 720, -158)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/WindRoofEast"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(720, -168, 1072, -168, 1072, -165, 720, -165)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/WindRoofEast"]
+points = PackedVector2Array(720, -168, 1072, -168, 1072, -96, 720, -96, 720, -168)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="EastLandingPier" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+position = Vector2(1232, 112)
+shape = SubResource("RectShape_solid_5")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(992, 0, 1472, 0, 1472, 224, 992, 224)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(994, 152, 1470, 152, 1470, 222, 994, 222)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+color = Color(0.39, 0.46, 0.52, 1)
+polygon = PackedVector2Array(992, 0, 1472, 0, 1472, 10, 992, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+color = Color(0.58, 0.66, 0.72, 1)
+polygon = PackedVector2Array(992, 0, 1472, 0, 1472, 3, 992, 3)
+
+[node name="HazardEdgeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+color = Color(0.88, 0.31, 0.24, 0.95)
+polygon = PackedVector2Array(992, 0, 1020, 0, 1020, 8, 992, 8)
+
+[node name="HazardStripeLeft" type="Polygon2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+color = Color(0.96, 0.76, 0.26, 0.95)
+polygon = PackedVector2Array(998, 2, 1012, 2, 1012, 6, 998, 6)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/EastLandingPier"]
+points = PackedVector2Array(992, 0, 1472, 0, 1472, 224, 992, 224, 992, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="DashTunnelBackW" type="Polygon2D" parent="Visuals"]
+z_index = -6
+color = Color(0.10, 0.18, 0.24, 0.36)
+polygon = PackedVector2Array(224, -96, 448, -96, 448, 0, 224, 0)
+
+[node name="DashTunnelBackE" type="Polygon2D" parent="Visuals"]
+z_index = -6
+color = Color(0.10, 0.18, 0.24, 0.36)
+polygon = PackedVector2Array(768, -96, 992, -96, 992, 0, 768, 0)
+
+[node name="DashBridgeSign" type="Label" parent="Visuals"]
+offset_left = 463
+offset_top = -216
+offset_right = 753
+offset_bottom = -192
+theme_override_colors/font_color = Color(0.52, 0.90, 1.0, 0.96)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "[AIR DASH REQUIRED] DOUBLE WIND TUNNEL ->"
+horizontal_alignment = 1
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(1232, -2)
+
+[node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(608, -2)
+
+[node name="MonsterSpawn2" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(1184, -2)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(1320, -4)
+metadata/guaranteed = true
+metadata/prefer_book = true
+
+[node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(112, -8)
+
+[node name="SafeRespawnCenter" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(608, -8)
+
+[node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(1200, -8)
+

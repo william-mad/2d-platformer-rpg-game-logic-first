@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="LootTableDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/loot_table_definition.gd" id="1_table"]
+[ext_resource type="Script" path="res://scripts/resources/economy/loot_table_entry.gd" id="2_entry"]
+
+[sub_resource type="Resource" id="LootTableEntry_boss_gel"]
+script = ExtResource("2_entry")
+item_id = &"slime_gel"
+minimum_quantity = 4
+maximum_quantity = 8
+
+[sub_resource type="Resource" id="LootTableEntry_boss_meat"]
+script = ExtResource("2_entry")
+item_id = &"raw_slime_meat"
+drop_chance = 0.85
+minimum_quantity = 2
+maximum_quantity = 4
+
+[resource]
+script = ExtResource("1_table")
+entries = Array[ExtResource("2_entry")]([SubResource("LootTableEntry_boss_gel"), SubResource("LootTableEntry_boss_meat")])

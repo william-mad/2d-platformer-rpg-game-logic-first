@@ -13,22 +13,63 @@ signal level_generated(report: Dictionary)
 const DEFAULT_START_CHUNK: PackedScene = preload("res://scenes/procedural/chunks/start_clearing.tscn")
 const DEFAULT_END_CHUNK: PackedScene = preload("res://scenes/procedural/chunks/end_shrine.tscn")
 const DEFAULT_MID_CHUNKS: Array[PackedScene] = [
+	# Pure straight-line / flat-ground structures (10 distinct chunks, Tiers 1-3)
+	preload("res://scenes/procedural/chunks/mid_straight_meadow_road.tscn"),
+	preload("res://scenes/procedural/chunks/mid_straight_stone_causeway.tscn"),
+	preload("res://scenes/procedural/chunks/mid_straight_mossy_colonnade.tscn"),
 	preload("res://scenes/procedural/chunks/mid_open_trail_breather.tscn"),
-	preload("res://scenes/procedural/chunks/mid_stepped_ledges.tscn"),
-	preload("res://scenes/procedural/chunks/mid_split_high_low.tscn"),
+	preload("res://scenes/procedural/chunks/mid_straight_ambush_clearing.tscn"),
+	preload("res://scenes/procedural/chunks/mid_straight_sprint_barrage.tscn"),
 	preload("res://scenes/procedural/chunks/mid_bat_canopy_gallery.tscn"),
 	preload("res://scenes/procedural/chunks/mid_rocket_runway.tscn"),
-	preload("res://scenes/procedural/chunks/mid_rope_chasm.tscn"),
+	preload("res://scenes/procedural/chunks/mid_straight_gauntlet_lane.tscn"),
+	preload("res://scenes/procedural/chunks/mid_straight_twin_barrage.tscn"),
+	# Low-elevation, multi-tier combat & bunker structures (5 distinct chunks, Tiers 1-3)
+	preload("res://scenes/procedural/chunks/mid_split_high_low.tscn"),
+	preload("res://scenes/procedural/chunks/mid_combat_arena.tscn"),
+	preload("res://scenes/procedural/chunks/mid_terraced_amphitheater.tscn"),
+	preload("res://scenes/procedural/chunks/mid_bunker_overpass.tscn"),
+	preload("res://scenes/procedural/chunks/mid_tiered_fortress_yard.tscn"),
+	# Platforming, viaducts, hanging bridges & ravine structures (6 distinct chunks, Tiers 1-3)
+	preload("res://scenes/procedural/chunks/mid_stepped_ledges.tscn"),
+	preload("res://scenes/procedural/chunks/mid_descent_cascade.tscn"),
+	preload("res://scenes/procedural/chunks/mid_broken_viaduct.tscn"),
+	preload("res://scenes/procedural/chunks/mid_hanging_bridges.tscn"),
+	preload("res://scenes/procedural/chunks/mid_ruin_pillars.tscn"),
+	preload("res://scenes/procedural/chunks/mid_sunken_ravine_steps.tscn"),
+	# Vertical climbs & skill-responsive high-complexity setpieces (8 distinct chunks, Tiers 2-4)
 	preload("res://scenes/procedural/chunks/mid_vertical_climb.tscn"),
 	preload("res://scenes/procedural/chunks/mid_dash_tunnel.tscn"),
-	preload("res://scenes/procedural/chunks/mid_combat_arena.tscn"),
 	preload("res://scenes/procedural/chunks/mid_secret_alcove.tscn"),
-	preload("res://scenes/procedural/chunks/mid_descent_cascade.tscn"),
-	preload("res://scenes/procedural/chunks/mid_ruin_pillars.tscn"),
+	preload("res://scenes/procedural/chunks/mid_rope_chasm.tscn"),
+	preload("res://scenes/procedural/chunks/mid_wall_kick_canyon.tscn"),
+	preload("res://scenes/procedural/chunks/mid_dash_gauntlet_bridge.tscn"),
+	preload("res://scenes/procedural/chunks/mid_canopy_vine_express.tscn"),
+	preload("res://scenes/procedural/chunks/mid_clone_vault_citadel.tscn"),
+]
+
+const PROFILE_STRAIGHT_ROADS: ProceduralLevelProfile = preload("res://data/procedural/profiles/straight_roads.tres")
+const PROFILE_GENTLE_EXPEDITION: ProceduralLevelProfile = preload("res://data/procedural/profiles/gentle_expedition.tres")
+const PROFILE_FULL_EXPEDITION: ProceduralLevelProfile = preload("res://data/procedural/profiles/full_expedition.tres")
+const PROFILE_SKILL_GAUNTLET: ProceduralLevelProfile = preload("res://data/procedural/profiles/skill_gauntlet.tres")
+const BUILTIN_PROFILES: Array[ProceduralLevelProfile] = [
+	PROFILE_STRAIGHT_ROADS,
+	PROFILE_GENTLE_EXPEDITION,
+	PROFILE_FULL_EXPEDITION,
+	PROFILE_SKILL_GAUNTLET,
 ]
 
 const OVERHEAD_ROPE_ANCHOR_SCENE: PackedScene = preload("res://scenes/procedural/props/overhead_rope_anchor.tscn")
 const SWINGING_VINE_SCENE_PATH: String = "res://scenes/things/swinging_vine.tscn"
+const SWINGING_VINE_VARIANT_PATHS: Array[String] = [
+	"res://scenes/things/swinging_vine.tscn",
+	"res://scenes/things/swinging_vine_hibiscus.tscn",
+	"res://scenes/things/swinging_vine_orchid.tscn",
+	"res://scenes/things/swinging_vine_golden.tscn",
+	"res://scenes/things/swinging_vine_prebent.tscn",
+	"res://scenes/things/swinging_vine_rotten.tscn",
+	"res://scenes/things/swinging_vine_rotten_prebent.tscn",
+]
 const WORLD_LOOT_SCENE: PackedScene = preload("res://scenes/items/world_loot_container.tscn")
 const SPELL_BOOK_SCENE: PackedScene = preload("res://scenes/instances/spell_book_pickup.tscn")
 const BAT_SCENE: PackedScene = preload("res://scenes/monsters/bat.tscn")
@@ -83,6 +124,8 @@ const MIN_CAMERA_SPAN := Vector2(754.0, 496.0)
 const WALL_THICKNESS: float = 64.0
 
 @export_group("Seed & Structure")
+## Optional editable profile controlling size, allowed structures, skill rules, and monsters.
+@export var level_profile: ProceduralLevelProfile
 ## 0 auto-rolls a fresh non-zero seed on each entry / generation.
 @export var run_seed: int = 0
 @export_range(1, 24, 1) var mid_chunk_count: int = 10
@@ -92,6 +135,8 @@ const WALL_THICKNESS: float = 64.0
 ## rope chasms) only enter the pool once the player has unlocked those abilities.
 ## Chunks with optional skill-gated alternative routes are always eligible.
 @export var respect_ability_requirements: bool = true
+## Maximum times any single MID chunk may repeat before all other eligible structures are used.
+@export_range(1, 6, 1) var max_chunk_repeats_per_run: int = 1
 @export var start_chunk_scene: PackedScene
 @export var end_chunk_scene: PackedScene
 @export var mid_chunk_scenes: Array[PackedScene] = []
@@ -139,6 +184,7 @@ var _last_safe_player_pos: Vector2 = Vector2.ZERO
 var _has_safe_player_pos: bool = false
 var _pit_recovery_cooldown: float = 0.0
 var _roll_nonce: int = 0
+var _runtime_profile: ProceduralLevelProfile = null
 
 
 func _enter_tree() -> void:
@@ -149,6 +195,8 @@ func _ready() -> void:
 	# Run after Player._physics_process (priority 0) so is_on_floor() and global_position
 	# reflect the current tick's move_and_slide() before recording safe respawn spots.
 	process_physics_priority = 10
+	if level_profile != null and _runtime_profile == null:
+		apply_profile(level_profile, false)
 	_ensure_default_chunk_pool()
 	_ensure_generated_containers()
 	if auto_generate_on_ready:
@@ -266,11 +314,15 @@ func generate_level(seed_override: int = -1, mid_count_override: int = -1) -> Di
 			reward_or_trap_spots.append(spot_pos)
 
 	_build_outer_bounds_and_pit()
+	var profile := get_active_profile()
+	var allow_bats := spawn_roosting_bats and (profile == null or profile.allow_roosting_bats)
+	var allow_lines := spawn_rocket_lines and (profile == null or profile.allow_rocket_lines)
 	var spawned_monster_records: Array[Dictionary] = _populate_monsters(rng) if spawn_monsters else ([] as Array[Dictionary])
-	var spawned_bat_records: Array[Dictionary] = _populate_roosting_bats(rng) if (spawn_monsters and spawn_roosting_bats) else ([] as Array[Dictionary])
-	var spawned_rocket_line_records: Array[Dictionary] = _populate_rocket_lines(rng) if (spawn_monsters and spawn_rocket_lines) else ([] as Array[Dictionary])
+	var spawned_bat_records: Array[Dictionary] = _populate_roosting_bats(rng) if (spawn_monsters and allow_bats) else ([] as Array[Dictionary])
+	var spawned_rocket_line_records: Array[Dictionary] = _populate_rocket_lines(rng) if (spawn_monsters and allow_lines) else ([] as Array[Dictionary])
 	var spawned_loot_records: Array[Dictionary] = _populate_loot(rng) if spawn_loot else ([] as Array[Dictionary])
 	var spawned_anchor_positions: Array[Vector2] = _populate_optional_rope_anchors(rng) if spawn_optional_rope_anchors else ([] as Array[Vector2])
+	var vine_records: Array[Dictionary] = _apply_vine_variety(rng)
 
 	_has_safe_player_pos = false
 	var start_spawn_pos := get_start_spawn_world_position()
@@ -282,13 +334,23 @@ func generate_level(seed_override: int = -1, mid_count_override: int = -1) -> Di
 		apply_camera_limits(player)
 
 	var chunk_ids: Array[StringName] = []
+	var mid_unique_map: Dictionary = {}
+	var complexity_curve: Array[int] = []
 	for rec in chunk_records:
-		chunk_ids.append(rec["chunk_id"] as StringName)
+		var cid := rec["chunk_id"] as StringName
+		chunk_ids.append(cid)
+		if int(rec["role"]) == LevelChunk.ROLE_MID:
+			mid_unique_map[cid] = true
+			complexity_curve.append(int(rec["difficulty_tier"]))
 
 	last_generation_report = {
 		"seed": active_seed,
 		"depth": depth,
+		"profile_id": profile.profile_id if profile != null else &"default_all",
+		"profile_name": profile.display_name if profile != null else "Default (All Structures)",
 		"mid_chunk_count": target_mid_count,
+		"unique_mid_chunk_count": mid_unique_map.size(),
+		"complexity_curve": complexity_curve,
 		"chunk_count": spawned_chunks.size(),
 		"chunk_ids": chunk_ids,
 		"chunks": chunk_records,
@@ -300,9 +362,68 @@ func generate_level(seed_override: int = -1, mid_count_override: int = -1) -> Di
 		"loot": spawned_loot_records,
 		"reward_or_trap_spots": reward_or_trap_spots.duplicate(),
 		"optional_anchors": spawned_anchor_positions,
+		"vines": vine_records,
 	}
 	level_generated.emit(last_generation_report)
 	return last_generation_report
+
+
+func get_active_profile() -> ProceduralLevelProfile:
+	if _runtime_profile != null:
+		return _runtime_profile
+	return level_profile
+
+
+func get_or_create_editable_profile() -> ProceduralLevelProfile:
+	if _runtime_profile == null:
+		if level_profile != null:
+			_runtime_profile = level_profile.duplicate_editable()
+		else:
+			_runtime_profile = PROFILE_FULL_EXPEDITION.duplicate_editable()
+			_runtime_profile.profile_id = &"custom"
+			_runtime_profile.display_name = "Custom"
+			_runtime_profile.mid_chunk_count = mid_chunk_count
+			_runtime_profile.max_chunk_repeats_per_run = max_chunk_repeats_per_run
+			_runtime_profile.allow_roosting_bats = spawn_roosting_bats
+			_runtime_profile.allow_rocket_lines = spawn_rocket_lines
+			_runtime_profile.monster_spawn_chance = monster_spawn_chance
+			_runtime_profile.bat_roost_spawn_chance = bat_roost_spawn_chance
+			_runtime_profile.loot_spawn_chance = loot_spawn_chance
+	return _runtime_profile
+
+
+func apply_profile(profile: ProceduralLevelProfile, regenerate: bool = true) -> Dictionary:
+	if profile == null:
+		_runtime_profile = null
+		level_profile = null
+	else:
+		_runtime_profile = profile.duplicate_editable()
+		level_profile = _runtime_profile
+		mid_chunk_count = _runtime_profile.mid_chunk_count
+		max_chunk_repeats_per_run = _runtime_profile.max_chunk_repeats_per_run
+		spawn_roosting_bats = _runtime_profile.allow_roosting_bats
+		spawn_rocket_lines = _runtime_profile.allow_rocket_lines
+		monster_spawn_chance = _runtime_profile.monster_spawn_chance
+		bat_roost_spawn_chance = _runtime_profile.bat_roost_spawn_chance
+		loot_spawn_chance = _runtime_profile.loot_spawn_chance
+	if regenerate:
+		return generate_level(active_seed if active_seed > 0 else run_seed)
+	return last_generation_report
+
+
+func apply_preset_by_id(preset_id: StringName, regenerate: bool = true) -> Dictionary:
+	for preset in BUILTIN_PROFILES:
+		if preset != null and preset.profile_id == preset_id:
+			return apply_profile(preset, regenerate)
+	return last_generation_report
+
+
+func get_eligible_mid_chunk_ids() -> Array[StringName]:
+	_ensure_default_chunk_pool()
+	var ids: Array[StringName] = []
+	for entry in _build_eligible_mid_pool():
+		ids.append(entry["chunk_id"] as StringName)
+	return ids
 
 
 func reroll_seed(advance_depth: bool = false) -> Dictionary:
@@ -565,6 +686,7 @@ func _rebuild_mid_catalog_cache() -> void:
 			"difficulty_tier": probe.get_difficulty_tier(),
 			"elevation_delta": probe.get_elevation_delta(),
 			"tags": probe.get_tags(),
+			"structure_categories": probe.get_structure_categories(),
 			"required_abilities": probe.get_required_abilities(),
 			"skill_route_abilities": probe.get_skill_route_abilities(),
 			"allow_consecutive_repeat": probe.allows_consecutive_repeat(),
@@ -575,8 +697,13 @@ func _rebuild_mid_catalog_cache() -> void:
 func compute_progressive_difficulty(level_progress: float, run_depth: int = -1) -> float:
 	var resolved_depth := depth if run_depth < 0 else maxi(run_depth, 1)
 	var clamped_progress := clampf(level_progress, 0.0, 1.0)
-	# Monotonically scales from 1.0 at start of depth 1 up through 3.0+ at late run / higher depths.
-	return 1.0 + clamped_progress * 2.0 + float(maxi(resolved_depth - 1, 0)) * 0.85
+	var profile := get_active_profile()
+	var min_tier := float(profile.min_complexity_tier) if profile != null else 1.0
+	var max_tier := float(maxi(profile.max_complexity_tier, profile.min_complexity_tier)) if profile != null else 4.0
+	var ramp := profile.complexity_ramp_strength if profile != null else 1.0
+	var span := maxf(max_tier - min_tier, 1.0)
+	# Monotonically scales across Tiers 1..4 from start -> end of the level AND across deeper depths.
+	return min_tier + clamped_progress * (span * 0.85 * maxf(ramp, 0.1)) + float(maxi(resolved_depth - 1, 0)) * (0.72 * maxf(ramp, 0.25))
 
 
 func _compute_chunk_progress(chunk_index: int, total_chunks: int) -> float:
@@ -589,20 +716,119 @@ func _compute_chunk_progress(chunk_index: int, total_chunks: int) -> float:
 	return float(mid_slot) / float(mid_total - 1)
 
 
+func _is_ability_unlocked_in_progression(ability_id: StringName) -> bool:
+	if ability_id == &"":
+		return true
+	var progression := get_node_or_null("/root/ProgressionSystem")
+	if progression == null or not progression.has_method("is_ability_unlocked"):
+		return false
+	return bool(progression.call("is_ability_unlocked", ability_id))
+
+
 func _entry_meets_ability_requirements(entry: Dictionary) -> bool:
 	if not respect_ability_requirements:
 		return true
 	var required: Array = entry.get("required_abilities", [])
 	if required.is_empty():
 		return true
-	var progression := get_node_or_null("/root/ProgressionSystem")
-	if progression == null or not progression.has_method("is_ability_unlocked"):
-		return false
 	for ability_variant in required:
 		var ability_id := StringName(ability_variant)
-		if ability_id != &"" and not bool(progression.call("is_ability_unlocked", ability_id)):
+		if ability_id != &"" and not _is_ability_unlocked_in_progression(ability_id):
 			return false
 	return true
+
+
+func _count_matching_unlocked_skill_routes(entry: Dictionary) -> int:
+	var route_abilities: Array = entry.get("skill_route_abilities", [])
+	var count := 0
+	for ability_variant in route_abilities:
+		var ability_id := StringName(ability_variant)
+		if ability_id != &"" and _is_ability_unlocked_in_progression(ability_id):
+			count += 1
+	return count
+
+
+func _entry_matches_profile(entry: Dictionary, profile: ProceduralLevelProfile, ignore_tier_bounds: bool = false) -> bool:
+	if not _entry_meets_ability_requirements(entry):
+		return false
+	if profile == null:
+		return true
+
+	var cats: Array = entry.get("structure_categories", [])
+	var required: Array = entry.get("required_abilities", [])
+
+	# Skill structure policy check
+	if profile.skill_structure_mode == ProceduralLevelProfile.SkillStructureMode.BASIC_ONLY:
+		if not required.is_empty():
+			return false
+		for skill_cat in ProceduralLevelProfile.SKILL_STRUCTURE_CATEGORIES:
+			if cats.has(skill_cat):
+				return false
+
+	# No-platforming flat-only mode: every chunk MUST be uninterrupted flat straight ground,
+	# and if secondary flat sub-categories (bat canopy, rocket runway, combat arena) are unchecked,
+	# exclude chunks centered on those unchecked sub-categories.
+	if profile.require_no_platforming_flat_only:
+		if not cats.has(ProceduralLevelProfile.CAT_STRAIGHT_FLAT):
+			return false
+		if not profile.allowed_structure_categories.is_empty():
+			for c in cats:
+				var cat_name := StringName(c)
+				if cat_name == ProceduralLevelProfile.CAT_STRAIGHT_FLAT:
+					continue
+				if ProceduralLevelProfile.SKILL_STRUCTURE_CATEGORIES.has(cat_name):
+					continue
+				if not profile.allowed_structure_categories.has(cat_name):
+					return false
+	elif not profile.allowed_structure_categories.is_empty() and not cats.is_empty():
+		var matched_any := false
+		for c in cats:
+			if profile.allowed_structure_categories.has(StringName(c)):
+				matched_any = true
+				break
+		if not matched_any:
+			return false
+		# If a chunk strictly requires a player skill, its corresponding skill category must also be enabled.
+		if not required.is_empty():
+			var skill_cat_enabled := false
+			for skill_cat in ProceduralLevelProfile.SKILL_STRUCTURE_CATEGORIES:
+				if cats.has(skill_cat) and profile.allowed_structure_categories.has(skill_cat):
+					skill_cat_enabled = true
+					break
+			if not skill_cat_enabled:
+				return false
+
+	if not ignore_tier_bounds:
+		var tier := int(entry["difficulty_tier"])
+		if tier < profile.min_complexity_tier or tier > maxi(profile.max_complexity_tier, profile.min_complexity_tier):
+			return false
+
+	return true
+
+
+func _build_eligible_mid_pool() -> Array[Dictionary]:
+	var profile := get_active_profile()
+	var eligible: Array[Dictionary] = []
+	for entry in _mid_catalog_cache:
+		if _entry_matches_profile(entry, profile, false):
+			eligible.append(entry)
+	if not eligible.is_empty():
+		return eligible
+
+	# Soft fallback 1: relax tier bounds while preserving structure/skill filters.
+	for entry in _mid_catalog_cache:
+		if _entry_matches_profile(entry, profile, true):
+			eligible.append(entry)
+	if not eligible.is_empty():
+		return eligible
+
+	# Soft fallback 2: keep ability safety (never softlock) across all MID chunks.
+	for entry in _mid_catalog_cache:
+		if _entry_meets_ability_requirements(entry):
+			eligible.append(entry)
+	if not eligible.is_empty():
+		return eligible
+	return _mid_catalog_cache.duplicate()
 
 
 func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[PackedScene]:
@@ -610,12 +836,12 @@ func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[Packe
 	if start_chunk_scene != null:
 		sequence.append(start_chunk_scene)
 
-	var eligible_pool: Array[Dictionary] = []
-	for entry in _mid_catalog_cache:
-		if _entry_meets_ability_requirements(entry):
-			eligible_pool.append(entry)
-	if eligible_pool.is_empty():
-		eligible_pool = _mid_catalog_cache.duplicate()
+	var profile := get_active_profile()
+	var eligible_pool := _build_eligible_mid_pool()
+	var repeat_cap := maxi(profile.max_chunk_repeats_per_run if profile != null else max_chunk_repeats_per_run, 1)
+	var breather_interval := profile.breather_interval if profile != null else 3
+	var skill_mode := profile.skill_structure_mode if profile != null else ProceduralLevelProfile.SkillStructureMode.AUTO_FROM_PLAYER_SKILLS
+	var max_tier_target := float(maxi(profile.max_complexity_tier, profile.min_complexity_tier)) if profile != null else 4.0
 
 	var prev_chunk_id: StringName = &""
 	var prev_was_breather: bool = false
@@ -626,47 +852,79 @@ func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[Packe
 	for slot in range(count):
 		if eligible_pool.is_empty():
 			break
-		var candidates: Array[Dictionary] = []
+
+		# Anti-repetition step 1: exclude immediate back-to-back repeats whenever alternatives exist.
+		var non_repeat_pool: Array[Dictionary] = []
 		for entry in eligible_pool:
 			var cid: StringName = entry["chunk_id"]
 			if cid == prev_chunk_id and not bool(entry["allow_consecutive_repeat"]) and eligible_pool.size() > 1:
 				continue
-			candidates.append(entry)
+			non_repeat_pool.append(entry)
+		if non_repeat_pool.is_empty():
+			non_repeat_pool = eligible_pool.duplicate()
+
+		# Anti-repetition step 2: strictly prefer chunks under the per-run repeat cap (default 1 = ZERO repeats
+		# while unused structures remain!), and if all chunks hit cap, pick only from lowest-usage tier.
+		var candidates: Array[Dictionary] = []
+		for entry in non_repeat_pool:
+			var cid: StringName = entry["chunk_id"]
+			if int(usage_counts.get(cid, 0)) < repeat_cap:
+				candidates.append(entry)
 		if candidates.is_empty():
-			candidates = eligible_pool.duplicate()
+			var min_used := 999999
+			for entry in non_repeat_pool:
+				min_used = mini(min_used, int(usage_counts.get(entry["chunk_id"], 0)))
+			for entry in non_repeat_pool:
+				if int(usage_counts.get(entry["chunk_id"], 0)) == min_used:
+					candidates.append(entry)
+		if candidates.is_empty():
+			candidates = non_repeat_pool.duplicate()
 
 		var weights: Array[float] = []
 		var total_weight := 0.0
 		var slot_progress := float(slot) / float(maxi(count - 1, 1))
 		var target_difficulty := compute_progressive_difficulty(slot_progress, depth)
+		var clamped_target := clampf(target_difficulty, 1.0, max_tier_target)
 
 		for entry in candidates:
 			var w := float(entry["weight"])
 			var cid: StringName = entry["chunk_id"]
 			var entry_tags: Array = entry.get("tags", [])
-			var is_breather := entry_tags.has(&"breather") or entry_tags.has(&"flat_ground")
+			var is_breather := entry_tags.has(&"breather")
 			var used := int(usage_counts.get(cid, 0))
-			# Encourage rich variety before repeating chunks in long levels.
-			w *= pow(0.42, float(used))
+			w *= pow(0.32, float(used))
 
-			# Progressive difficulty curve: early slots favor Tier 1, late slots / deeper runs favor Tier 2-3!
+			# Strong 4-tier complexity progression: calm Tier 1 early -> Tier 2 mid -> Tier 3-4 late / deep!
 			var tier := float(int(entry["difficulty_tier"]))
-			var tier_distance := absf(tier - clampf(target_difficulty, 1.0, 3.0))
-			w *= clampf(1.55 - tier_distance * 0.55, 0.22, 1.65)
-			if slot_progress < 0.25 and int(entry["difficulty_tier"]) >= 3 and depth <= 1:
-				w *= 0.20
-			elif slot_progress >= 0.65 and int(entry["difficulty_tier"]) >= 2:
-				w *= 1.45
+			var tier_distance := absf(tier - clamped_target)
+			w *= clampf(1.85 - tier_distance * 0.65, 0.14, 1.85)
+			if slot_progress < 0.28 and int(entry["difficulty_tier"]) >= 3 and depth <= 1:
+				w *= 0.15
+			elif slot_progress >= 0.62 and int(entry["difficulty_tier"]) >= 3:
+				w *= 1.65
 
-			# Pacing rhythm: interleave open straight-ground breather/runner stretches periodically
-			# so bigger levels breathe and provide natural staging zones for rewards/traps.
-			if is_breather:
+			# Skill-responsive structure weighting: reward newly unlocked player skills with matching structures!
+			if skill_mode == ProceduralLevelProfile.SkillStructureMode.AUTO_FROM_PLAYER_SKILLS:
+				var req_abilities: Array = entry.get("required_abilities", [])
+				var opt_abilities: Array = entry.get("skill_route_abilities", [])
+				if not req_abilities.is_empty():
+					# Player unlocked all required skills for this signature setpiece!
+					w *= 1.75
+				elif not opt_abilities.is_empty():
+					var unlocked_matches := _count_matching_unlocked_skill_routes(entry)
+					if unlocked_matches > 0:
+						w *= 1.40
+					else:
+						w *= 0.65
+
+			# Pacing rhythm: interleave breather stretches periodically when enabled (without repeating back-to-back).
+			if breather_interval > 0 and is_breather:
 				if prev_was_breather:
-					w *= 0.18
-				elif chunks_since_breather >= 2:
-					w *= 2.35
+					w *= 0.22
+				elif chunks_since_breather >= breather_interval:
+					w *= 1.95
 				elif slot == 0:
-					w *= 1.4
+					w *= 1.35
 
 			# Gentle elevation balancing so stacked vertical chunks stay readable.
 			var dy := float(entry["elevation_delta"])
@@ -697,7 +955,7 @@ func _select_chunk_scenes(rng: RandomNumberGenerator, count: int) -> Array[Packe
 		sequence.append(chosen["scene"] as PackedScene)
 		prev_chunk_id = chosen["chunk_id"] as StringName
 		var chosen_tags: Array = chosen.get("tags", [])
-		prev_was_breather = chosen_tags.has(&"breather") or chosen_tags.has(&"flat_ground")
+		prev_was_breather = chosen_tags.has(&"breather")
 		chunks_since_breather = 0 if prev_was_breather else (chunks_since_breather + 1)
 		usage_counts[prev_chunk_id] = int(usage_counts.get(prev_chunk_id, 0)) + 1
 		cumulative_y += float(chosen["elevation_delta"])
@@ -954,9 +1212,11 @@ func _populate_rocket_lines(rng: RandomNumberGenerator) -> Array[Dictionary]:
 
 		for r_idx in range(markers.size()):
 			var marker := markers[r_idx]
-			var base_chance := float(marker.get_meta(&"line_chance", 0.55))
+			var profile := get_active_profile()
+			var chance_scale := profile.rocket_line_chance_scale if profile != null else 1.0
+			var base_chance := float(marker.get_meta(&"line_chance", 0.55)) * chance_scale
 			var effective_chance := clampf(base_chance + progress * 0.18 + float(maxi(depth - 1, 0)) * 0.06, 0.0, 0.98)
-			if rng.randf() > effective_chance:
+			if chance_scale <= 0.0 or rng.randf() > effective_chance:
 				continue
 
 			var line_length := maxf(float(marker.get_meta(&"line_length", 560.0)), 180.0)
@@ -1006,23 +1266,31 @@ func _apply_progressive_monster_scaling(monster: Node, diff_score: float) -> voi
 
 
 func _pick_weighted_monster(rng: RandomNumberGenerator, effective_tier: int, level_progress: float = 0.5) -> Dictionary:
+	var profile := get_active_profile()
 	var eligible: Array[Dictionary] = []
 	var weights: Array[float] = []
 	var total := 0.0
+	var any_allowed_at_any_tier: Array[Dictionary] = []
 	for entry in MONSTER_POOL:
+		var monster_id := entry["id"] as StringName
+		if profile != null and not profile.is_monster_allowed(monster_id):
+			continue
+		any_allowed_at_any_tier.append(entry)
 		var min_tier := int(entry.get("min_tier", 1))
 		if effective_tier < min_tier:
 			continue
 		var w := float(entry.get("base_weight", 1.0))
 		if min_tier >= 2:
 			w *= lerpf(0.85, 1.85, level_progress) * (1.0 + float(maxi(depth - 1, 0)) * 0.15)
-		elif entry["id"] == &"slime" and level_progress >= 0.65:
+		elif monster_id == &"slime" and level_progress >= 0.65:
 			w *= 0.65
 		eligible.append(entry)
 		weights.append(w)
 		total += w
 	if eligible.is_empty():
-		return MONSTER_POOL[0]
+		if any_allowed_at_any_tier.is_empty():
+			return {}
+		return any_allowed_at_any_tier[rng.randi_range(0, any_allowed_at_any_tier.size() - 1)]
 	var roll := rng.randf() * total
 	var acc := 0.0
 	for i in range(eligible.size()):
@@ -1131,13 +1399,117 @@ func _pick_weighted_loot_cache(rng: RandomNumberGenerator) -> Dictionary:
 	return LOOT_CACHE_TABLE[0]
 
 
+func _apply_vine_variety(rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var records: Array[Dictionary] = []
+	var profile := get_active_profile()
+	var enable_variety := profile.vine_variety_enabled if profile != null else true
+	var allow_rotten := profile.allow_rotten_vines if profile != null else true
+	var total_chunks := spawned_chunks.size()
+
+	var non_rotten_styles: Array[int] = [
+		SwingingVine.VineStyle.JUNGLE_GREEN,
+		SwingingVine.VineStyle.BLOOMING_HIBISCUS,
+		SwingingVine.VineStyle.ORCHID_VIOLET,
+		SwingingVine.VineStyle.SUNBURST_GOLDEN,
+	]
+
+	for chunk_idx in range(total_chunks):
+		var chunk := spawned_chunks[chunk_idx]
+		if chunk == null or not is_instance_valid(chunk):
+			continue
+		var progress := _compute_chunk_progress(chunk_idx, total_chunks)
+		var diff_score := compute_progressive_difficulty(progress, depth)
+		var vines := _collect_chunk_swinging_vines(chunk)
+
+		for vine in vines:
+			if enable_variety:
+				var base_len := vine.vine_length
+				# Seed-vary vine length within safe reachability (+/- 15%) for snappy vs sweeping arcs.
+				var varied_len := snappedf(clampf(base_len * rng.randf_range(0.86, 1.15), 116.0, 264.0), 4.0)
+				vine.vine_length = varied_len
+				vine.segment_count = clampi(int(round(varied_len / 18.0)), 6, 16)
+				vine.leaf_count = rng.randi_range(4, 9)
+
+				# Escalate rotten one-swing vine chance gently with level progress and depth!
+				var rotten_chance := clampf(lerpf(0.06, 0.34, progress) + float(maxi(depth - 1, 0)) * 0.08, 0.0, 0.50)
+				if allow_rotten and (vine.rotten_enabled or (diff_score >= 1.8 and rng.randf() < rotten_chance)):
+					vine.vine_style = SwingingVine.VineStyle.ROTTEN_DRY
+					vine.rotten_enabled = true
+					vine.rotten_snap_seconds = snappedf(rng.randf_range(0.75, 1.05), 0.05)
+				else:
+					vine.rotten_enabled = false
+					vine.vine_style = non_rotten_styles[rng.randi_range(0, non_rotten_styles.size() - 1)] as SwingingVine.VineStyle
+
+				# Prefer vines turned toward the start of the level (-X / negative angle) so the
+				# player catches them early and swings forward (+X), especially rotten one-swing vines!
+				_orient_procedural_vine_toward_start(vine, rng, 0.80)
+			else:
+				if not allow_rotten and vine.rotten_enabled:
+					vine.rotten_enabled = false
+					vine.vine_style = SwingingVine.VineStyle.JUNGLE_GREEN
+				# Even without variety randomization, ensure vines lean toward the left start (-X).
+				if vine.rotten_enabled:
+					vine.pre_bend_angle_degrees = -maxf(absf(vine.pre_bend_angle_degrees), 26.0)
+				elif vine.pre_bend_angle_degrees > 0.0:
+					vine.pre_bend_angle_degrees = -vine.pre_bend_angle_degrees
+
+			records.append({
+				"chunk_index": chunk_idx,
+				"name": String(vine.name),
+				"style": int(vine.vine_style),
+				"length": vine.vine_length,
+				"rotten": vine.rotten_enabled,
+				"pre_bend": vine.pre_bend_angle_degrees,
+				"position": vine.global_position if vine.is_inside_tree() else chunk.global_position + vine.position,
+			})
+	return records
+
+
+func _orient_procedural_vine_toward_start(
+	vine: SwingingVine,
+	rng: RandomNumberGenerator,
+	prefer_prebend_chance: float = 0.80
+) -> void:
+	# Procedural levels run left-to-right (EntrySocket -> ExitSocket along +X).
+	# Negative pre_bend_angle_degrees leans the vine left toward the start so grabbing it
+	# launches the player forward (+X). Rotten one-swing vines ALWAYS lean toward the start.
+	if vine.rotten_enabled:
+		vine.pre_bend_angle_degrees = -snappedf(rng.randf_range(22.0, 34.0), 2.0)
+		vine.pre_bend_stiffness = maxf(vine.pre_bend_stiffness, 14.0)
+		vine.momentum_boost_on_grab = snappedf(rng.randf_range(95.0, 125.0), 5.0)
+		return
+	if absf(vine.pre_bend_angle_degrees) > 1.0 or rng.randf() < prefer_prebend_chance:
+		vine.pre_bend_angle_degrees = -snappedf(rng.randf_range(18.0, 32.0), 2.0)
+		vine.momentum_boost_on_grab = snappedf(rng.randf_range(85.0, 120.0), 5.0)
+	else:
+		vine.pre_bend_angle_degrees = 0.0
+
+
+func _collect_chunk_swinging_vines(chunk: LevelChunk) -> Array[SwingingVine]:
+	var found: Array[SwingingVine] = []
+	var stack: Array[Node] = [chunk]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for ch in n.get_children():
+			if ch is SwingingVine:
+				found.append(ch as SwingingVine)
+			else:
+				stack.append(ch)
+	return found
+
+
 func _populate_optional_rope_anchors(rng: RandomNumberGenerator) -> Array[Vector2]:
 	var positions: Array[Vector2] = []
-	var vine_scene: PackedScene = (
-		load(SWINGING_VINE_SCENE_PATH) as PackedScene
-		if ResourceLoader.exists(SWINGING_VINE_SCENE_PATH, "PackedScene")
-		else null
-	)
+	var profile := get_active_profile()
+	var allow_rotten := profile.allow_rotten_vines if profile != null else true
+	var vine_scenes: Array[PackedScene] = []
+	for path in SWINGING_VINE_VARIANT_PATHS:
+		if not allow_rotten and path.contains("rotten"):
+			continue
+		if ResourceLoader.exists(path, "PackedScene"):
+			var loaded := load(path) as PackedScene
+			if loaded != null:
+				vine_scenes.append(loaded)
 	for chunk_idx in range(spawned_chunks.size()):
 		var chunk := spawned_chunks[chunk_idx]
 		var markers := chunk.get_rope_anchor_markers()
@@ -1145,12 +1517,16 @@ func _populate_optional_rope_anchors(rng: RandomNumberGenerator) -> Array[Vector
 			if rng.randf() > optional_rope_anchor_chance:
 				continue
 			var marker := markers[r_idx]
-			var use_vine := vine_scene != null and rng.randf() < 0.45
+			var use_vine := not vine_scenes.is_empty() and rng.randf() < 0.55
 			var anchor: Node2D = null
 			if use_vine:
-				anchor = vine_scene.instantiate() as Node2D
-				if anchor != null and "vine_length" in anchor:
-					anchor.set("vine_length", 136.0)
+				var picked_scene := vine_scenes[rng.randi_range(0, vine_scenes.size() - 1)]
+				anchor = picked_scene.instantiate() as Node2D
+				if anchor is SwingingVine:
+					var vine := anchor as SwingingVine
+					vine.vine_length = snappedf(rng.randf_range(120.0, 212.0), 4.0)
+					vine.segment_count = clampi(int(round(vine.vine_length / 18.0)), 6, 14)
+					_orient_procedural_vine_toward_start(vine, rng, 0.78)
 			else:
 				anchor = OVERHEAD_ROPE_ANCHOR_SCENE.instantiate() as Node2D
 			if anchor == null:

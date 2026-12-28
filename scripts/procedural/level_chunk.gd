@@ -31,6 +31,7 @@ const GROUP_REWARD_OR_TRAP: StringName = &"chunk_reward_or_trap"
 @export_range(0.05, 10.0, 0.05) var weight: float = 1.0
 @export_range(1, 10, 1) var difficulty_tier: int = 1
 @export var tags: Array[StringName] = []
+@export var structure_categories: Array[StringName] = []
 @export var required_abilities: Array[StringName] = []
 @export var skill_route_abilities: Array[StringName] = []
 
@@ -158,6 +159,16 @@ func get_tags() -> Array[StringName]:
 
 func has_tag(tag: StringName) -> bool:
 	return get_tags().has(tag)
+
+
+func get_structure_categories() -> Array[StringName]:
+	if metadata != null and not metadata.structure_categories.is_empty():
+		return metadata.structure_categories.duplicate()
+	return structure_categories.duplicate()
+
+
+func has_structure_category(category: StringName) -> bool:
+	return get_structure_categories().has(category)
 
 
 func get_required_abilities() -> Array[StringName]:

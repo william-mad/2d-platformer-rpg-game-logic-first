@@ -1,7 +1,7 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_orchid.tscn" id="3_swinging_vine_orchid"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
 script = ExtResource("2_meta")
@@ -11,6 +11,7 @@ chunk_role = 1
 weight = 1.25
 difficulty_tier = 2
 tags = Array[StringName]([&"flat_ground", &"bat_roosts", &"combat", &"skill_route_rope"])
+structure_categories = Array[StringName]([&"straight_flat", &"overhead_canopy", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 
@@ -38,6 +39,7 @@ chunk_role = 1
 weight = 1.25
 difficulty_tier = 2
 tags = Array[StringName]([&"flat_ground", &"bat_roosts", &"combat", &"skill_route_rope"])
+structure_categories = Array[StringName]([&"straight_flat", &"overhead_canopy", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 local_bounds = Rect2(0, -560, 1408, 752)
@@ -208,9 +210,10 @@ position = Vector2(768, -170)
 position = Vector2(1072, -94)
 metadata/guaranteed = true
 
-[node name="GalleryCanopyVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+[node name="GalleryCanopyVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine_orchid")]
 position = Vector2(488, -516)
 vine_length = 176
+pre_bend_angle_degrees = -20
 
 [node name="BatGallerySkyNest" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
 collision_layer = 1

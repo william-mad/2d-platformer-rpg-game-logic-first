@@ -52,6 +52,8 @@ const NON_CLIMB_SURFACE_GROUPS: Array[StringName] = [
 @onready var stance_sprite: Sprite2D = $StanceSprite
 @onready var sit_sprite: Sprite2D = get_node_or_null("SitSprite") as Sprite2D
 @onready var player_fall_sprite: Sprite2D = get_node_or_null("PlayerFallSprite") as Sprite2D
+@onready var swing_pivot: Node2D = get_node_or_null("SwingPivot") as Node2D
+@onready var swing_sprite: Sprite2D = get_node_or_null("SwingPivot/SwingSprite") as Sprite2D
 @onready var sit_state: PlayerState = get_node_or_null("%Sit") as PlayerState
 
 # PC integration: import the authored animation poses at the existing player
@@ -99,6 +101,17 @@ var _pose_sprite: Sprite2D
 @export_range(0.01, 4.0, 0.01) var run_animation_max_speed_scale: float = 1.65
 @export_range(0.01, 10.0, 0.01, "suffix:scale/s") var run_animation_acceleration: float = 1.8
 @export_range(0.01, 10.0, 0.01, "suffix:scale/s") var run_animation_deceleration: float = 3.5
+@export_group("Swing Visual")
+@export var swing_sprite_texture: Texture2D:
+	set(value):
+		swing_sprite_texture = value
+		if is_inside_tree():
+			_apply_swing_sprite_texture()
+@export_range(1.0, 60.0, 0.5) var swing_rotation_smooth_speed: float = 18.0
+@export_range(0.0, 45.0, 0.5, "suffix:deg") var swing_angle_step_degrees: float = 0.0
+@export_range(0.0, 300.0, 5.0, "suffix:px/s") var swing_facing_speed_deadzone: float = 45.0
+@export_range(1.0, 40.0, 0.5) var swing_release_righting_speed: float = 14.0
+@export_range(0.02, 1.0, 0.01, "suffix:s") var swing_release_max_duration: float = 0.25
 @export_group("Damage Feedback")
 @export var damage_flash_enabled: bool = true
 @export var damage_flash_peak_color: Color = Color(1.0, 0.86, 0.72, 1.0)
@@ -223,11 +236,19 @@ var _wall_jump_forward_accel: float = 0.0
 var _wall_jump_lock_timer: float = 0.0
 var _wall_jump_blend_timer: float = 0.0
 var _wall_jump_blend_duration: float = 0.0
+var _swing_visual_active: bool = false
+var _swing_righting_active: bool = false
+var _swing_righting_elapsed: float = 0.0
+var _swing_tracked_angle: float = 0.0
+var _swing_angular_velocity: float = 0.0
+var _swing_facing_left: bool = false
+var _swing_sprite_base_offset: Vector2 = Vector2(-5.0, 26.0)
 var player_hud
 
 func _ready() -> void:
 	add_to_group(&"saveable")
 	_register_relationship_identity()
+	_configure_swing_visual()
 	SpriteNormalMapBinder.apply_to_subtree(self)
 	_ensure_palette_controller()
 	player_hud = get_node_or_null("/root/PlayerHud")
@@ -1003,6 +1024,7 @@ func _physics_process(_delta: float) -> void:
 		if knockback_timer > 0.0:
 			knockback_timer = maxf(knockback_timer - _delta, 0.0)
 		_move_and_slide_with_rope(_delta)
+		_update_swing_visual(_delta)
 		return
 
 	if is_movement_locked():
@@ -1011,12 +1033,14 @@ func _physics_process(_delta: float) -> void:
 		if knockback_timer > 0.0:
 			knockback_timer = maxf(knockback_timer - _delta, 0.0)
 		_move_and_slide_with_rope(_delta)
+		_update_swing_visual(_delta)
 		return
 
 	if knockback_timer > 0.0:
 		rope.cancel_pending_throw()
 		knockback_timer -= _delta
 		_move_and_slide_with_rope(_delta)
+		_update_swing_visual(_delta)
 		return
 
 	if rope.active:
@@ -1053,6 +1077,7 @@ func _physics_process(_delta: float) -> void:
 		_trampoline_bounce_pending_state_frame = false
 	else:
 		change_state(current_state.physics_update_after_move(_delta))
+	_update_swing_visual(_delta)
 	pass
 
 
@@ -1301,6 +1326,7 @@ func change_state( new_state : PlayerState ) -> void:
 
 	if not (new_state is PlayerStateJump or new_state is PlayerStateFall):
 		clear_wall_jump_momentum()
+		_cancel_swing_visual()
 
 	states.push_front(new_state)
 	current_state.enter()
@@ -1444,6 +1470,9 @@ func apply_facing_left(is_facing_left: bool) -> void:
 	stance_sprite.flip_h = is_facing_left
 	if player_fall_sprite != null:
 		player_fall_sprite.flip_h = is_facing_left
+	if not _swing_visual_active:
+		_swing_facing_left = is_facing_left
+		_apply_swing_sprite_facing()
 	ledgedetec.position.x = abs(ledgedetec.position.x) * direction_x
 	ledgedetec.target_position.x = abs(ledgedetec.target_position.x) * direction_x
 	ledgegrabcolider.scale.x = direction_x
@@ -1466,6 +1495,8 @@ func _resolved_movement_sprite_flip_h(
 
 
 func get_active_visual_sprite() -> Sprite2D:
+	if swing_sprite != null and swing_sprite.visible:
+		return swing_sprite
 	if player_fall_sprite != null and player_fall_sprite.visible:
 		return player_fall_sprite
 	if sit_sprite != null and sit_sprite.visible:
@@ -1576,20 +1607,39 @@ func _get_run_animation_target_scale(actual_horizontal_speed: float) -> float:
 	)
 
 
+func _get_current_visual_animation_name() -> StringName:
+	if animation_player == null:
+		return &""
+	var anim_name := animation_player.current_animation
+	if anim_name == &"":
+		anim_name = animation_player.assigned_animation
+	return anim_name
+
+
 func _sync_player_animation_visual(animation_name: StringName) -> void:
+	if animation_name == &"" and animation_player != null:
+		animation_name = animation_player.assigned_animation
 	if _table_eat_active:
 		animation_name = &"sit"
-	var uses_movement_sprite := MOVEMENT_ANIMATIONS.has(animation_name)
-	var uses_idle_sprite := animation_name == &"idle"
-	var uses_combat_sprite := animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
-	# A padded canvas gives the blade room without scaling or moving PC body art.
-	var uses_sword_sprite := animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
-	var uses_cast_sprite := animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
-	var uses_special1_sprite := animation_name == &"player_special1"
-	var uses_stance_sprite := animation_name in [&"crouch", &"crouch_hold"]
-	var uses_sit_sprite := animation_name == &"sit"
-	var uses_player_fall_sprite := animation_name == &"player_fall"
 	var visual_hidden := _player_visual_is_hidden()
+	var uses_swing_sprite := (
+		swing_sprite != null
+		and is_swing_visual_active()
+		and not _table_eat_active
+		and not visual_hidden
+	)
+	var uses_movement_sprite := not uses_swing_sprite and MOVEMENT_ANIMATIONS.has(animation_name)
+	var uses_idle_sprite := not uses_swing_sprite and animation_name == &"idle"
+	var uses_combat_sprite := not uses_swing_sprite and animation_name in [&"attack_1", &"attack_2", &"attack_3", &"crouch_attack"]
+	# A padded canvas gives the blade room without scaling or moving PC body art.
+	var uses_sword_sprite := not uses_swing_sprite and animation_name in [&"sword_slash", &"sword_overhead", &"sword_thrust"]
+	var uses_cast_sprite := not uses_swing_sprite and animation_name in [&"cast_rock", &"cast_wall", &"cast_quake"]
+	var uses_special1_sprite := not uses_swing_sprite and animation_name == &"player_special1"
+	var uses_stance_sprite := not uses_swing_sprite and animation_name in [&"crouch", &"crouch_hold"]
+	var uses_sit_sprite := not uses_swing_sprite and animation_name == &"sit"
+	var uses_player_fall_sprite := not uses_swing_sprite and animation_name == &"player_fall"
+	if swing_sprite != null:
+		swing_sprite.visible = uses_swing_sprite
 	if player_fall_sprite != null:
 		player_fall_sprite.visible = uses_player_fall_sprite and not visual_hidden
 	if sit_sprite != null:
@@ -1604,11 +1654,198 @@ func _sync_player_animation_visual(animation_name: StringName) -> void:
 	combat_sprite.visible = uses_combat_sprite and not visual_hidden
 	sword_sprite.visible = uses_sword_sprite and not visual_hidden
 	sprite_2d.visible = (
-		not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
+		not uses_swing_sprite
+		and not uses_movement_sprite and not uses_idle_sprite and not uses_combat_sprite
 		and not uses_sword_sprite and not uses_cast_sprite and not uses_special1_sprite
 		and not uses_stance_sprite and not uses_sit_sprite and not uses_player_fall_sprite
 		and not visual_hidden
 	)
+
+
+func is_swing_visual_active() -> bool:
+	return _swing_visual_active or _swing_righting_active
+
+
+func is_swing_righting_active() -> bool:
+	return _swing_righting_active
+
+
+func get_swing_tracked_angle() -> float:
+	return _swing_tracked_angle
+
+
+func get_swing_facing_left() -> bool:
+	return _swing_facing_left
+
+
+func _configure_swing_visual() -> void:
+	if swing_pivot != null and rope_origin != null:
+		swing_pivot.position = rope_origin.position
+		swing_pivot.rotation = 0.0
+	if swing_sprite != null:
+		_swing_sprite_base_offset = swing_sprite.offset
+		swing_sprite.visible = false
+		_apply_swing_sprite_texture()
+		_apply_swing_sprite_facing()
+
+
+func _apply_swing_sprite_texture() -> void:
+	if swing_sprite == null or swing_sprite_texture == null:
+		return
+	var wrapped := SpriteNormalMapBinder.wrap_texture(swing_sprite_texture)
+	swing_sprite.texture = wrapped if wrapped != null else swing_sprite_texture
+	swing_sprite.region_enabled = false
+	swing_sprite.hframes = 1
+	swing_sprite.vframes = 1
+	swing_sprite.frame = 0
+
+
+func _apply_swing_sprite_facing() -> void:
+	if swing_sprite == null:
+		return
+	swing_sprite.flip_h = _swing_facing_left
+	swing_sprite.offset = Vector2(
+		-_swing_sprite_base_offset.x if _swing_facing_left else _swing_sprite_base_offset.x,
+		_swing_sprite_base_offset.y
+	)
+
+
+func _apply_swing_pivot_rotation() -> void:
+	if swing_pivot == null:
+		return
+	if swing_angle_step_degrees > 0.0:
+		var step_rad := deg_to_rad(swing_angle_step_degrees)
+		swing_pivot.rotation = snappedf(_swing_tracked_angle, step_rad)
+	else:
+		swing_pivot.rotation = _swing_tracked_angle
+
+
+func _cancel_swing_visual() -> void:
+	var needs_visual_sync := (
+		is_swing_visual_active()
+		or (swing_sprite != null and swing_sprite.visible)
+	)
+	_swing_visual_active = false
+	_swing_righting_active = false
+	_swing_righting_elapsed = 0.0
+	_swing_tracked_angle = 0.0
+	_swing_angular_velocity = 0.0
+	if swing_pivot != null:
+		swing_pivot.rotation = 0.0
+	if swing_sprite != null:
+		swing_sprite.visible = false
+	if needs_visual_sync and animation_player != null:
+		_sync_player_animation_visual(_get_current_visual_animation_name())
+
+
+func _update_swing_visual(delta: float) -> void:
+	if swing_pivot == null or swing_sprite == null or rope_origin == null:
+		return
+	swing_pivot.position = rope_origin.position
+
+	var in_air_state := (
+		not states.is_empty()
+		and (current_state is PlayerStateJump or current_state is PlayerStateFall)
+	)
+	var allowed := (
+		in_air_state
+		and not is_on_floor()
+		and not dead
+		and not is_downed
+		and not _player_visual_is_hidden()
+		and not _table_eat_active
+	)
+	if not allowed:
+		if is_swing_visual_active() or not is_zero_approx(swing_pivot.rotation):
+			_cancel_swing_visual()
+		return
+
+	var is_swinging_now := rope != null and rope.is_player_swinging(self)
+	if is_swinging_now:
+		var was_showing := is_swing_visual_active()
+		var anchor_pos := rope.get_swing_anchor_global_position(self)
+		var to_anchor := anchor_pos - rope_origin.global_position
+		var anchor_dist := to_anchor.length()
+		if not _swing_visual_active:
+			if not _swing_righting_active:
+				_swing_facing_left = sprite_2d.flip_h
+				_swing_tracked_angle = wrapf(swing_pivot.rotation, -PI, PI)
+			_swing_visual_active = true
+			_swing_righting_active = false
+			_swing_righting_elapsed = 0.0
+			_swing_angular_velocity = 0.0
+
+		if to_anchor.length_squared() > 1.0:
+			var target_angle := wrapf(to_anchor.angle() + PI * 0.5, -PI, PI)
+			var prev_angle := _swing_tracked_angle
+			var blend := 1.0 - exp(-maxf(swing_rotation_smooth_speed, 0.01) * maxf(delta, 0.0))
+			_swing_tracked_angle = wrapf(
+				lerp_angle(_swing_tracked_angle, target_angle, blend),
+				-PI,
+				PI
+			)
+			if delta > 0.0001:
+				_swing_angular_velocity = angle_difference(prev_angle, _swing_tracked_angle) / delta
+
+		if not is_zero_approx(direction.x):
+			_swing_facing_left = direction.x < 0.0
+		elif anchor_dist > 1.0:
+			var tangential_speed := to_anchor.cross(velocity) / anchor_dist
+			var deadzone := maxf(swing_facing_speed_deadzone, 0.0)
+			if tangential_speed > deadzone:
+				_swing_facing_left = false
+			elif tangential_speed < -deadzone:
+				_swing_facing_left = true
+
+		_apply_swing_pivot_rotation()
+		_apply_swing_sprite_facing()
+		if not was_showing or not swing_sprite.visible:
+			_sync_player_animation_visual(_get_current_visual_animation_name())
+		return
+
+	if _swing_visual_active:
+		_swing_visual_active = false
+		apply_facing_left(_swing_facing_left)
+		var release_angle := wrapf(_swing_tracked_angle, -PI, PI)
+		if (
+			absf(release_angle) > deg_to_rad(8.0)
+			and swing_release_max_duration > 0.0
+		):
+			_swing_righting_active = true
+			_swing_righting_elapsed = 0.0
+		else:
+			_cancel_swing_visual()
+			return
+
+	if _swing_righting_active:
+		_swing_righting_elapsed += maxf(delta, 0.0)
+		var wrapped := wrapf(_swing_tracked_angle, -PI, PI)
+		if absf(wrapped) > PI * 0.78 and absf(_swing_angular_velocity) > 0.25:
+			var spin_rate := maxf(
+				absf(_swing_angular_velocity),
+				maxf(swing_release_righting_speed, 1.0) * 0.85
+			)
+			_swing_tracked_angle = wrapf(
+				_swing_tracked_angle + signf(_swing_angular_velocity) * spin_rate * maxf(delta, 0.0),
+				-PI,
+				PI
+			)
+		else:
+			var right_blend := 1.0 - exp(-maxf(swing_release_righting_speed, 0.01) * maxf(delta, 0.0))
+			_swing_tracked_angle = wrapf(
+				lerp_angle(_swing_tracked_angle, 0.0, right_blend),
+				-PI,
+				PI
+			)
+		_apply_swing_pivot_rotation()
+		_apply_swing_sprite_facing()
+		if (
+			absf(wrapf(_swing_tracked_angle, -PI, PI)) <= deg_to_rad(3.0)
+			or _swing_righting_elapsed >= maxf(swing_release_max_duration, 0.01)
+		):
+			_cancel_swing_visual()
+		elif not swing_sprite.visible:
+			_sync_player_animation_visual(_get_current_visual_animation_name())
 
 
 func _player_visual_is_hidden() -> bool:
@@ -2110,6 +2347,8 @@ func _play_damage_feedback() -> void:
 		visuals.append(sit_sprite)
 	if player_fall_sprite != null:
 		visuals.append(player_fall_sprite)
+	if swing_sprite != null:
+		visuals.append(swing_sprite)
 	_damage_flash.play(
 		self,
 		visuals,
@@ -2145,6 +2384,7 @@ func _get_palette_sprites() -> Array[CanvasItem]:
 		special1_sprite,
 		sit_sprite,
 		player_fall_sprite,
+		swing_sprite,
 	]:
 		if candidate != null and is_instance_valid(candidate):
 			sprites.append(candidate)

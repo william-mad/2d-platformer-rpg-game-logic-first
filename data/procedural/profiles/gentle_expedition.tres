@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ProceduralLevelProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/procedural/procedural_level_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"gentle_expedition"
+display_name = "Gentle Trail & Low Ledges"
+description = "Wide flat roads interleaved with sunken combat bowls, two-story bunkers, amphitheaters, bat galleries, and rocket runways—no bottomless pits."
+mid_chunk_count = 10
+min_complexity_tier = 1
+max_complexity_tier = 3
+complexity_ramp_strength = 1.0
+max_chunk_repeats_per_run = 1
+breather_interval = 3
+allowed_structure_categories = Array[StringName]([&"straight_flat", &"low_elevation", &"overhead_canopy", &"rocket_runway", &"combat_arena"])
+require_no_platforming_flat_only = false
+skill_structure_mode = 0
+allow_slime = true
+allow_sporeling = true
+allow_puffshroom = true
+allow_spore_rocket = true
+allow_roosting_bats = true
+allow_rocket_lines = true
+monster_spawn_chance = 0.65
+bat_roost_spawn_chance = 0.65
+rocket_line_chance_scale = 1.0
+loot_spawn_chance = 0.58

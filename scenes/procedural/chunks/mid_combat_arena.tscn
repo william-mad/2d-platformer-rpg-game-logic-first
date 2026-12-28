@@ -11,6 +11,7 @@ chunk_role = 1
 weight = 1.15
 difficulty_tier = 2
 tags = Array[StringName]([&"combat_arena", &"combat", &"skill_route_rope_toss"])
+structure_categories = Array[StringName]([&"low_elevation", &"combat_arena", &"overhead_canopy", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_toss"])
 
@@ -41,6 +42,7 @@ chunk_role = 1
 weight = 1.15
 difficulty_tier = 2
 tags = Array[StringName]([&"combat_arena", &"combat", &"skill_route_rope_toss"])
+structure_categories = Array[StringName]([&"low_elevation", &"combat_arena", &"overhead_canopy", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_toss"])
 local_bounds = Rect2(0, -480, 1152, 704)

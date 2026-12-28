@@ -10,6 +10,7 @@ chunk_role = 1
 weight = 1.15
 difficulty_tier = 2
 tags = Array[StringName]([&"vertical", &"wall_jump", &"platforming", &"skill_route_wall_jump"])
+structure_categories = Array[StringName]([&"vertical_climb", &"skill_wall_jump"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"wall_jump"])
 
@@ -46,6 +47,7 @@ chunk_role = 1
 weight = 1.15
 difficulty_tier = 2
 tags = Array[StringName]([&"vertical", &"wall_jump", &"platforming", &"skill_route_wall_jump"])
+structure_categories = Array[StringName]([&"vertical_climb", &"skill_wall_jump"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"wall_jump"])
 local_bounds = Rect2(0, -640, 1088, 832)

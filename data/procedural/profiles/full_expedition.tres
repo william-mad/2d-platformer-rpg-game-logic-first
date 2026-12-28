@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ProceduralLevelProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/procedural/procedural_level_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"full_expedition"
+display_name = "Full Expedition (Skill-Responsive)"
+description = "Full 29-structure catalog scaling from Tier 1 open trails up to Tier 4 multi-route gauntlets, dynamically unlocking and weighting Dash, Wall Jump, Rope/Vine, and Clone Swap structures to match your skills."
+mid_chunk_count = 10
+min_complexity_tier = 1
+max_complexity_tier = 4
+complexity_ramp_strength = 1.15
+max_chunk_repeats_per_run = 1
+breather_interval = 3
+allowed_structure_categories = Array[StringName]([&"straight_flat", &"low_elevation", &"platforming", &"vertical_climb", &"overhead_canopy", &"rocket_runway", &"combat_arena", &"secret_alcove", &"skill_dash", &"skill_wall_jump", &"skill_rope", &"skill_clone"])
+require_no_platforming_flat_only = false
+skill_structure_mode = 0
+allow_slime = true
+allow_sporeling = true
+allow_puffshroom = true
+allow_spore_rocket = true
+allow_roosting_bats = true
+allow_rocket_lines = true
+monster_spawn_chance = 0.68
+bat_roost_spawn_chance = 0.65
+rocket_line_chance_scale = 1.0
+loot_spawn_chance = 0.58

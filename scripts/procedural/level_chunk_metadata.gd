@@ -16,6 +16,8 @@ enum ChunkRole {
 @export_range(0.05, 10.0, 0.05) var weight: float = 1.0
 @export_range(1, 10, 1) var difficulty_tier: int = 1
 @export var tags: Array[StringName] = []
+## High-level structure categories used by ProceduralLevelProfile filtering.
+@export var structure_categories: Array[StringName] = []
 ## Abilities strictly required to traverse this chunk's main path (empty = base jump path exists).
 @export var required_abilities: Array[StringName] = []
 ## Abilities that unlock exclusive skill-gated alternative routes or vaults inside this chunk.

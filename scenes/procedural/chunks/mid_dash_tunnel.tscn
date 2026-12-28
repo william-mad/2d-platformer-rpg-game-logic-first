@@ -10,6 +10,7 @@ chunk_role = 1
 weight = 1.2
 difficulty_tier = 2
 tags = Array[StringName]([&"platforming", &"dash_gap", &"combat", &"skill_route_dash"])
+structure_categories = Array[StringName]([&"skill_dash", &"low_elevation"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"dash"])
 
@@ -46,6 +47,7 @@ chunk_role = 1
 weight = 1.2
 difficulty_tier = 2
 tags = Array[StringName]([&"platforming", &"dash_gap", &"combat", &"skill_route_dash"])
+structure_categories = Array[StringName]([&"skill_dash", &"low_elevation"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"dash"])
 local_bounds = Rect2(0, -288, 1152, 688)

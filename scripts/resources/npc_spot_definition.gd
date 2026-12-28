@@ -19,6 +19,7 @@ const ScheduleWindowPolicy = preload(
 @export var target_assignment_method: StringName = &""
 @export var require_npc_value_threshold: bool = true
 @export var finish_when_npc_value_sated: bool = true
+@export var return_to_origin_on_finish: bool = true
 @export var timed_need_thresholds: Array[Dictionary] = []
 
 @export_group("Capabilities")

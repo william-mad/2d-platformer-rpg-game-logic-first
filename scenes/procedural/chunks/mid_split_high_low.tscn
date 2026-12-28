@@ -1,7 +1,8 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
 [ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
-[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine.tscn" id="3_swinging_vine"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_hibiscus.tscn" id="3_swinging_vine_hibiscus"]
+[ext_resource type="PackedScene" path="res://scenes/things/swinging_vine_prebent.tscn" id="4_swinging_vine_prebent"]
 
 [sub_resource type="Resource" id="Metadata_chunk"]
 script = ExtResource("2_meta")
@@ -11,6 +12,7 @@ chunk_role = 1
 weight = 1.2
 difficulty_tier = 1
 tags = Array[StringName]([&"platforming", &"split_path", &"combat", &"skill_route_rope"])
+structure_categories = Array[StringName]([&"low_elevation", &"overhead_canopy", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 
@@ -44,6 +46,7 @@ chunk_role = 1
 weight = 1.2
 difficulty_tier = 1
 tags = Array[StringName]([&"platforming", &"split_path", &"combat", &"skill_route_rope"])
+structure_categories = Array[StringName]([&"low_elevation", &"overhead_canopy", &"skill_rope"])
 required_abilities = Array[StringName]([])
 skill_route_abilities = Array[StringName]([&"rope_use", &"rope_toss"])
 local_bounds = Rect2(0, -464, 1152, 672)
@@ -192,9 +195,10 @@ points = PackedVector2Array(544, 12, 608, 12, 608, 48, 544, 48, 544, 12)
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="CanopyEntryVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+[node name="CanopyEntryVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine_hibiscus")]
 position = Vector2(256, -368)
-vine_length = 176
+vine_length = 172
+pre_bend_angle_degrees = -20
 
 [node name="CanopyDeckWest" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1
@@ -255,9 +259,10 @@ points = PackedVector2Array(456, -424, 840, -424, 840, -384, 456, -384, 456, -42
 width = 2.0
 default_color = Color(0.10, 0.13, 0.16, 0.9)
 
-[node name="CanopyMidVine" parent="Geometry/RopeAnchors" instance=ExtResource("3_swinging_vine")]
+[node name="CanopyMidVine" parent="Geometry/RopeAnchors" instance=ExtResource("4_swinging_vine_prebent")]
 position = Vector2(648, -384)
-vine_length = 160
+vine_length = 156
+pre_bend_angle_degrees = -24
 
 [node name="CanopyDeckEast" type="StaticBody2D" parent="Geometry/OneWayPlatforms" groups=["one_way_platform"]]
 collision_layer = 1

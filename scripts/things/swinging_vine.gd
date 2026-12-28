@@ -287,7 +287,7 @@ const ANCHOR_KNOT_PATTERN: PackedStringArray = [
 @export_range(0.0, 30.0, 0.25, "suffix:s") var rotten_regrow_seconds: float = 4.5
 
 @export_group("Pre-Bent Momentum Vine")
-## Resting arch angle in degrees (+ leans right, - leans left) so players catch momentum cleanly.
+## Resting arch angle in degrees (- leans left toward a left start to swing right; + leans right toward a right start to swing left).
 @export_range(-55.0, 55.0, 1.0, "suffix:deg") var pre_bend_angle_degrees: float = 0.0:
 	set(value):
 		pre_bend_angle_degrees = clampf(value, -55.0, 55.0)

@@ -1,0 +1,153 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://scripts/procedural/level_chunk_metadata.gd" id="2_meta"]
+
+[sub_resource type="Resource" id="Metadata_chunk"]
+script = ExtResource("2_meta")
+chunk_id = &"mid_straight_ambush_clearing"
+display_name = "Ambush Clearing"
+chunk_role = 1
+weight = 1.2
+difficulty_tier = 2
+tags = Array[StringName]([&"flat_ground", &"combat", &"combat_arena"])
+structure_categories = Array[StringName]([&"straight_flat", &"combat_arena"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+
+[sub_resource type="RectangleShape2D" id="RectShape_solid_1"]
+size = Vector2(1536, 192)
+
+[node name="MidStraightAmbushClearing" type="Node2D"]
+script = ExtResource("1_chunk")
+metadata = SubResource("Metadata_chunk")
+chunk_id = &"mid_straight_ambush_clearing"
+display_name = "Ambush Clearing"
+chunk_role = 1
+weight = 1.2
+difficulty_tier = 2
+tags = Array[StringName]([&"flat_ground", &"combat", &"combat_arena"])
+structure_categories = Array[StringName]([&"straight_flat", &"combat_arena"])
+required_abilities = Array[StringName]([])
+skill_route_abilities = Array[StringName]([])
+local_bounds = Rect2(0, -384, 1536, 576)
+
+[node name="EntrySocket" type="Marker2D" parent="."]
+position = Vector2(0, 0)
+
+[node name="ExitSocket" type="Marker2D" parent="."]
+position = Vector2(1536, 0)
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Geometry" type="Node2D" parent="."]
+
+[node name="SolidTerrain" type="Node2D" parent="Geometry"]
+
+[node name="OneWayPlatforms" type="Node2D" parent="Geometry"]
+
+[node name="RopeAnchors" type="Node2D" parent="Geometry"]
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="MonsterSpawns" type="Node2D" parent="Markers"]
+
+[node name="BatRoosts" type="Node2D" parent="Markers"]
+
+[node name="RocketLines" type="Node2D" parent="Markers"]
+
+[node name="RewardOrTrapSpots" type="Node2D" parent="Markers"]
+
+[node name="LootSpawns" type="Node2D" parent="Markers"]
+
+[node name="RopeAnchors" type="Node2D" parent="Markers"]
+
+[node name="SafeRespawns" type="Node2D" parent="Markers"]
+
+[node name="ClearingRoadFloor" type="StaticBody2D" parent="Geometry/SolidTerrain" groups=["ground"]]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/SolidTerrain/ClearingRoadFloor"]
+position = Vector2(768, 96)
+shape = SubResource("RectShape_solid_1")
+
+[node name="BodyFill" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingRoadFloor"]
+color = Color(0.20, 0.24, 0.28, 1)
+polygon = PackedVector2Array(0, 0, 1536, 0, 1536, 192, 0, 192)
+
+[node name="SubStrata" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingRoadFloor"]
+color = Color(0.14, 0.17, 0.21, 0.72)
+polygon = PackedVector2Array(2, 120, 1534, 120, 1534, 190, 2, 190)
+
+[node name="TopCap" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingRoadFloor"]
+color = Color(0.35, 0.56, 0.38, 1)
+polygon = PackedVector2Array(0, 0, 1536, 0, 1536, 10, 0, 10)
+
+[node name="TopHighlight" type="Polygon2D" parent="Geometry/SolidTerrain/ClearingRoadFloor"]
+color = Color(0.54, 0.76, 0.49, 1)
+polygon = PackedVector2Array(0, 0, 1536, 0, 1536, 3, 0, 3)
+
+[node name="Outline" type="Line2D" parent="Geometry/SolidTerrain/ClearingRoadFloor"]
+points = PackedVector2Array(0, 0, 1536, 0, 1536, 192, 0, 192, 0, 0)
+width = 2.0
+default_color = Color(0.10, 0.13, 0.16, 0.9)
+
+[node name="WestObelisk" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.28, 0.30, 0.36, 0.85)
+polygon = PackedVector2Array(280, -96, 306, -96, 306, 0, 280, 0)
+
+[node name="EastObelisk" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.28, 0.30, 0.36, 0.85)
+polygon = PackedVector2Array(1230, -96, 1256, -96, 1256, 0, 1230, 0)
+
+[node name="BattleTrophy" type="Polygon2D" parent="Visuals"]
+z_index = -4
+color = Color(0.46, 0.24, 0.22, 0.78)
+polygon = PackedVector2Array(756, -64, 780, -64, 780, 0, 756, 0)
+
+[node name="AmbushSign" type="Label" parent="Visuals"]
+offset_left = 623
+offset_top = -124
+offset_right = 913
+offset_bottom = -100
+theme_override_colors/font_color = Color(0.96, 0.72, 0.56, 0.88)
+theme_override_colors/font_shadow_color = Color(0.08, 0.10, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 11
+text = "AMBUSH CLEARING"
+horizontal_alignment = 1
+
+[node name="RewardOrTrapSpot1" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(224, -2)
+
+[node name="RewardOrTrapSpot2" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(768, -2)
+
+[node name="RewardOrTrapSpot3" type="Marker2D" parent="Markers/RewardOrTrapSpots" groups=["chunk_reward_or_trap"]]
+position = Vector2(1344, -2)
+
+[node name="MonsterSpawn1" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(420, -2)
+
+[node name="MonsterSpawn2" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(660, -2)
+
+[node name="MonsterSpawn3" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(920, -2)
+
+[node name="MonsterSpawn4" type="Marker2D" parent="Markers/MonsterSpawns" groups=["chunk_monster_spawn"]]
+position = Vector2(1180, -2)
+
+[node name="LootOrBookSpawn1" type="Marker2D" parent="Markers/LootSpawns" groups=["chunk_loot_spawn"]]
+position = Vector2(768, -4)
+metadata/guaranteed = true
+
+[node name="SafeRespawnWest" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(128, -8)
+
+[node name="SafeRespawnEast" type="Marker2D" parent="Markers/SafeRespawns" groups=["chunk_safe_respawn"]]
+position = Vector2(1408, -8)
+

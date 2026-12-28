@@ -542,6 +542,7 @@ func _on_world_day_changed(_day: int, _snapshot: Dictionary) -> void:
 		)
 		set_spot_value(StringName(String(spot_id_key)), next_value)
 
+	_normalize_non_cyclic_linked_spot_chains()
 	_queue_simulation()
 
 
@@ -3026,6 +3027,7 @@ func _initialize_definition_runtime_states() -> void:
 
 	_initialize_meal_cycle_runtime_states()
 	_repair_stalled_linked_spot_cycles()
+	_normalize_non_cyclic_linked_spot_chains()
 
 
 func prepare_first_breakfast() -> bool:
@@ -3408,6 +3410,70 @@ func _repair_stalled_linked_spot_cycles() -> void:
 
 	if repaired_any:
 		_queue_simulation()
+
+
+func _normalize_non_cyclic_linked_spot_chains() -> void:
+	# Non-cyclic linked chains (e.g. linear house sweeping) keep at most one active
+	# spot at a time so progress always advances strictly in authored chain order,
+	# including after daily resets or loading older saves.
+	var referenced_as_next: Dictionary = {}
+	for definition_value in spot_definitions.values():
+		var definition := definition_value as NpcSpotDefinition
+		if (
+			definition == null
+			or definition.next_spot_id_when_done == &""
+			or _definition_is_meal_cycle_managed(definition)
+		):
+			continue
+		referenced_as_next[String(definition.next_spot_id_when_done)] = true
+
+	for definition_value in spot_definitions.values():
+		var head := definition_value as NpcSpotDefinition
+		if (
+			head == null
+			or head.next_spot_id_when_done == &""
+			or head.spot_value_name == &""
+			or _definition_is_meal_cycle_managed(head)
+			or referenced_as_next.has(String(head.spot_id))
+		):
+			continue
+		var chain: Array[NpcSpotDefinition] = []
+		var seen: Dictionary = {}
+		var current := head
+		var is_cycle := false
+		while current != null:
+			var current_key := String(current.spot_id)
+			if seen.has(current_key):
+				is_cycle = true
+				break
+			if (
+				current.spot_value_name == &""
+				or _definition_is_meal_cycle_managed(current)
+				or not spot_runtime_states.has(current_key)
+			):
+				break
+			seen[current_key] = true
+			chain.append(current)
+			if current.next_spot_id_when_done == &"":
+				break
+			current = spot_definitions.get(current.next_spot_id_when_done, null) as NpcSpotDefinition
+		if is_cycle or chain.size() < 2:
+			continue
+		var found_active := false
+		for link in chain:
+			var link_state = spot_runtime_states.get(String(link.spot_id), {})
+			if not (link_state is Dictionary):
+				continue
+			var done_threshold := float(link_state.get(
+				"done_threshold",
+				link.spot_value_done_threshold
+			))
+			var current_val := float(link_state.get("value", link.spot_value_initial))
+			if current_val > done_threshold:
+				if not found_active:
+					found_active = true
+				else:
+					set_spot_value(link.spot_id, done_threshold, false)
 
 
 func _collect_linked_spot_cycle(start_spot_id: StringName) -> Array[NpcSpotDefinition]:
@@ -4567,6 +4633,16 @@ func _start_planned_scheduled_activity(
 		var invitation_position = invitation_destination.get("position", target_position)
 		if invitation_position is Vector2:
 			target_position = invitation_position
+	var return_scene_path := (
+		String(record.get("scene_path", ""))
+		if definition.return_to_origin_on_finish
+		else target_scene_path
+	)
+	var return_position: Variant = (
+		record.get("last_position", Vector2.ZERO)
+		if definition.return_to_origin_on_finish
+		else target_position
+	)
 	var activity := {
 		"session_id": action_session_id,
 		"action_session_id": action_session_id,
@@ -4582,8 +4658,8 @@ func _start_planned_scheduled_activity(
 		"target_scene_path": target_scene_path,
 		"target_position": target_position,
 		"last_total_hours": total_hours,
-		"return_scene_path": String(record.get("scene_path", "")),
-		"return_position": record.get("last_position", Vector2.ZERO),
+		"return_scene_path": return_scene_path,
+		"return_position": return_position,
 	}
 	_apply_schedule_metadata_to_activity(
 		activity,
@@ -5188,6 +5264,26 @@ func _update_activity(
 		locations.has_method("is_npc_live")
 		and bool(locations.call("is_npc_live", String(npc_id)))
 	)
+	if (
+		not npc_is_live
+		and _can_advance_offscreen_linked_work_chain(definition)
+		and _find_invitation_interrupt_definition(
+			npc_id,
+			record,
+			total_hours,
+			definition,
+			int(activity.get("priority", definition.priority))
+		) == null
+	):
+		if _advance_offscreen_linked_work_chain(
+			npc_id,
+			record,
+			activity,
+			definition,
+			total_hours,
+			locations
+		):
+			return
 	var continuation := NpcScheduleWindowPolicy.evaluate_active_activity(
 		definition,
 		activity,
@@ -5279,6 +5375,205 @@ func _update_activity(
 	var routine_done := RoutineStages.supports(definition) and RoutineStages.completed(definition, RoutineStages.for_activity(definition, activity))
 	if npc_value_sated or routine_done or not _spot_runtime_is_available(definition):
 		_finish_activity(npc_id, record, activity, spot_id, locations)
+
+
+func _can_advance_offscreen_linked_work_chain(definition: NpcSpotDefinition) -> bool:
+	return (
+		definition != null
+		and definition.next_spot_id_when_done != &""
+		and not _definition_is_meal_cycle_managed(definition)
+		and not RoutineStages.supports(definition)
+		and definition.spot_value_name != &""
+		and definition.spot_value_delta_per_game_hour < 0.0
+		and not _definition_consumes_food_for_hunger(definition, String(definition.value_name))
+		and definition.state_name != INVITE_PLAYER_STATE
+	)
+
+
+func _advance_offscreen_linked_work_chain(
+	npc_id: StringName,
+	record: Dictionary,
+	activity: Dictionary,
+	definition: NpcSpotDefinition,
+	total_hours: float,
+	locations: Node
+) -> bool:
+	# Advance an offscreen linked work chain (e.g. linear multi-spot house sweeping)
+	# continuously through elapsed game hours without dropping surplus time between spots.
+	var current_record := record
+	var current_activity := activity
+	var current_definition := definition
+	var progressed_any := false
+	for _hop in range(16):
+		if current_definition == null or _debug_definition_disabled(current_definition):
+			break
+		if (
+			current_definition.spot_value_name == &""
+			or current_definition.spot_value_delta_per_game_hour >= 0.0
+			or _definition_is_meal_cycle_managed(current_definition)
+			or RoutineStages.supports(current_definition)
+		):
+			break
+		var value_name := String(current_definition.value_name)
+		if (
+			current_definition.finish_when_npc_value_sated
+			and not value_name.is_empty()
+			and _get_saved_stat(current_record, value_name) <= 0.0
+		):
+			break
+		var last_total_hours := float(current_activity.get("last_total_hours", total_hours))
+		var continuation := NpcScheduleWindowPolicy.evaluate_active_activity(
+			current_definition,
+			current_activity,
+			total_hours
+		)
+		var may_continue := bool(continuation.get("may_continue", false))
+		var reason := StringName(String(continuation.get("reason_code", "")))
+		var max_progress_end := total_hours
+		if not may_continue:
+			if reason == &"overtime_expired":
+				max_progress_end = minf(
+					total_hours,
+					float(continuation.get("overtime_end_total_hours", total_hours))
+				)
+			elif reason == &"window_closed":
+				max_progress_end = minf(
+					total_hours,
+					float(continuation.get("window_end_total_hours", total_hours))
+				)
+			else:
+				break
+		var current_value := get_spot_value(
+			current_definition.spot_id,
+			current_definition.spot_value_initial
+		)
+		var remaining_value := maxf(
+			current_value - current_definition.spot_value_done_threshold,
+			0.0
+		)
+		if max_progress_end < last_total_hours:
+			break
+		if remaining_value > 0.0 and max_progress_end <= last_total_hours:
+			break
+		var rate := absf(current_definition.spot_value_delta_per_game_hour)
+		var hours_to_finish := remaining_value / rate if rate > 0.0 else 0.0
+		var finish_total_hours := last_total_hours + hours_to_finish
+		if finish_total_hours > max_progress_end + 0.00001:
+			_apply_offscreen_activity_progress(
+				npc_id,
+				current_record,
+				current_activity,
+				current_definition,
+				max_progress_end,
+				locations
+			)
+			if not may_continue:
+				_finish_activity(
+					npc_id,
+					current_record,
+					current_activity,
+					current_definition.spot_id,
+					locations
+				)
+			return true
+		if finish_total_hours > last_total_hours:
+			_apply_offscreen_activity_progress(
+				npc_id,
+				current_record,
+				current_activity,
+				current_definition,
+				finish_total_hours,
+				locations
+			)
+		if (
+			get_spot_value(current_definition.spot_id, current_definition.spot_value_done_threshold)
+			> current_definition.spot_value_done_threshold
+		):
+			set_spot_value(
+				current_definition.spot_id,
+				current_definition.spot_value_done_threshold
+			)
+		_finish_activity(
+			npc_id,
+			current_record,
+			current_activity,
+			current_definition.spot_id,
+			locations
+		)
+		progressed_any = true
+		if (
+			locations.has_method("is_npc_live")
+			and bool(locations.call("is_npc_live", String(npc_id)))
+		):
+			return true
+		if not locations.has_method("get_record_snapshot"):
+			return true
+		var next_record: Dictionary = locations.call("get_record_snapshot", String(npc_id))
+		if next_record.is_empty():
+			return true
+		var next_pending = next_record.get("pending_travel", {})
+		var existing_activity = next_record.get("activity", {})
+		if (
+			(next_pending is Dictionary and not next_pending.is_empty())
+			or (existing_activity is Dictionary and not existing_activity.is_empty())
+		):
+			return true
+		var next_spot_id := current_definition.next_spot_id_when_done
+		if next_spot_id == &"":
+			return true
+		var next_definition := spot_definitions.get(next_spot_id, null) as NpcSpotDefinition
+		if (
+			next_definition == null
+			or _debug_definition_disabled(next_definition)
+			or not next_definition.allows_npc_id(npc_id)
+			or next_definition.scene_path != String(next_record.get("scene_path", ""))
+			or not _spot_runtime_is_available(next_definition)
+			or not NpcActivitySelector.spot_has_capacity(next_definition, self)
+		):
+			return true
+		var next_schedule := NpcScheduleWindowPolicy.evaluate_definition(
+			next_definition,
+			finish_total_hours
+		)
+		if not bool(next_schedule.get("eligible", false)):
+			return true
+		var next_priority := int(next_schedule.get(
+			"effective_priority",
+			next_definition.priority
+		))
+		_start_planned_scheduled_activity(
+			npc_id,
+			next_record,
+			finish_total_hours,
+			fposmod(finish_total_hours, 24.0),
+			locations,
+			{
+				"candidate": {
+					"definition": next_definition,
+					"schedule_decision": next_schedule.duplicate(true),
+					"effective_priority": next_priority,
+				},
+				"definition": next_definition,
+				"schedule_decision": next_schedule.duplicate(true),
+				"effective_priority": next_priority,
+			}
+		)
+		if (
+			locations.has_method("is_npc_live")
+			and bool(locations.call("is_npc_live", String(npc_id)))
+		):
+			return true
+		current_record = locations.call("get_record_snapshot", String(npc_id))
+		var started_activity = current_record.get("activity", {})
+		if (
+			not (started_activity is Dictionary)
+			or started_activity.is_empty()
+			or StringName(String(started_activity.get("spot_id", ""))) != next_spot_id
+		):
+			return true
+		current_activity = started_activity
+		current_definition = next_definition
+	return progressed_any
 
 
 func _apply_offscreen_progress_until_overtime_deadline(
@@ -5565,6 +5860,13 @@ func _finish_activity(
 	var live_npc: Node2D
 	if locations.has_method("get_live_npc"):
 		live_npc = locations.call("get_live_npc", String(npc_id)) as Node2D
+	if definition != null and not definition.return_to_origin_on_finish:
+		return_scene_path = String(record.get("scene_path", definition.scene_path))
+		return_position = (
+			live_npc.global_position
+			if live_npc != null and is_instance_valid(live_npc)
+			else _get_activity_simulated_position(activity, definition)
+		)
 	var finish_replan_required := (
 		NpcRouteLocationCoordinator.record_has_finish_replan_marker(record, activity)
 	)
@@ -5712,14 +6014,125 @@ func _finish_activity(
 		_schedule_overtime_last_observed_live_by_session.erase(session_id)
 		_schedule_overtime_sessions_emitted.erase(session_id)
 		_detach_live_npc_from_finished_activity(live_npc, spot_id)
+		var has_linked_followup := _has_ready_linked_followup_spot(npc_id, definition)
 		if live_npc != null and is_instance_valid(live_npc):
 			var live_machine := live_npc.get_node_or_null("NpcStateMachine")
-			if live_machine != null and live_machine.has_method("resume_ordinary_planning_if_idle"):
+			if (
+				not has_linked_followup
+				and live_machine != null
+				and live_machine.has_method("resume_ordinary_planning_if_idle")
+			):
 				live_machine.call("resume_ordinary_planning_if_idle")
-			# Immediately re-evaluate follow-up scheduled work (e.g. next split sweep spot)
-			# instead of waiting up to simulation_interval_seconds in Idle.
-			_decision_queue.request(String(npc_id))
+		# Immediately re-evaluate follow-up scheduled work (both live and offscreen)
+		# instead of waiting up to simulation_interval_seconds in Idle.
 		activity_finished.emit(npc_id, spot_id)
+		if (
+			has_linked_followup
+			and live_npc != null
+			and is_instance_valid(live_npc)
+			and _try_start_ready_linked_followup_live(npc_id, definition, locations)
+		):
+			return
+		_decision_queue.request(String(npc_id))
+
+
+func _try_start_ready_linked_followup_live(
+	npc_id: StringName,
+	completed_definition: NpcSpotDefinition,
+	locations: Node
+) -> bool:
+	if (
+		completed_definition == null
+		or completed_definition.next_spot_id_when_done == &""
+		or _definition_is_meal_cycle_managed(completed_definition)
+		or locations == null
+		or not locations.has_method("get_record_snapshot")
+	):
+		return false
+	var next_definition := spot_definitions.get(
+		completed_definition.next_spot_id_when_done, null
+	) as NpcSpotDefinition
+	if (
+		next_definition == null
+		or _debug_definition_disabled(next_definition)
+		or not next_definition.allows_npc_id(npc_id)
+		or not _spot_runtime_is_available(next_definition)
+		or not NpcActivitySelector.spot_has_capacity(next_definition, self)
+	):
+		return false
+	var next_record: Dictionary = locations.call("get_record_snapshot", String(npc_id))
+	if next_record.is_empty():
+		return false
+	var existing_activity = next_record.get("activity", {})
+	var existing_pending = next_record.get("pending_travel", {})
+	if (
+		(existing_activity is Dictionary and not existing_activity.is_empty())
+		or (existing_pending is Dictionary and not existing_pending.is_empty())
+	):
+		return false
+	if next_definition.scene_path != String(next_record.get("scene_path", "")):
+		return false
+	var total_hours := _get_current_total_hours()
+	var next_schedule := NpcScheduleWindowPolicy.evaluate_definition(
+		next_definition,
+		total_hours
+	)
+	if not bool(next_schedule.get("eligible", false)):
+		return false
+	var next_priority := int(next_schedule.get(
+		"effective_priority",
+		next_definition.priority
+	))
+	_start_planned_scheduled_activity(
+		npc_id,
+		next_record,
+		total_hours,
+		fposmod(total_hours, 24.0),
+		locations,
+		{
+			"candidate": {
+				"definition": next_definition,
+				"schedule_decision": next_schedule.duplicate(true),
+				"effective_priority": next_priority,
+			},
+			"definition": next_definition,
+			"schedule_decision": next_schedule.duplicate(true),
+			"effective_priority": next_priority,
+		}
+	)
+	var latest_record: Dictionary = locations.call("get_record_snapshot", String(npc_id))
+	var started_activity = latest_record.get("activity", {})
+	return (
+		started_activity is Dictionary
+		and StringName(String(started_activity.get("spot_id", ""))) == next_definition.spot_id
+	)
+
+
+func _has_ready_linked_followup_spot(
+	npc_id: StringName,
+	definition: NpcSpotDefinition
+) -> bool:
+	if (
+		definition == null
+		or definition.next_spot_id_when_done == &""
+		or _definition_is_meal_cycle_managed(definition)
+	):
+		return false
+	var next_definition := spot_definitions.get(
+		definition.next_spot_id_when_done, null
+	) as NpcSpotDefinition
+	if (
+		next_definition == null
+		or _debug_definition_disabled(next_definition)
+		or not next_definition.allows_npc_id(npc_id)
+		or not _spot_runtime_is_available(next_definition)
+	):
+		return false
+	var next_schedule := NpcScheduleWindowPolicy.evaluate_definition(
+		next_definition,
+		_get_current_total_hours()
+	)
+	return bool(next_schedule.get("eligible", false))
 
 
 func _call_finish_scheduled_activity(

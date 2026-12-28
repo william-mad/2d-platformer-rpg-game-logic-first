@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ProceduralLevelProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/procedural/procedural_level_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"skill_gauntlet"
+display_name = "Skill Gauntlet (High Complexity)"
+description = "Dense Tier 2-4 platforming, vertical chimneys, wind-tunnel air dashes, bottomless vine canyons, and clone-swap citadels with high enemy pressure."
+mid_chunk_count = 12
+min_complexity_tier = 2
+max_complexity_tier = 4
+complexity_ramp_strength = 1.35
+max_chunk_repeats_per_run = 1
+breather_interval = 0
+allowed_structure_categories = Array[StringName]([&"platforming", &"vertical_climb", &"overhead_canopy", &"rocket_runway", &"combat_arena", &"secret_alcove", &"skill_dash", &"skill_wall_jump", &"skill_rope", &"skill_clone"])
+require_no_platforming_flat_only = false
+skill_structure_mode = 0
+allow_slime = false
+allow_sporeling = true
+allow_puffshroom = true
+allow_spore_rocket = true
+allow_roosting_bats = true
+allow_rocket_lines = true
+monster_spawn_chance = 0.80
+bat_roost_spawn_chance = 0.78
+rocket_line_chance_scale = 1.25
+loot_spawn_chance = 0.64
