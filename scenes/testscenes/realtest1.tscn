@@ -59,6 +59,9 @@
 [ext_resource type="PackedScene" path="res://scenes/art/props/seat_1.tscn" id="82_seat_1"]
 [ext_resource type="Resource" path="res://data/dialogue/mom_left_boundary_stop.tres" id="83_mom_left_boundary_stop"]
 [ext_resource type="PackedScene" path="res://scenes/things/meadow_grass.tscn" id="84_meadow_grass"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc.tscn" id="100_blob_test_npc"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc_front.tscn" id="101_blob_test_npc_front"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc_three_quarter.tscn" id="102_blob_test_npc_3q"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
 diffuse_texture = ExtResource("63_house_ext_day")
@@ -406,6 +409,15 @@ spawn_id = &"from_realhometest"
 position = Vector2(-50, 368)
 authored_item_id = &"wooden_sword"
 development_only = true
+
+[node name="BlobTestNPC" parent="." instance=ExtResource("100_blob_test_npc")]
+position = Vector2(-192, 384)
+
+[node name="BlobTestNPCFront" parent="." instance=ExtResource("101_blob_test_npc_front")]
+position = Vector2(-138, 384)
+
+[node name="BlobTestNPCThreeQuarter" parent="." instance=ExtResource("102_blob_test_npc_3q")]
+position = Vector2(-84, 384)
 
 [node name="DebugLabel" type="Label" parent="DebugWoodenSwordPickup" unique_id=1122084673]
 offset_left = -82.0

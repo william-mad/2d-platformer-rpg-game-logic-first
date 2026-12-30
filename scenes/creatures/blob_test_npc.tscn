@@ -1,0 +1,101 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/blob_test_npc.gd" id="1_blob_npc"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/blob_test_npc_body.png" id="2_npc_body"]
+[ext_resource type="Script" path="res://scripts/creatures/anchored_blob_physics.gd" id="3_blob_physics"]
+[ext_resource type="Script" path="res://scripts/visual/anchored_blob_visual.gd" id="4_blob_visual"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/anchored_blob_24x24.png" id="5_blob_texture"]
+[ext_resource type="Shader" path="res://shaders/anchored_blob.gdshader" id="6_blob_shader"]
+[ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="7_damage_area"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_anchored_blob"]
+resource_local_to_scene = true
+shader = ExtResource("6_blob_shader")
+shader_parameter/offset_px = Vector2(0, 0)
+shader_parameter/squash_stretch = Vector2(1, 1)
+shader_parameter/anchor_uv = Vector2(0.270833, 0.270833)
+shader_parameter/bend_shear_px = Vector2(0, 0)
+shader_parameter/shade_shift_px = Vector2(0, 0)
+shader_parameter/anchor_pin_radius_px = 2.0
+shader_parameter/free_span_px = 11.5
+shader_parameter/snap_to_pixels = true
+shader_parameter/shade_shift_strength = 0.85
+shader_parameter/outline_luma_threshold = 0.24
+shader_parameter/hit_flash = 0.0
+shader_parameter/hit_flash_color = Color(1, 0.94, 0.86, 1)
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
+radius = 11.0
+height = 64.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_damage"]
+size = Vector2(44, 68)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_bump"]
+radius = 18.0
+
+[node name="BlobTestNPC" type="StaticBody2D" groups=["attack_target"]]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1_blob_npc")
+
+[node name="BodyVisual" type="Node2D" parent="."]
+texture_filter = 1
+
+[node name="BodySprite" type="Sprite2D" parent="BodyVisual"]
+texture_filter = 1
+position = Vector2(-16, -68)
+texture = ExtResource("2_npc_body")
+centered = false
+
+[node name="BlobAnchor" type="Marker2D" parent="BodyVisual"]
+position = Vector2(4, -44)
+
+[node name="AnchoredBlobPhysics" type="Node" parent="BodyVisual/BlobAnchor"]
+script = ExtResource("3_blob_physics")
+
+[node name="AnchoredBlobVisual" type="Sprite2D" parent="BodyVisual/BlobAnchor"]
+texture_filter = 1
+material = SubResource("ShaderMaterial_anchored_blob")
+position = Vector2(-6, -6)
+texture = ExtResource("5_blob_texture")
+centered = false
+script = ExtResource("4_blob_visual")
+physics_path = NodePath("../AnchoredBlobPhysics")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -32)
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="Damage_Area" type="Area2D" parent="."]
+position = Vector2(0, -36)
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("7_damage_area")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Damage_Area"]
+shape = SubResource("RectangleShape2D_damage")
+
+[node name="BodyBumpArea" type="Area2D" parent="."]
+position = Vector2(4, -42)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BodyBumpArea"]
+shape = SubResource("CircleShape2D_bump")
+
+[node name="DebugLabel" type="Label" parent="."]
+offset_left = -84.0
+offset_top = -104.0
+offset_right = 84.0
+offset_bottom = -70.0
+theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 10
+text = "Blob Test NPC
+Click / J L K U / H"
+horizontal_alignment = 1
+vertical_alignment = 1
