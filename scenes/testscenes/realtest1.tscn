@@ -411,13 +411,13 @@ authored_item_id = &"wooden_sword"
 development_only = true
 
 [node name="BlobTestNPC" parent="." instance=ExtResource("100_blob_test_npc")]
-position = Vector2(-192, 384)
+position = Vector2(-198, 384)
 
 [node name="BlobTestNPCFront" parent="." instance=ExtResource("101_blob_test_npc_front")]
 position = Vector2(-138, 384)
 
 [node name="BlobTestNPCThreeQuarter" parent="." instance=ExtResource("102_blob_test_npc_3q")]
-position = Vector2(-84, 384)
+position = Vector2(-80, 384)
 
 [node name="DebugLabel" type="Label" parent="DebugWoodenSwordPickup" unique_id=1122084673]
 offset_left = -82.0

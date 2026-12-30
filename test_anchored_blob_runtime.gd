@@ -12,6 +12,14 @@ const CROUCH_ATTACK := preload("res://player/combat/attacks/crouch_attack.tres")
 const SWORD_OVERHEAD_ATTACK := preload("res://player/combat/attacks/sword_overhead.tres")
 const BLOB_SHADER_PATH := "res://shaders/anchored_blob.gdshader"
 const REALTEST1_PATH := "res://scenes/testscenes/realtest1.tscn"
+const BLOOBTEST_SHEET_PATH := "res://images/sprites/characters/bloobtest/bloobtest1.png"
+const SLICED_OVERLAY_PATHS: PackedStringArray = [
+	"res://images/sprites/characters/bloobtest/sliced/overlay_front_left.png",
+	"res://images/sprites/characters/bloobtest/sliced/overlay_front_right.png",
+	"res://images/sprites/characters/bloobtest/sliced/overlay_3q_near.png",
+	"res://images/sprites/characters/bloobtest/sliced/overlay_3q_far.png",
+	"res://images/sprites/characters/bloobtest/sliced/overlay_side.png",
+]
 
 var failures: Array[String] = []
 
@@ -24,7 +32,9 @@ func _run() -> void:
 	create_timer(45.0, true, false, true).timeout.connect(func(): quit(2))
 
 	_test_shader_asset()
+	_test_sliced_overlay_assets()
 	_test_pure_physics_simulation()
+	_test_squishiness_and_pull_physics()
 	_test_parent_torso_acceleration()
 	await _test_visual_and_npc_combat_wiring()
 	await _test_front_paired_variant()
@@ -46,6 +56,19 @@ func _expect(condition: bool, message: String) -> void:
 		push_error(message)
 
 
+func _get_effective_z_index(item: CanvasItem) -> int:
+	var total := 0
+	var cur: Node = item
+	while cur != null:
+		var ci := cur as CanvasItem
+		if ci != null:
+			total += ci.z_index
+			if not ci.z_as_relative:
+				break
+		cur = cur.get_parent()
+	return total
+
+
 func _test_shader_asset() -> void:
 	var shader := ResourceLoader.load(BLOB_SHADER_PATH, "Shader") as Shader
 	_expect(shader != null and not shader.code.is_empty(), "anchored_blob.gdshader loads cleanly")
@@ -57,6 +80,77 @@ func _test_shader_asset() -> void:
 		_expect(
 			shader.code.find("TEXTURE_PIXEL_SIZE") != -1,
 			"anchored_blob.gdshader snaps UV displacement using TEXTURE_PIXEL_SIZE"
+		)
+
+
+func _measure_opaque_bounds(img: Image) -> Dictionary:
+	var w := img.get_width()
+	var h := img.get_height()
+	var min_x := w
+	var max_x := -1
+	var min_y := h
+	var max_y := -1
+	var luma_sum := 0.0
+	var luma_count := 0
+	for y in range(h):
+		for x in range(w):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.05:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+				min_y = mini(min_y, y)
+				max_y = maxi(max_y, y)
+				var luma := c.get_luminance()
+				if luma > 0.25:
+					luma_sum += luma
+					luma_count += 1
+	return {
+		"width": w,
+		"height": h,
+		"min_x": min_x,
+		"max_x": max_x,
+		"min_y": min_y,
+		"max_y": max_y,
+		"pad_left": min_x,
+		"pad_right": (w - 1) - max_x,
+		"pad_top": min_y,
+		"pad_bottom": (h - 1) - max_y,
+		"avg_interior_luma": (luma_sum / float(luma_count)) if luma_count > 0 else 0.0,
+	}
+
+
+func _test_sliced_overlay_assets() -> void:
+	for path: String in SLICED_OVERLAY_PATHS:
+		var tex := ResourceLoader.load(path) as Texture2D
+		_expect(tex != null, "sliced overlay loads cleanly: %s" % path)
+		_expect(not (tex is AtlasTexture), "sliced overlay is a standalone texture, not AtlasTexture: %s" % path)
+		if tex == null:
+			continue
+		var img := tex.get_image()
+		_expect(img != null and not img.is_empty(), "sliced overlay image readable: %s" % path)
+		if img == null or img.is_empty():
+			continue
+		var b := _measure_opaque_bounds(img)
+		_expect(
+			int(b["max_x"]) >= int(b["min_x"]) and int(b["max_y"]) >= int(b["min_y"]),
+			"sliced overlay has opaque pixels: %s" % path
+		)
+		_expect(
+			int(b["pad_left"]) >= 14 and int(b["pad_right"]) >= 14
+			and int(b["pad_top"]) >= 14 and int(b["pad_bottom"]) >= 14,
+			"sliced overlay has >=14px transparent padding on all sides (%s: L=%d R=%d T=%d B=%d)" % [
+				path, int(b["pad_left"]), int(b["pad_right"]), int(b["pad_top"]), int(b["pad_bottom"])
+			]
+		)
+		# Verify 2.0x size_scale + max bounce (~4px) stays strictly inside the padded texture bounds.
+		var content_w := int(b["max_x"]) - int(b["min_x"]) + 1
+		var content_h := int(b["max_y"]) - int(b["min_y"]) + 1
+		_expect(
+			int(b["pad_left"]) >= content_w + 4 and int(b["pad_right"]) >= content_w + 4
+			and int(b["pad_bottom"]) >= content_h + 4,
+			"sliced overlay padding prevents 2.0x scale + bounce clipping (%s: content %dx%d, pad L=%d R=%d B=%d)" % [
+				path, content_w, content_h, int(b["pad_left"]), int(b["pad_right"]), int(b["pad_bottom"])
+			]
 		)
 
 
@@ -216,6 +310,92 @@ func _count_x_crossings(sim: AnchoredBlobPhysics, steps: int, dt: float) -> int:
 	return crossings
 
 
+func _test_squishiness_and_pull_physics() -> void:
+	# 1. Higher squishiness deforms and stretches noticeably more on identical impacts
+	#    while keeping volume strictly conserved (sx * sy == 1.0) and bounded.
+	var firm := AnchoredBlobPhysics.new()
+	var squishy := AnchoredBlobPhysics.new()
+	firm.auto_step = false
+	squishy.auto_step = false
+	firm.squishiness = 0.4
+	squishy.squishiness = 2.2
+	firm.reset_to_rest()
+	squishy.reset_to_rest()
+
+	firm.apply_impulse(Vector2.DOWN, 75.0)
+	squishy.apply_impulse(Vector2.DOWN, 75.0)
+	var firm_peak_off := 0.0
+	var squishy_peak_off := 0.0
+	var firm_peak_squash := 0.0
+	var squishy_peak_squash := 0.0
+	for _i in range(45):
+		firm.step(1.0 / 60.0)
+		squishy.step(1.0 / 60.0)
+		firm_peak_off = maxf(firm_peak_off, (firm.offset - firm.gravity_sag).length())
+		squishy_peak_off = maxf(squishy_peak_off, (squishy.offset - squishy.gravity_sag).length())
+		firm_peak_squash = maxf(firm_peak_squash, absf(firm.squash_stretch.x - 1.0))
+		squishy_peak_squash = maxf(squishy_peak_squash, absf(squishy.squash_stretch.x - 1.0))
+		_expect(
+			is_equal_approx(squishy.squash_stretch.x * squishy.squash_stretch.y, 1.0),
+			"high squishiness strictly preserves volume (sx * sy == 1)"
+		)
+	_expect(
+		squishy_peak_off > firm_peak_off * 1.6,
+		"higher squishiness increases impact travel (squishy=%.2f px vs firm=%.2f px)" % [squishy_peak_off, firm_peak_off]
+	)
+	_expect(
+		squishy_peak_squash > firm_peak_squash * 2.0,
+		"higher squishiness increases squash/stretch deformation (%.3f vs %.3f)" % [squishy_peak_squash, firm_peak_squash]
+	)
+
+	# 2. Interactive Pull stretches ALONG the pull axis (opposite of Push compression),
+	#    saturates safely inside pull_hard_cap_px, and snaps back cleanly on Release.
+	squishy.reset_to_rest()
+	squishy.begin_pull(Vector2(0.0, 12.0))
+	for _i in range(15):
+		squishy.step(1.0 / 60.0)
+	_expect(squishy.is_grabbed, "begin_pull enters grabbed pull state")
+	_expect(
+		squishy.offset.y > squishy.gravity_sag.y + 1.5,
+		"vertical downward pull stretches blob downward (offset.y=%.2f)" % squishy.offset.y
+	)
+	_expect(
+		squishy.squash_stretch.y > 1.05 and squishy.squash_stretch.x < 0.96
+		and is_equal_approx(squishy.squash_stretch.x * squishy.squash_stretch.y, 1.0),
+		"vertical pull elongates Y and narrows X while preserving volume (%s)" % [str(squishy.squash_stretch)]
+	)
+
+	# Extreme 200px drag must never detach beyond get_effective_max_pull_px().
+	squishy.update_pull(Vector2(200.0, 0.0))
+	for _i in range(20):
+		squishy.step(1.0 / 60.0)
+	_expect(
+		(squishy.offset - squishy.gravity_sag).length() <= squishy.get_effective_max_pull_px() + 0.05,
+		"extreme horizontal pull saturates safely within max pull limit"
+	)
+	_expect(
+		squishy.squash_stretch.x > 1.05 and squishy.squash_stretch.y < 0.96,
+		"horizontal pull elongates X and narrows Y (%s)" % [str(squishy.squash_stretch)]
+	)
+
+	# Release snaps back elastically opposite the pull without a 1-frame clamp teleport pop.
+	var pre_release_x := squishy.offset.x
+	squishy.release_pull(1.0)
+	_expect(not squishy.is_grabbed, "release_pull exits grabbed state")
+	_expect(squishy.velocity.x < -15.0, "release_pull injects snap-back velocity opposite pull (vx=%.2f)" % squishy.velocity.x)
+	squishy.step(1.0 / 60.0)
+	_expect(
+		squishy.offset.x < pre_release_x and squishy.offset.x > pre_release_x - 3.5,
+		"release snap-back moves smoothly inward without a 1-frame teleport pop (%.2f -> %.2f)" % [pre_release_x, squishy.offset.x]
+	)
+	for _i in range(180):
+		squishy.step(1.0 / 60.0)
+	_expect(squishy.is_at_rest(), "released pull oscillates and settles back to rest")
+
+	firm.free()
+	squishy.free()
+
+
 func _test_parent_torso_acceleration() -> void:
 	var sim := AnchoredBlobPhysics.new()
 	sim.auto_step = false
@@ -288,9 +468,38 @@ func _test_visual_and_npc_combat_wiring() -> void:
 		"AnchoredBlobVisual enforces TEXTURE_FILTER_NEAREST"
 	)
 	var anchor_uv: Vector2 = mat_a.get_shader_parameter(&"anchor_uv")
+	var side_tex := npc_a.blob_visual.texture
 	_expect(
-		anchor_uv.y < 0.4 and anchor_uv.x < 0.4,
-		"soft-tissue anchor_uv is positioned on the upper-back/top edge (%s)" % [str(anchor_uv)]
+		side_tex != null and not (side_tex is AtlasTexture) and side_tex.resource_path.ends_with("overlay_side.png"),
+		"BlobTestNPC uses standalone sliced overlay_side.png"
+	)
+	_expect(
+		npc_a.body_sprite != null and npc_a.body_sprite.region_enabled
+		and npc_a.body_sprite.region_rect == BlobTestNPC.STATIC_SIDE_REGION
+		and npc_a.body_sprite.texture.resource_path == BLOOBTEST_SHEET_PATH,
+		"BlobTestNPC uses Row 3 Col 3 flat-chest standing sprite from bloobtest1.png"
+	)
+	if side_tex != null:
+		var side_bounds := _measure_opaque_bounds(side_tex.get_image())
+		var anchor_px := anchor_uv * side_tex.get_size()
+		_expect(
+			absf(anchor_px.x - (float(side_bounds["min_x"]) + 0.5)) <= 1.5
+			and absf(anchor_px.y - (float(side_bounds["min_y"]) + 1.5)) <= 2.5,
+			"side anchor_uv sits on upper chest-wall seam (px=%s, content min=(%d,%d))" % [
+				str(anchor_px), int(side_bounds["min_x"]), int(side_bounds["min_y"])
+			]
+		)
+	_expect(
+		bool(mat_a.get_shader_parameter(&"back_edge_pin")),
+		"BlobTestNPC enables back_edge_pin along vertical chest-wall seam"
+	)
+	_expect(
+		bool(mat_a.get_shader_parameter(&"preserve_1px_outline")),
+		"BlobTestNPC enables preserve_1px_outline so black borders stay 1px wide across scale"
+	)
+	_expect(
+		int(mat_a.get_shader_parameter(&"balloon_shape_mode")) == 1,
+		"BlobTestNPC enables Side balloon_shape_mode (1) for smooth round bottom expansion"
 	)
 	_expect(
 		not CombatLayers.is_combat_immune_pair(player, npc_a),
@@ -407,6 +616,52 @@ func _test_visual_and_npc_combat_wiring() -> void:
 			"debug key %d fires expected direction %s" % [int(key_pair[0]), str(expected_dir)]
 		)
 
+	# 7. Verify walk cycle preview plays Row 2 cols 1-6, shifts BlobAnchor, and drives physics bounce.
+	var base_anchor_local := npc_a.blob_anchor.position
+	npc_a.blob_physics.reset_to_rest()
+	npc_a.preview_walk_cycle = true
+	var seen_frames: Dictionary = {}
+	var seen_anchor_offsets: Dictionary = {}
+	var max_walk_bounce := 0.0
+	for _tick in range(60):
+		await physics_frame
+		var frame_idx := npc_a.get_current_walk_frame()
+		seen_frames[frame_idx] = true
+		var expected_rect := Rect2(float(frame_idx) * 100.0, 200.0, 100.0, 200.0)
+		_expect(
+			npc_a.body_sprite.region_rect == expected_rect,
+			"walk preview frame %d uses Row 2 region %s (got %s)" % [
+				frame_idx, str(expected_rect), str(npc_a.body_sprite.region_rect)
+			]
+		)
+		var expected_anchor := base_anchor_local + npc_a.get_walk_frame_torso_offset(frame_idx)
+		_expect(
+			npc_a.blob_anchor.position.is_equal_approx(expected_anchor),
+			"walk preview frame %d shifts BlobAnchor to %s (got %s)" % [
+				frame_idx, str(expected_anchor), str(npc_a.blob_anchor.position)
+			]
+		)
+		seen_anchor_offsets[str(npc_a.get_walk_frame_torso_offset(frame_idx))] = true
+		var excursion := (npc_a.blob_physics.offset - npc_a.blob_physics.gravity_sag).length()
+		max_walk_bounce = maxf(max_walk_bounce, excursion)
+		_expect(
+			npc_a.blob_physics.offset.length() <= npc_a.blob_physics.max_offset_px + 0.001,
+			"walk preview bounce stays bounded by max_offset_px"
+		)
+	_expect(seen_frames.size() >= 6, "walk cycle preview visits all 6 Row 2 frames (seen=%d)" % seen_frames.size())
+	_expect(seen_anchor_offsets.size() >= 3, "walk cycle preview shifts BlobAnchor across distinct torso bob offsets")
+	_expect(max_walk_bounce > 0.25, "walk cycle preview drives visible soft-body bounce (peak=%.3f px)" % max_walk_bounce)
+
+	npc_a.preview_walk_cycle = false
+	_expect(
+		npc_a.body_sprite.region_rect == BlobTestNPC.STATIC_SIDE_REGION,
+		"disabling preview_walk_cycle restores Row 3 Col 3 static side pose"
+	)
+	_expect(
+		npc_a.blob_anchor.position.is_equal_approx(base_anchor_local),
+		"disabling preview_walk_cycle restores base BlobAnchor position"
+	)
+
 	if clean_mode != null:
 		clean_mode.call("set_clean_mode", true, false)
 		await process_frame
@@ -476,9 +731,28 @@ func _test_front_paired_variant() -> void:
 	var anchor_l_uv: Vector2 = mat_l.get_shader_parameter(&"anchor_uv")
 	var anchor_r_uv: Vector2 = mat_r.get_shader_parameter(&"anchor_uv")
 	_expect(
-		anchor_l_uv.y < 0.35 and anchor_r_uv.y < 0.35,
-		"front paired anchor_uv sits along the top edge (L=%s, R=%s)" % [str(anchor_l_uv), str(anchor_r_uv)]
+		lv.texture != null and not (lv.texture is AtlasTexture) and lv.texture.resource_path.ends_with("overlay_front_left.png")
+		and rv.texture != null and not (rv.texture is AtlasTexture) and rv.texture.resource_path.ends_with("overlay_front_right.png"),
+		"BlobTestNPCFront uses standalone sliced overlay_front_left.png and overlay_front_right.png"
 	)
+	_expect(
+		front_npc.body_sprite != null and front_npc.body_sprite.region_enabled
+		and front_npc.body_sprite.region_rect == Rect2(100.0, 400.0, 100.0, 200.0)
+		and front_npc.body_sprite.texture.resource_path == BLOOBTEST_SHEET_PATH,
+		"BlobTestNPCFront uses Row 3 Col 2 flat-chest standing sprite from bloobtest1.png"
+	)
+	if lv.texture != null and rv.texture != null:
+		var lb := _measure_opaque_bounds(lv.texture.get_image())
+		var rb := _measure_opaque_bounds(rv.texture.get_image())
+		var l_px := anchor_l_uv * lv.texture.get_size()
+		var r_px := anchor_r_uv * rv.texture.get_size()
+		_expect(
+			absf(l_px.y - (float(lb["min_y"]) + 0.5)) <= 1.5
+			and absf(r_px.y - (float(rb["min_y"]) + 0.5)) <= 1.5,
+			"front paired anchor_uv sits along the top opaque edge (L=%s minY=%d, R=%s minY=%d)" % [
+				str(l_px), int(lb["min_y"]), str(r_px), int(rb["min_y"])
+			]
+		)
 
 	# Pause auto_step for deterministic physics assertions on the pair.
 	lp.auto_step = false
@@ -678,15 +952,18 @@ func _test_three_quarter_variant() -> void:
 	root.add_child(fixture)
 	current_scene = fixture
 
+	var side_npc := BLOB_NPC_SCENE.instantiate() as BlobTestNPC
 	var front_npc := BLOB_NPC_FRONT_SCENE.instantiate() as BlobTestNPCFront
 	var tq_npc := BLOB_NPC_3Q_SCENE.instantiate() as BlobTestNPCThreeQuarter
-	_expect(tq_npc != null, "BlobTestNPCThreeQuarter scene instantiates cleanly")
-	if tq_npc == null:
+	_expect(side_npc != null and tq_npc != null, "BlobTestNPC and BlobTestNPCThreeQuarter instantiate cleanly")
+	if side_npc == null or tq_npc == null:
 		fixture.queue_free()
 		return
 
+	side_npc.position = Vector2(-120.0, 0.0)
 	front_npc.position = Vector2(-60.0, 0.0)
 	tq_npc.position = Vector2(0.0, 0.0)
+	fixture.add_child(side_npc)
 	fixture.add_child(front_npc)
 	fixture.add_child(tq_npc)
 
@@ -706,7 +983,25 @@ func _test_three_quarter_variant() -> void:
 	var fv := tq_npc.far_blob_visual
 	_expect(np != null and fp != null and np != fp, "3/4 NPC uses two independent AnchoredBlobPhysics instances")
 	_expect(nv != null and fv != null, "3/4 NPC has NearBlobVisual and FarBlobVisual")
-	_expect(nv.z_index > fv.z_index, "NearBlob renders in front of FarBlob (z %d > %d)" % [nv.z_index, fv.z_index])
+	var near_over_far := (
+		_get_effective_z_index(nv) > _get_effective_z_index(fv)
+		or (
+			_get_effective_z_index(nv) == _get_effective_z_index(fv)
+			and tq_npc.near_blob_anchor.get_index() > tq_npc.far_blob_anchor.get_index()
+		)
+	)
+	_expect(near_over_far, "NearBlob renders in front of FarBlob")
+	var effective_body_z := _get_effective_z_index(tq_npc.body_sprite)
+	var effective_near_z := _get_effective_z_index(nv)
+	var effective_far_z := _get_effective_z_index(fv)
+	var effective_player_z := _get_effective_z_index(player.sprite_2d if player.sprite_2d != null else player)
+	_expect(
+		effective_body_z == 0 and effective_near_z == 0 and effective_far_z == 0
+		and effective_near_z < effective_player_z and effective_far_z < effective_player_z,
+		"3/4 Body (%d), Far (%d), and Near (%d) share NPC layer 0 strictly behind Player (%d)" % [
+			effective_body_z, effective_far_z, effective_near_z, effective_player_z
+		]
+	)
 	_expect(
 		nv.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and fv.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
 		"3/4 visuals enforce TEXTURE_FILTER_NEAREST"
@@ -717,14 +1012,25 @@ func _test_three_quarter_variant() -> void:
 	_expect(mat_n != null and mat_f != null and mat_n != mat_f, "NearBlob and FarBlob have isolated ShaderMaterials")
 	_expect(mat_n.resource_local_to_scene and mat_f.resource_local_to_scene, "3/4 ShaderMaterials are local to scene")
 
-	# Verify FarBlob base art is darker (ambient occlusion) than NearBlob base art.
-	var near_img := nv.texture.get_image()
-	var far_img := fv.texture.get_image()
-	var near_mid_luma := near_img.get_pixel(16, 15).get_luminance()
-	var far_mid_luma := far_img.get_pixel(16, 15).get_luminance()
+	# Verify 3/4 uses standalone sliced Near/Far overlays and Row 3 Col 1 body sprite.
 	_expect(
-		far_mid_luma < near_mid_luma - 0.05,
-		"FarBlob has a visibly darker AO-shaded base tone than NearBlob (%.3f < %.3f)" % [far_mid_luma, near_mid_luma]
+		nv.texture != null and not (nv.texture is AtlasTexture) and nv.texture.resource_path.ends_with("overlay_3q_near.png")
+		and fv.texture != null and not (fv.texture is AtlasTexture) and fv.texture.resource_path.ends_with("overlay_3q_far.png"),
+		"BlobTestNPCThreeQuarter uses standalone sliced overlay_3q_near.png and overlay_3q_far.png"
+	)
+	_expect(
+		tq_npc.body_sprite != null and tq_npc.body_sprite.region_enabled
+		and tq_npc.body_sprite.region_rect == Rect2(0.0, 400.0, 100.0, 200.0)
+		and tq_npc.body_sprite.texture.resource_path == BLOOBTEST_SHEET_PATH,
+		"BlobTestNPCThreeQuarter uses Row 3 Col 1 flat-chest standing sprite from bloobtest1.png"
+	)
+	var near_bounds := _measure_opaque_bounds(nv.texture.get_image())
+	var far_bounds := _measure_opaque_bounds(fv.texture.get_image())
+	_expect(
+		float(far_bounds["avg_interior_luma"]) < float(near_bounds["avg_interior_luma"]),
+		"3/4 Far overlay has slightly deeper average shading than Near overlay (%.4f < %.4f)" % [
+			float(far_bounds["avg_interior_luma"]), float(near_bounds["avg_interior_luma"])
+		]
 	)
 
 	# Pause auto_step for deterministic physics assertions.
@@ -747,7 +1053,18 @@ func _test_three_quarter_variant() -> void:
 		]
 	)
 	_expect(nv.flip_h and fv.flip_h and tq_npc.body_sprite.flip_h, "facing = -1 flips body and both blob sprites horizontally")
-	_expect(nv.z_index > fv.z_index, "NearBlob remains rendered in front of FarBlob when facing = -1")
+	_expect(
+		is_equal_approx(tq_npc.body_sprite.position.x, -53.0),
+		"facing = -1 compensates asymmetric 100px cell body pivot (-46 -> -53) so 3/4 flips in place"
+	)
+	var near_over_far_flipped := (
+		_get_effective_z_index(nv) > _get_effective_z_index(fv)
+		or (
+			_get_effective_z_index(nv) == _get_effective_z_index(fv)
+			and tq_npc.near_blob_anchor.get_index() > tq_npc.far_blob_anchor.get_index()
+		)
+	)
+	_expect(near_over_far_flipped, "NearBlob remains rendered in front of FarBlob when facing = -1")
 
 	# Horizontal hit from RIGHT (dir = LEFT) while facing = -1 hits NearBlob first, FarBlob delayed & attenuated.
 	np.reset_to_rest()
@@ -831,13 +1148,71 @@ func _test_three_quarter_variant() -> void:
 		"Near/Far anchor stagger scales proportionally across slider range (%.0f px -> %.0f px)" % [small_stagger, big_stagger]
 	)
 
-	# All slider syncs Front and 3/4 together.
-	all_slider.value = 1.35
+	# All slider syncs Side, Front, and 3/4 together all the way to 2.0x.
+	all_slider.value = 2.0
 	_expect(
-		is_equal_approx(front_npc.blob_size_scale, 1.35) and is_equal_approx(tq_npc.blob_size_scale, 1.35),
-		"All size slider syncs Front and 3/4 variants together (1.35x)"
+		is_equal_approx(side_npc.blob_size_scale, 2.0)
+		and is_equal_approx(front_npc.blob_size_scale, 2.0)
+		and is_equal_approx(tq_npc.blob_size_scale, 2.0),
+		"All size slider syncs Side, Front, and 3/4 variants cleanly up to 2.0x"
 	)
-	all_slider.value = 1.1
+	all_slider.value = 1.0
+
+	# HUD Squishiness slider syncs Side, Front, and 3/4 simultaneously.
+	var squish_slider := front_npc.get_squishiness_slider()
+	_expect(squish_slider != null, "BlobSizeSliderHud exposes live SquishinessSlider")
+	if squish_slider != null:
+		squish_slider.value = 2.15
+		_expect(
+			is_equal_approx(side_npc.blob_squishiness, 2.15)
+			and is_equal_approx(front_npc.blob_squishiness, 2.15)
+			and is_equal_approx(tq_npc.blob_squishiness, 2.15)
+			and is_equal_approx(side_npc.blob_physics.squishiness, 2.15)
+			and is_equal_approx(front_npc.left_blob_physics.squishiness, 2.15)
+			and is_equal_approx(tq_npc.near_blob_physics.squishiness, 2.15),
+			"SquishinessSlider syncs squishiness across Side, Front, and 3/4 physics (2.15x)"
+		)
+		squish_slider.value = 1.0
+
+	# Verify strictly independent per-lobe Pull & Release (Front left leaves right ungrabbed + partner_offset_px bends divider; 3/4 Near leaves Far ungrabbed).
+	front_npc.left_blob_physics.reset_to_rest()
+	front_npc.right_blob_physics.reset_to_rest()
+	front_npc.begin_blob_pull(-1, Vector2(-12.0, 8.0))
+	for _i in range(6):
+		front_npc.step_pair_with_torso_acceleration(1.0 / 60.0, Vector2.ZERO)
+	var pushed_partner_on_right: Vector2 = front_npc.right_blob_visual.get_blob_material().get_shader_parameter(&"partner_offset_px")
+	_expect(
+		front_npc.left_blob_physics.is_grabbed and not front_npc.right_blob_physics.is_grabbed
+		and front_npc.right_blob_physics.offset.is_equal_approx(front_npc.right_blob_physics.gravity_sag)
+		and pushed_partner_on_right.x < -1.0,
+		"dragging Front left lobe pulls ONLY left independently and syncs partner_offset_px (%s) for divider bending" % [str(pushed_partner_on_right)]
+	)
+	front_npc.release_blob_pull(1.0)
+	_expect(not front_npc.left_blob_physics.is_grabbed, "Front pull release snaps back cleanly")
+
+	tq_npc.facing = -1
+	tq_npc.near_blob_physics.reset_to_rest()
+	tq_npc.far_blob_physics.reset_to_rest()
+	tq_npc.begin_blob_pull(1, Vector2(-12.0, 6.0))
+	for _i in range(6):
+		tq_npc.step_pair_with_torso_acceleration(1.0 / 60.0, Vector2.ZERO)
+	_expect(
+		tq_npc.near_blob_physics.is_grabbed and not tq_npc.far_blob_physics.is_grabbed
+		and tq_npc.near_blob_physics.offset.x > 1.0,
+		"3/4 flipped pull grabs ONLY Near independently and converts leftward world drag into local forward stretch (+X=%.2f)" % tq_npc.near_blob_physics.offset.x
+	)
+	tq_npc.release_blob_pull(1.0)
+	tq_npc.facing = 1
+
+	# HUD Walk toggle button toggles sibling BlobTestNPC.preview_walk_cycle live.
+	var walk_btn := front_npc.get_walk_preview_button()
+	_expect(walk_btn != null, "BlobSizeSliderHud exposes WalkPreviewButton toggle")
+	if walk_btn != null:
+		_expect(not side_npc.preview_walk_cycle and walk_btn.text == "Walk: OFF", "Walk toggle button initializes to Walk: OFF")
+		walk_btn.pressed.emit()
+		_expect(side_npc.preview_walk_cycle and walk_btn.text == "Walk: ON", "pressing Walk toggle enables BlobTestNPC walk cycle preview")
+		walk_btn.pressed.emit()
+		_expect(not side_npc.preview_walk_cycle and walk_btn.text == "Walk: OFF", "pressing Walk toggle again restores static side pose")
 
 	# 4. Live PlayerAttackHitbox hit + anchored base never drifts.
 	var rest_near_world := tq_npc.get_near_anchor_world_position()

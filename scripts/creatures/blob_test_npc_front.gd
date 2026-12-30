@@ -25,20 +25,33 @@ const CYCLE_MODES: Array[Dictionary] = [
 
 @export_group("Size Scale")
 ## Uniform pixel-snapped visual size scale for both paired front masses (0.5x to 2.0x).
-@export_range(0.5, 2.0, 0.05, "suffix:x") var blob_size_scale: float = 1.1:
+@export_range(0.5, 2.0, 0.05, "suffix:x") var blob_size_scale: float = 1.0:
 	set(value):
 		blob_size_scale = clampf(value, 0.5, 2.0)
 		_apply_size_scale()
+## Master squishiness scale (higher = stretches/deforms more on impacts and pulls; lower = firmer).
+@export_range(0.25, 2.5, 0.05, "suffix:x") var blob_squishiness: float = 1.0:
+	set(value):
+		blob_squishiness = clampf(value, 0.25, 2.5)
+		_apply_squishiness()
 ## Subtly scales resting gravity sag and max bounce travel with sqrt(blob_size_scale).
 @export var scale_physics_with_size: bool = true:
 	set(value):
 		scale_physics_with_size = value
 		_apply_size_scale()
-## Shows a compact bottom-left in-game HSlider overlay to adjust blob size live (hidden in Clean Mode).
+## Shows a compact bottom-left in-game HSlider overlay to adjust blob size & squishiness live (hidden in Clean Mode).
 @export var show_size_slider_ui: bool = true:
 	set(value):
 		show_size_slider_ui = value
 		_refresh_size_slider_visibility()
+
+@export_group("Pull / Drag")
+## Minimum pointer drag distance (world px) before a click switches into interactive Pull mode.
+@export_range(1.0, 16.0, 0.5, "suffix:px") var pull_drag_threshold_px: float = 4.0
+## Converts mouse drag delta (world px) into local elastic pull distance.
+@export_range(0.15, 1.5, 0.05) var pull_drag_sensitivity: float = 0.55
+## Optional sympathetic pull ratio on the opposite lobe (0.0 = strictly independent per-lobe pull).
+@export_range(0.0, 0.75, 0.05) var partner_pull_coupling: float = 0.0
 
 @export_group("Paired Coupling")
 ## Delay (seconds) before an attenuated lateral ripple hits the opposite side.
@@ -95,7 +108,7 @@ const CYCLE_MODES: Array[Dictionary] = [
 var _last_damage_tags: Array[StringName] = []
 var _cycle_index: int = 0
 var _bump_cooldown: float = 0.0
-var _last_hit_caption: String = "Click / J L K U O / H"
+var _last_hit_caption: String = "J/L/K/U/O"
 var _last_hit_caption_timer: float = 0.0
 var _base_left_stiffness: float = 320.0
 var _base_right_stiffness: float = 320.0
@@ -115,7 +128,15 @@ var _three_quarter_slider: HSlider
 var _three_quarter_slider_value_label: Label
 var _side_slider: HSlider
 var _side_slider_value_label: Label
+var _squish_slider: HSlider
+var _squish_slider_value_label: Label
+var _walk_preview_button: Button
 var _syncing_slider_ui: bool = false
+var _pointer_down: bool = false
+var _pointer_button: int = MOUSE_BUTTON_LEFT
+var _pointer_press_world: Vector2 = Vector2.ZERO
+var _is_dragging_pull: bool = false
+var _grabbed_side: int = 0 # -1 = left, +1 = right, 0 = both (center)
 
 
 func _ready() -> void:
@@ -129,6 +150,7 @@ func _ready() -> void:
 	_sync_pair_tuning()
 	_capture_base_physics()
 	_apply_size_scale()
+	_apply_squishiness()
 	if body_bump_area != null and not body_bump_area.body_entered.is_connected(_on_body_bump_entered):
 		body_bump_area.body_entered.connect(_on_body_bump_entered)
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
@@ -138,6 +160,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_active_pull()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 	if _slider_layer != null and is_instance_valid(_slider_layer):
 		_slider_layer.queue_free()
@@ -150,29 +173,67 @@ func _process(delta: float) -> void:
 	if _last_hit_caption_timer > 0.0:
 		_last_hit_caption_timer = maxf(_last_hit_caption_timer - maxf(delta, 0.0), 0.0)
 		if _last_hit_caption_timer <= 0.0:
-			_last_hit_caption = "Click / J L K U O / H"
+			_last_hit_caption = "J/L/K/U/O"
+	_sync_partner_offsets_to_visuals()
 	_refresh_debug_label()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _can_use_debug_triggers():
+		_cancel_active_pull()
 		return
 
 	var mouse_event := event as InputEventMouseButton
-	if mouse_event != null and mouse_event.pressed:
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT or mouse_event.button_index == MOUSE_BUTTON_RIGHT:
+	if mouse_event != null and (
+		mouse_event.button_index == MOUSE_BUTTON_LEFT
+		or mouse_event.button_index == MOUSE_BUTTON_RIGHT
+	):
+		if mouse_event.pressed:
 			var click_world := get_global_mouse_position()
 			var chest_center := get_chest_center_world_position()
-			var dist := click_world.distance_to(chest_center)
-			if dist <= maxf(debug_click_radius_px, 8.0):
-				var mult := debug_heavy_multiplier if mouse_event.button_index == MOUSE_BUTTON_RIGHT else 1.0
-				if dist <= maxf(center_poke_radius_px, 4.0):
-					trigger_center_poke(mult)
-				else:
-					var dir := (chest_center - click_world).normalized()
-					trigger_debug_impulse(dir, mult)
+			var hit_radius := maxf(debug_click_radius_px, 18.0 * blob_size_scale)
+			if click_world.distance_to(chest_center) <= hit_radius:
+				_pointer_down = true
+				_pointer_button = mouse_event.button_index
+				_pointer_press_world = click_world
+				_is_dragging_pull = false
+				# Strictly independent per-lobe selection: left half grabs Left lobe, right half grabs Right lobe.
+				_grabbed_side = -1 if click_world.x < chest_center.x else 1
 				get_viewport().set_input_as_handled()
 				return
+		elif _pointer_down and mouse_event.button_index == _pointer_button:
+			var release_world := get_global_mouse_position()
+			var was_dragging := _is_dragging_pull
+			var btn := _pointer_button
+			_pointer_down = false
+			_is_dragging_pull = false
+			if was_dragging:
+				release_blob_pull(debug_heavy_multiplier if btn == MOUSE_BUTTON_RIGHT else 1.0)
+			else:
+				# Quick click & release without drag = PUSH (center squish or directional push).
+				var chest_center := get_chest_center_world_position()
+				var dist := release_world.distance_to(chest_center)
+				var mult := debug_heavy_multiplier if btn == MOUSE_BUTTON_RIGHT else 1.0
+				if dist <= maxf(center_poke_radius_px, 4.0):
+					trigger_center_poke(mult, "PUSH CENTER")
+				else:
+					var dir := (chest_center - release_world).normalized()
+					trigger_debug_impulse(dir, mult, "PUSH (%+.1f,%+.1f)" % [dir.x, dir.y])
+			get_viewport().set_input_as_handled()
+			return
+
+	var motion_event := event as InputEventMouseMotion
+	if motion_event != null and _pointer_down:
+		var current_world := get_global_mouse_position()
+		var drag_delta := current_world - _pointer_press_world
+		if _is_dragging_pull or drag_delta.length() >= maxf(pull_drag_threshold_px, 1.0):
+			if not _is_dragging_pull:
+				_is_dragging_pull = true
+				begin_blob_pull(_grabbed_side, drag_delta * pull_drag_sensitivity)
+			else:
+				update_blob_pull(drag_delta * pull_drag_sensitivity)
+			get_viewport().set_input_as_handled()
+			return
 
 	var key_event := event as InputEventKey
 	if key_event == null or not key_event.pressed or key_event.echo:
@@ -264,10 +325,20 @@ func step_pair_with_torso_acceleration(delta: float, world_acceleration: Vector2
 		left_blob_physics.step(delta, world_acceleration)
 	if right_blob_physics != null and is_instance_valid(right_blob_physics):
 		right_blob_physics.step(delta, world_acceleration)
+	_sync_partner_offsets_to_visuals()
 	if left_blob_visual != null and is_instance_valid(left_blob_visual):
 		left_blob_visual.sync_from_physics()
 	if right_blob_visual != null and is_instance_valid(right_blob_visual):
 		right_blob_visual.sync_from_physics()
+
+
+func _sync_partner_offsets_to_visuals() -> void:
+	var loff := left_blob_physics.get_effective_offset_px() if left_blob_physics != null and is_instance_valid(left_blob_physics) else Vector2.ZERO
+	var roff := right_blob_physics.get_effective_offset_px() if right_blob_physics != null and is_instance_valid(right_blob_physics) else Vector2.ZERO
+	if left_blob_visual != null and is_instance_valid(left_blob_visual):
+		left_blob_visual.set_partner_offset_px(roff)
+	if right_blob_visual != null and is_instance_valid(right_blob_visual):
+		right_blob_visual.set_partner_offset_px(loff)
 
 
 func get_left_anchor_world_position() -> Vector2:
@@ -275,7 +346,7 @@ func get_left_anchor_world_position() -> Vector2:
 		return left_blob_visual.get_anchor_world_position()
 	if left_blob_anchor != null and is_instance_valid(left_blob_anchor):
 		return left_blob_anchor.global_position
-	return global_position + Vector2(-5.0, -45.0)
+	return global_position + Vector2(0.0, -76.0)
 
 
 func get_right_anchor_world_position() -> Vector2:
@@ -283,11 +354,11 @@ func get_right_anchor_world_position() -> Vector2:
 		return right_blob_visual.get_anchor_world_position()
 	if right_blob_anchor != null and is_instance_valid(right_blob_anchor):
 		return right_blob_anchor.global_position
-	return global_position + Vector2(4.0, -45.0)
+	return global_position + Vector2(0.0, -76.0)
 
 
 func get_chest_center_world_position() -> Vector2:
-	return (get_left_anchor_world_position() + get_right_anchor_world_position()) * 0.5 + Vector2(0.0, 6.0 * blob_size_scale)
+	return (get_left_anchor_world_position() + get_right_anchor_world_position()) * 0.5 + Vector2(0.0, 8.0 * blob_size_scale)
 
 
 func get_attack_aim_position() -> Vector2:
@@ -296,6 +367,82 @@ func get_attack_aim_position() -> Vector2:
 
 func set_blob_size_scale(scale_value: float) -> void:
 	blob_size_scale = scale_value
+
+
+func set_blob_squishiness(squish_value: float) -> void:
+	blob_squishiness = squish_value
+
+
+func begin_blob_pull(side: int, world_drag_delta: Vector2 = Vector2.ZERO) -> void:
+	_grabbed_side = clampi(side, -1, 1)
+	var couple := clampf(partner_pull_coupling, 0.0, 0.75)
+	if left_blob_physics != null and is_instance_valid(left_blob_physics):
+		if _grabbed_side <= 0:
+			left_blob_physics.begin_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			left_blob_physics.begin_world_pull(world_drag_delta * couple)
+	if right_blob_physics != null and is_instance_valid(right_blob_physics):
+		if _grabbed_side >= 0:
+			right_blob_physics.begin_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			right_blob_physics.begin_world_pull(world_drag_delta * couple)
+	_sync_partner_offsets_to_visuals()
+	var side_tag := "L" if _grabbed_side < 0 else ("R" if _grabbed_side > 0 else "LR")
+	_last_hit_caption = "PULL %s (%+.0f,%+.0f)" % [side_tag, world_drag_delta.x, world_drag_delta.y]
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func update_blob_pull(world_drag_delta: Vector2) -> void:
+	var couple := clampf(partner_pull_coupling, 0.0, 0.75)
+	if left_blob_physics != null and is_instance_valid(left_blob_physics):
+		if _grabbed_side <= 0:
+			left_blob_physics.update_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			left_blob_physics.update_world_pull(world_drag_delta * couple)
+	if right_blob_physics != null and is_instance_valid(right_blob_physics):
+		if _grabbed_side >= 0:
+			right_blob_physics.update_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			right_blob_physics.update_world_pull(world_drag_delta * couple)
+	_sync_partner_offsets_to_visuals()
+	var side_tag := "L" if _grabbed_side < 0 else ("R" if _grabbed_side > 0 else "LR")
+	_last_hit_caption = "PULL %s (%+.0f,%+.0f)" % [side_tag, world_drag_delta.x, world_drag_delta.y]
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func release_blob_pull(snap_multiplier: float = 1.0) -> void:
+	if left_blob_physics != null and is_instance_valid(left_blob_physics) and left_blob_physics.is_grabbed:
+		left_blob_physics.release_pull(snap_multiplier)
+	if right_blob_physics != null and is_instance_valid(right_blob_physics) and right_blob_physics.is_grabbed:
+		right_blob_physics.release_pull(snap_multiplier)
+	_sync_partner_offsets_to_visuals()
+	_last_hit_caption = "RELEASE SNAP"
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func _cancel_active_pull() -> void:
+	_pointer_down = false
+	_is_dragging_pull = false
+	if left_blob_physics != null and is_instance_valid(left_blob_physics) and left_blob_physics.is_grabbed:
+		left_blob_physics.cancel_pull()
+	if right_blob_physics != null and is_instance_valid(right_blob_physics) and right_blob_physics.is_grabbed:
+		right_blob_physics.cancel_pull()
+
+
+func _apply_squishiness() -> void:
+	if left_blob_physics != null and is_instance_valid(left_blob_physics):
+		left_blob_physics.squishiness = blob_squishiness
+	if right_blob_physics != null and is_instance_valid(right_blob_physics):
+		right_blob_physics.squishiness = blob_squishiness
+	if _squish_slider != null and is_instance_valid(_squish_slider) and not _syncing_slider_ui:
+		_syncing_slider_ui = true
+		_squish_slider.value = blob_squishiness
+		_syncing_slider_ui = false
+	if _squish_slider_value_label != null and is_instance_valid(_squish_slider_value_label):
+		_squish_slider_value_label.text = "%.2fx" % blob_squishiness
 
 
 func get_all_size_slider() -> HSlider:
@@ -312,6 +459,14 @@ func get_three_quarter_size_slider() -> HSlider:
 
 func get_side_size_slider() -> HSlider:
 	return _side_slider
+
+
+func get_squishiness_slider() -> HSlider:
+	return _squish_slider
+
+
+func get_walk_preview_button() -> Button:
+	return _walk_preview_button
 
 
 func _capture_base_physics() -> void:
@@ -380,8 +535,8 @@ func _build_size_slider_ui() -> void:
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 12.0
-	panel.offset_right = 246.0
-	panel.offset_top = -128.0
+	panel.offset_right = 282.0
+	panel.offset_top = -164.0
 	panel.offset_bottom = -12.0
 
 	var style := StyleBoxFlat.new()
@@ -411,11 +566,24 @@ func _build_size_slider_ui() -> void:
 	vbox.add_child(header_row)
 
 	var title := Label.new()
-	title.text = "Blob Size Scale"
+	title.text = "Blob Controls"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.82, 1.0))
 	header_row.add_child(title)
+
+	var sibling_side := _find_sibling_side_npc()
+	_walk_preview_button = Button.new()
+	_walk_preview_button.name = "WalkPreviewButton"
+	_walk_preview_button.focus_mode = Control.FOCUS_NONE
+	_walk_preview_button.custom_minimum_size = Vector2(62.0, 18.0)
+	_walk_preview_button.add_theme_font_size_override("font_size", 9)
+	_walk_preview_button.add_theme_color_override("font_color", Color(0.14, 0.17, 0.18, 1.0))
+	_walk_preview_button.pressed.connect(_on_walk_preview_pressed)
+	header_row.add_child(_walk_preview_button)
+	if sibling_side != null and not sibling_side.walk_preview_changed.is_connected(_on_sibling_walk_preview_changed):
+		sibling_side.walk_preview_changed.connect(_on_sibling_walk_preview_changed)
+	_refresh_walk_preview_button(sibling_side.preview_walk_cycle if sibling_side != null else false)
 
 	var flip_btn := Button.new()
 	flip_btn.name = "FlipThreeQuarterButton"
@@ -451,12 +619,23 @@ func _build_size_slider_ui() -> void:
 	_three_quarter_slider.value_changed.connect(_on_three_quarter_slider_changed)
 
 	# Side size slider row
-	var sibling_side := _find_sibling_side_npc()
 	var initial_side_scale := sibling_side.blob_size_scale if sibling_side != null else 1.0
-	var side_parts := _add_slider_row(vbox, "Side", "SideSizeSlider", 0.5, 1.5, initial_side_scale, label_color, value_color)
+	var side_parts := _add_slider_row(vbox, "Side", "SideSizeSlider", 0.5, 2.0, initial_side_scale, label_color, value_color)
 	_side_slider = side_parts["slider"] as HSlider
 	_side_slider_value_label = side_parts["value_label"] as Label
 	_side_slider.value_changed.connect(_on_side_slider_changed)
+
+	# Master Squishiness slider row (syncs Side, Front, and 3/4)
+	var squish_parts := _add_slider_row(vbox, "Squish", "SquishinessSlider", 0.25, 2.5, blob_squishiness, Color(0.92, 0.88, 1.0, 1.0), Color(0.84, 0.94, 1.0, 1.0))
+	_squish_slider = squish_parts["slider"] as HSlider
+	_squish_slider_value_label = squish_parts["value_label"] as Label
+	_squish_slider.value_changed.connect(_on_squish_slider_changed)
+
+	var hint := Label.new()
+	hint.text = "Drag blob = Pull | Click / Hit / Walk = Push"
+	hint.add_theme_font_size_override("font_size", 9)
+	hint.add_theme_color_override("font_color", Color(0.76, 0.74, 0.70, 0.92))
+	vbox.add_child(hint)
 
 
 func _add_slider_row(
@@ -475,7 +654,7 @@ func _add_slider_row(
 
 	var lbl := Label.new()
 	lbl.text = row_label_text
-	lbl.custom_minimum_size = Vector2(36.0, 0.0)
+	lbl.custom_minimum_size = Vector2(40.0, 0.0)
 	lbl.add_theme_font_size_override("font_size", 10)
 	lbl.add_theme_color_override("font_color", label_color)
 	row.add_child(lbl)
@@ -517,7 +696,7 @@ func _on_all_slider_changed(value: float) -> void:
 	var sibling_3q := _find_sibling_three_quarter_npc()
 	if sibling_3q != null:
 		sibling_3q.set_blob_size_scale(value)
-	var clamped_side := clampf(value, 0.5, 1.5)
+	var clamped_side := clampf(value, 0.5, 2.0)
 	if _side_slider != null and is_instance_valid(_side_slider):
 		_side_slider.value = clamped_side
 	if _side_slider_value_label != null and is_instance_valid(_side_slider_value_label):
@@ -556,10 +735,45 @@ func _on_side_slider_changed(value: float) -> void:
 		sibling_side.set_blob_size_scale(value)
 
 
+func _on_squish_slider_changed(value: float) -> void:
+	if _squish_slider_value_label != null and is_instance_valid(_squish_slider_value_label):
+		_squish_slider_value_label.text = "%.2fx" % value
+	if _syncing_slider_ui:
+		return
+	_syncing_slider_ui = true
+	blob_squishiness = value
+	var sibling_side := _find_sibling_side_npc()
+	if sibling_side != null:
+		sibling_side.set_blob_squishiness(value)
+	var sibling_3q := _find_sibling_three_quarter_npc()
+	if sibling_3q != null:
+		sibling_3q.set_blob_squishiness(value)
+	_syncing_slider_ui = false
+
+
 func _on_flip_three_quarter_pressed() -> void:
 	var sibling_3q := _find_sibling_three_quarter_npc()
 	if sibling_3q != null:
 		sibling_3q.toggle_facing()
+
+
+func _on_walk_preview_pressed() -> void:
+	var sibling_side := _find_sibling_side_npc()
+	if sibling_side != null:
+		if not sibling_side.walk_preview_changed.is_connected(_on_sibling_walk_preview_changed):
+			sibling_side.walk_preview_changed.connect(_on_sibling_walk_preview_changed)
+		sibling_side.toggle_preview_walk_cycle()
+		_refresh_walk_preview_button(sibling_side.preview_walk_cycle)
+
+
+func _on_sibling_walk_preview_changed(enabled: bool) -> void:
+	_refresh_walk_preview_button(enabled)
+
+
+func _refresh_walk_preview_button(enabled: bool) -> void:
+	if _walk_preview_button == null or not is_instance_valid(_walk_preview_button):
+		return
+	_walk_preview_button.text = "Walk: ON" if enabled else "Walk: OFF"
 
 
 func _find_sibling_side_npc() -> BlobTestNPC:
@@ -696,12 +910,13 @@ func _resolve_impact_direction(
 
 		var dx := center_pos.x - player_source.global_position.x
 		var dy := center_pos.y - strike_y
+		var same_ground_level := absf(player_source.global_position.y - global_position.y) < 20.0
 
-		if hit_tags.has(&"overhead"):
+		if hit_tags.has(&"overhead") or player_source.global_position.y < global_position.y - 20.0:
 			dy = maxf(dy, 28.0)
 		elif hit_tags.has(&"crouch") or hit_tags.has(&"low"):
-			dy = minf(dy, -20.0)
-		elif absf(dy) < 10.0 and absf(dx) >= 8.0:
+			dy = minf(dy, -24.0)
+		elif (same_ground_level or absf(dy) < 10.0) and absf(dx) >= 8.0:
 			dy = 0.0
 
 		var vec := Vector2(dx, dy)
@@ -773,6 +988,6 @@ func _refresh_debug_label() -> void:
 		return
 	var loff := left_blob_physics.get_render_offset_px() if left_blob_physics != null else Vector2.ZERO
 	var roff := right_blob_physics.get_render_offset_px() if right_blob_physics != null else Vector2.ZERO
-	debug_label.text = "Blob Front NPC\n%s L[%+.0f,%+.0f] R[%+.0f,%+.0f]" % [
+	debug_label.text = "Front\n%s L[%+.0f,%+.0f] R[%+.0f,%+.0f]" % [
 		_last_hit_caption, loff.x, loff.y, roff.x, roff.y
 	]

@@ -35,15 +35,28 @@ const CARDINAL_DIRECTION_LABELS: PackedStringArray = [
 		facing = -1 if value < 0 else 1
 		_apply_facing_and_layout()
 ## Uniform pixel-snapped size scale for both NearBlob and FarBlob (wired to the live size slider).
-@export_range(0.5, 2.0, 0.05, "suffix:x") var blob_size_scale: float = 1.1:
+@export_range(0.5, 2.0, 0.05, "suffix:x") var blob_size_scale: float = 1.0:
 	set(value):
 		blob_size_scale = clampf(value, 0.5, 2.0)
 		_apply_size_scale()
+## Master squishiness scale (higher = stretches/deforms more on impacts and pulls; lower = firmer).
+@export_range(0.25, 2.5, 0.05, "suffix:x") var blob_squishiness: float = 1.0:
+	set(value):
+		blob_squishiness = clampf(value, 0.25, 2.5)
+		_apply_squishiness()
 ## Subtly adjusts physics feel with size (larger = more sag & slightly softer/lower damping; smaller = firmer/snappier).
 @export var scale_physics_with_size: bool = true:
 	set(value):
 		scale_physics_with_size = value
 		_apply_size_scale()
+
+@export_group("Pull / Drag")
+## Minimum pointer drag distance (world px) before a click switches into interactive Pull mode.
+@export_range(1.0, 16.0, 0.5, "suffix:px") var pull_drag_threshold_px: float = 4.0
+## Converts mouse drag delta (world px) into local elastic pull distance.
+@export_range(0.15, 1.5, 0.05) var pull_drag_sensitivity: float = 0.55
+## Optional sympathetic pull ratio on the opposite depth lobe (0.0 = strictly independent per-lobe pull).
+@export_range(0.0, 0.75, 0.05) var partner_pull_coupling: float = 0.0
 
 @export_group("3/4 Depth Coupling")
 ## Delay (seconds) before an attenuated horizontal impact ripples to the opposite depth layer.
@@ -98,7 +111,7 @@ const CARDINAL_DIRECTION_LABELS: PackedStringArray = [
 var _last_damage_tags: Array[StringName] = []
 var _cycle_index: int = 0
 var _bump_cooldown: float = 0.0
-var _last_hit_caption: String = "Click / J L K U / H / T"
+var _last_hit_caption: String = "J/L/K/U/T"
 var _last_hit_caption_timer: float = 0.0
 
 var _base_near_stiffness: float = 320.0
@@ -110,6 +123,11 @@ var _base_far_damping: float = 12.5
 var _base_far_sag: Vector2 = Vector2(0.22, 0.74)
 var _base_far_max_offset: float = 2.05
 var _base_physics_captured: bool = false
+var _pointer_down: bool = false
+var _pointer_button: int = MOUSE_BUTTON_LEFT
+var _pointer_press_world: Vector2 = Vector2.ZERO
+var _is_dragging_pull: bool = false
+var _grabbed_layer: int = 0 # 1 = Near, -1 = Far, 0 = both
 
 
 func _ready() -> void:
@@ -124,6 +142,7 @@ func _ready() -> void:
 	_sync_pair_tuning()
 	_apply_facing_and_layout()
 	_apply_size_scale()
+	_apply_squishiness()
 	if body_bump_area != null and not body_bump_area.body_entered.is_connected(_on_body_bump_entered):
 		body_bump_area.body_entered.connect(_on_body_bump_entered)
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
@@ -131,6 +150,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_active_pull()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
 
 
@@ -140,26 +160,67 @@ func _process(delta: float) -> void:
 	if _last_hit_caption_timer > 0.0:
 		_last_hit_caption_timer = maxf(_last_hit_caption_timer - maxf(delta, 0.0), 0.0)
 		if _last_hit_caption_timer <= 0.0:
-			_last_hit_caption = "Click / J L K U / H / T"
+			_last_hit_caption = "J/L/K/U/T"
 	_refresh_debug_label()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _can_use_debug_triggers():
+		_cancel_active_pull()
 		return
 
 	var mouse_event := event as InputEventMouseButton
-	if mouse_event != null and mouse_event.pressed:
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT or mouse_event.button_index == MOUSE_BUTTON_RIGHT:
+	if mouse_event != null and (
+		mouse_event.button_index == MOUSE_BUTTON_LEFT
+		or mouse_event.button_index == MOUSE_BUTTON_RIGHT
+	):
+		if mouse_event.pressed:
 			var click_world := get_global_mouse_position()
 			var center_world := get_chest_center_world_position()
-			if click_world.distance_to(center_world) <= maxf(debug_click_radius_px, 8.0):
-				var away := center_world - click_world
-				var dir := away.normalized() if away.length_squared() > 16.0 else Vector2.DOWN
-				var mult := debug_heavy_multiplier if mouse_event.button_index == MOUSE_BUTTON_RIGHT else 1.0
-				trigger_debug_impulse(dir, mult)
+			var hit_radius := maxf(debug_click_radius_px, 18.0 * blob_size_scale)
+			if click_world.distance_to(center_world) <= hit_radius:
+				_pointer_down = true
+				_pointer_button = mouse_event.button_index
+				_pointer_press_world = click_world
+				_is_dragging_pull = false
+				# Strictly independent per-lobe selection: foreground Near lobe takes priority if closer, else Far lobe.
+				var near_center := get_near_anchor_world_position() + Vector2(1.6 * float(facing), 10.0) * blob_size_scale
+				var far_center := get_far_anchor_world_position() + Vector2(3.6 * float(facing), 10.0) * blob_size_scale
+				var near_dist := click_world.distance_to(near_center)
+				var far_dist := click_world.distance_to(far_center)
+				_grabbed_layer = 1 if near_dist <= far_dist else -1
 				get_viewport().set_input_as_handled()
 				return
+		elif _pointer_down and mouse_event.button_index == _pointer_button:
+			var release_world := get_global_mouse_position()
+			var was_dragging := _is_dragging_pull
+			var btn := _pointer_button
+			_pointer_down = false
+			_is_dragging_pull = false
+			if was_dragging:
+				release_blob_pull(debug_heavy_multiplier if btn == MOUSE_BUTTON_RIGHT else 1.0)
+			else:
+				# Quick click & release without drag = PUSH away from click position.
+				var center_world := get_chest_center_world_position()
+				var away := center_world - release_world
+				var dir := away.normalized() if away.length_squared() > 9.0 else Vector2.DOWN
+				var mult := debug_heavy_multiplier if btn == MOUSE_BUTTON_RIGHT else 1.0
+				trigger_debug_impulse(dir, mult, "PUSH (%+.1f,%+.1f)" % [dir.x, dir.y])
+			get_viewport().set_input_as_handled()
+			return
+
+	var motion_event := event as InputEventMouseMotion
+	if motion_event != null and _pointer_down:
+		var current_world := get_global_mouse_position()
+		var drag_delta := current_world - _pointer_press_world
+		if _is_dragging_pull or drag_delta.length() >= maxf(pull_drag_threshold_px, 1.0):
+			if not _is_dragging_pull:
+				_is_dragging_pull = true
+				begin_blob_pull(_grabbed_layer, drag_delta * pull_drag_sensitivity)
+			else:
+				update_blob_pull(drag_delta * pull_drag_sensitivity)
+			get_viewport().set_input_as_handled()
+			return
 
 	var key_event := event as InputEventKey
 	if key_event == null or not key_event.pressed or key_event.echo:
@@ -230,6 +291,73 @@ func set_blob_size_scale(scale_value: float) -> void:
 	blob_size_scale = scale_value
 
 
+func set_blob_squishiness(squish_value: float) -> void:
+	blob_squishiness = squish_value
+
+
+func begin_blob_pull(layer: int, world_drag_delta: Vector2 = Vector2.ZERO) -> void:
+	_grabbed_layer = clampi(layer, -1, 1)
+	var couple := clampf(partner_pull_coupling, 0.0, 0.75)
+	if near_blob_physics != null and is_instance_valid(near_blob_physics):
+		if _grabbed_layer >= 0:
+			near_blob_physics.begin_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			near_blob_physics.begin_world_pull(world_drag_delta * couple)
+	if far_blob_physics != null and is_instance_valid(far_blob_physics):
+		if _grabbed_layer <= 0:
+			far_blob_physics.begin_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			far_blob_physics.begin_world_pull(world_drag_delta * couple)
+	var layer_tag := "N" if _grabbed_layer > 0 else ("F" if _grabbed_layer < 0 else "NF")
+	_last_hit_caption = "PULL %s (%+.0f,%+.0f)" % [layer_tag, world_drag_delta.x, world_drag_delta.y]
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func update_blob_pull(world_drag_delta: Vector2) -> void:
+	var couple := clampf(partner_pull_coupling, 0.0, 0.75)
+	if near_blob_physics != null and is_instance_valid(near_blob_physics):
+		if _grabbed_layer >= 0:
+			near_blob_physics.update_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			near_blob_physics.update_world_pull(world_drag_delta * couple)
+	if far_blob_physics != null and is_instance_valid(far_blob_physics):
+		if _grabbed_layer <= 0:
+			far_blob_physics.update_world_pull(world_drag_delta)
+		elif couple > 0.001:
+			far_blob_physics.update_world_pull(world_drag_delta * couple)
+	var layer_tag := "N" if _grabbed_layer > 0 else ("F" if _grabbed_layer < 0 else "NF")
+	_last_hit_caption = "PULL %s (%+.0f,%+.0f)" % [layer_tag, world_drag_delta.x, world_drag_delta.y]
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func release_blob_pull(snap_multiplier: float = 1.0) -> void:
+	if near_blob_physics != null and is_instance_valid(near_blob_physics) and near_blob_physics.is_grabbed:
+		near_blob_physics.release_pull(snap_multiplier)
+	if far_blob_physics != null and is_instance_valid(far_blob_physics) and far_blob_physics.is_grabbed:
+		far_blob_physics.release_pull(snap_multiplier)
+	_last_hit_caption = "RELEASE SNAP"
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func _cancel_active_pull() -> void:
+	_pointer_down = false
+	_is_dragging_pull = false
+	if near_blob_physics != null and is_instance_valid(near_blob_physics) and near_blob_physics.is_grabbed:
+		near_blob_physics.cancel_pull()
+	if far_blob_physics != null and is_instance_valid(far_blob_physics) and far_blob_physics.is_grabbed:
+		far_blob_physics.cancel_pull()
+
+
+func _apply_squishiness() -> void:
+	if near_blob_physics != null and is_instance_valid(near_blob_physics):
+		near_blob_physics.squishiness = blob_squishiness
+	if far_blob_physics != null and is_instance_valid(far_blob_physics):
+		far_blob_physics.squishiness = blob_squishiness
+
+
 func toggle_facing() -> void:
 	facing = -facing
 	_last_hit_caption = "FACING %s" % ("RIGHT" if facing > 0 else "LEFT")
@@ -254,7 +382,7 @@ func get_near_anchor_world_position() -> Vector2:
 		return near_blob_visual.get_anchor_world_position()
 	if near_blob_anchor != null and is_instance_valid(near_blob_anchor):
 		return near_blob_anchor.global_position
-	return global_position + Vector2(-2.0 * float(facing), -44.0)
+	return global_position + Vector2(0.0, -76.0)
 
 
 func get_far_anchor_world_position() -> Vector2:
@@ -262,13 +390,13 @@ func get_far_anchor_world_position() -> Vector2:
 		return far_blob_visual.get_anchor_world_position()
 	if far_blob_anchor != null and is_instance_valid(far_blob_anchor):
 		return far_blob_anchor.global_position
-	return global_position + Vector2(5.0 * float(facing), -45.0)
+	return global_position + Vector2(8.0 * float(facing), -77.0)
 
 
 func get_chest_center_world_position() -> Vector2:
 	var near_pos := get_near_anchor_world_position()
 	var far_pos := get_far_anchor_world_position()
-	return (near_pos + far_pos) * 0.5 + Vector2(3.0 * float(facing) * blob_size_scale, 5.0 * blob_size_scale)
+	return (near_pos + far_pos) * 0.5 + Vector2(2.0 * float(facing) * blob_size_scale, 8.0 * blob_size_scale)
 
 
 func get_attack_aim_position() -> Vector2:
@@ -363,23 +491,34 @@ func _apply_facing_and_layout() -> void:
 
 	if body_sprite != null and is_instance_valid(body_sprite):
 		body_sprite.flip_h = is_flipped
+		# Row 3 Col 1 3/4 body center sits at cell x=46 within the 100px frame.
+		# Mirroring in place maps cell x=46 -> 99-46=53 so facing=-1 never drifts sideways.
+		body_sprite.position = Vector2(-53.0 if is_flipped else -46.0, -200.0)
 
-	# Keep both anchors pinned on the 3/4 chest wall while scaling horizontal stagger
-	# proportionally with blob_size_scale so NearBlob overlaps FarBlob cleanly from 0.5x to 2.0x.
-	var near_x_unsigned := -2.0 - 1.5 * (s - 1.0)
-	var far_x_unsigned := clampf(near_x_unsigned + maxf(6.5 * s, 4.0), 2.0, 8.0)
+	# Keep both anchors pinned on the 3/4 chest wall (exact cell (46,124) & (54,123) at 1.0x)
+	# while scaling horizontal stagger proportionally so NearBlob overlaps FarBlob cleanly from 0.5x to 2.0x.
+	var near_x_unsigned := roundf(-1.5 * (s - 1.0))
+	var stagger_px := clampf(roundf(8.0 * pow(s, 0.55)), 5.0, 12.0)
+	var far_x_unsigned := near_x_unsigned + stagger_px
 
 	if near_blob_anchor != null and is_instance_valid(near_blob_anchor):
-		near_blob_anchor.position = Vector2(roundf(near_x_unsigned * sign_x), -44.0)
+		near_blob_anchor.position = Vector2(near_x_unsigned * sign_x, -76.0)
 	if far_blob_anchor != null and is_instance_valid(far_blob_anchor):
-		far_blob_anchor.position = Vector2(roundf(far_x_unsigned * sign_x), -45.0)
+		far_blob_anchor.position = Vector2(far_x_unsigned * sign_x, -77.0)
 
-	# Foreground NearBlob always renders in front of background FarBlob regardless of facing.
+	# Keep all 3/4 layers at z_index = 0 (matching all other NPCs, strictly behind Player z_index = 1
+	# and in front of background walls/props), using strict scene-tree order so NearBlobAnchor always
+	# renders in front of FarBlobAnchor which renders in front of BodySprite.
+	if body_visual != null and is_instance_valid(body_visual):
+		body_visual.z_index = 0
+		if far_blob_anchor != null and near_blob_anchor != null:
+			if near_blob_anchor.get_index() < far_blob_anchor.get_index():
+				body_visual.move_child(near_blob_anchor, body_visual.get_child_count() - 1)
 	if far_blob_visual != null and is_instance_valid(far_blob_visual):
-		far_blob_visual.z_index = 1
+		far_blob_visual.z_index = 0
 		far_blob_visual.set_flipped_h(is_flipped)
 	if near_blob_visual != null and is_instance_valid(near_blob_visual):
-		near_blob_visual.z_index = 2
+		near_blob_visual.z_index = 0
 		near_blob_visual.set_flipped_h(is_flipped)
 
 	if near_blob_physics != null and is_instance_valid(near_blob_physics):
@@ -445,12 +584,13 @@ func _resolve_impact_direction(
 
 		var dx := center_pos.x - player_source.global_position.x
 		var dy := center_pos.y - strike_y
+		var same_ground_level := absf(player_source.global_position.y - global_position.y) < 20.0
 
-		if hit_tags.has(&"overhead"):
+		if hit_tags.has(&"overhead") or player_source.global_position.y < global_position.y - 20.0:
 			dy = maxf(dy, 28.0)
 		elif hit_tags.has(&"crouch") or hit_tags.has(&"low"):
-			dy = minf(dy, -20.0)
-		elif absf(dy) < 10.0 and absf(dx) >= 8.0:
+			dy = minf(dy, -24.0)
+		elif (same_ground_level or absf(dy) < 10.0) and absf(dx) >= 8.0:
 			dy = 0.0
 
 		var vec := Vector2(dx, dy)
@@ -521,6 +661,6 @@ func _refresh_debug_label() -> void:
 		return
 	var noff := near_blob_physics.get_render_offset_px() if near_blob_physics != null else Vector2.ZERO
 	var foff := far_blob_physics.get_render_offset_px() if far_blob_physics != null else Vector2.ZERO
-	debug_label.text = "Blob 3/4 NPC\n%s N[%+.0f,%+.0f] F[%+.0f,%+.0f]" % [
+	debug_label.text = "3/4\n%s N[%+.0f,%+.0f] F[%+.0f,%+.0f]" % [
 		_last_hit_caption, noff.x, noff.y, foff.x, foff.y
 	]

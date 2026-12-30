@@ -68,8 +68,23 @@ const FALLBACK_BLOB_ROWS: PackedStringArray = [
 	set(value):
 		top_edge_pin = value
 		_sync_static_uniforms()
+## Pins the vertical chest-wall back edge along anchor_uv.x (ideal for side-profile overlays).
+@export var back_edge_pin: bool = false:
+	set(value):
+		back_edge_pin = value
+		_sync_static_uniforms()
+## Keeps dark pixel-art outlines strictly 1px wide across all size_scale values (filling interior area when upscaling).
+@export var preserve_1px_outline: bool = true:
+	set(value):
+		preserve_1px_outline = value
+		_sync_static_uniforms()
+## Smooth uneven-capsule balloon expansion profile (0=Legacy, 1=Side, 2=FrontLeft, 3=FrontRight, 4=3/4 Near, 5=3/4 Far).
+@export_enum("Legacy:0", "Side:1", "FrontLeft:2", "FrontRight:3", "ThreeQuarterNear:4", "ThreeQuarterFar:5") var balloon_shape_mode: int = 0:
+	set(value):
+		balloon_shape_mode = clampi(value, 0, 5)
+		_sync_static_uniforms()
 ## Intensity of the 1px interior highlight/shadow shading shift.
-@export_range(0.0, 1.0, 0.05) var shade_shift_strength: float = 0.85:
+@export_range(0.0, 1.0, 0.05) var shade_shift_strength: float = 0.0:
 	set(value):
 		shade_shift_strength = value
 		_sync_static_uniforms()
@@ -83,6 +98,7 @@ const FALLBACK_BLOB_ROWS: PackedStringArray = [
 
 var _physics: AnchoredBlobPhysics
 var _blob_material: ShaderMaterial
+var _partner_offset_px: Vector2 = Vector2.ZERO
 var _hit_flash: float = 0.0
 var _hit_flash_decay_rate: float = 8.0
 
@@ -154,6 +170,13 @@ func set_flipped_h(flipped: bool) -> void:
 	_align_sprite_to_anchor()
 
 
+## Feeds a paired partner lobe's displacement (px) so front-view center dividers bend smoothly.
+func set_partner_offset_px(partner_offset: Vector2) -> void:
+	_partner_offset_px = partner_offset
+	if _blob_material != null:
+		_blob_material.set_shader_parameter(&"partner_offset_px", _partner_offset_px)
+
+
 ## Pushes the latest simulation metrics from AnchoredBlobPhysics to shader uniforms.
 func sync_from_physics() -> void:
 	if _blob_material == null:
@@ -164,6 +187,9 @@ func sync_from_physics() -> void:
 		_blob_material.set_shader_parameter(&"bend_shear_px", Vector2.ZERO)
 		_blob_material.set_shader_parameter(&"horizontal_shear_px", 0.0)
 		_blob_material.set_shader_parameter(&"shade_shift_px", Vector2.ZERO)
+		_blob_material.set_shader_parameter(&"squishiness", 1.0)
+		_blob_material.set_shader_parameter(&"pull_factor", 0.0)
+		_blob_material.set_shader_parameter(&"partner_offset_px", _partner_offset_px)
 		_blob_material.set_shader_parameter(&"hit_flash", _hit_flash)
 		return
 
@@ -173,6 +199,9 @@ func sync_from_physics() -> void:
 	_blob_material.set_shader_parameter(&"bend_shear_px", state.get("bend_shear_px", Vector2.ZERO))
 	_blob_material.set_shader_parameter(&"horizontal_shear_px", float(state.get("horizontal_shear_px", 0.0)))
 	_blob_material.set_shader_parameter(&"shade_shift_px", state.get("shade_shift_px", Vector2.ZERO))
+	_blob_material.set_shader_parameter(&"squishiness", float(state.get("squishiness", 1.0)))
+	_blob_material.set_shader_parameter(&"pull_factor", float(state.get("pull_factor", 0.0)))
+	_blob_material.set_shader_parameter(&"partner_offset_px", _partner_offset_px)
 	_blob_material.set_shader_parameter(&"snap_to_pixels", bool(state.get("snap_to_pixels", true)))
 	_blob_material.set_shader_parameter(&"hit_flash", _hit_flash)
 
@@ -241,6 +270,9 @@ func _sync_static_uniforms() -> void:
 	_blob_material.set_shader_parameter(&"anchor_pin_radius_px", anchor_pin_radius_px)
 	_blob_material.set_shader_parameter(&"free_span_px", free_span_px)
 	_blob_material.set_shader_parameter(&"top_edge_pin", top_edge_pin)
+	_blob_material.set_shader_parameter(&"back_edge_pin", back_edge_pin)
+	_blob_material.set_shader_parameter(&"preserve_1px_outline", preserve_1px_outline)
+	_blob_material.set_shader_parameter(&"balloon_shape_mode", balloon_shape_mode)
 	_blob_material.set_shader_parameter(&"shade_shift_strength", shade_shift_strength)
 	_blob_material.set_shader_parameter(&"outline_luma_threshold", outline_luma_threshold)
 

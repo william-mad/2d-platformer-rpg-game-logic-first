@@ -29,8 +29,26 @@ const REST_VELOCITY_EPSILON: float = 0.05
 @export_range(0.5, 16.0, 0.25, "suffix:px") var max_offset_px: float = 2.25
 ## Volume-preserving squash & stretch intensity. Kept subtle for soft tissue; raise (~0.30+) for slime.
 @export_range(0.0, 0.65, 0.01) var squash_strength: float = 0.08
+## Master squishiness scale (1.0 = default soft tissue; >1.0 = softer, bouncier, stretchier; <1.0 = firmer).
+@export_range(0.0, 2.5, 0.05, "suffix:x") var squishiness: float = 1.0:
+	set(value):
+		squishiness = clampf(value, 0.0, 2.5)
+		if is_inside_tree():
+			_enforce_anchor_clamps()
+			_update_deformation_metrics()
+			state_updated.emit()
 ## Quantizes render offset and highlight/shadow shift to whole pixel increments.
 @export var snap_to_pixels: bool = true
+
+@export_group("Pull / Drag")
+## Maximum pull stretch factor relative to effective max_offset_px while grabbed/dragged.
+@export_range(1.0, 4.0, 0.1) var pull_max_offset_multiplier: float = 2.2
+## Hard safety ceiling (px) on pull displacement so padded sprite textures never clip.
+@export_range(2.0, 12.0, 0.5, "suffix:px") var pull_hard_cap_px: float = 8.5
+## Elastic snap-back impulse multiplier when releasing a dragged pull.
+@export_range(0.5, 4.0, 0.1) var pull_release_snap_multiplier: float = 1.65
+## Volume-preserving elongation intensity along the pull axis while actively pulling.
+@export_range(0.0, 1.0, 0.05) var pull_stretch_factor: float = 0.24
 
 @export_group("Soft-Tissue Clamps & Deformation")
 ## Tighter downward stretch limit with slightly freer upward rebound inside max_offset_px.
@@ -87,9 +105,15 @@ var shade_shift_px: Vector2 = Vector2.ZERO
 var last_impact_direction: Vector2 = Vector2.ZERO
 ## Horizontal facing sign (+1 right, -1 left) used when converting world-space vectors.
 var facing_x: float = 1.0
+## True while actively held/pulled by a click-and-drag interaction.
+var is_grabbed: bool = false
+## Current local elastic target displacement relative to gravity_sag while grabbed.
+var grab_target_offset: Vector2 = Vector2.ZERO
 
 var _impact_energy: float = 0.0
 var _depth_compression_energy: float = 0.0
+var _release_envelope_px: float = 0.0
+var _pull_visual_factor: float = 0.0
 var _pending_delayed_impulses: Array[Dictionary] = []
 var _has_parent_sample: bool = false
 var _last_parent_world_position: Vector2 = Vector2.ZERO
@@ -120,13 +144,16 @@ func apply_impulse(direction: Vector2, strength: float) -> void:
 	if not direction.is_finite() or direction.length_squared() <= 0.000001:
 		return
 
+	if is_grabbed:
+		cancel_pull()
+
 	var dir := direction.normalized()
-	var effective_strength := strength * maxf(impact_multiplier, 0.0)
+	var effective_strength := strength * get_effective_impact_multiplier()
 	if effective_strength <= 0.0:
 		return
 
 	velocity += dir * effective_strength
-	var max_speed := maxf(max_offset_px, 1.0) * 120.0
+	var max_speed := maxf(get_effective_max_offset_px(), 1.0) * 120.0
 	if velocity.length() > max_speed:
 		velocity = velocity.normalized() * max_speed
 
@@ -185,14 +212,14 @@ func apply_world_delayed_impulse(
 func apply_depth_compression(strength: float = 1.0) -> void:
 	if not is_finite(strength) or strength <= 0.0:
 		return
-	var effective := strength * maxf(impact_multiplier, 0.0)
+	var effective := strength * get_effective_impact_multiplier()
 	if effective <= 0.0:
 		return
 	_depth_compression_energy = clampf(_depth_compression_energy + clampf(effective, 0.35, 1.0), 0.0, 1.0)
 	var outward_x := signf(side_sign) * 26.0 * minf(effective, 1.5)
 	var settle_y := 18.0 * minf(effective, 1.5)
 	velocity += Vector2(outward_x, settle_y)
-	var max_speed := maxf(max_offset_px, 1.0) * 120.0
+	var max_speed := maxf(get_effective_max_offset_px(), 1.0) * 120.0
 	if velocity.length() > max_speed:
 		velocity = velocity.normalized() * max_speed
 	last_impact_direction = Vector2.DOWN
@@ -201,9 +228,116 @@ func apply_depth_compression(strength: float = 1.0) -> void:
 	state_updated.emit()
 
 
-## Returns the effective stiffness including stiffness_variance.
+## Begins an interactive pull/grab in local blob coordinates.
+func begin_pull(local_drag_delta: Vector2 = Vector2.ZERO) -> void:
+	is_grabbed = true
+	velocity *= 0.25
+	_pending_delayed_impulses.clear()
+	update_pull(local_drag_delta)
+
+
+## Begins an interactive pull/grab from a world-space drag delta (converted via facing_x).
+func begin_world_pull(world_drag_delta: Vector2 = Vector2.ZERO) -> void:
+	begin_pull(_world_to_local_vector(world_drag_delta))
+
+
+## Updates the active elastic pull target using soft asymptotic resistance so the
+## anchored base never detaches even under long drags.
+func update_pull(local_drag_delta: Vector2) -> void:
+	if not is_grabbed:
+		is_grabbed = true
+	if not local_drag_delta.is_finite():
+		return
+	var max_pull := get_effective_max_pull_px()
+	var drag_len := local_drag_delta.length()
+	if drag_len <= 0.0001 or max_pull <= 0.01:
+		grab_target_offset = Vector2.ZERO
+	else:
+		# Smooth rubbery saturation: feels responsive for short drags and tightens elastically near max_pull.
+		var sat_len := max_pull * drag_len / (drag_len + max_pull * 0.85)
+		grab_target_offset = (local_drag_delta / drag_len) * sat_len
+		last_impact_direction = local_drag_delta / drag_len
+	_update_deformation_metrics()
+	state_updated.emit()
+
+
+## Updates the active pull target from a world-space drag delta (converted via facing_x).
+func update_world_pull(world_drag_delta: Vector2) -> void:
+	update_pull(_world_to_local_vector(world_drag_delta))
+
+
+## Releases an active pull and fires an elastic snap-back rebound opposite the stretched vector.
+func release_pull(snap_multiplier: float = 1.0) -> void:
+	if not is_grabbed:
+		return
+	var rest_offset := _clamp_offset_value(gravity_sag)
+	var stretch_vec := offset - rest_offset
+	if stretch_vec.length_squared() < 0.01:
+		stretch_vec = grab_target_offset
+	is_grabbed = false
+	grab_target_offset = Vector2.ZERO
+	_release_envelope_px = maxf(offset.length(), get_effective_max_offset_px())
+
+	var stretch_len := stretch_vec.length()
+	if stretch_len > 0.05:
+		var snap_dir := -(stretch_vec / stretch_len)
+		var omega := sqrt(get_effective_stiffness())
+		var snap_speed := stretch_len * omega * maxf(pull_release_snap_multiplier * snap_multiplier, 0.2)
+		velocity = snap_dir * minf(snap_speed, maxf(get_effective_max_offset_px(), 1.0) * 110.0)
+		last_impact_direction = snap_dir
+		_impact_energy = clampf(stretch_len / maxf(get_effective_max_offset_px(), 0.5), 0.35, 1.0)
+	_update_deformation_metrics()
+	state_updated.emit()
+
+
+## Cancels an active pull silently without triggering a snap-back impulse.
+func cancel_pull() -> void:
+	if not is_grabbed:
+		return
+	is_grabbed = false
+	grab_target_offset = Vector2.ZERO
+	_update_deformation_metrics()
+	state_updated.emit()
+
+
+## Returns the effective stiffness including stiffness_variance and squishiness.
+## At squishiness == 1.0, squishiness contributes an exact 1.0x multiplier.
 func get_effective_stiffness() -> float:
-	return maxf(stiffness * (1.0 + clampf(stiffness_variance, -0.5, 0.5)), 1.0)
+	var var_mult := 1.0 + clampf(stiffness_variance, -0.5, 0.5)
+	var sq := clampf(squishiness, 0.2, 2.5)
+	var squish_mult := pow(sq, -0.65)
+	return maxf(stiffness * var_mult * squish_mult, 1.0)
+
+
+## Returns effective damping scaled by squishiness (1.0x at squishiness == 1.0).
+func get_effective_damping() -> float:
+	var sq := clampf(squishiness, 0.2, 2.5)
+	return maxf(damping * pow(sq, -0.55), 0.5)
+
+
+## Returns effective max_offset_px scaled by squishiness (1.0x at squishiness == 1.0).
+func get_effective_max_offset_px() -> float:
+	var mult := maxf(1.0 + (squishiness - 1.0) * 0.85, 0.35)
+	return minf(maxf(max_offset_px, 0.05) * mult, maxf(pull_hard_cap_px, 2.0))
+
+
+## Returns maximum elastic pull travel in pixels (capped by pull_hard_cap_px for zero texture clipping).
+func get_effective_max_pull_px() -> float:
+	var base_pull := get_effective_max_offset_px() * maxf(pull_max_offset_multiplier, 1.0)
+	return minf(base_pull, maxf(pull_hard_cap_px, 2.0))
+
+
+## Returns effective squash_strength scaled by squishiness (1.0x at squishiness == 1.0).
+func get_effective_squash_strength() -> float:
+	var sq := clampf(squishiness, 0.0, 2.5)
+	var mult := pow(sq, 1.35) if sq > 0.0 else 0.0
+	return clampf(maxf(squash_strength, 0.0) * mult, 0.0, 0.75)
+
+
+## Returns effective impact_multiplier scaled by squishiness (1.0x at squishiness == 1.0).
+func get_effective_impact_multiplier() -> float:
+	var mult := maxf(1.0 + (squishiness - 1.0) * 0.45, 0.35)
+	return maxf(impact_multiplier, 0.0) * mult
 
 
 ## Queues an explicit parent torso acceleration (in world px/s^2) to be applied on the
@@ -229,6 +363,10 @@ func sync_parent_position(parent_world_position: Vector2) -> void:
 
 ## Resets the spring cleanly to its resting gravity-sagged equilibrium.
 func reset_to_rest() -> void:
+	is_grabbed = false
+	grab_target_offset = Vector2.ZERO
+	_release_envelope_px = 0.0
+	_pull_visual_factor = 0.0
 	offset = _clamp_offset_value(gravity_sag)
 	velocity = Vector2.ZERO
 	last_impact_direction = Vector2.ZERO
@@ -261,23 +399,38 @@ func step(delta: float, parent_acceleration: Vector2 = Vector2.ZERO) -> void:
 	# Fictitious inertial acceleration opposes parent torso acceleration.
 	var inertial_acc := -local_parent_acc * maxf(parent_inertia_scale, 0.0)
 	var k := get_effective_stiffness() if stiffness > 0.0 else 0.0
-	var c := maxf(damping, 0.0)
+	var c := get_effective_damping() if damping > 0.0 else 0.0
 
 	var remaining := safe_delta
 	while remaining > 0.000001:
 		var dt := minf(remaining, MAX_SUBSTEP_SECONDS)
 		remaining -= dt
-		_advance_delayed_impulses(dt)
+		if is_grabbed:
+			# Smooth critically-damped elastic tracking toward the dragged pull point.
+			var target_pos := rest_offset + grab_target_offset
+			var track_k := 720.0
+			var track_c := 52.0
+			var pull_acc := -track_k * (offset - target_pos) - track_c * velocity
+			velocity += pull_acc * dt
+			offset += velocity * dt
+			_enforce_pull_clamps()
+			_pull_visual_factor = minf(_pull_visual_factor + dt * 14.0, 1.0)
+			_impact_energy = maxf(_impact_energy - dt * IMPACT_ENERGY_DECAY_RATE, 0.0)
+			_depth_compression_energy = maxf(_depth_compression_energy - dt * IMPACT_ENERGY_DECAY_RATE, 0.0)
+		else:
+			_advance_delayed_impulses(dt)
 
-		var spring_acc := -k * (offset - rest_offset) - c * velocity + inertial_acc
-		velocity += spring_acc * dt
-		offset += velocity * dt
-		_enforce_anchor_clamps()
-		_impact_energy = maxf(_impact_energy - dt * IMPACT_ENERGY_DECAY_RATE, 0.0)
-		_depth_compression_energy = maxf(_depth_compression_energy - dt * (IMPACT_ENERGY_DECAY_RATE * 1.1), 0.0)
+			var spring_acc := -k * (offset - rest_offset) - c * velocity + inertial_acc
+			velocity += spring_acc * dt
+			offset += velocity * dt
+			_enforce_anchor_clamps()
+			_pull_visual_factor = maxf(_pull_visual_factor - dt * 9.0, 0.0)
+			_impact_energy = maxf(_impact_energy - dt * IMPACT_ENERGY_DECAY_RATE, 0.0)
+			_depth_compression_energy = maxf(_depth_compression_energy - dt * (IMPACT_ENERGY_DECAY_RATE * 1.1), 0.0)
 
 	if (
-		inertial_acc.length_squared() < 0.0001
+		not is_grabbed
+		and inertial_acc.length_squared() < 0.0001
 		and _pending_delayed_impulses.is_empty()
 		and _impact_energy <= 0.001
 		and _depth_compression_energy <= 0.001
@@ -316,24 +469,26 @@ func get_render_horizontal_shear_px() -> float:
 
 ## Returns the effective upward displacement limit in pixels.
 func get_effective_max_up_px() -> float:
-	var cap := maxf(max_offset_px, 0.05)
+	var cap := get_effective_max_offset_px()
 	return cap * clampf(upward_clamp_ratio, 0.05, 1.0) if use_asymmetric_clamps else cap
 
 
 ## Returns the effective downward displacement limit in pixels.
 func get_effective_max_down_px() -> float:
-	var cap := maxf(max_offset_px, 0.05)
+	var cap := get_effective_max_offset_px()
 	return cap * clampf(downward_clamp_ratio, 0.05, 1.0) if use_asymmetric_clamps else cap
 
 
 ## Returns the effective horizontal displacement limit in pixels.
 func get_effective_max_horizontal_px() -> float:
-	var cap := maxf(max_offset_px, 0.05)
+	var cap := get_effective_max_offset_px()
 	return cap * clampf(horizontal_clamp_ratio, 0.05, 1.0) if use_asymmetric_clamps else cap
 
 
 ## Returns true once the oscillator has settled back at its resting gravity sag.
 func is_at_rest() -> bool:
+	if is_grabbed:
+		return false
 	var rest_offset := _clamp_offset_value(gravity_sag)
 	return (
 		_pending_delayed_impulses.is_empty()
@@ -360,6 +515,9 @@ func get_deformation_state() -> Dictionary:
 		"snap_to_pixels": snap_to_pixels,
 		"impact_energy": _impact_energy,
 		"depth_compression_energy": _depth_compression_energy,
+		"squishiness": squishiness,
+		"is_grabbed": is_grabbed,
+		"pull_factor": _pull_visual_factor,
 	}
 
 
@@ -373,9 +531,9 @@ func _advance_delayed_impulses(dt: float) -> void:
 			var dir: Vector2 = item.get("direction", Vector2.ZERO)
 			var str_val := float(item.get("strength", 0.0))
 			if dir.length_squared() > 0.000001 and str_val > 0.0:
-				var eff := str_val * maxf(impact_multiplier, 0.0)
+				var eff := str_val * get_effective_impact_multiplier()
 				velocity += dir * eff
-				var max_speed := maxf(max_offset_px, 1.0) * 120.0
+				var max_speed := maxf(get_effective_max_offset_px(), 1.0) * 120.0
 				if velocity.length() > max_speed:
 					velocity = velocity.normalized() * max_speed
 				last_impact_direction = dir
@@ -393,7 +551,7 @@ func _world_to_local_vector(vec: Vector2) -> Vector2:
 
 
 func _clamp_offset_value(candidate: Vector2) -> Vector2:
-	var cap := maxf(max_offset_px, 0.05)
+	var cap := get_effective_max_offset_px()
 	var result := candidate
 	if use_asymmetric_clamps:
 		var rx := get_effective_max_horizontal_px()
@@ -409,9 +567,40 @@ func _clamp_offset_value(candidate: Vector2) -> Vector2:
 	return result
 
 
+func _enforce_pull_clamps() -> void:
+	var max_pull := get_effective_max_pull_px()
+	var rest_offset := _clamp_offset_value(gravity_sag)
+	var rel := offset - rest_offset
+	var rel_len := rel.length()
+	if rel_len > max_pull:
+		var normal := rel / rel_len
+		offset = rest_offset + normal * max_pull
+		var outward_v := velocity.dot(normal)
+		if outward_v > 0.0:
+			velocity -= outward_v * normal
+
+
 func _enforce_anchor_clamps() -> void:
-	var cap := maxf(max_offset_px, 0.05)
+	var base_cap := get_effective_max_offset_px()
 	var restitution := clampf(boundary_restitution, 0.0, 0.4)
+
+	# After releasing an extended drag pull, shrink-wrap the radial envelope monotonically
+	# as the mass whips back inward so it never pops in 1 frame onto base_cap.
+	if _release_envelope_px > base_cap + 0.01:
+		var cur_len := offset.length()
+		if cur_len <= base_cap:
+			_release_envelope_px = base_cap
+		else:
+			_release_envelope_px = maxf(base_cap, minf(_release_envelope_px, cur_len))
+			if cur_len > _release_envelope_px:
+				var normal := offset / cur_len
+				offset = normal * _release_envelope_px
+				var outward_v := velocity.dot(normal)
+				if outward_v > 0.0:
+					velocity -= (1.0 + restitution) * outward_v * normal
+			return
+
+	var cap := base_cap
 
 	if use_asymmetric_clamps:
 		var rx := get_effective_max_horizontal_px()
@@ -438,32 +627,45 @@ func _enforce_anchor_clamps() -> void:
 
 
 func _update_deformation_metrics() -> void:
-	var ref_max := maxf(max_offset_px, 0.5)
+	var ref_max := maxf(get_effective_max_offset_px(), 0.5)
 	var eff_k := get_effective_stiffness() if stiffness > 0.0 else 1.0
 	var ref_speed := maxf(sqrt(eff_k) * ref_max, 8.0)
 	var rest_offset := _clamp_offset_value(gravity_sag)
+	var eff_squash := get_effective_squash_strength()
 
 	# 1. Exact volume-preserving squash & stretch (sx * sy == exp(s) * exp(-s) == 1.0).
-	#    Vertical impact/gravity & direct depth compression widen X and flatten Y (log_scale > 0);
-	#    horizontal impact compresses X and bulges Y (log_scale < 0).
-	var impact_axis := (
-		last_impact_direction.y * last_impact_direction.y
-		- last_impact_direction.x * last_impact_direction.x
-	) * _impact_energy
-	var offset_axis := clampf((absf(offset.y) - absf(offset.x)) / ref_max, -1.0, 1.0)
-	var vel_axis := clampf((absf(velocity.y) - absf(velocity.x)) / ref_speed, -1.0, 1.0)
-	var depth_widen := _depth_compression_energy * 0.14
-	var log_scale := clampf(
-		(impact_axis * 0.60 + offset_axis * 0.25 + vel_axis * 0.25) * maxf(squash_strength, 0.0)
-		+ depth_widen,
-		-0.45,
-		0.45
-	)
+	#    - While actively PULLED (is_grabbed): ELONGATES along the pull axis and thins perpendicularly.
+	#    - Under PUSH/impact/rebound: COMPRESSES along the impact axis and bulges perpendicularly.
+	var log_scale := 0.0
+	if is_grabbed:
+		var pull_rel := offset - rest_offset
+		var pull_len := pull_rel.length()
+		if pull_len > 0.05:
+			var pull_dir := pull_rel / pull_len
+			var pull_norm := clampf(pull_len / maxf(get_effective_max_pull_px(), 0.5), 0.0, 1.0)
+			# Horizontal pull -> +X stretch (log_scale > 0); vertical pull -> +Y stretch (log_scale < 0).
+			var pull_axis := pull_dir.x * pull_dir.x - pull_dir.y * pull_dir.y
+			var stretch_gain := maxf(pull_stretch_factor, 0.0) * (0.65 + 0.35 * clampf(squishiness, 0.25, 2.5))
+			log_scale = clampf(pull_axis * pull_norm * stretch_gain, -0.42, 0.42)
+	else:
+		var impact_axis := (
+			last_impact_direction.y * last_impact_direction.y
+			- last_impact_direction.x * last_impact_direction.x
+		) * _impact_energy
+		var offset_axis := clampf((absf(offset.y) - absf(offset.x)) / ref_max, -1.0, 1.0)
+		var vel_axis := clampf((absf(velocity.y) - absf(velocity.x)) / ref_speed, -1.0, 1.0)
+		var depth_widen := _depth_compression_energy * (0.14 * maxf(0.5 + 0.5 * squishiness, 0.35))
+		log_scale = clampf(
+			(impact_axis * 0.60 + offset_axis * 0.25 + vel_axis * 0.25) * eff_squash
+			+ depth_widen,
+			-0.48,
+			0.48
+		)
 	squash_stretch = Vector2(exp(log_scale), exp(-log_scale))
 
 	# 2. Front-view lateral splay derived from vertical squash/rebound & depth compression:
 	#    downward squash pushes left (-X) and right (+X) outward; upward rebound pulls inward.
-	if not is_zero_approx(side_sign) and splay_strength > 0.0001:
+	if not is_grabbed and not is_zero_approx(side_sign) and splay_strength > 0.0001:
 		var vert_excursion := offset.y - rest_offset.y
 		var dir_headroom := (
 			maxf(get_effective_max_down_px() - rest_offset.y, 0.35)
@@ -487,11 +689,12 @@ func _update_deformation_metrics() -> void:
 		splay_offset_x = 0.0
 
 	# 3. Directional bend/shear: free end lags rapid velocity and whips opposite to impact.
+	var bend_mult := clampf(squishiness, 0.2, 2.2)
 	var vel_lag := (-velocity / ref_speed) * ref_max
 	var impact_whip := -last_impact_direction * _impact_energy * ref_max * 0.55
-	var raw_bend := (vel_lag * 0.65 + impact_whip * 0.35) * maxf(bend_strength, 0.0)
-	var bend_cap := maxf(max_bend_px, 0.0)
-	if bend_cap <= 0.0:
+	var raw_bend := (vel_lag * 0.65 + impact_whip * 0.35) * maxf(bend_strength, 0.0) * bend_mult
+	var bend_cap := maxf(max_bend_px, 0.0) * bend_mult
+	if is_grabbed or bend_cap <= 0.0:
 		bend_shear = Vector2.ZERO
 	elif raw_bend.length() > bend_cap:
 		bend_shear = raw_bend.normalized() * bend_cap

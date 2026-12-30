@@ -6,6 +6,22 @@ extends StaticBody2D
 ## and equipped with quick click/keyboard directional debug impulse triggers.
 
 signal blob_struck(direction: Vector2, strength: float, source: Node)
+signal walk_preview_changed(enabled: bool)
+
+const STATIC_SIDE_REGION := Rect2(200.0, 400.0, 100.0, 200.0)
+const WALK_ROW_Y: float = 200.0
+const WALK_CELL_SIZE := Vector2(100.0, 200.0)
+const WALK_FRAME_COUNT: int = 6
+## Per-frame torso bob offsets (px) relative to Row 3 Col 3 static side pose (54, 121),
+## aligned pixel-for-pixel to Row 2 cols 1-6 collarbone & ribcage contours in bloobtest1.png.
+const WALK_TORSO_OFFSETS: Array[Vector2] = [
+	Vector2(0.0, -2.0),  # Frame 1 -> cell (54, 119)
+	Vector2(0.0, -2.0),  # Frame 2 -> cell (54, 119)
+	Vector2(0.0, 0.0),   # Frame 3 -> cell (54, 121)
+	Vector2(0.0, -2.0),  # Frame 4 -> cell (54, 119)
+	Vector2(0.0, -1.0),  # Frame 5 -> cell (54, 120)
+	Vector2(-1.0, -3.0), # Frame 6 -> cell (53, 118)
+]
 
 const CARDINAL_TEST_DIRECTIONS: Array[Vector2] = [
 	Vector2.RIGHT,
@@ -22,15 +38,42 @@ const CARDINAL_DIRECTION_LABELS: PackedStringArray = [
 
 @export_group("Size Scale")
 ## Uniform pixel-snapped visual scale for the attached blob (controllable in Inspector or UI slider).
-@export_range(0.5, 1.5, 0.05, "suffix:x") var blob_size_scale: float = 1.0:
+@export_range(0.5, 2.0, 0.05, "suffix:x") var blob_size_scale: float = 1.0:
 	set(value):
-		blob_size_scale = clampf(value, 0.5, 1.5)
+		blob_size_scale = clampf(value, 0.5, 2.0)
 		_apply_size_scale()
+## Master squishiness scale (higher = stretches/deforms more on hits, walks, and pulls; lower = firmer).
+@export_range(0.25, 2.5, 0.05, "suffix:x") var blob_squishiness: float = 1.0:
+	set(value):
+		blob_squishiness = clampf(value, 0.25, 2.5)
+		_apply_squishiness()
 ## Subtly scales resting sag and max bounce travel with sqrt(blob_size_scale).
 @export var scale_physics_with_size: bool = true:
 	set(value):
 		scale_physics_with_size = value
 		_apply_size_scale()
+
+@export_group("Pull / Drag")
+## Minimum pointer drag distance (world px) before a click switches into interactive Pull mode.
+@export_range(1.0, 16.0, 0.5, "suffix:px") var pull_drag_threshold_px: float = 4.0
+## Converts mouse drag delta (world px) into local elastic pull distance.
+@export_range(0.15, 1.5, 0.05) var pull_drag_sensitivity: float = 0.55
+
+@export_group("Walk Cycle Preview")
+## Plays Row 2 (cols 1-6) in place and shifts BlobAnchor by per-frame torso bob offsets.
+@export var preview_walk_cycle: bool = false:
+	set(value):
+		if preview_walk_cycle == value:
+			return
+		preview_walk_cycle = value
+		_apply_walk_preview_state()
+		walk_preview_changed.emit(preview_walk_cycle)
+## Playback rate for the 6-frame side walk cycle preview.
+@export_range(2.0, 18.0, 0.5, "suffix:fps") var walk_preview_fps: float = 8.0
+## Peak vertical torso acceleration (px/s^2) fed into AnchoredBlobPhysics during walk preview.
+@export_range(0.0, 3500.0, 50.0, "suffix:px/s2") var walk_vertical_accel_px: float = 1450.0
+## Subtle horizontal sway acceleration (px/s^2) fed into AnchoredBlobPhysics during walk preview.
+@export_range(0.0, 1200.0, 20.0, "suffix:px/s2") var walk_horizontal_accel_px: float = 280.0
 
 @export_group("Combat Impulse")
 @export_range(5.0, 300.0, 1.0) var base_hit_impulse: float = 48.0
@@ -67,13 +110,20 @@ const CARDINAL_DIRECTION_LABELS: PackedStringArray = [
 var _last_damage_tags: Array[StringName] = []
 var _cycle_index: int = 0
 var _bump_cooldown: float = 0.0
-var _last_hit_caption: String = "Click / J L K U / H"
+var _last_hit_caption: String = "J/L/K/U/H"
 var _last_hit_caption_timer: float = 0.0
 var _base_stiffness: float = 320.0
 var _base_damping: float = 12.5
 var _base_gravity_sag: Vector2 = Vector2(0.0, 0.75)
-var _base_max_offset_px: float = 2.25
+var _base_max_offset_px: float = 1.75
 var _base_physics_captured: bool = false
+var _base_blob_anchor_position: Vector2 = Vector2(6.0, -79.0)
+var _walk_phase: float = 0.0
+var _walk_frame_index: int = -1
+var _pointer_down: bool = false
+var _pointer_button: int = MOUSE_BUTTON_LEFT
+var _pointer_press_world: Vector2 = Vector2.ZERO
+var _is_dragging_pull: bool = false
 
 
 func _ready() -> void:
@@ -82,10 +132,14 @@ func _ready() -> void:
 	add_to_group(&"attack_target")
 	if body_sprite != null:
 		body_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if blob_anchor != null:
+		_base_blob_anchor_position = blob_anchor.position
 	if blob_visual != null and blob_physics != null:
 		blob_visual.set_physics_component(blob_physics)
 	_capture_base_physics()
 	_apply_size_scale()
+	_apply_squishiness()
+	_apply_walk_preview_state()
 	if body_bump_area != null and not body_bump_area.body_entered.is_connected(_on_body_bump_entered):
 		body_bump_area.body_entered.connect(_on_body_bump_entered)
 	CleanModeSystem.connect_mode_changed(self, _on_clean_mode_changed)
@@ -93,7 +147,14 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_active_pull()
 	CleanModeSystem.disconnect_mode_changed(self, _on_clean_mode_changed)
+
+
+func _physics_process(delta: float) -> void:
+	if not preview_walk_cycle or _is_gameplay_locked():
+		return
+	_step_walk_cycle_preview(delta)
 
 
 func _process(delta: float) -> void:
@@ -102,26 +163,61 @@ func _process(delta: float) -> void:
 	if _last_hit_caption_timer > 0.0:
 		_last_hit_caption_timer = maxf(_last_hit_caption_timer - maxf(delta, 0.0), 0.0)
 		if _last_hit_caption_timer <= 0.0:
-			_last_hit_caption = "Click / J L K U / H"
+			_last_hit_caption = "J/L/K/U/H"
 	_refresh_debug_label()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _can_use_debug_triggers():
+		_cancel_active_pull()
 		return
 
 	var mouse_event := event as InputEventMouseButton
-	if mouse_event != null and mouse_event.pressed:
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT or mouse_event.button_index == MOUSE_BUTTON_RIGHT:
+	if mouse_event != null and (
+		mouse_event.button_index == MOUSE_BUTTON_LEFT
+		or mouse_event.button_index == MOUSE_BUTTON_RIGHT
+	):
+		if mouse_event.pressed:
 			var click_world := get_global_mouse_position()
-			var anchor_world := get_blob_anchor_world_position()
-			if click_world.distance_to(anchor_world) <= maxf(debug_click_radius_px, 8.0):
-				var away := anchor_world - click_world
-				var dir := away.normalized() if away.length_squared() > 16.0 else Vector2.DOWN
-				var mult := debug_heavy_multiplier if mouse_event.button_index == MOUSE_BUTTON_RIGHT else 1.0
-				trigger_debug_impulse(dir, mult)
+			var blob_center := get_blob_center_world_position()
+			var hit_radius := maxf(debug_click_radius_px, 16.0 * blob_size_scale)
+			if click_world.distance_to(blob_center) <= hit_radius:
+				_pointer_down = true
+				_pointer_button = mouse_event.button_index
+				_pointer_press_world = click_world
+				_is_dragging_pull = false
 				get_viewport().set_input_as_handled()
 				return
+		elif _pointer_down and mouse_event.button_index == _pointer_button:
+			var release_world := get_global_mouse_position()
+			var was_dragging := _is_dragging_pull
+			var btn := _pointer_button
+			_pointer_down = false
+			_is_dragging_pull = false
+			if was_dragging:
+				release_blob_pull(debug_heavy_multiplier if btn == MOUSE_BUTTON_RIGHT else 1.0)
+			else:
+				# Quick click & release without drag = PUSH away from click position.
+				var center_world := get_blob_center_world_position()
+				var away := center_world - release_world
+				var dir := away.normalized() if away.length_squared() > 9.0 else Vector2.DOWN
+				var mult := debug_heavy_multiplier if btn == MOUSE_BUTTON_RIGHT else 1.0
+				trigger_debug_impulse(dir, mult, "PUSH (%+.1f, %+.1f)" % [dir.x, dir.y])
+			get_viewport().set_input_as_handled()
+			return
+
+	var motion_event := event as InputEventMouseMotion
+	if motion_event != null and _pointer_down:
+		var current_world := get_global_mouse_position()
+		var drag_delta := current_world - _pointer_press_world
+		if _is_dragging_pull or drag_delta.length() >= maxf(pull_drag_threshold_px, 1.0):
+			if not _is_dragging_pull:
+				_is_dragging_pull = true
+				begin_blob_pull(drag_delta * pull_drag_sensitivity)
+			else:
+				update_blob_pull(drag_delta * pull_drag_sensitivity)
+			get_viewport().set_input_as_handled()
+			return
 
 	var key_event := event as InputEventKey
 	if key_event == null or not key_event.pressed or key_event.echo:
@@ -193,7 +289,11 @@ func get_blob_anchor_world_position() -> Vector2:
 		return blob_visual.get_anchor_world_position()
 	if blob_anchor != null and is_instance_valid(blob_anchor):
 		return blob_anchor.global_position
-	return global_position + Vector2(4.0, -44.0)
+	return global_position + Vector2(6.0, -79.0)
+
+
+func get_blob_center_world_position() -> Vector2:
+	return get_blob_anchor_world_position() + Vector2(4.5, 11.0) * blob_size_scale
 
 
 func get_attack_aim_position() -> Vector2:
@@ -202,6 +302,127 @@ func get_attack_aim_position() -> Vector2:
 
 func set_blob_size_scale(scale_value: float) -> void:
 	blob_size_scale = scale_value
+
+
+func set_blob_squishiness(squish_value: float) -> void:
+	blob_squishiness = squish_value
+
+
+func begin_blob_pull(world_drag_delta: Vector2 = Vector2.ZERO) -> void:
+	if blob_physics != null and is_instance_valid(blob_physics):
+		blob_physics.begin_world_pull(world_drag_delta)
+	_last_hit_caption = "PULL (%+.0f,%+.0f)" % [world_drag_delta.x, world_drag_delta.y]
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func update_blob_pull(world_drag_delta: Vector2) -> void:
+	if blob_physics != null and is_instance_valid(blob_physics):
+		blob_physics.update_world_pull(world_drag_delta)
+	_last_hit_caption = "PULL (%+.0f,%+.0f)" % [world_drag_delta.x, world_drag_delta.y]
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func release_blob_pull(snap_multiplier: float = 1.0) -> void:
+	if blob_physics != null and is_instance_valid(blob_physics):
+		blob_physics.release_pull(snap_multiplier)
+	_last_hit_caption = "RELEASE SNAP"
+	_last_hit_caption_timer = 1.8
+	_refresh_debug_label()
+
+
+func _cancel_active_pull() -> void:
+	_pointer_down = false
+	_is_dragging_pull = false
+	if blob_physics != null and is_instance_valid(blob_physics) and blob_physics.is_grabbed:
+		blob_physics.cancel_pull()
+
+
+func _apply_squishiness() -> void:
+	if blob_physics != null and is_instance_valid(blob_physics):
+		blob_physics.squishiness = blob_squishiness
+
+
+func set_preview_walk_cycle(enabled: bool) -> void:
+	preview_walk_cycle = enabled
+
+
+func toggle_preview_walk_cycle() -> void:
+	preview_walk_cycle = not preview_walk_cycle
+	_last_hit_caption = "WALK PREVIEW ON" if preview_walk_cycle else "WALK PREVIEW OFF"
+	_last_hit_caption_timer = 1.4
+	_refresh_debug_label()
+
+
+func get_current_walk_frame() -> int:
+	return _walk_frame_index
+
+
+func get_walk_frame_torso_offset(frame_idx: int) -> Vector2:
+	if frame_idx < 0 or frame_idx >= WALK_TORSO_OFFSETS.size():
+		return Vector2.ZERO
+	return WALK_TORSO_OFFSETS[frame_idx]
+
+
+## Deterministic step helper for walk-cycle preview animation and torso-bob inertia.
+func _step_walk_cycle_preview(delta: float) -> void:
+	var safe_delta := maxf(delta, 0.0)
+	if safe_delta <= 0.0:
+		return
+	var fps := maxf(walk_preview_fps, 0.5)
+	_walk_phase = fposmod(_walk_phase + safe_delta * fps, float(WALK_FRAME_COUNT))
+	var next_frame := int(floor(_walk_phase)) % WALK_FRAME_COUNT
+	if next_frame != _walk_frame_index:
+		_apply_walk_frame(next_frame)
+
+	# Continuous 2-step gait torso acceleration synced to the 6-frame walk cycle:
+	# - Phase 0 / 3 (passing high, y=-2): downward torso acceleration -> upward inertial lag (-Y)
+	# - Phase 1.5..2 / 4.5..5 (foot strike low, y=0/-1): upward stop accel -> downward sag (+Y)
+	if blob_physics != null and is_instance_valid(blob_physics):
+		var step_angle := TAU * (_walk_phase / 3.0)
+		var cycle_angle := TAU * (_walk_phase / float(WALK_FRAME_COUNT))
+		var torso_acc := Vector2(
+			-sin(cycle_angle) * maxf(walk_horizontal_accel_px, 0.0),
+			cos(step_angle) * maxf(walk_vertical_accel_px, 0.0)
+		)
+		blob_physics.queue_parent_acceleration(torso_acc)
+
+
+func _apply_walk_preview_state() -> void:
+	if not is_inside_tree():
+		return
+	if preview_walk_cycle:
+		_walk_phase = 0.0
+		_apply_walk_frame(0)
+	else:
+		_walk_frame_index = -1
+		if body_sprite != null and is_instance_valid(body_sprite):
+			body_sprite.region_enabled = true
+			body_sprite.region_rect = STATIC_SIDE_REGION
+		if blob_anchor != null and is_instance_valid(blob_anchor):
+			blob_anchor.position = _base_blob_anchor_position
+			if blob_physics != null and is_instance_valid(blob_physics):
+				blob_physics.sync_parent_position(blob_anchor.global_position)
+
+
+func _apply_walk_frame(frame_idx: int) -> void:
+	var clamped := posmod(frame_idx, WALK_FRAME_COUNT)
+	_walk_frame_index = clamped
+	if body_sprite != null and is_instance_valid(body_sprite):
+		body_sprite.region_enabled = true
+		body_sprite.region_rect = Rect2(
+			float(clamped) * WALK_CELL_SIZE.x,
+			WALK_ROW_Y,
+			WALK_CELL_SIZE.x,
+			WALK_CELL_SIZE.y
+		)
+	if blob_anchor != null and is_instance_valid(blob_anchor):
+		blob_anchor.position = _base_blob_anchor_position + WALK_TORSO_OFFSETS[clamped]
+		if blob_physics != null and is_instance_valid(blob_physics):
+			# Sync tracked parent position on discrete pixel-frame snaps so the smooth
+			# continuous gait acceleration drives inertial bounce without 1-tick spikes.
+			blob_physics.sync_parent_position(blob_anchor.global_position)
 
 
 func _capture_base_physics() -> void:
@@ -273,12 +494,13 @@ func _resolve_impact_direction(
 
 		var dx := anchor_pos.x - player_source.global_position.x
 		var dy := anchor_pos.y - strike_y
+		var same_ground_level := absf(player_source.global_position.y - global_position.y) < 20.0
 
-		if hit_tags.has(&"overhead"):
+		if hit_tags.has(&"overhead") or player_source.global_position.y < global_position.y - 20.0:
 			dy = maxf(dy, 28.0)
 		elif hit_tags.has(&"crouch") or hit_tags.has(&"low"):
-			dy = minf(dy, -20.0)
-		elif absf(dy) < 10.0 and absf(dx) >= 8.0:
+			dy = minf(dy, -24.0)
+		elif (same_ground_level or absf(dy) < 10.0) and absf(dx) >= 8.0:
 			dy = 0.0
 
 		var vec := Vector2(dx, dy)
@@ -348,4 +570,4 @@ func _refresh_debug_label() -> void:
 	if not should_show:
 		return
 	var off := blob_physics.get_render_offset_px() if blob_physics != null else Vector2.ZERO
-	debug_label.text = "Blob Test NPC\n%s [%+.0f,%+.0f]" % [_last_hit_caption, off.x, off.y]
+	debug_label.text = "Side\n%s [%+.0f,%+.0f]" % [_last_hit_caption, off.x, off.y]
