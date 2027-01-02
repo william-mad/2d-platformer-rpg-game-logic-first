@@ -1,0 +1,29 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/goblin_rock.gd" id="1_rock"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_rock"]
+radius = 6.0
+
+[node name="GoblinRock" type="Area2D"]
+collision_layer = 0
+collision_mask = 135
+monitorable = false
+script = ExtResource("1_rock")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_rock")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="RockOutline" type="Polygon2D" parent="Visual"]
+color = Color(0.18, 0.16, 0.14, 1)
+polygon = PackedVector2Array(-6, -3, -2, -6, 5, -5, 7, 1, 3, 6, -4, 5)
+
+[node name="RockFill" type="Polygon2D" parent="Visual"]
+color = Color(0.58, 0.54, 0.48, 1)
+polygon = PackedVector2Array(-4, -2, -1, -4, 4, -3, 5, 1, 2, 4, -3, 3)
+
+[node name="RockHighlight" type="Polygon2D" parent="Visual"]
+color = Color(0.78, 0.74, 0.68, 1)
+polygon = PackedVector2Array(-3, -2, 0, -3, 2, -1, -1, 0)

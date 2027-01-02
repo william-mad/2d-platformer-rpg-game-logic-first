@@ -35,7 +35,7 @@ uniform bool top_edge_pin = false;
 uniform bool back_edge_pin = false;
 uniform bool snap_to_pixels = true;
 uniform bool preserve_1px_outline = true;
-// 0 = Legacy texture warp, 1 = Side, 2 = FrontLeft, 3 = FrontRight, 4 = 3/4 Near, 5 = 3/4 Far
+// 0 = Legacy texture warp, 1 = Side, 2 = FrontLeft, 3 = FrontRight, 4 = 3/4 Near, 5 = 3/4 Far, 6 = Clothed Side
 uniform int balloon_shape_mode = 0;
 
 uniform float shade_shift_strength : hint_range(0.0, 1.0) = 0.0;
@@ -183,6 +183,21 @@ void get_balloon_geometry(
 			pb_0.x + g_pos * 0.8 + g_neg * 0.6,
 			pb_0.y * (1.0 + g_pos * 1.06 + g_neg * 0.82)
 		);
+	} else if (mode == 6) {
+		// Clothed Side: anchored at top dress neckline (1.0, 0.5) AND lower dress waist (0.0, 20.0),
+		// covering the exact same underlying soft-body mass with +0.5px fabric allowance.
+		pa_0 = vec2(1.0, 0.8);
+		ra_0 = 1.0;
+		pb_0 = vec2(3.8, 12.2);
+		rb_0 = 6.3;
+
+		pa_s = pa_0;
+		ra_s = max(ra_0 * (1.0 + g_neg * 0.30), 0.75);
+		rb_rest = max(rb_0 * (1.0 + g_pos * 1.08 + g_neg * 0.90), 2.8);
+		pb_rest = vec2(
+			pb_0.x * (1.0 + g_pos * 1.05 + g_neg * 0.85),
+			pb_0.y * (1.0 + g_pos * 0.88 + g_neg * 0.82)
+		);
 	} else {
 		// 3/4 Far (mode 5): upper-back attachment locked behind Near.
 		pa_0 = vec2(0.0, 1.2);
@@ -264,6 +279,27 @@ void eval_front_divider(
 }
 
 
+// Computes the continuous fabric fold factor [0.0 = taut drape anchored down to waist,
+// 1.0 = fabric folded back underneath a heavy/low-hanging bust] for Clothed Side (mode 6).
+float eval_clothed_fold_amount(
+	vec2 pb_bulk,
+	float rb_bulk,
+	vec2 pc_tip,
+	float rc_tip,
+	vec2 disp_px
+) {
+	float lowest_bust_y = max(pb_bulk.y + rb_bulk, pc_tip.y + rc_tip);
+	// Below ~1.30x rest (lowest_bust_y <= 23.8), dress drapes tautly down to the waist.
+	// Past ~1.30x -> ~1.75x+ (lowest_bust_y 23.8 -> 32.0), fabric bends and folds under the overhang.
+	float overhang = (lowest_bust_y - 23.8) / 8.2;
+	// Lifting the bust up or stretching forward pulls slack out of the fold (dynamic unfolding);
+	// pulling/bouncing downward deepens the fold.
+	float lift_unfold = clamp(-disp_px.y / 6.5, 0.0, 0.78) + clamp(disp_px.x / 20.0, 0.0, 0.28);
+	float down_deepen = clamp(disp_px.y / 14.0, 0.0, 0.42);
+	return clamp(overhang - lift_unfold * 0.85 + down_deepen, 0.0, 1.0);
+}
+
+
 // Evaluates the base-locked two-segment balloon SDF (negative inside, positive outside).
 // Because pa_s and ra_s are evaluated directly in real destination space (never squashed),
 // the upper/back base remains 100% locked and connected at all squishiness and pull levels.
@@ -299,6 +335,42 @@ float eval_balloon_sdf(
 	float d = smin_poly(d_upper, d_lower, max(rb_rest * 0.28, 1.8));
 
 	float g_pos = max(safe_size - 1.0, 0.0);
+
+	if (mode == 6) {
+		// Clothed Side fabric drape over the underlying moving soft-body mass:
+		// - Graphic top anchor: locked at dress neckline pa_s = (1.0, 0.8) (back edge at rel_x >= +0.55 on upper chest
+		//   so red fabric never bleeds onto bare shoulder skin left of the diagonal strap).
+		// - Graphic bottom anchor: locked to the lower dress bodice/waist front p_bot = (0.5, 25..31).
+		// - Below fold size (fold_amount ~ 0, <= ~1.30x or lifted taut): continuous cloth tent drapes smoothly
+		//   from neckline over both bust bulk & pulled tip down into the waist anchor p_bot.
+		// - Past fold size (fold_amount -> 1, ~1.4x-2.0x or pulled down): fabric bends & folds smoothly
+		//   underneath the heavy overhanging mass while staying continuous with the torso dress.
+		float lowest_bust_y = max(pb_bulk.y + rb_bulk, pc_tip.y + rc_tip);
+		float fold_amount = eval_clothed_fold_amount(pb_bulk, rb_bulk, pc_tip, rc_tip, my_off);
+		float drape_w = 1.0 - smoothstep(0.06, 0.76, fold_amount);
+		vec2 p_bot = vec2(0.5, clamp(max(25.0, lowest_bust_y + 2.5), 25.0, 31.0));
+
+		if (drape_w > 0.01) {
+			float r_drape_b = rb_bulk * (0.86 + 0.10 * drape_w);
+			float r_drape_t = rc_tip * (0.84 + 0.10 * drape_w);
+			float d_drape_b = sd_uneven_capsule(rel_px, pb_bulk, p_bot, r_drape_b, 0.85);
+			float d_drape_t = sd_uneven_capsule(rel_px, pc_tip, p_bot, r_drape_t, 0.85);
+			float d_drape = smin_poly(d_drape_b, d_drape_t, 1.8);
+			float d_taut = smin_poly(d, d_drape, 2.4);
+			d = mix(d, d_taut, drape_w);
+		}
+
+		// Follow walkclothed.png's diagonal neckline on the upper chest (x=+1 for y<10 -> x=0 for y>=13),
+		// keeping swinging bare arms untouched on mid-torso and curving smoothly inward at the bottom
+		// folded underside so the fabric crease tucks cleanly into the dress bodice.
+		float neck_t = smoothstep(7.5, 13.5, rel_px.y);
+		float crease_t = smoothstep(pb_bulk.y + rb_bulk * 0.42, pb_bulk.y + rb_bulk * 0.82, rel_px.y);
+		float fold_tuck = crease_t * (1.45 * fold_amount);
+		float back_clip_x = mix(0.55, -0.35, neck_t) - fold_tuck;
+		d = max(d, back_clip_x - rel_px.x);
+		d = max(d, -0.25 - rel_px.y);
+		return d;
+	}
 
 	if (mode == 1) {
 		// Side: vertical torso chest-wall merge along x = -0.35 on the upper chest, gently
@@ -622,10 +694,52 @@ void fragment() {
 
 		// On expansion/pull, remove stray upper-half tan shadow pixels sampled from 1.0x upper
 		// borders while keeping the curved underside shadow crescent in the lower belly intact.
-		if (balloon_w > 0.25 && balloon_shape_mode > 0 && !src_outline) {
+		if (balloon_w > 0.25 && balloon_shape_mode > 0 && balloon_shape_mode != 6 && !src_outline) {
 			float upper_shadow_cutoff = min(pb_bulk.y, pc_tip.y) + min(rb_bulk, rc_tip) * 0.20;
 			if (rel_c.y < upper_shadow_cutoff && is_tan_shadow_color(rgb)) {
 				rgb = vec3(1.0, 0.859, 0.635); // #FFDBA2 clean skin tone
+			}
+		}
+
+		// Clothed Side (mode 6) clean dress fabric fill + folded underside shadow band + fold crease:
+		// uses walkclothed.png's exact 2-color dress palette (#A23000 fabric, #800E25 outline & fold shadow).
+		if (balloon_w > 0.25 && balloon_shape_mode == 6) {
+			vec3 dress_fabric = vec3(0.635, 0.188, 0.0);   // #A23000
+			vec3 dress_shadow = vec3(0.502, 0.055, 0.145); // #800E25
+			rgb = dress_fabric;
+			src_outline = false;
+
+			float fold_amount = eval_clothed_fold_amount(pb_bulk, rb_bulk, pc_tip, rc_tip, offset_px);
+			if (!is_dst_border) {
+				float d_here = eval_balloon_sdf(
+					6, rel_c, safe_size,
+					pa_s, pb_rest, ra_s, rb_rest,
+					pb_bulk, rb_bulk, pc_tip, rc_tip,
+					safe_scale, offset_px, partner_offset_px
+				);
+				// Curved underside shadow band: subtle under taut drape, deeper 2-3px band past fold size.
+				float under_y = pb_bulk.y + rb_bulk * mix(0.54, 0.34, fold_amount);
+				float front_x = max(pb_bulk.x + rb_bulk * 0.65, pc_tip.x + rc_tip * 0.42);
+				float x_taper = clamp((front_x - rel_c.x) / max(rb_bulk * 0.85, 3.0), 0.0, 1.0);
+				float band_depth = (1.10 + 2.35 * fold_amount) * (0.45 + 0.55 * x_taper);
+				if (rel_c.y >= under_y && rel_c.x <= front_x && d_here > -band_depth && rel_c.x > 0.25 - fold_amount * 1.4) {
+					rgb = dress_shadow;
+				}
+				// Past fold size, grow a crisp 1px curved fabric fold crease inward from the tucked underside
+				// by length (never sub-pixel thickness) so it reads cleanly on the pixel grid.
+				if (fold_amount > 0.45) {
+					float fold_k = smoothstep(0.45, 0.95, fold_amount);
+					vec2 crease_start = vec2(-0.5 - 0.8 * fold_k, pb_bulk.y + rb_bulk * 0.82);
+					vec2 crease_end = vec2(pb_bulk.x * 0.38 + 1.5, pb_bulk.y + rb_bulk * 0.56);
+					vec2 ca = rel_c - crease_start;
+					vec2 cb = crease_end - crease_start;
+					float cl2 = max(dot(cb, cb), 0.001);
+					float ct = clamp(dot(ca, cb) / cl2, 0.0, 1.0);
+					float crease_dist = length(ca - cb * ct);
+					if (crease_dist <= 0.54 && ct > 0.04 && ct <= 0.88 * fold_k) {
+						rgb = dress_shadow;
+					}
+				}
 			}
 		}
 
@@ -694,6 +808,21 @@ void fragment() {
 					} else {
 						draw_outline = (rel_c.y >= pb_bulk.y - rb_bulk * 0.25);
 					}
+				} else if (balloon_shape_mode == 6) {
+					// Clothed Side: crisp 1px #800E25 crimson dress outline along the outer draped edge,
+					// folded underside crease, and lower waist continuation, while leaving the vertical
+					// back torso merge edge and taut lower-waist join un-outlined #A23000 so it stays
+					// continuous with the dress bodice & skirt.
+					float lowest_bust_y = max(pb_bulk.y + rb_bulk, pc_tip.y + rc_tip);
+					float fold_amount = eval_clothed_fold_amount(pb_bulk, rb_bulk, pc_tip, rc_tip, offset_px);
+					float neck_t = smoothstep(7.5, 13.5, rel_c.y);
+					float back_merge_x = mix(1.4, 0.55, neck_t);
+					float p_bot_y = clamp(max(25.0, lowest_bust_y + 2.5), 25.0, 31.0);
+					float merge_bottom_y = mix(p_bot_y - 0.4, pb_bulk.y + rb_bulk * 0.62, smoothstep(0.15, 0.78, fold_amount));
+					bool on_dress_body_merge = !op_l && op_r && op_u && op_d && (rel_c.y > 0.8) && (rel_c.y < merge_bottom_y);
+					bool on_upper_bodice_seam = !op_l && op_r && (rel_c.x < back_merge_x) && (rel_c.y > 0.8) && (rel_c.y < merge_bottom_y);
+					bool on_bottom_waist_merge = !op_d && (fold_amount < 0.55) && (rel_c.x < 1.05) && (rel_c.y >= p_bot_y - 1.5);
+					draw_outline = !(on_dress_body_merge || on_upper_bodice_seam || on_bottom_waist_merge);
 				} else if (balloon_shape_mode == 5) {
 					// 3/4 Far: soft un-outlined inner-left edge tucked behind Near; crisp 1px black outline
 					// along upper-right slope, outer-right curve, and rounded bottom.
@@ -703,13 +832,13 @@ void fragment() {
 				}
 
 				if (draw_outline) {
-					rgb = vec3(0.0);
+					rgb = (balloon_shape_mode == 6) ? vec3(0.502, 0.055, 0.145) : vec3(0.0);
 					src_outline = true;
 				} else if (draw_sep_tan) {
 					rgb = vec3(0.839, 0.675, 0.412); // #D6AC69 aligned directly to separation outline
 					src_outline = false;
 				} else if (src_outline) {
-					rgb = vec3(1.0, 0.859, 0.635);
+					rgb = (balloon_shape_mode == 6) ? vec3(0.635, 0.188, 0.0) : vec3(1.0, 0.859, 0.635);
 					src_outline = false;
 				}
 			} else if (!src_outline && !is_unit_rest_tex) {

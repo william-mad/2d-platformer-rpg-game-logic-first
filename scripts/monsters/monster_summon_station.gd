@@ -14,6 +14,8 @@ const MONSTER_CATALOG: Array[Dictionary] = [
 	{"id": &"puffshroom", "name": "Puffshroom", "category": &"core", "scene_path": "res://scenes/monsters/puffshroom.tscn"},
 	{"id": &"spore_rocket", "name": "Spore Rocket", "category": &"core", "scene_path": "res://scenes/monsters/spore_rocket.tscn"},
 	{"id": &"bat", "name": "Bat", "category": &"core", "scene_path": "res://scenes/monsters/bat.tscn", "spawn_offset_y": -110.0},
+	{"id": &"goblin", "name": "Goblin", "category": &"core", "scene_path": "res://scenes/monsters/goblin.tscn"},
+	{"id": &"goblin_mage", "name": "Goblin Mage", "category": &"core", "scene_path": "res://scenes/monsters/goblin_mage.tscn"},
 	{"id": &"slime_boss", "name": "Slime Boss", "category": &"boss", "scene_path": "res://scenes/monsters/slime_boss.tscn"},
 ]
 

@@ -62,6 +62,7 @@
 [ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc.tscn" id="100_blob_test_npc"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc_front.tscn" id="101_blob_test_npc_front"]
 [ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc_three_quarter.tscn" id="102_blob_test_npc_3q"]
+[ext_resource type="PackedScene" path="res://scenes/creatures/blob_test_npc_clothed.tscn" id="103_blob_test_npc_clothed"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_house_exterior_day"]
 diffuse_texture = ExtResource("63_house_ext_day")
@@ -418,6 +419,9 @@ position = Vector2(-138, 384)
 
 [node name="BlobTestNPCThreeQuarter" parent="." instance=ExtResource("102_blob_test_npc_3q")]
 position = Vector2(-80, 384)
+
+[node name="BlobTestNPCClothed" parent="." instance=ExtResource("103_blob_test_npc_clothed")]
+position = Vector2(-18, 384)
 
 [node name="DebugLabel" type="Label" parent="DebugWoodenSwordPickup" unique_id=1122084673]
 offset_left = -82.0

@@ -495,6 +495,9 @@ func _pick_search_wander_target() -> void:
 
 
 func _anger_is_calm() -> bool:
+	if fight_target != null and not is_instance_valid(fight_target):
+		fight_target = null
+		return true
 	if fight_target != null and _target_is_defeated(fight_target):
 		return true
 	if _target_is_monster(fight_target):

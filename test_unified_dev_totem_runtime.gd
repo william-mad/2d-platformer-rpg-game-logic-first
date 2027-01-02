@@ -242,17 +242,27 @@ func _test_monsters_tab(save_spot: SaveSpot, yard: Node) -> void:
 
 	var wave := monsters_tab.summon_wave()
 	await process_frame
-	_expect(wave.size() == 5, "Summon Wave spawns all 5 core monsters")
-	_expect(monsters_tab.get_live_summoned_count() == 7, "Live summoned monster count is 7 after wave")
+	_expect(wave.size() == 7, "Summon Wave spawns all 7 core monsters")
+	_expect(monsters_tab.get_live_summoned_count() == 9, "Live summoned monster count is 9 after wave")
+
+	var goblins := monsters_tab.summon_monster(&"goblin", 1)
+	await process_frame
+	_expect(goblins.size() == 1 and goblins[0] is Goblin, "Monsters tab summons Goblin")
+	_expect(monsters_tab.get_live_summoned_count() == 10, "Live summoned monster count is 10 after goblin summon")
+
+	var goblin_mages := monsters_tab.summon_monster(&"goblin_mage", 1)
+	await process_frame
+	_expect(goblin_mages.size() == 1 and goblin_mages[0] is GoblinMage, "Monsters tab summons Goblin Mage")
+	_expect(monsters_tab.get_live_summoned_count() == 11, "Live summoned monster count is 11 after goblin mage summon")
 
 	var bosses := monsters_tab.summon_monster(&"slime_boss", 1)
 	await process_frame
 	_expect(bosses.size() == 1 and bosses[0] is SlimeBoss, "Monsters tab summons Slime Boss")
-	_expect(monsters_tab.get_live_summoned_count() == 8, "Live summoned monster count is 8 after boss summon")
+	_expect(monsters_tab.get_live_summoned_count() == 12, "Live summoned monster count is 12 after boss summon")
 
 	var cleared := monsters_tab.clear_summoned_monsters()
 	await process_frame
-	_expect(cleared == 8 and monsters_tab.get_live_summoned_count() == 0, "Clear Summoned removes all 8 spawned monsters")
+	_expect(cleared == 12 and monsters_tab.get_live_summoned_count() == 0, "Clear Summoned removes all 12 spawned monsters")
 
 
 func _test_skills_mana_tab(

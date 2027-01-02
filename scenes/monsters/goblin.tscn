@@ -1,0 +1,220 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/goblin.gd" id="1_goblin"]
+[ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="2_damage_area"]
+[ext_resource type="Script" path="res://scripts/instances/creature_hp_bar.gd" id="3_hp_bar"]
+[ext_resource type="Script" path="res://scripts/creatures/npc_inventory_component.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://scripts/creatures/npc_inventory_drop_component.gd" id="5_inventory_drop"]
+[ext_resource type="Script" path="res://scripts/creatures/monster_loot_component.gd" id="6_monster_loot"]
+[ext_resource type="Resource" path="res://data/loot_tables/goblin_loot_table.tres" id="7_goblin_loot"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
+radius = 14.0
+height = 44.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_touch"]
+radius = 20.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_melee"]
+size = Vector2(42, 34)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_threat"]
+radius = 135.0
+
+[sub_resource type="Animation" id="Animation_reset"]
+length = 0.001
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_goblin"]
+_data = {
+&"RESET": SubResource("Animation_reset")
+}
+
+[node name="Goblin" type="CharacterBody2D" groups=["attack_target", "enemy", "enemies", "goblin", "monster", "monsters", "rope_attachable"]]
+collision_layer = 4
+collision_mask = 163
+script = ExtResource("1_goblin")
+target_groups = Array[StringName]([&"player", &"npc", &"training_dummy", &"attack_target"])
+max_hp = 12.0
+knockback_force = Vector2(145, -110)
+touch_damage = 0.5
+touch_knockout_damage = 6.0
+rope_weight = 1.6
+
+[node name="NpcInventory" type="Node" parent="."]
+script = ExtResource("4_inventory")
+
+[node name="NpcInventoryDrop" type="Node" parent="."]
+script = ExtResource("5_inventory_drop")
+
+[node name="MonsterLoot" type="Node" parent="."]
+script = ExtResource("6_monster_loot")
+loot_table = ExtResource("7_goblin_loot")
+
+[node name="BodyVisual" type="Node2D" parent="."]
+
+[node name="Shadow" type="Polygon2D" parent="BodyVisual"]
+color = Color(0, 0, 0, 0.24)
+polygon = PackedVector2Array(-15, -2, 15, -2, 19, 0, 15, 2, -15, 2, -19, 0)
+
+[node name="Rig" type="Node2D" parent="BodyVisual"]
+
+[node name="Legs" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.26, 0.20, 0.14, 1)
+polygon = PackedVector2Array(-8, -12, -3, -12, -4, 0, -9, 0)
+
+[node name="Legs2" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.22, 0.17, 0.12, 1)
+polygon = PackedVector2Array(2, -12, 7, -12, 8, 0, 3, 0)
+
+[node name="Torso" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.35, 0.58, 0.28, 1)
+polygon = PackedVector2Array(-10, -28, 10, -28, 11, -11, -11, -11)
+
+[node name="Tunic" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.42, 0.30, 0.18, 1)
+polygon = PackedVector2Array(-10, -21, 10, -21, 12, -10, -12, -10)
+
+[node name="Head" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.42, 0.66, 0.34, 1)
+polygon = PackedVector2Array(-9, -41, 9, -41, 11, -33, 8, -27, -8, -27, -10, -34)
+
+[node name="EarBack" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.34, 0.56, 0.26, 1)
+polygon = PackedVector2Array(-8, -37, -20, -42, -11, -32)
+
+[node name="EarFront" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.44, 0.68, 0.36, 1)
+polygon = PackedVector2Array(7, -37, 17, -41, 9, -32)
+
+[node name="Eye" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.98, 0.86, 0.18, 1)
+polygon = PackedVector2Array(2, -37, 7, -36, 6, -33, 2, -34)
+
+[node name="Pupil" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.10, 0.08, 0.06, 1)
+polygon = PackedVector2Array(4, -36, 6, -36, 6, -34, 4, -34)
+
+[node name="WeaponPivot" type="Node2D" parent="BodyVisual/Rig"]
+position = Vector2(9, -22)
+
+[node name="DaggerHandle" type="Polygon2D" parent="BodyVisual/Rig/WeaponPivot"]
+color = Color(0.34, 0.22, 0.12, 1)
+polygon = PackedVector2Array(-2, -3, 3, -3, 3, 4, -2, 4)
+
+[node name="DaggerBlade" type="Polygon2D" parent="BodyVisual/Rig/WeaponPivot"]
+color = Color(0.84, 0.88, 0.92, 1)
+polygon = PackedVector2Array(2, -3, 18, -1, 14, 3, 2, 2)
+
+[node name="SlashArc" type="Polygon2D" parent="BodyVisual/Rig/WeaponPivot"]
+visible = false
+color = Color(1, 0.94, 0.64, 0.72)
+polygon = PackedVector2Array(12, -16, 30, -8, 34, 4, 24, 16, 14, 8, 22, 0, 18, -8)
+
+[node name="ShieldVisual" type="Node2D" parent="BodyVisual/Rig"]
+position = Vector2(-9, -17)
+
+[node name="Rim" type="Polygon2D" parent="BodyVisual/Rig/ShieldVisual"]
+color = Color(0.22, 0.18, 0.14, 1)
+polygon = PackedVector2Array(-4, -10, 4, -9, 6, 0, 4, 9, -4, 10, -6, 0)
+
+[node name="Fill" type="Polygon2D" parent="BodyVisual/Rig/ShieldVisual"]
+color = Color(0.50, 0.44, 0.34, 1)
+polygon = PackedVector2Array(-3, -8, 3, -7, 4, 0, 3, 7, -3, 8, -4, 0)
+
+[node name="RockVisual" type="Node2D" parent="BodyVisual/Rig"]
+visible = false
+position = Vector2(-6, -45)
+
+[node name="RockPoly" type="Polygon2D" parent="BodyVisual/Rig/RockVisual"]
+color = Color(0.62, 0.58, 0.52, 1)
+polygon = PackedVector2Array(-5, -3, 0, -5, 5, -3, 4, 3, -3, 4)
+
+[node name="WarningGlint" type="Polygon2D" parent="BodyVisual/Rig"]
+visible = false
+position = Vector2(8, -48)
+color = Color(1, 0.28, 0.18, 0.96)
+polygon = PackedVector2Array(0, -11, 3, -3, 11, 0, 3, 3, 0, 11, -3, 3, -11, 0, -3, -3)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -22)
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="RopeAttachPoint" type="Marker2D" parent="."]
+position = Vector2(0, -24)
+
+[node name="ThrowOrigin" type="Marker2D" parent="."]
+position = Vector2(12, -34)
+
+[node name="Damage_Area" type="Area2D" parent="."]
+position = Vector2(0, -22)
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("2_damage_area")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Damage_Area"]
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="TouchDamageArea" type="Area2D" parent="."]
+position = Vector2(0, -22)
+collision_layer = 0
+collision_mask = 134
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TouchDamageArea"]
+shape = SubResource("CircleShape2D_touch")
+debug_color = Color(1, 0.34, 0.16, 0.25)
+
+[node name="MeleeHitbox" type="Area2D" parent="."]
+position = Vector2(28, -22)
+collision_layer = 0
+collision_mask = 134
+monitoring = false
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="MeleeHitbox"]
+shape = SubResource("RectangleShape2D_melee")
+debug_color = Color(1, 0.85, 0.2, 0.3)
+
+[node name="ThreatSensor" type="Area2D" parent="."]
+position = Vector2(0, -24)
+collision_layer = 0
+collision_mask = 1024
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ThreatSensor"]
+shape = SubResource("CircleShape2D_threat")
+debug_color = Color(0.25, 0.72, 1, 0.12)
+
+[node name="HPBar" type="ProgressBar" parent="."]
+offset_left = -24.0
+offset_top = -58.0
+offset_right = 24.0
+offset_bottom = -52.0
+show_percentage = false
+script = ExtResource("3_hp_bar")
+
+[node name="StateLabel" type="Label" parent="."]
+offset_left = -46.0
+offset_top = -76.0
+offset_right = 46.0
+offset_bottom = -58.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.95, 1, 0.86, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+
+[node name="AlertLabel" type="Label" parent="."]
+visible = false
+offset_left = -44.0
+offset_top = -94.0
+offset_right = 44.0
+offset_bottom = -74.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(1, 0.90, 0.26, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_goblin")

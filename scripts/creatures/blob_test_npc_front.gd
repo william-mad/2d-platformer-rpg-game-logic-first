@@ -572,7 +572,8 @@ func _build_size_slider_ui() -> void:
 	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.82, 1.0))
 	header_row.add_child(title)
 
-	var sibling_side := _find_sibling_side_npc()
+	var sibling_sides := _find_sibling_side_npcs()
+	var sibling_side: BlobTestNPC = sibling_sides[0] if not sibling_sides.is_empty() else null
 	_walk_preview_button = Button.new()
 	_walk_preview_button.name = "WalkPreviewButton"
 	_walk_preview_button.focus_mode = Control.FOCUS_NONE
@@ -581,8 +582,9 @@ func _build_size_slider_ui() -> void:
 	_walk_preview_button.add_theme_color_override("font_color", Color(0.14, 0.17, 0.18, 1.0))
 	_walk_preview_button.pressed.connect(_on_walk_preview_pressed)
 	header_row.add_child(_walk_preview_button)
-	if sibling_side != null and not sibling_side.walk_preview_changed.is_connected(_on_sibling_walk_preview_changed):
-		sibling_side.walk_preview_changed.connect(_on_sibling_walk_preview_changed)
+	for s_npc: BlobTestNPC in sibling_sides:
+		if not s_npc.walk_preview_changed.is_connected(_on_sibling_walk_preview_changed):
+			s_npc.walk_preview_changed.connect(_on_sibling_walk_preview_changed)
 	_refresh_walk_preview_button(sibling_side.preview_walk_cycle if sibling_side != null else false)
 
 	var flip_btn := Button.new()
@@ -701,9 +703,8 @@ func _on_all_slider_changed(value: float) -> void:
 		_side_slider.value = clamped_side
 	if _side_slider_value_label != null and is_instance_valid(_side_slider_value_label):
 		_side_slider_value_label.text = "%.2fx" % clamped_side
-	var sibling_side := _find_sibling_side_npc()
-	if sibling_side != null:
-		sibling_side.set_blob_size_scale(clamped_side)
+	for s_npc: BlobTestNPC in _find_sibling_side_npcs():
+		s_npc.set_blob_size_scale(clamped_side)
 	_syncing_slider_ui = false
 
 
@@ -730,9 +731,8 @@ func _on_side_slider_changed(value: float) -> void:
 		_side_slider_value_label.text = "%.2fx" % value
 	if _syncing_slider_ui:
 		return
-	var sibling_side := _find_sibling_side_npc()
-	if sibling_side != null:
-		sibling_side.set_blob_size_scale(value)
+	for s_npc: BlobTestNPC in _find_sibling_side_npcs():
+		s_npc.set_blob_size_scale(value)
 
 
 func _on_squish_slider_changed(value: float) -> void:
@@ -742,9 +742,8 @@ func _on_squish_slider_changed(value: float) -> void:
 		return
 	_syncing_slider_ui = true
 	blob_squishiness = value
-	var sibling_side := _find_sibling_side_npc()
-	if sibling_side != null:
-		sibling_side.set_blob_squishiness(value)
+	for s_npc: BlobTestNPC in _find_sibling_side_npcs():
+		s_npc.set_blob_squishiness(value)
 	var sibling_3q := _find_sibling_three_quarter_npc()
 	if sibling_3q != null:
 		sibling_3q.set_blob_squishiness(value)
@@ -758,12 +757,15 @@ func _on_flip_three_quarter_pressed() -> void:
 
 
 func _on_walk_preview_pressed() -> void:
-	var sibling_side := _find_sibling_side_npc()
-	if sibling_side != null:
-		if not sibling_side.walk_preview_changed.is_connected(_on_sibling_walk_preview_changed):
-			sibling_side.walk_preview_changed.connect(_on_sibling_walk_preview_changed)
-		sibling_side.toggle_preview_walk_cycle()
-		_refresh_walk_preview_button(sibling_side.preview_walk_cycle)
+	var sibling_sides := _find_sibling_side_npcs()
+	if sibling_sides.is_empty():
+		return
+	var target_enabled := not sibling_sides[0].preview_walk_cycle
+	for s_npc: BlobTestNPC in sibling_sides:
+		if not s_npc.walk_preview_changed.is_connected(_on_sibling_walk_preview_changed):
+			s_npc.walk_preview_changed.connect(_on_sibling_walk_preview_changed)
+		s_npc.set_preview_walk_cycle(target_enabled)
+	_refresh_walk_preview_button(target_enabled)
 
 
 func _on_sibling_walk_preview_changed(enabled: bool) -> void:
@@ -776,14 +778,20 @@ func _refresh_walk_preview_button(enabled: bool) -> void:
 	_walk_preview_button.text = "Walk: ON" if enabled else "Walk: OFF"
 
 
-func _find_sibling_side_npc() -> BlobTestNPC:
+func _find_sibling_side_npcs() -> Array[BlobTestNPC]:
+	var found: Array[BlobTestNPC] = []
 	var parent := get_parent()
 	if parent == null:
-		return null
+		return found
 	for child in parent.get_children():
 		if child is BlobTestNPC:
-			return child as BlobTestNPC
-	return null
+			found.append(child as BlobTestNPC)
+	return found
+
+
+func _find_sibling_side_npc() -> BlobTestNPC:
+	var all_sides := _find_sibling_side_npcs()
+	return all_sides[0] if not all_sides.is_empty() else null
 
 
 func _find_sibling_three_quarter_npc() -> BlobTestNPCThreeQuarter:

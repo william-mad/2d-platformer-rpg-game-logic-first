@@ -1,0 +1,170 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/monsters/goblin_mage.gd" id="1_mage"]
+[ext_resource type="Script" path="res://player/scripts/damage_area.gd" id="2_damage_area"]
+[ext_resource type="Script" path="res://scripts/instances/creature_hp_bar.gd" id="3_hp_bar"]
+[ext_resource type="Script" path="res://scripts/creatures/npc_inventory_component.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://scripts/creatures/npc_inventory_drop_component.gd" id="5_inventory_drop"]
+[ext_resource type="Script" path="res://scripts/creatures/monster_loot_component.gd" id="6_monster_loot"]
+[ext_resource type="Resource" path="res://data/loot_tables/goblin_mage_loot_table.tres" id="7_mage_loot"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
+radius = 13.0
+height = 44.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_touch"]
+radius = 18.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_threat"]
+radius = 145.0
+
+[sub_resource type="Animation" id="Animation_reset"]
+length = 0.001
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_mage"]
+_data = {
+&"RESET": SubResource("Animation_reset")
+}
+
+[node name="GoblinMage" type="CharacterBody2D" groups=["attack_target", "enemy", "enemies", "goblin", "goblin_mage", "monster", "monsters", "rope_attachable"]]
+collision_layer = 4
+collision_mask = 163
+script = ExtResource("1_mage")
+target_groups = Array[StringName]([&"player", &"npc", &"training_dummy", &"attack_target"])
+max_hp = 9.0
+knockback_force = Vector2(155, -115)
+touch_damage = 0.5
+touch_knockout_damage = 5.0
+rope_weight = 1.25
+
+[node name="NpcInventory" type="Node" parent="."]
+script = ExtResource("4_inventory")
+
+[node name="NpcInventoryDrop" type="Node" parent="."]
+script = ExtResource("5_inventory_drop")
+
+[node name="MonsterLoot" type="Node" parent="."]
+script = ExtResource("6_monster_loot")
+loot_table = ExtResource("7_mage_loot")
+
+[node name="BodyVisual" type="Node2D" parent="."]
+
+[node name="Shadow" type="Polygon2D" parent="BodyVisual"]
+color = Color(0, 0, 0, 0.24)
+polygon = PackedVector2Array(-14, -2, 14, -2, 18, 0, 14, 2, -14, 2, -18, 0)
+
+[node name="Rig" type="Node2D" parent="BodyVisual"]
+
+[node name="Robe" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.28, 0.20, 0.44, 1)
+polygon = PackedVector2Array(-9, -28, 9, -28, 13, 0, -13, 0)
+
+[node name="RobeTrim" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.84, 0.68, 0.24, 1)
+polygon = PackedVector2Array(-12, -4, 12, -4, 13, 0, -13, 0)
+
+[node name="Face" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.38, 0.62, 0.30, 1)
+polygon = PackedVector2Array(-6, -37, 8, -37, 9, -29, -5, -29)
+
+[node name="Hood" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.34, 0.24, 0.52, 1)
+polygon = PackedVector2Array(-12, -32, -10, -45, 2, -49, 10, -40, 2, -36, -6, -36, -8, -28)
+
+[node name="EarBack" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.34, 0.56, 0.26, 1)
+polygon = PackedVector2Array(-8, -35, -20, -39, -10, -30)
+
+[node name="Eye" type="Polygon2D" parent="BodyVisual/Rig"]
+color = Color(0.72, 0.96, 1, 1)
+polygon = PackedVector2Array(2, -35, 7, -34, 6, -31, 2, -32)
+
+[node name="StaffPivot" type="Node2D" parent="BodyVisual/Rig"]
+position = Vector2(10, -20)
+
+[node name="Shaft" type="Polygon2D" parent="BodyVisual/Rig/StaffPivot"]
+color = Color(0.42, 0.28, 0.16, 1)
+polygon = PackedVector2Array(-2, 18, 2, 18, 3, -22, -1, -22)
+
+[node name="Orb" type="Polygon2D" parent="BodyVisual/Rig/StaffPivot"]
+position = Vector2(1, -25)
+color = Color(0.68, 0.34, 0.98, 1)
+polygon = PackedVector2Array(-5, -3, 0, -6, 5, -3, 5, 3, 0, 6, -5, 3)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -22)
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="RopeAttachPoint" type="Marker2D" parent="."]
+position = Vector2(0, -24)
+
+[node name="CastOrigin" type="Marker2D" parent="."]
+position = Vector2(16, -38)
+
+[node name="BuffBeam" type="Line2D" parent="."]
+visible = false
+width = 3.0
+default_color = Color(0.46, 0.98, 0.58, 0.85)
+
+[node name="Damage_Area" type="Area2D" parent="."]
+position = Vector2(0, -22)
+collision_layer = 128
+collision_mask = 0
+script = ExtResource("2_damage_area")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Damage_Area"]
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="TouchDamageArea" type="Area2D" parent="."]
+position = Vector2(0, -22)
+collision_layer = 0
+collision_mask = 134
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TouchDamageArea"]
+shape = SubResource("CircleShape2D_touch")
+debug_color = Color(0.68, 0.34, 0.98, 0.25)
+
+[node name="ThreatSensor" type="Area2D" parent="."]
+position = Vector2(0, -24)
+collision_layer = 0
+collision_mask = 1024
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ThreatSensor"]
+shape = SubResource("CircleShape2D_threat")
+debug_color = Color(0.55, 0.38, 1, 0.12)
+
+[node name="HPBar" type="ProgressBar" parent="."]
+offset_left = -24.0
+offset_top = -60.0
+offset_right = 24.0
+offset_bottom = -54.0
+show_percentage = false
+script = ExtResource("3_hp_bar")
+
+[node name="StateLabel" type="Label" parent="."]
+offset_left = -46.0
+offset_top = -78.0
+offset_right = 46.0
+offset_bottom = -60.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.88, 0.80, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+
+[node name="AlertLabel" type="Label" parent="."]
+visible = false
+offset_left = -46.0
+offset_top = -96.0
+offset_right = 46.0
+offset_bottom = -76.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.84, 0.56, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_mage")

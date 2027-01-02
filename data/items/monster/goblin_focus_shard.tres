@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy/item_definition.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://images/sprites/assets/gpticons/gem.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"goblin_focus_shard"
+display_name = "Goblin Focus Shard"
+description = "A cracked violet crystal pried from a goblin mage's staff. Still hums with erratic mana."
+category = &"material"
+tags = Array[StringName]([&"monster_drop", &"material", &"goblin", &"magic_component"])
+maximum_stack = 99
+base_value = 7
+unit_weight = 0.06
+icon = ExtResource("2_icon")
+trade_group = &"material"

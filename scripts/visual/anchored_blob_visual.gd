@@ -78,10 +78,10 @@ const FALLBACK_BLOB_ROWS: PackedStringArray = [
 	set(value):
 		preserve_1px_outline = value
 		_sync_static_uniforms()
-## Smooth uneven-capsule balloon expansion profile (0=Legacy, 1=Side, 2=FrontLeft, 3=FrontRight, 4=3/4 Near, 5=3/4 Far).
-@export_enum("Legacy:0", "Side:1", "FrontLeft:2", "FrontRight:3", "ThreeQuarterNear:4", "ThreeQuarterFar:5") var balloon_shape_mode: int = 0:
+## Smooth uneven-capsule balloon expansion profile (0=Legacy, 1=Side, 2=FrontLeft, 3=FrontRight, 4=3/4 Near, 5=3/4 Far, 6=ClothedSide).
+@export_enum("Legacy:0", "Side:1", "FrontLeft:2", "FrontRight:3", "ThreeQuarterNear:4", "ThreeQuarterFar:5", "ClothedSide:6") var balloon_shape_mode: int = 0:
 	set(value):
-		balloon_shape_mode = clampi(value, 0, 5)
+		balloon_shape_mode = clampi(value, 0, 6)
 		_sync_static_uniforms()
 ## Intensity of the 1px interior highlight/shadow shading shift.
 @export_range(0.0, 1.0, 0.05) var shade_shift_strength: float = 0.0:

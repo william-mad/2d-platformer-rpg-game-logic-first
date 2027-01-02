@@ -68,6 +68,12 @@ const CARDINAL_DIRECTION_LABELS: PackedStringArray = [
 		preview_walk_cycle = value
 		_apply_walk_preview_state()
 		walk_preview_changed.emit(preview_walk_cycle)
+## Static body region_rect restored when preview_walk_cycle is disabled.
+@export var static_body_region: Rect2 = STATIC_SIDE_REGION
+## Per-frame walk torso bob offsets (falls back to WALK_TORSO_OFFSETS when empty).
+@export var custom_walk_torso_offsets: Array[Vector2] = []
+## Short heading shown on DebugLabel (e.g. "Side" or "Clothed").
+@export var debug_label_title: String = "Side"
 ## Playback rate for the 6-frame side walk cycle preview.
 @export_range(2.0, 18.0, 0.5, "suffix:fps") var walk_preview_fps: float = 8.0
 ## Peak vertical torso acceleration (px/s^2) fed into AnchoredBlobPhysics during walk preview.
@@ -360,9 +366,10 @@ func get_current_walk_frame() -> int:
 
 
 func get_walk_frame_torso_offset(frame_idx: int) -> Vector2:
-	if frame_idx < 0 or frame_idx >= WALK_TORSO_OFFSETS.size():
+	var table: Array[Vector2] = custom_walk_torso_offsets if custom_walk_torso_offsets.size() >= WALK_FRAME_COUNT else WALK_TORSO_OFFSETS
+	if frame_idx < 0 or frame_idx >= table.size():
 		return Vector2.ZERO
-	return WALK_TORSO_OFFSETS[frame_idx]
+	return table[frame_idx]
 
 
 ## Deterministic step helper for walk-cycle preview animation and torso-bob inertia.
@@ -399,7 +406,7 @@ func _apply_walk_preview_state() -> void:
 		_walk_frame_index = -1
 		if body_sprite != null and is_instance_valid(body_sprite):
 			body_sprite.region_enabled = true
-			body_sprite.region_rect = STATIC_SIDE_REGION
+			body_sprite.region_rect = static_body_region
 		if blob_anchor != null and is_instance_valid(blob_anchor):
 			blob_anchor.position = _base_blob_anchor_position
 			if blob_physics != null and is_instance_valid(blob_physics):
@@ -418,7 +425,7 @@ func _apply_walk_frame(frame_idx: int) -> void:
 			WALK_CELL_SIZE.y
 		)
 	if blob_anchor != null and is_instance_valid(blob_anchor):
-		blob_anchor.position = _base_blob_anchor_position + WALK_TORSO_OFFSETS[clamped]
+		blob_anchor.position = _base_blob_anchor_position + get_walk_frame_torso_offset(clamped)
 		if blob_physics != null and is_instance_valid(blob_physics):
 			# Sync tracked parent position on discrete pixel-frame snaps so the smooth
 			# continuous gait acceleration drives inertial bounce without 1-tick spikes.
@@ -570,4 +577,4 @@ func _refresh_debug_label() -> void:
 	if not should_show:
 		return
 	var off := blob_physics.get_render_offset_px() if blob_physics != null else Vector2.ZERO
-	debug_label.text = "Side\n%s [%+.0f,%+.0f]" % [_last_hit_caption, off.x, off.y]
+	debug_label.text = "%s\n%s [%+.0f,%+.0f]" % [debug_label_title, _last_hit_caption, off.x, off.y]

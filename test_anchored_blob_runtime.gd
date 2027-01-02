@@ -5,6 +5,7 @@ extends SceneTree
 
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const BLOB_NPC_SCENE := preload("res://scenes/creatures/blob_test_npc.tscn")
+const BLOB_NPC_CLOTHED_SCENE := preload("res://scenes/creatures/blob_test_npc_clothed.tscn")
 const BLOB_NPC_FRONT_SCENE := preload("res://scenes/creatures/blob_test_npc_front.tscn")
 const BLOB_NPC_3Q_SCENE := preload("res://scenes/creatures/blob_test_npc_three_quarter.tscn")
 const LIGHT_1_ATTACK := preload("res://player/combat/attacks/light_1.tres")
@@ -13,12 +14,14 @@ const SWORD_OVERHEAD_ATTACK := preload("res://player/combat/attacks/sword_overhe
 const BLOB_SHADER_PATH := "res://shaders/anchored_blob.gdshader"
 const REALTEST1_PATH := "res://scenes/testscenes/realtest1.tscn"
 const BLOOBTEST_SHEET_PATH := "res://images/sprites/characters/bloobtest/bloobtest1.png"
+const CLOTHED_SHEET_PATH := "res://images/sprites/characters/bloobtest/walkclothed.png"
 const SLICED_OVERLAY_PATHS: PackedStringArray = [
 	"res://images/sprites/characters/bloobtest/sliced/overlay_front_left.png",
 	"res://images/sprites/characters/bloobtest/sliced/overlay_front_right.png",
 	"res://images/sprites/characters/bloobtest/sliced/overlay_3q_near.png",
 	"res://images/sprites/characters/bloobtest/sliced/overlay_3q_far.png",
 	"res://images/sprites/characters/bloobtest/sliced/overlay_side.png",
+	"res://images/sprites/characters/bloobtest/sliced/overlay_side_c.png",
 ]
 
 var failures: Array[String] = []
@@ -37,6 +40,7 @@ func _run() -> void:
 	_test_squishiness_and_pull_physics()
 	_test_parent_torso_acceleration()
 	await _test_visual_and_npc_combat_wiring()
+	await _test_clothed_side_variant()
 	await _test_front_paired_variant()
 	await _test_three_quarter_variant()
 	await _test_realtest1_placement()
@@ -681,6 +685,149 @@ func _wait_for_hit_stop_clear() -> void:
 	paused = false
 
 
+func _test_clothed_side_variant() -> void:
+	var fixture := Node2D.new()
+	fixture.name = "BlobClothedSideFixture"
+	root.add_child(fixture)
+	current_scene = fixture
+
+	var side_bare := BLOB_NPC_SCENE.instantiate() as BlobTestNPC
+	var side_clothed := BLOB_NPC_CLOTHED_SCENE.instantiate() as BlobTestNPC
+	var front_npc := BLOB_NPC_FRONT_SCENE.instantiate() as BlobTestNPCFront
+	_expect(side_clothed != null, "BlobTestNPCClothed scene instantiates cleanly")
+	if side_bare == null or side_clothed == null or front_npc == null:
+		fixture.queue_free()
+		return
+
+	side_bare.position = Vector2(-120.0, 0.0)
+	front_npc.position = Vector2(-60.0, 0.0)
+	side_clothed.position = Vector2(0.0, 0.0)
+	fixture.add_child(side_bare)
+	fixture.add_child(front_npc)
+	fixture.add_child(side_clothed)
+
+	var player := PLAYER_SCENE.instantiate() as Player
+	player.position = Vector2(-34.0, 0.0)
+	fixture.add_child(player)
+	player.set_process(false)
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+
+	await process_frame
+	await physics_frame
+
+	var mat_c := side_clothed.blob_visual.get_blob_material()
+	_expect(mat_c != null and mat_c.resource_local_to_scene, "BlobTestNPCClothed has isolated ShaderMaterial")
+	_expect(
+		side_clothed.blob_visual.texture != null
+		and not (side_clothed.blob_visual.texture is AtlasTexture)
+		and side_clothed.blob_visual.texture.resource_path.ends_with("overlay_side_c.png"),
+		"BlobTestNPCClothed uses standalone padded overlay_side_c.png"
+	)
+	_expect(
+		side_clothed.body_sprite != null and side_clothed.body_sprite.region_enabled
+		and side_clothed.body_sprite.region_rect == Rect2(300.0, 200.0, 100.0, 200.0)
+		and side_clothed.body_sprite.texture.resource_path == CLOTHED_SHEET_PATH,
+		"BlobTestNPCClothed uses walkclothed.png Row 2 Col 4 upright pose"
+	)
+	_expect(
+		int(mat_c.get_shader_parameter(&"balloon_shape_mode")) == 6,
+		"BlobTestNPCClothed enables ClothedSide balloon_shape_mode (6)"
+	)
+	_expect(
+		bool(mat_c.get_shader_parameter(&"back_edge_pin"))
+		and bool(mat_c.get_shader_parameter(&"preserve_1px_outline")),
+		"BlobTestNPCClothed preserves back_edge_pin and 1px outline mode"
+	)
+
+	# Combat hit & interactive pull reuse identical AnchoredBlobPhysics underneath the cloth overlay.
+	var clothed_strikes: Array[Vector2] = []
+	side_clothed.blob_struck.connect(func(d: Vector2, _s: float, _src: Node) -> void:
+		clothed_strikes.append(d)
+	)
+	player.global_position = Vector2(-34.0, 0.0)
+	await physics_frame
+	player.attack_hitbox.activate(LIGHT_1_ATTACK, player, 1.0, false)
+	await physics_frame
+	player.attack_hitbox.cancel()
+	await _wait_for_hit_stop_clear()
+	_expect(
+		clothed_strikes.size() == 1 and clothed_strikes[0].x > 0.5,
+		"PlayerAttackHitbox registers directly onto BlobTestNPCClothed and drives blob RIGHT"
+	)
+
+	side_clothed.set_blob_squishiness(2.2)
+	side_clothed.begin_blob_pull(Vector2(18.0, 10.0))
+	for _i in range(8):
+		await physics_frame
+	_expect(
+		side_clothed.blob_physics.is_grabbed and side_clothed.blob_physics.offset.x > 1.5,
+		"interactive drag pull stretches clothed side physics smoothly (+X=%.2f)" % side_clothed.blob_physics.offset.x
+	)
+	side_clothed.release_blob_pull(1.0)
+	_expect(not side_clothed.blob_physics.is_grabbed, "releasing clothed pull snaps back cleanly")
+
+	# Clothed walk cycle preview visits all 6 Row 2 frames and applies custom_walk_torso_offsets.
+	var base_anchor := side_clothed.blob_anchor.position
+	side_clothed.preview_walk_cycle = true
+	var seen_clothed_frames: Dictionary = {}
+	var saw_frame6_offset := false
+	for _tick in range(60):
+		await physics_frame
+		var fi := side_clothed.get_current_walk_frame()
+		seen_clothed_frames[fi] = true
+		if fi == 5 and side_clothed.blob_anchor.position.is_equal_approx(base_anchor + Vector2(-1.0, 1.0)):
+			saw_frame6_offset = true
+	_expect(seen_clothed_frames.size() >= 6, "clothed walk preview visits all 6 Row 2 frames")
+	_expect(saw_frame6_offset, "clothed walk preview applies custom Frame 6 offset (-1, +1) to BlobAnchor")
+	side_clothed.preview_walk_cycle = false
+	_expect(
+		side_clothed.body_sprite.region_rect == Rect2(300.0, 200.0, 100.0, 200.0)
+		and side_clothed.blob_anchor.position.is_equal_approx(base_anchor),
+		"disabling clothed walk preview restores static Row 2 Col 4 pose and anchor"
+	)
+
+	# HUD controls (All, Side, Squish sliders and Walk button) drive BOTH bare Side and Clothed Side together.
+	var all_slider := front_npc.get_all_size_slider()
+	var side_slider := front_npc.get_side_size_slider()
+	var squish_slider := front_npc.get_squishiness_slider()
+	var walk_btn := front_npc.get_walk_preview_button()
+	if all_slider != null and side_slider != null and squish_slider != null and walk_btn != null:
+		all_slider.value = 1.75
+		_expect(
+			is_equal_approx(side_bare.blob_size_scale, 1.75)
+			and is_equal_approx(side_clothed.blob_size_scale, 1.75)
+			and is_equal_approx(float(mat_c.get_shader_parameter(&"size_scale")), 1.75),
+			"HUD All slider syncs BlobTestNPCClothed size_scale to 1.75x alongside bare Side"
+		)
+		side_slider.value = 1.35
+		_expect(
+			is_equal_approx(side_bare.blob_size_scale, 1.35)
+			and is_equal_approx(side_clothed.blob_size_scale, 1.35),
+			"HUD Side slider syncs both bare Side and Clothed Side NPCs to 1.35x"
+		)
+		squish_slider.value = 2.0
+		_expect(
+			is_equal_approx(side_clothed.blob_squishiness, 2.0)
+			and is_equal_approx(side_clothed.blob_physics.squishiness, 2.0),
+			"HUD Squish slider syncs BlobTestNPCClothed squishiness to 2.0x"
+		)
+		walk_btn.pressed.emit()
+		_expect(
+			side_bare.preview_walk_cycle and side_clothed.preview_walk_cycle,
+			"HUD Walk toggle enables walk cycle preview on both bare Side and Clothed Side NPCs"
+		)
+		walk_btn.pressed.emit()
+		_expect(
+			not side_bare.preview_walk_cycle and not side_clothed.preview_walk_cycle,
+			"HUD Walk toggle disables walk cycle preview on both bare Side and Clothed Side NPCs"
+		)
+
+	fixture.queue_free()
+	await process_frame
+	await process_frame
+
+
 func _test_front_paired_variant() -> void:
 	var fixture := Node2D.new()
 	fixture.name = "BlobFrontFixture"
@@ -1254,9 +1401,11 @@ func _test_realtest1_placement() -> void:
 	await process_frame
 
 	var placed_npc := yard.get_node_or_null("BlobTestNPC") as BlobTestNPC
+	var placed_clothed := yard.get_node_or_null("BlobTestNPCClothed") as BlobTestNPC
 	var placed_front := yard.get_node_or_null("BlobTestNPCFront") as BlobTestNPCFront
 	var placed_3q := yard.get_node_or_null("BlobTestNPCThreeQuarter") as BlobTestNPCThreeQuarter
 	_expect(placed_npc != null, "realtest1.tscn contains a live side-facing BlobTestNPC instance")
+	_expect(placed_clothed != null, "realtest1.tscn contains a live clothed side-facing BlobTestNPCClothed instance")
 	_expect(placed_front != null, "realtest1.tscn contains a live front-facing BlobTestNPCFront instance")
 	_expect(placed_3q != null, "realtest1.tscn contains a live 3/4-facing BlobTestNPCThreeQuarter instance")
 	if placed_npc != null:
@@ -1267,6 +1416,15 @@ func _test_realtest1_placement() -> void:
 			placed_npc.blob_visual.get_blob_material() != null,
 			"placed BlobTestNPC has active ShaderMaterial"
 		)
+	if placed_clothed != null:
+		_expect(placed_clothed.blob_physics != null, "placed BlobTestNPCClothed has AnchoredBlobPhysics")
+		_expect(placed_clothed.blob_visual != null, "placed BlobTestNPCClothed has AnchoredBlobVisual")
+		_expect(placed_clothed.damage_area != null, "placed BlobTestNPCClothed has Damage_Area")
+		_expect(
+			placed_clothed.blob_visual.get_blob_material() != null
+			and int(placed_clothed.blob_visual.get_blob_material().get_shader_parameter(&"balloon_shape_mode")) == 6,
+			"placed BlobTestNPCClothed has active ShaderMaterial in ClothedSide mode (6)"
+		)
 	if placed_front != null:
 		_expect(placed_front.left_blob_physics != null and placed_front.right_blob_physics != null, "placed BlobTestNPCFront has paired AnchoredBlobPhysics")
 		_expect(placed_front.left_blob_visual != null and placed_front.right_blob_visual != null, "placed BlobTestNPCFront has paired AnchoredBlobVisuals")
@@ -1275,14 +1433,15 @@ func _test_realtest1_placement() -> void:
 		_expect(placed_3q.near_blob_physics != null and placed_3q.far_blob_physics != null, "placed BlobTestNPCThreeQuarter has Near/Far AnchoredBlobPhysics")
 		_expect(placed_3q.near_blob_visual != null and placed_3q.far_blob_visual != null, "placed BlobTestNPCThreeQuarter has Near/Far AnchoredBlobVisuals")
 		_expect(placed_3q.damage_area != null, "placed BlobTestNPCThreeQuarter has Damage_Area")
-	if placed_npc != null and placed_front != null and placed_3q != null:
+	if placed_npc != null and placed_clothed != null and placed_front != null and placed_3q != null:
 		var player := yard.get_node_or_null("Player") as Node2D
 		if player != null:
 			_expect(
 				placed_npc.global_position.distance_to(player.global_position) < 250.0
+				and placed_clothed.global_position.distance_to(player.global_position) < 250.0
 				and placed_front.global_position.distance_to(player.global_position) < 250.0
 				and placed_3q.global_position.distance_to(player.global_position) < 250.0,
-				"all three test NPCs (Side, Front, 3/4) are immediately reachable near the player spawn in realtest1"
+				"all four test NPCs (Side, Front, 3/4, Clothed) are immediately reachable near the player spawn in realtest1"
 			)
 
 	yard.queue_free()
